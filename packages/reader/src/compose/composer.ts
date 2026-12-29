@@ -259,7 +259,8 @@ export interface Composer {
   ): Promise<HTMLElement | null>
   /** whether page n stays the original's for now */
   settled(n: number): boolean
-  /** whether page n has no page of the layer yet for want of rows: laid over those in, some of its own not among them */
+  /** whether page n has no page of the layer yet for want of rows: some of its own not among those in now, whatever was in as it
+   *  was laid */
   waits(n: number): boolean
   /** every member of the layer laid so far, by ord (the parts' Placed) */
   member(ord: number): Placed | null
@@ -1457,7 +1458,7 @@ export function createComposer(o: ComposerOptions): Composer {
       return (!!c && c.gen !== gen) || (!!key?.startsWith('laid:') && key !== (c && keyOf(c)))
     },
     settled: (n) => settledOriginal(n),
-    waits: (n) => !commits.has(n) && !!pages.get(n)?.wait.rows.length,
+    waits: (n) => !commits.has(n) && !rows?.done && !!pages.get(n)?.wait.rows.some((id) => !rows?.get(id)),
     member: (ord) => members.get(ord) ?? null,
     generation: () => gen,
     async layAll({ signal, gen: asked, progress }) {

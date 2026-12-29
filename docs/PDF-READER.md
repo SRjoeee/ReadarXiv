@@ -1630,14 +1630,20 @@ reader today: no host is built with it on.
     nothing it was not told before. A build that says `false` tells no key, whatever its host gives.
 - **It begins once a visit**: the prepare runs with no layer yet, or a page of the layer waits for rows still to be made, a
   translation is to be shown in a document in the foreground, and the original's first page is drawn (nothing of the glance is
-  asked before that page: the original comes first).
+  asked before that page: the original comes first). It is judged by what is so at each word of the session, never by the one
+  event: a page that came to wait while the browser was offline has its glance as it is back, its reader staying there.
 - **What shows is what the page has drawn; what is asked is what that page's final one still lacks** (2026-12-27; by the page and
   not by the paper since 2026-12-29). A glance stands until
   the page's own final page is drawn, or another glance of the page, and is taken off by that
-  alone, never by a word that arXiv's page is to stay. A page is asked only where its final page is not there and not on its
+  alone, never by a word that arXiv's page is to stay. Its final page on screen, the glance has no more of that page: its picture
+  and what was to come of one are let go, and the answers alone kept, by their language. (Kept, the picture came back where the
+  final page had only a figure's words and the reader put figures back to the original: a text gone from the screen, in the
+  language before.) A page is asked only where its final page is not there and not on its
   way: the layer the session holds has no part for it (its head's `parts`, read again as each head is), or the page is laid and
-  lacks rows of its own (`composer.ts` `waits`) once every row our server had is in (`reader.ts` `lags`: a row on its way to the
-  reader is no row to be made), or no layer is held and the document names none. A page whose rows are in and that is still to be
+  lacks rows of its own that are not in at that moment (`composer.ts` `waits`), every file of them read that our server's document
+  names at that moment (`reader.ts` `lags`: a row on its way to the
+  reader is no row to be made; judged as an ask goes, by the document and the rows of then, never by those there were as the page
+  was laid), or no layer is held and the document names none. A page whose rows are in and that is still to be
   drawn asks nothing, nor does one that keeps another language's final page. A layer named whose head is not read yet, or could
   not be, asks nothing; while a paper is prepared
   again in the background the layer held says it, whatever the document says meanwhile.
@@ -2764,7 +2770,8 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   as muted until the next one is in place (the highlight and the sync's anchors leave it: what a slot shows is asked of the slot).
   *What a page is stays with it until the slot has taken the next* (2026-12-29; composer.ts `Commit`): its lay, its part, its language, the
   rows it read. The canvases go by the budget, far pages'; the record stays, and a page let go comes back drawn from it, in the
-  language it was in, where the next one has nothing. Another choice of what to translate had marked every page as past and thrown the
+  language it was in, where the next one has nothing (of the last 600 pages laid, `PAGES_KEPT`: past them the one longest unseen is
+  let go, and is arXiv's until it is laid again). Another choice of what to translate had marked every page as past and thrown the
   records away: a page scrolled out of the budget and back was English, though what was turned off was none of its text. Now a
   page with nothing of the kinds turned is the one it was, not laid or drawn again; of one that has some, those of the kind turned off
   are the original's in its record at once (`without`), and it is drawn so; one turned on waits for its page as any. Another

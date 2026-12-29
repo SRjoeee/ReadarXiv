@@ -1068,24 +1068,25 @@ describe('a page’s glance, its slot’s cover', () => {
     const first = p.over(1)[0]
     const once = [[...asks], lays, FILE.getPage.mock.calls.length]
     expect(once[0]).toEqual([1])
-    // (its final page in place, then taken back: the stack asks for it again, over the pixels of then)
-    p.show(1, 'laid:7')
-    expect(p.over(1)).toHaveLength(0)
-    p.show(1, 'original')
-    await taskDone()
-    expect(p.over(1)).toHaveLength(1)
-    expect(p.over(1)[0]).not.toBe(first)
-    expect(p.over(1)[0]?.textContent).toBe('texte')
-    expect(told).toEqual([1])
-    // (and where its slot's drawing went with the page far, back with it: the page it laid, in the task the stack asks. Nothing
-    // read of the file, asked of the host or laid again, at that asking or after it)
+    // (its slot's drawing gone with the page far, back with it: the page it laid, over the pixels of then, in the task the stack
+    // asks. Nothing read of the file, asked of the host or laid again, at that asking or after it)
     p.gone(1)
     expect(p.over(1)).toHaveLength(0)
     p.show(1, 'left')
     await taskDone()
+    expect(p.over(1)).toHaveLength(1)
+    expect(p.over(1)[0]).not.toBe(first)
     expect(p.over(1)[0]?.textContent).toBe('texte')
     await settled()
+    expect(told).toEqual([1])
     expect([[...asks], lays, FILE.getPage.mock.calls.length]).toEqual(once)
+    // (its final page in place: its picture is no more, and the original again there, asked for, has another laid of the answers held)
+    p.show(1, 'laid:7')
+    expect(p.over(1)).toHaveLength(0)
+    p.show(1, 'original')
+    await settled()
+    expect(p.over(1)[0]?.textContent).toBe('texte')
+    expect([[...asks], FILE.getPage.mock.calls.length]).toEqual([once[0], once[2]])
   })
 
   /** the first block's translation laid a hundred points under its own line, where a line of the page may stand (`beside`); a
@@ -1113,8 +1114,8 @@ describe('a page’s glance, its slot’s cover', () => {
     await settled()
     for (const again of [false, true]) {
       if (again) {
-        p.show(1, 'laid:1')
-        p.show(1, 'original')
+        p.gone(1)
+        p.show(1, 'left')
         await taskDone()
       }
       const el = p.over(1)[0]
