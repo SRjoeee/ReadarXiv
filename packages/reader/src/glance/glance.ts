@@ -88,16 +88,7 @@ import type { Row, Unit } from '@readarxiv/format'
 import type { OPS, PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { kindShown, sameClasses } from '../compose/classes.ts'
 import { type Ink, type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
-import {
-  cropGrid,
-  cropsFor,
-  detailCropsFor,
-  dropAll,
-  dropCanvas,
-  holeOf,
-  roundOf,
-  svgOf,
-} from '../compose/paint.ts'
+import { cropGrid, cropsFor, detailCropsFor, dropAll, dropCanvas, holeOf, roundOf, svgOf } from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
 import { decidedFor } from '../compose/text-rendering.ts'
 import { ownedClock } from '../stack/clock.ts'
@@ -188,9 +179,7 @@ const LET_GO = Symbol('let go')
 /** the units of a page's blocks, but those the reader's settings leave the original's: each once, two blocks of the same content
  *  sharing its answer */
 const unitsOf = (read: Read1, d: GlanceDeps) => [
-  ...new Map(
-    read.blocks.flatMap((b) => ('unit' in b && shown(b, d) ? [[b.unit.id, b.unit] as const] : [])),
-  ).values(),
+  ...new Map(read.blocks.flatMap((b) => ('unit' in b && shown(b, d) ? [[b.unit.id, b.unit] as const] : []))).values(),
 ]
 /** the glances of a visit, drawn for the pages the reader has in view. `run` is the one signal they go by, stopped until it is
  *  told: on, their work goes on from the page the reader is at then; off, none is begun, asked or told, no clock is left, and

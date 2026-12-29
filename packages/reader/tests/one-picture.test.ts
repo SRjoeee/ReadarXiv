@@ -732,7 +732,10 @@ describe('a build without the glance', () => {
 describe('the composer over the real stack', () => {
   /** page 1 has a figure's words under its paragraph, page 2 a paragraph alone */
   const part = (page: number) => {
-    const units = [{ ord: page, kind: 'para', text: `u${page}` }, ...(page === 1 ? [{ ord: 9, kind: 'figure', text: 'f1' }] : [])]
+    const units = [
+      { ord: page, kind: 'para', text: `u${page}` },
+      ...(page === 1 ? [{ ord: 9, kind: 'figure', text: 'f1' }] : []),
+    ]
     return {
       format: 1,
       page,
