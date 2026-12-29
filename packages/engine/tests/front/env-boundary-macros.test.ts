@@ -382,6 +382,29 @@ describe("the review round of the kernel's symbols: a group's definition undone,
     )
     expect(u?.phs).toEqual([display])
   })
+  // (the closer asked, the macro it reaches redefined, the closer asked again: in a group and past its end, and for good)
+  const CLOSERS = '\\newcommand{\\ec}{\\end{align}}\n\\newcommand{\\eb}{\\ec}\n\\newcommand{\\ea}{\\eb}\n'
+  for (const [how, defs, inner] of [
+    ['through two others', CLOSERS, '\\def\\ec{w}'],
+    ['through a \\let of one that calls it', `${CLOSERS}\\let\\el\\ea\n\\renewcommand{\\ea}{\\el}\n`, '\\def\\ec{w}'],
+    ['through macros that call each other', '\\newcommand{\\ea}{\\eb}\n\\newcommand{\\eb}{\\ea w\\end{align}}\n', '\\def\\eb{\\ea}'],
+  ] as const) {
+    it(`a closer whose meaning is changed ${how} in a group closes the display past the group's end`, () => {
+      const displays = ['\\begin{align} x \\ea', `\\begin{align} y {${inner}\\ea z} \\ea`]
+      const [u] = read(`Words before the formulas\n${displays[0]}\nand words between\n${displays[1]}\nand words after them.`, defs)
+      expect(u?.phs).toEqual(displays)
+    })
+    it(`a closer that comes to be one ${how} closes the display after it`, () => {
+      const displays = [`\\begin{align} x {${inner}\\ea} \\end{align}`, '\\begin{align} y \\ea']
+      const [u] = read(`Words before the formulas\n${displays[0]}\nand words between\n${displays[1]}\nand words after them.`, defs)
+      expect(u?.phs).toEqual(displays)
+    })
+  }
+  it('a closer read through one that closed a display before it closes the next', () => {
+    const displays = ['\\begin{align} x \\ec', '\\begin{align} y \\ea']
+    const [u] = read(`Words before the formulas\n${displays[0]}\nand words between\n${displays[1]}\nand words after them.`, CLOSERS)
+    expect(u?.phs).toEqual(displays)
+  })
   for (const closer of ['\\vspace{1ex}\\end{thm}', '\\label{thm:main}\\end{thm}'])
     it(`a theorem's closer that sets no letter before its \\end closes it (${closer})`, () => {
       expect(kinds('\\begin{thm} Every graph here is fine.\n\\ethm\nThen the text goes on.', `${THM}\\newcommand{\\ethm}{${closer}}\n`)).toEqual([

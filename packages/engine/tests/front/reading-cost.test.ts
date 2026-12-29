@@ -126,4 +126,16 @@ describe('the work of opening a paper grows as its source does', () => {
       )
     expect(growth(files, 200)).toBeLessThan(2.2)
   })
+  it('a macro redefined in each of many environments beside a chain of others: no dearer where its own answer was asked', () => {
+    const files = (changed: string) => (n: number) => ({
+      ...article(
+        times(n, () => `Words.\n\\begin{equation}\\${named(0)} \\foo \\renewenvironment{${changed}}{}{}\\relax\n\\end{equation}\n`),
+        '\\input{symbols}\n',
+      ),
+      'symbols.tex': `\\def\\hint{\\begin{quote}}\n\\newenvironment{foo}{z}{}\n\\newenvironment{baz}{z}{}\n${times(n, (i) => `\\def\\${named(i)}{\\let\\scratch\\${named(i + 1)}}\n`)}`,
+    })
+    expect(growth(files('foo'), 400)).toBeLessThan(2.2)
+    expect(growth(files('baz'), 400)).toBeLessThan(2.2)
+    expect(workOf(files('foo')(400)) / workOf(files('baz')(400))).toBeLessThan(1.1)
+  })
 })

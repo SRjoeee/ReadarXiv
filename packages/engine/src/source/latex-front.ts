@@ -4965,16 +4965,27 @@ function meaningOf(params: number, opt: boolean, dflt: string, delim: string | n
   return { params, opt, dflt, delim, body, writes: /\\(?:begin|end)(?![A-Za-z@])/.test(t), calls }
 }
 const writes = (m: Meaning | undefined) => typeof m === 'object' && m.writes
+const callsOf = (m: Meaning | undefined) => (typeof m === 'object' ? m.calls : [])
 /** the paper's macros in force (undefined where none is any more), and which of them may stand for a boundary, an answer kept until
  *  the meaning of a name it was read through changes */
 class Meanings extends Map<string, Meaning | undefined> {
   /** how many write \\begin or \\end themselves */
   writers = 0
+  /** the names answered (mayStand), and by name the answered ones whose bodies call it */
   private stand = new Map<string, boolean>()
+  private callers = new Map<string, Set<string>>()
+  /** a meaning put in force or taken back: the answers read through it, the name's and in turn its callers', are no longer known */
   override set(name: string, to: Meaning | undefined) {
     const was = this.get(name)
     this.writers += Number(writes(to)) - Number(writes(was))
-    if (this.stand.has(name) && (typeof was === 'object' || typeof to === 'object')) this.stand.clear()
+    // (a meaning not read and none at all read alike)
+    const stale = new Set(typeof was === 'object' || typeof to === 'object' ? [name] : [])
+    for (const n of stale) {
+      for (const c of callsOf(this.get(n))) this.callers.get(c)?.delete(n)
+      for (const c of this.callers.get(n) ?? []) stale.add(c)
+      this.callers.delete(n)
+      this.stand.delete(n)
+    }
     return super.set(name, to)
   }
   /** whether `name` may stand for a boundary: a body that writes \\begin or \\end, or calls such a macro first or last. Every name
@@ -4983,18 +4994,18 @@ class Meanings extends Map<string, Meaning | undefined> {
     const known = this.stand.get(name)
     if (known !== undefined) return known
     const reached = new Set([name]),
-      callers = new Map<string, string[]>()
+      may: string[] = []
     for (const n of reached) {
       const m = this.get(n)
-      this.stand.set(n, writes(m))
-      for (const c of typeof m === 'object' ? m.calls : []) {
-        if (!callers.get(c)?.push(n)) callers.set(c, [n])
+      for (const c of callsOf(m)) {
+        if (!this.callers.get(c)?.add(n)) this.callers.set(c, new Set([n]))
         if (!this.stand.has(c)) reached.add(c)
       }
+      this.stand.set(n, writes(m) || callsOf(m).some((c) => this.stand.get(c)))
+      if (this.stand.get(n)) may.push(n)
     }
-    const may = [...callers.keys()].filter((c) => this.stand.get(c))
     for (const c of may)
-      for (const n of callers.get(c) ?? []) {
+      for (const n of this.callers.get(c) ?? []) {
         if (!this.stand.get(n)) may.push(n)
         this.stand.set(n, true)
       }
