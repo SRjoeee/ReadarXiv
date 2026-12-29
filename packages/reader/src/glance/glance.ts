@@ -146,6 +146,9 @@ export interface GlanceDeps {
   classes(): Parameters<typeof kindShown>[1]
   /** whether page n may be asked of the host: no final page of it is there or on its way, as the reader knows */
   may(n: number): boolean
+  /** whether a final version may come yet, as the reader knows: of the first page's small print it leaves in English what is its
+   *  authors', which no page tells, and what is read in translation is not to go back to English */
+  final(): boolean
   /** how long a page stays in view, without a break, before it is begun (the visit's first page at the reader's is begun
    *  at once): a page scrolled past costs nothing */
   stayMs: number
@@ -190,8 +193,9 @@ type At = {
   late?: Wait | undefined
   failed?: boolean
 }
-/** whether the reader's settings leave no kind of `b` the original's */
-const shown = (b: Block, d: GlanceDeps) => b.of.every((kind) => kindShown(kind, d.classes()))
+/** whether the reader's settings leave no kind of `b` the original's (an author's words only while a final version may come) */
+const shown = (b: Block, d: GlanceDeps) =>
+  b.of.every((kind) => kindShown(kind, d.classes()) || (kind === 'author' && !d.final()))
 /** a lay let go undone, the glance stopped or its page another's by then: no failure of it, the page to be laid again */
 const LET_GO = Symbol('let go')
 /** a page whose faces did not all come: laid again as a unit whose ask brought nothing is asked again */

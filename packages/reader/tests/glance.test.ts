@@ -360,6 +360,7 @@ const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDe
   lang: () => 'fr',
   classes: () => null,
   may: () => true,
+  final: () => true,
   // (no stay asked of a page in view, but in the tests of the stay itself)
   stayMs: 0,
   ...o,
@@ -2565,6 +2566,34 @@ describe('a glance’s asks of the host', () => {
       expect([p.over(1).length, asks.length]).toEqual([0, 2])
     } finally {
       Object.assign(read, { of: [], kinds: [], second: false })
+    }
+  })
+
+  it('leaves the small print a first page ends with in English while its final version may come, which leaves some of it so: asked for once none is to come, and not taken back where one may again', async () => {
+    const p = pane()
+    Object.assign(read, { of: ['author'], second: true })
+    try {
+      let final = true
+      const ask = vi.fn(async (units: readonly { id: string; content: unknown }[]) =>
+        units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
+      )
+      const g = glance(deps(p, { ask: ask as never, lay: async () => answered, final: () => final }))
+      const asked = () => ask.mock.calls.map(([units]) => units.map((u) => u.id))
+      const words = () => p.over(1)[0]?.querySelector('svg')?.textContent
+      p.show(1, 'left')
+      await settled()
+      expect([asked(), words()?.includes('u1'), words()?.includes('u2')]).toEqual([[['u2']], false, true])
+      final = false
+      g.run(true)
+      await settled()
+      expect([asked(), words()?.includes('u1'), words()?.includes('u2')]).toEqual([[['u2'], ['u1']], true, true])
+      const [stands] = p.over(1)
+      final = true
+      g.run(true)
+      await settled()
+      expect([asked().length, p.over(1)[0] === stands, words()?.includes('u1')]).toEqual([2, true, true])
+    } finally {
+      Object.assign(read, { of: [], second: false })
     }
   })
 

@@ -33,6 +33,7 @@ const { seen } = vi.hoisted(() => ({
         note?(step: string): void
         changed?(): void
         may(n: number): boolean
+        final(): boolean
       }
       disposed: number
       /** whether it goes on, by the reader's word, and how often it was told to anew */
@@ -399,6 +400,7 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
       { s: 'none' },
       'bilingual',
     ])
+    expect(seen.glances[0]?.deps.final()).toBe(false)
     failed.close()
     reader = null
     await pass()
@@ -410,6 +412,7 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     await pass()
     expect([seen.glances.length, seen.glances[0]?.on, seen.glances[0]?.deps.may(1)]).toEqual([1, true, true])
     expect(limit.state().comes).toBeGreaterThan(Date.now() + 3_500_000)
+    expect(seen.glances[0]?.deps.final()).toBe(true)
     expect(limit.state().view.display).toBe('bilingual')
   })
 
@@ -751,8 +754,10 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     await pass()
     const g = seen.glances[0]
     const starts = g?.starts
+    expect(g?.deps.final()).toBe(true)
     told?.tell(paperDoc({ rev: 2, prepare: prepareOf({ state: 'failed', why: 'no-source' }) }))
     await pass()
+    expect(g?.deps.final()).toBe(false)
     expect([r.state().view.display, r.state().layer.s, r.state().comes]).toEqual(['bilingual', 'none', null])
     expect([g?.on, g?.starts, g?.disposed, g?.deps.may(1)]).toEqual([true, starts, 0, true])
   })

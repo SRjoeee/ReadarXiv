@@ -1718,7 +1718,8 @@ as well: a cell's size is held between them, and 504 cells of 47 papers were set
 size to 0.079 on the first 24 papers, and from 0.098 to 0.082 on the other 23.
 
 **What the final page translates by the reader's settings, the glance does, and what it leaves the original's, the glance leaves**.
-Where a page cannot say which, it is translated (the coordinator's ruling, 2026-12-30; it had stayed English): a paper with no final version is
+Where a page cannot say which, it is translated (the coordinator's ruling, 2026-12-30; it had stayed English), but for the first page's
+small print, below: a paper with no final version is
 read by its glance for good, so what is left out there is left out for good, where a text that goes back to English as the final page comes is seen to change once. The
 settings of what is translated (§9.1) hold for the glance (`read.ts` `Block.of`, the kinds of unit a block may be): a
 bibliography is not asked for by default: what stands under its name, to the next heading; on a page without the name, what stands
@@ -1727,13 +1728,21 @@ places the citations' links go to: a quarter of 656 papers have none, asking PDF
 percentile), and a rule by them left more of the references in the wrong language or more prose in English than this one. Known: a few paragraphs
 that cite or count much are taken for one, on 9 of 2,151 pages.
 
-The small print a first page ends with is asked for, whatever it says. By default the final page leaves in it what the source ties to
+The small print a first page's columns end with stays the original's while a final version may come (`GlanceDeps.final`, the session's
+`comes`), and is asked for once none is to come: no source, or one that cannot be made (the owner's ruling, 2026-12-30: what is read in translation does
+not go back to English). By default the final page leaves in it what the source ties to
 the authors (§18.71) and translates the rest, and the page shows the two alike: "Equal contribution" with a mark by the names is tied in
-one paper and not in the next. Of 94 first pages 25 such texts are tied, in 18 papers, and 53 are not, in 38. All of it had stayed
-English, and with it a figure's labels that stood so low (52 in 7 papers). The front matter, the names and addresses from the title
-to the abstract, stays the original's; what is set as large as the title is the title, whatever it is cut in: the second line of six titles
-had stayed English. A subtitle set smaller is read as front matter still (2 of the 94). Of the letters the final page translates on those first pages, 6,733 of 271,420 were left in English, 1,972 since; and 4,248 in
-25 papers go back to English as the final page comes, where 1,970 in 6 did.
+one paper and not in the next. It is told by what stands under it (`read.ts` `endsFirst`): in its column no line of words as large as the
+body's, and no caption, which a figure's words have however low they stand. Where a final version may come again, what is drawn stands.
+
+The front matter, the names and addresses from the title
+to the abstract, stays the original's, whatever comes. The title is the largest text of the page's upper half, one no larger than the body
+where it is bold and stands over an abstract or prose (amsart, AASTeX), with all under it that is as large and as heavy, whatever it is cut in:
+the second line of six titles had stayed English. A subtitle set smaller is read as front matter still (2 of the 94).
+
+On the first pages of 94 papers, of the 271,420 letters the final page translates: while it may come, 5,506 stay English, and 40 in one paper (a
+project's address by the names) go back to English as it comes, where 4,248 in 25 did with the small print asked for from the
+start; with none to come 2,073 stay English, where 6,733 did.
 
 A line alone at the
 page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A block with a word read from the right (Hebrew, Arabic) stays the

@@ -108,6 +108,7 @@ async function opened(content: string, bare = true) {
     lang: () => lang,
     classes: () => null,
     may: () => true,
+    final: () => true,
     stayMs: 0,
   } satisfies GlanceDeps
   const settled = async () => {
