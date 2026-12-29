@@ -316,19 +316,27 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     expect(await of(`${marks(20, 13)}${marks(8000, 1)}`)).toEqual([1, undefined, 20])
   })
 
-  it('stand among shapes, each with the ground it lays under what is written there: a fill its colour, one let through none a text has, a stroke none; and none that is white', async () => {
+  it('stand among shapes, each with the ground it lays under what is written there: a fill its colour, one let through none a text has, a stroke none; what is white is told so, a ground as any other', async () => {
     const shapes = async (path: string) => {
       const page = await pageOf(path)
       await draw(page).promise
       return [...((glyphsOf(page, OPS, ALL) as Exclude<ReturnType<typeof glyphsOf>, string>).shapes?.values() ?? [])]
     }
-    expect(await shapes('q 2 0 0 2 0 0 cm 13 w 10 50 m 30 50 l S Q')).toEqual([{ box: [20, 100, 60, 100] }])
-    expect(await shapes('1 0 0 rg 10 50 20 9 re f')).toEqual([{ box: [10, 50, 30, 59], ground: '#ff0000' }])
-    expect(await shapes('1 0 0 rg /Half gs 10 50 20 9 re f')).toEqual([
-      { box: [10, 50, 30, 59], ground: '#ff0000 0.5' },
+    expect(await shapes('q 2 0 0 2 0 0 cm 13 w 10 50 m 30 50 l S Q')).toEqual([
+      { box: [20, 100, 60, 100], white: false },
     ])
-    expect(await shapes('1 1 1 rg 10 50 20 9 re f')).toEqual([])
-    expect(await shapes('1 1 1 rg 0 G 10 50 20 9 re B')).toEqual([{ box: [10, 50, 30, 59], ground: '#ffffff' }])
+    expect(await shapes('1 0 0 rg 10 50 20 9 re f')).toEqual([
+      { box: [10, 50, 30, 59], ground: '#ff0000', white: false },
+    ])
+    expect(await shapes('1 0 0 rg /Half gs 10 50 20 9 re f')).toEqual([
+      { box: [10, 50, 30, 59], ground: '#ff0000 0.5', white: false },
+    ])
+    expect(await shapes('1 1 1 rg 10 50 20 9 re f')).toEqual([
+      { box: [10, 50, 30, 59], ground: '#ffffff', white: true },
+    ])
+    expect(await shapes('1 1 1 rg 0 G 10 50 20 9 re B')).toEqual([
+      { box: [10, 50, 30, 59], ground: '#ffffff', white: false },
+    ])
   })
 
   it('are read no further than 25,000 steps and glyphs, counted as they are read', async () => {

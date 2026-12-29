@@ -152,49 +152,49 @@ function linesOf(glyphs: Glyph[], bars: Box[], walls: Box[]): L[] {
 const worded = (l: L) => l.runs.some((r) => !r.math && /\p{L}{2}/u.test(r.s))
 /** whether a block is as wide as a text's: a table's cell or a figure's words are not */
 const prose = (b: readonly L[]) => b.some((l) => !l.cell && l.x1 - l.x0 >= 20 * l.size)
-/** whether a line stands under the one before it, of its size */
-const below = (last: L, l: L) =>
-  last.cell === l.cell &&
-  Math.abs(last.size - l.size) < 0.13 * l.size &&
-  Math.min(last.x1, l.x1) > Math.max(last.x0, l.x0)
+/** whether line l follows `last` in its paragraph, lines this far apart: under it, of its size */
+const follows = (last: L, l: L, apart: number) => {
+  const pitch = last.base - l.base
+  const under = last.cell === l.cell && Math.min(last.x1, l.x1) > Math.max(last.x0, l.x0)
+  const sized = Math.abs(last.size - l.size) < 0.13 * l.size
+  return under && sized && pitch > 0.7 * l.size && pitch < apart * Math.max(l.size, last.size)
+}
 /** how far apart the lines of one paragraph may be on this page, in their size: 1.55, or a little over the page's own pitch (a
  *  manuscript's is 1.7 to 2.5), read where a full line follows a full one; the lower third of them, for a list's items and a
  *  bibliography's stand further apart than a paragraph's lines */
 function apartOf(lines: L[]): number {
   const full = lines.flatMap((l, i) => {
     const last = lines[i - 1]
-    const pitch = last ? (last.base - l.base) / l.size : 0
-    const long = Math.min(l.x1 - l.x0, last ? last.x1 - last.x0 : 0) > 18 * l.size
-    return last && long && pitch > 0.7 && pitch < 3 && below(last, l) && Math.abs(l.x1 - last.x1) < l.size
-      ? [pitch]
-      : []
+    const long = last && Math.min(l.x1 - l.x0, last.x1 - last.x0) > 18 * l.size
+    const full = long && follows(last, l, 3) && Math.abs(l.x1 - last.x1) < l.size
+    return full ? [(last.base - l.base) / l.size] : []
   })
   return Math.max(1.55, 1.15 * (full.sort((a, b) => a - b)[Math.floor(full.length * 0.35)] ?? 1))
 }
 /** the lines, those of a paragraph whole: TeX draws one out to both its edges, and a blank in it may be as wide as a column's, past
  *  a stop first. What stands on one baseline, no cell's, is one line where the line over it or under it in its paragraph is one, from
- *  edge to edge as it is */
-function whole(lines: L[]): L[] {
+ *  edge to edge as it is, and none of the page's level lines (`bars`) goes on between the two past a blank of it */
+function whole(lines: L[], bars: Box[]): L[] {
   const apart = apartOf(lines)
   const rows = cut(lines, (row, l) => {
     const last = row.at(-1) as L
-    const gap = l.x0 - last.x1
-    return !l.cell && !last.cell && Math.abs(last.base - l.base) < 0.05 * l.size && gap > 0 && gap < 3 * l.size
+    const beside = l.x0 > last.x1 && l.x0 < last.x1 + 3 * l.size
+    return beside && !l.cell && !last.cell && Math.abs(last.base - l.base) < 0.05 * l.size
   })
   const out: L[] = []
   for (const [i, row] of rows.entries()) {
-    const [first, last, under] = [row[0] as L, row.at(-1) as L, rows[i + 1] ?? []]
-    const like = (l?: L) =>
-      l &&
-      !l.cell &&
-      Math.abs(l.base - first.base) < apart * first.size &&
-      Math.max(Math.abs(l.x0 - first.x0), Math.abs(l.x1 - last.x1)) < 0.1 * first.size
-    const one = like(out.at(-1)) || (under.length === 1 && like(under[0]))
-    if (row.length < 2 || !one || last.x1 - first.x0 < 20 * first.size) out.push(...row)
-    else {
-      const runs = row.flatMap((l) => [{ ...(l.runs[0] as Run), s: ' ', math: false, at: [], x1: l.x0 }, ...l.runs])
-      out.push({ ...first, runs: runs.slice(1), x1: last.x1, ink: round(row.map((l) => l.ink)) })
-    }
+    const [first, second, last] = [row[0] as L, row[1], row.at(-1) as L]
+    const runs = row.flatMap((l) => [{ ...(l.runs[0] as Run), s: ' ', math: false, at: [], x1: l.x0 }, ...l.runs])
+    const line = { ...first, runs: runs.slice(1), x1: last.x1, ink: round(row.map((l) => l.ink)) }
+    const like = (a?: L, b?: L) =>
+      second &&
+      a &&
+      b &&
+      follows(a, b, apart) &&
+      [a.x0 - b.x0, a.x1 - b.x1].every((d) => Math.abs(d) < 0.1 * b.size) &&
+      !bars.some(([x0, y, x1]) => y < a.base && y > b.base && x0 < first.x1 && x1 > second.x0)
+    const one = like(out.at(-1), line) || like(line, rows[i + 1]?.[0])
+    out.push(...(one && prose([line]) ? [line] : row))
   }
   return out
 }
@@ -205,11 +205,7 @@ function whole(lines: L[]): L[] {
  *  line with no word of prose is a paragraph's on its left edge alone */
 function blocksOf(lines: L[]): L[][] {
   const apart = apartOf(lines)
-  return cut(lines, (b, l) => {
-    const last = b[b.length - 1] as L
-    const pitch = last.base - l.base
-    return pitch > 0.7 * l.size && pitch < apart * Math.max(l.size, last.size) && below(last, l)
-  }).flatMap((stretch) => {
+  return cut(lines, (b, l) => follows(b.at(-1) as L, l, apart)).flatMap((stretch) => {
     const right = Math.max(...stretch.map((l) => l.x1))
     return cut(stretch, (b, l, i) => {
       const [first, last] = [b[0] as L, stretch[i - 1] as L]
@@ -502,7 +498,7 @@ function thingsOf(
   columns = columns.filter((_, i) => held.indexOf(i) < held.lastIndexOf(i)).sort((a, b) => a[0] - b[0])
   const things: Omit<Thing, 'columns'>[] = [
     ...all.flatMap((of) => of.lines.map((line) => ({ box: placed(line), line, of }))),
-    ...[...shapes].map(([step, { box }]) => ({ box, step })),
+    ...[...shapes].flatMap(([step, { box, white }]) => (white ? [] : [{ box, step }])),
   ]
   things.sort((a, b) => b.box[1] - a.box[1])
   return { things: things.map((t) => ({ ...t, columns: within(t.box) })), columns }
@@ -764,7 +760,8 @@ export function blocksOfPage(
   const drawn = glyphsOf(page, ops, layers)
   if (typeof drawn === 'string') return { blocks: [], lines: [], gone: new Set(), lacks: drawn }
   const n = page.pageNumber
-  const read = whole(linesOf(drawn.glyphs, [...(drawn.bars?.values() ?? [])], drawn.walls))
+  const bars = [...(drawn.bars?.values() ?? [])]
+  const read = whole(linesOf(drawn.glyphs, bars, drawn.walls), bars)
   const cuts = blocksOf(read)
   const c = contextOf(cuts, n)
   const { passages, lines, things } = passagesOf(cuts, read, n, c, drawn.shapes)
@@ -862,7 +859,7 @@ export function blocksOfPage(
         // (a box a line; it is whole nowhere where the page's bars are not told)
         const parts = ls.flatMap((l, li) => {
           const own = mine.filter((_, k) => row[i + k] === li)
-          const ink = own.length && drawn.bars && inkOf(n, l, own.filter(inked), lines, [...drawn.bars.values()])
+          const ink = own.length && drawn.bars && inkOf(n, l, own.filter(inked), lines, bars)
           return own.length ? [{ src: join(own).trim(), ink }] : []
         })
         const src = parts.map((p) => p.src).join(' ')
@@ -878,8 +875,9 @@ export function blocksOfPage(
         i = last
       }
     }
-    // (its words move, and the grounds under them stay: all on one ground, and none lost on it that the others show on. One as light as
-    // paper, whose words are read on it in their own colour, is paper: a highlight's)
+    // (its words move, and the grounds under them stay: all on one ground, one as light as paper being paper where its words are read
+    // on it, a highlight's. Two questions, not one: a word of its ground's own colour is seen by nobody where it stands (`===`); at
+    // 3 to 1 (`legible`) a word is still read where it is moved to, and a green citation at 1.4 is seen)
     const seen = all.filter(inked).map((r) => ({ fill: r.fill, on: groundOf(r) }))
     const light = (fill: string, on: string) => /^#\w{6}$/.test(on) && !legible(rgb(on)) && legible(rgb(fill), rgb(on))
     const apart = (paper: typeof light) =>

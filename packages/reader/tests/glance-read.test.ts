@@ -59,8 +59,9 @@ beforeAll(() => {
 /** a document that hides no layer */
 const ALL = { isVisible: () => true }
 /** a page drawn with these items, each as wide as it says, or as its letters at half its size a letter; its glyphs the items'
- *  letters, each an equal part of its item, or as wide as `letters` says; `bars`: the paths it strokes, or fills in a colour */
-const page = (items: Item[], n: number, bars: Box[] = [], colour?: string) => {
+ *  letters, each an equal part of its item, or as wide as `letters` says; `bars`: the paths it strokes, or fills in a colour, each in its own where
+ *  there are more */
+const page = (items: Item[], n: number, bars: Box[] = [], ...colours: string[]) => {
   const wide = ([s, , , size, , width = s.length * size * 0.5]: Item) => width
   const [fnArray, argsArray]: [number[], unknown[][]] = [[], []]
   const op = (fn: number, ...args: unknown[]) => {
@@ -88,8 +89,11 @@ const page = (items: Item[], n: number, bars: Box[] = [], colour?: string) => {
       ),
     )
   }
-  if (colour) op(OPS.setFillRGBColor, colour)
-  for (const box of bars) op(OPS.constructPath, colour ? OPS.fill : OPS.stroke, [null], box)
+  for (const [i, box] of bars.entries()) {
+    const colour = colours[i] ?? colours[0]
+    if (colour) op(OPS.setFillRGBColor, colour)
+    op(OPS.constructPath, colour ? OPS.fill : OPS.stroke, [null], box)
+  }
   return {
     pageNumber: n,
     commonObjs: { has: () => true, get: (name: string) => ({ name, loadedName: name }) },
@@ -1248,6 +1252,30 @@ describe('a block on a colour', () => {
     expect(await spans('#c80000', [161, 598, 179, 598.4])).toEqual([['1', { style, colour: 0xc80000 }]])
   })
 
+  it('stays the original’s where one word stands on white laid over the ground of the others, black, or near it: white is a ground as any other', async () => {
+    const items = [
+      coloured('The results do', 72, 600, '#ffffff'),
+      coloured('not', 147, 600, '#000000'),
+      coloured('support the hypothesis.', 167, 600, '#ffffff'),
+    ]
+    const said = (...grounds: string[]) =>
+      blocksOfPage(
+        page(
+          items,
+          2,
+          [
+            [60, 590, 500, 612],
+            [145, 590, 164, 612],
+          ],
+          ...grounds,
+        ),
+        OPS,
+        ALL,
+      ).blocks.length
+    for (const dark of ['#000000', '#141414', '#333333'])
+      for (const spot of ['#ffffff', '#fcfcfc']) expect([dark, spot, said(dark, spot)]).toEqual([dark, spot, 0])
+  })
+
   it('is said to be read on white from 3 to 1, by the colour most of its words have', async () => {
     const said = async (...fills: string[]) =>
       (await read(fills.map((fill, i) => coloured(PROSE, 72, 600 - 12 * i, fill)))).members.map((m) =>
@@ -1668,6 +1696,22 @@ describe('a table between its rules', () => {
         .filter((s) => !/^The exp/.test(s as string))
     for (const bars of [[rule(552), rule(520)], []])
       for (const x of [80, 82]) expect((await said(x, ...bars)).sort(), `${x}`).toEqual(four.map(([s]) => s).sort())
+  })
+
+  it('has its names apart under one rule and a caption with the edges of the two: the caption is of another size, or a rule stands between', async () => {
+    const names: Item[] = [
+      ['The baseline condition', 80, 540, 10, 'CMR10', 97],
+      ['Control treatments', 198, 540, 10, 'CMR10', 88],
+    ]
+    const numbers: Item[] = [
+      ['12.7', 80, 521, 10],
+      ['25.1', 198, 521, 10],
+    ]
+    for (const size of [12.1, 10]) {
+      const caption: Item = ['The average results of both methods.', 80, 554, size, 'CMR10', 206]
+      const said = (await cells([caption, ...names, ...numbers], rule(550, 75, 290))).map(([s]) => s)
+      expect([size, said]).toEqual([size, expect.arrayContaining(['Control treatments'])])
+    }
   })
 
   it('has the names of its columns asked, one as good as another: a number half a point off its column’s edge is that one’s still', async () => {

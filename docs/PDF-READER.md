@@ -1477,7 +1477,11 @@ A translation takes its original's colour, the one most of its words have. A blo
 more grounds than one, or one of them has the colour of its ground and is not seen (2026-12-29; `groundOf`): the words move, and
 the grounds under them stay. One ground under the whole block, a table's row or a dark legend, is no reason; nor is one as light as
 paper whose words are read on it in the colour they have there (3 to 1, `legible`), a highlight: with every highlight a ground of its own
-0.7 points of 2,151 pages' letters stayed English, half of them one paper's (2608.03272v1), and 0.1 do so. So does a white block that holds a formula, a citation or an
+0.7 points of 2,151 pages' letters stayed English, half of them one paper's (2608.03272v1), and 0.1 do so. White laid over another
+ground is a ground as any other (`glyphs.ts` `Shape`): it is no ink only to what looks for an obstacle. The two tests answer two
+questions. A word of its ground's own colour is seen by nobody where it stands; at 3 to 1 a word is still read on the ground it is moved
+to. With the second asked for the first, LaTeX's green citations (#00ff00, 1.37 to 1 on paper) were taken for unseen: 88,148 more of 4,499,804
+letters stayed English, on 121 of the 2,151 pages. So does a white block that holds a formula, a citation or an
 icon: these are cut from the page, and a crop darkens what it is laid on, so a white one shows on no ground. It is the final page's rule too,
 or a translation would come and turn English again (one block of 1,609 pages; the 85 white ones with nothing to cut are translated). Known: a rule of the page that crosses a cover shows under the
 translation (48 blocks of 37 pages by more than 3 square points: a table's column rules under a head set across them); an
@@ -1593,7 +1597,8 @@ that stand closer than 0.6 with no line between them are one text still; a table
 all its blanks alike, and one of few words has blanks as wide as a column's. Joined before the tables were known, two cells of a row
 were one sentence where a line far below had their two edges, and two points aside they were four cells again. The tables are read
 first now, of blanks nobody has judged. Then a line of no table, cut at its blanks, is one again where the line over it or under it in
-its own paragraph has its two edges. In a table no line is joined: a row of like blanks one of whose texts, between its first and its
+its own paragraph has its two edges: of its size and at the page's pitch, as every paragraph's lines are told (`follows`), and with no
+rule going on over the blank between the two, or a title over a rule made one of the two heads under it. In a table no line is joined: a row of like blanks one of whose texts, between its first and its
 last, shares no edge and no middle with another text of the table is the words of a line, and stays the original's, where each word
 was asked by itself. It is measured as a cell's place in its column is, to a tenth of a size. Known: a drawn-out line whose words
 stand so by chance is asked still, a word at a time.

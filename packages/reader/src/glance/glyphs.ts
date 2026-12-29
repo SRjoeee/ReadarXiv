@@ -221,9 +221,9 @@ export function legible(fill = 0, ground = 0xffffff): boolean {
     .sort((a, b) => a - b)
   return high / low >= 3
 }
-/** what a page draws that is no text it reads: its place, and the ground it lays under what is written there, a fill's colour or
- *  `picture`; a stroke alone lays none */
-export type Shape = { box: Box; ground?: string | undefined }
+/** what a page draws that is no text it reads: its place, the ground it lays under what is written there, a fill's colour or
+ *  `picture` (a stroke alone lays none), and whether it is `white` all of it, which shows on no paper */
+export type Shape = { box: Box; ground?: string | undefined; white?: boolean }
 /** whether a box is a line's: a level one's (a fraction's, a root's, a bar over a letter), or an upright one's (a table's) */
 const level = ([x0, y0, x1, y1]: Box) => y1 - y0 < 0.1 * (x1 - x0)
 const erect = ([x0, y0, x1, y1]: Box) => x1 - x0 < 0.1 * (y1 - y0)
@@ -242,9 +242,9 @@ const UNIT: Box = [0, 0, 1, 1]
  *  a `face` of it (let go with the page, as the list is, or not in yet).
  *
  *  `shapes`: the boxes of all else the page draws, by their steps: its lines, its fills, its pictures, and the text that is left
- *  out, each cut to what is shown of it (a clip's box and a form's), and one whose own box is not told all that is shown there;
- *  what is white is none. No `shapes`, and no `bars`, where the page draws more than are walked: what stands where is not known
- *  then, and its text is read still */
+ *  out, each cut to what is shown of it (a clip's box and a form's), and one whose own box is not told all that is shown there.
+ *  No `shapes`, and no `bars`, where the page draws more than are walked: what stands where is not known then, and its text is
+ *  read still */
 export function glyphsOf(
   page: PDFPageProxy,
   ops: typeof OPS,
@@ -312,12 +312,11 @@ export function glyphsOf(
     if (!erect(box)) bars.set(i, set)
   }
   /** what step i draws in this box of the page, with what it drew before */
-  const shape = ([x0, y0, x1, y1]: Box, i: number, ground?: string) => {
+  const shape = ([x0, y0, x1, y1]: Box, i: number, ground?: string, white = false) => {
     const [left, low, right, high] = s.shown
     if (shown.includes(false) || x1 < left || x0 > right || y1 < low || y0 > high) return
-    const had = shapes.get(i)
     const box: Box = [Math.max(left, x0), Math.max(low, y0), Math.min(right, x1), Math.min(high, y1)]
-    shapes.set(i, had ? { box: round([had.box, box]), ground } : { box, ground })
+    shapes.set(i, { box: round([box, shapes.get(i)?.box ?? box]), ground, white })
   }
   const picture = (_: unknown, i: number) => shape(boxOf(s.at, UNIT), i, 'picture')
   const somewhere = (_: unknown, i: number) => shape(s.shown, i, 'picture')
@@ -333,7 +332,8 @@ export function glyphsOf(
       const inks = only ? [s.stroke] : line ? [s.fill, s.stroke] : [s.fill]
       // (a fill let through is of no colour a text has)
       const ground = only ? undefined : s.fill && s.alpha === 1 ? s.fill : `${s.fill} ${s.alpha}`
-      if (box && fn !== ops.endPath && !inks.every((c) => c === '#ffffff')) shape(boxOf(s.at, box), i, ground)
+      const white = inks.every((c) => c === '#ffffff')
+      if (box && fn !== ops.endPath) shape(boxOf(s.at, box), i, ground, white)
       if (box && ruled(path, ops)) bar(box, i)
       if (clips) within(null, box)
       clips = false
