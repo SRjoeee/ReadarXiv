@@ -392,6 +392,9 @@ const atEnd = (b: readonly L[], c: Ctx) =>
 const fewest = (b: readonly L[], heading: boolean, c: Ctx) =>
   heading ? 3 : b[0]?.cell || (b[0] as L).size < 0.93 * c.body || atEnd(b, c) ? 2 : 12
 
+/** whether a block is set larger than the page's text, or as large and bold */
+const strong = (b: L[], c: Ctx) =>
+  (b[0] as L).size >= 1.1 * c.body || ((b[0] as L).size >= 0.95 * c.body && boldShare(b) > 0.6)
 function headingOf(b: L[], t: string, c: Ctx): boolean {
   if (letters(t) < 3 || b.length > 2 || t.includes('@') || CAPTION.test(t.trim())) return false
   const s = t.trim()
@@ -403,10 +406,9 @@ function headingOf(b: L[], t: string, c: Ctx): boolean {
   // under 60 characters; by its number, HEAD_NUM (a capital letter after the number, the line's first letter a capital)
   // in under 70; by its size, a tenth over the body's or more, with a number or in under 70. A paper's own bold heading
   // set under the bound with none of the three stays the original's until its final page)
-  const strong = (b[0] as L).size >= 1.1 * c.body || ((b[0] as L).size >= 0.95 * c.body && boldShare(b) > 0.6)
   return (
     (HEAD_WORD.test(s) && s.length < 60) ||
-    (strong && (HEAD_NUM.test(s) || s.length < 70)) ||
+    (strong(b, c) && (HEAD_NUM.test(s) || s.length < 70)) ||
     (HEAD_NUM.test(s) && s.length < 70 && /\p{Lu}/u.test(s[s.search(/\p{L}/u)] ?? ''))
   )
 }
@@ -417,8 +419,22 @@ function boldShare(b: L[]) {
 }
 const smallWords = (t: string) => (t.match(/\p{L}[\p{L}'’-]*/gu) ?? []).filter((w) => STOP.has(w.toLowerCase())).length
 
-/** the page's body size, and on page 1 its front matter: under the title, over the abstract's heading, the introduction's or
- *  the first paragraph of prose (a list of names or affiliations has few of a sentence's small words) */
+/** whether a block is the heading of a paper's first section, where its text begins: a heading (`headingOf`) told by how it is set,
+ *  its number 1. The names and addresses over the text are set so too, and numbered: a mark's number is smaller than what it
+ *  marks, and a list of them has its 2 on the line or right under it (`next`) */
+function opensText(b: L[], t: string, c: Ctx, next: L[] | undefined): boolean {
+  const number = (b[0] as L).runs.find(inked) as Run
+  return (
+    headingOf(b, t, c) &&
+    strong(b, c) &&
+    HEAD_NUM.test(t) &&
+    Number.parseInt(t, 10) === 1 &&
+    number.size > 0.85 * (b[0] as L).size &&
+    !/\s2\.?\s+\p{Lu}/u.test(`${t} ${next ? textOf(next).slice(0, 5) : ''}`)
+  )
+}
+/** the page's body size, and on page 1 its front matter: under the title, over the abstract, the introduction, the first
+ *  section or the first paragraph of prose (a list of names or affiliations has few of a sentence's small words) */
 function contextOf(blocks: L[][], page: number): Ctx {
   const lines = blocks.flat()
   const body =
@@ -439,10 +455,10 @@ function contextOf(blocks: L[][], page: number): Ctx {
   const large = c.title >= 1.15 * body
   if (!large && !c.heavy) return c
   c.frontTop = (title[title.length - 1] as L).base - 0.3 * c.title
-  const anchors = blocks.filter((b) => {
+  const anchors = blocks.filter((b, i) => {
     if ((b[0] as L).base >= c.frontTop) return false
     const t = textOf(b).trim()
-    if (/^abstract\b/i.test(t) || /^(\d\.?|I\.)?\s*introduction\b/i.test(t)) return true
+    if (/^((\d\.?|I\.)\s*)?(abstract|introduction)\b/i.test(t) || opensText(b, t, c, blocks[i + 1])) return true
     const wide = b.filter((l) => Math.abs(l.size - body) < 0.12 * body).length
     return b.length >= 4 && wide >= 3 && !t.includes('@') && smallWords(t) >= 6
   })
