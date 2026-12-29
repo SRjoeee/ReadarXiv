@@ -26,8 +26,8 @@ const STYLE = '\\bibstyle{plain}\n',
   CITE = '\\citation{a}\n'
 const MAIN = `\\relax \n${CITE}${STYLE}${DATA}`
 /** what biblatex writes under BibTeX: each section's aux, and the control file every one of them names */
-const blxAux = (style: string, cited: string) =>
-    `\\relax\n\\bibstyle{${style}}\n\\bibdata{main-blx,refs}\n\\citation{biblatex-control}\n${cited}`,
+const blxAux = (style: string, cited: string, suffix = '-blx') =>
+    `\\relax\n\\bibstyle{${style}}\n\\bibdata{main${suffix},refs}\n\\citation{biblatex-control}\n${cited}`,
   CONTROL =
     '@Comment{$ biblatex control file $}\n@Comment{$ biblatex bcf format version 3.11 $}\n\n@Control{biblatex-control,\n  options = {3.11:0:0:1:0:1:1:0:0:0:0:1:3:1:3:1:0:0:3:1:79:+:+:nty},\n}\n'
 /** the marked compile over a first pass that wrote `wrote` (each later pass its auxes again), every log saying `printed` pages:
@@ -105,7 +105,12 @@ describe("the main job's BibTeX alone, once, where its own aux asks it", () => {
       BBL,
     ],
     [
-      "another aux in biblatex's form, no control file of the main job's: the control file decides",
+      "a database of the paper's own named main-blx.bib",
+      { 'main.aux': MAIN, 'app.aux': OTHER, 'main-blx.bib': '@article{a,title={A}}\n', 'main.bbl': BBL },
+      BBL,
+    ],
+    [
+      "another aux in biblatex's form, no control entry cited in the main job's: the main job's decides",
       { 'main.aux': MAIN, 'old.aux': blxAux('biblatex', CITE), 'main.bbl': BBL },
       BBL,
     ],
@@ -164,16 +169,17 @@ describe("biblatex's jobs: today's step, unchanged", () => {
     expect(bblOf(after[0])).toBe(BIBER['main.bbl'])
   })
   // (one section after another, and the second on a page of its own: the same auxes)
-  const sections = (style: string) => ({
-    'main-blx.bib': CONTROL,
-    'main.aux': blxAux(style, CONTEXT),
-    'main1-blx.aux': blxAux(style, CITE),
-    'main2-blx.aux': blxAux(style, '\\citation{b}\n'),
+  const sections = (style: string, suffix = '-blx') => ({
+    [`main${suffix}.bib`]: CONTROL,
+    'main.aux': blxAux(style, CONTEXT, suffix),
+    [`main1${suffix}.aux`]: blxAux(style, CITE, suffix),
+    [`main2${suffix}.aux`]: blxAux(style, '\\citation{b}\n', suffix),
     'main.bbl': BIBER['main.bbl'],
   })
   it.each([
     ['several refsections under BibTeX', sections('biblatex')],
     ["the same, biblatex's style under a name of the class's own", sections('journal')],
+    ["the same, under a suffix of the paper's own (\\blxauxsuffix)", sections('biblatex', '-refs')],
     ["biber's beside another aux's \\bibdata", { 'main.aux': `\\relax \n${CONTEXT}`, 'app.aux': MAIN, ...BIBER }],
   ])('%s: latexmk, a program an aux', async (_, wrote: Record<string, string>) => {
     // (a page more than arXiv's each time: the loop's, the guard's attempts, the unmarked original)

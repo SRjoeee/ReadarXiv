@@ -1284,14 +1284,15 @@ const bibStepOf = (files: ReadonlyMap<string, Uint8Array>, main: string): 'aux-j
   for (const [p, b] of files) if (p.endsWith('.aux')) auxes.set(p, latin1(b))
   // (the auxes that name a bibliography, by the line's start: BibTeX's reading)
   const jobs = [...auxes].filter(([, aux]) => /^\\bibdata\{/m.test(aux)),
-    others = jobs.some(([p]) => p !== `${job}.aux`)
+    others = jobs.some(([p]) => p !== `${job}.aux`),
+    mainAux = auxes.get(`${job}.aux`) ?? ''
   if (!jobs.length) return null
   // (the last \bibstyle and \bibdata of the main job's aux, each alone on its line, as arXiv's reads them)
   const own: Record<string, string> = {}
-  for (const [, command, named] of (auxes.get(`${job}.aux`) ?? '').matchAll(/^\\(bibstyle|bibdata)\{(.*)\}\s*$/gm))
+  for (const [, command, named] of mainAux.matchAll(/^\\(bibstyle|bibdata)\{(.*)\}\s*$/gm))
     own[command!] = named!.trim()
-  // (biblatex writes its back end a control file: BibTeX's <job>-blx.bib, biber's <job>.bcf)
-  if (files.has(`${job}-blx.bib`) || files.has(`${job}.bcf`)) return others ? 'aux-jobs' : null
+  // (biblatex cites BibTeX its control entry, a name no paper sets, and writes biber <job>.bcf)
+  if (/^\\citation\{biblatex-control\}/m.test(mainAux) || files.has(`${job}.bcf`)) return others ? 'aux-jobs' : null
   const notes = latin1(files.get(`${job}Notes.bib`) ?? new Uint8Array()).trimEnd()
   if (!own.bibstyle || !own.bibdata || (own.bibdata === `${job}Notes` && notes && !/^(?!@CONTROL)/m.test(notes)))
     return 'none'

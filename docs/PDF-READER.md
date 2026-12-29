@@ -17225,9 +17225,10 @@ lines) follows it, the original's with it off, translated with it on (the author
   the first pass wrote. Where it asks less than latexmk, the main job's `.bbl` of that pass, or none, is in every later request, the
   guard's attempts and the unmarked original's among them, and none asks BibTeX. The first pass's own BibTeX cannot be spared: the
   host runs it within the pass's request, before the engine has seen an aux; what arXiv does not make is dropped after it.
-  Several jobs of biblatex's stay latexmk's, which runs each. biblatex is told by the control file it writes its back end,
-  `<job>-blx.bib` (BibTeX's) or `<job>.bcf` (biber's), never by a style's name, which is a file's, nor by the `<job>.run.xml`
-  arXiv's reads: of 4,371 first passes kept here the two say the same of each (2026-12-29).
+  Several jobs of biblatex's stay latexmk's, which runs each. biblatex is told by the entry it cites BibTeX
+  in the main job's aux, `\citation{biblatex-control}`, or by the `<job>.bcf` it writes biber: names the package holds fixed,
+  where a style, a suffix (`\blxauxsuffix`) and a `.bib` are the paper's to name; of 4,371 first passes kept here the entry
+  and `<job>-blx.bib` say the same of each (2026-12-29).
 
   **Once** holds for those papers alone: one whose other aux names a `\bibdata` too, its main aux a style and a `.bib` (the main
   job's `.bbl` of pass 1 is the paper's), and one for which arXiv makes none. Elsewhere the requests are as they were, and four
