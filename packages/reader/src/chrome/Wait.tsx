@@ -51,17 +51,19 @@ export function waiting(
   still = () => false,
 ): (state: Pick<ReaderState, 'wait'>, now: number) => readonly [told: Wait | null, next: number | null] {
   const measure = measured()
-  /** what is told, the language it is of, and the stage that is so */
+  /** what is told, the language it is of, the last one asked for, and what is waited for: a stage, of that language or of another */
   let told: Wait | null | undefined,
     of = '',
-    so: string | undefined
-  /** until when what is told stands; and since when that stage has been so, in one language or another */
+    to = '',
+    so: string | null | undefined
+  /** until when what is told stands; and since when that has been waited for, or nothing has */
   let till = 0,
     from = 0
   return (state, now) => {
     const is = measure(state, now)
-    const { target: to, work } = state.wait && 'target' in state.wait ? state.wait : { target: of, work: null }
-    if (so !== is?.stage) [so, from] = [is?.stage, now]
+    const { target, work } = state.wait && 'target' in state.wait ? state.wait : { target: to, work: null }
+    const what = is && `${is.stage} ${target !== of}`
+    ;[to, so, from] = [target, what, so === what ? from : now]
     const more = is?.stage === 'rest' ? is.progress : 0,
       sum = told?.stage === 'rest' ? told.progress : 0
     // (the whole: more to come under it is a wait of its own, not its number gone back)

@@ -857,7 +857,8 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
     - **When it is told**, one function says (`Wait.tsx` `waiting`), and when to look again: the page sets one timer by it, and none
       where nothing may change by itself. At the open, and where it goes no further, at once. Another language asked for is said
       to load (`first`) once it has not come in 0.25 s, counted from the first press of several in a row, so that the words before
-      it stand no longer the more are pressed: one that comes sooner (one read before) changes nothing. (Nothing the reader holds at
+      it stand no longer the more are pressed, and never from the page scrolled to before it, whose wait is another: one that comes
+      sooner (one read before) changes nothing, and is the one read since. (Nothing the reader holds at
       the press says that it will: another language's pages are laid anew, from rows read again.) With its first page on screen the next words come in the same moment. Words told stand
       0.6 s at the least, so that none only flashes, the network's once it is back too; and what is so of a page scrolled to,
       nothing or not all of it, is told once it has been so for 0.6 s, and so is that of a page still to be drawn when every

@@ -511,6 +511,42 @@ describe('when it is told', () => {
     ).toEqual([[null, 4700]])
   })
 
+  it('one asked for while a page scrolled to waits has its own 0.25 s: come within it, no word that it loads', () => {
+    const PART = { ...REST, work: { got: 10, total: 15 } } as const
+    /** a page with nothing of it scrolled to, another language asked for 0.35 s later, there in 0.05 s */
+    const pressed = (
+      before: readonly (readonly [ReaderState['wait'], number])[],
+      then: ReaderState['wait'],
+      page = DE as ReaderState['wait'],
+    ) => told([...before, [page, 0.35], [FR, 0.05], [then, 3]]).stages.map(([s]) => s)
+    const some = { ...PART, target: 'fr' } as const
+    // (the words told stay, whether its pages are final or its number goes on)
+    expect(pressed([[PART, 2]], null)).toEqual(['rest', null])
+    expect(pressed([[PART, 2]], some)).toEqual(['rest'])
+    // (over the whole, which goes at its time)
+    const whole = [
+      [PART, 2],
+      [null, 0.83],
+    ] as const
+    expect(pressed(whole, null)).toEqual(['rest', null])
+    expect(pressed(whole, some)).toEqual(['rest', null, 'rest'])
+    // (and over nothing told, in a language that came without a word too: it is the one read since, and a page scrolled to in it is told
+    // of once it has been so for 0.6 s)
+    const ES = { ...FR, target: 'es' }
+    const quick = [
+      [DE, 1],
+      [null, 2],
+      [ES, 0.05],
+      [null, 2],
+    ] as const
+    expect(pressed(quick.slice(0, 2), null)).toEqual(['first', null])
+    expect(pressed(quick, null, ES)).toEqual(['first', null])
+    expect(told([...quick, [ES, 0.5], [null, 2]]).stages).toEqual([
+      ['first', 1000],
+      [null, 6550],
+    ])
+  })
+
   it('one that does not is said to load, and what follows is said as its first page comes, never sooner than 0.6 s after', () => {
     const took = (seconds: number, before: ReaderState['wait'] = REST) =>
       told([
