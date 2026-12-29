@@ -509,7 +509,7 @@ describe('reduce: the settings and what the reader holds', () => {
   })
 
   it('keeps the same state object for an event that changes nothing', () => {
-    expect(reduce(INITIAL, { type: 'sync', on: true })).toBe(INITIAL)
+    expect(reduce(INITIAL, { type: 'sync', on: true, available: false })).toBe(INITIAL)
     expect(reduce(INITIAL, { type: 'layer', state: 'open', laid: 0, total: 0 })).toBe(INITIAL)
   })
 })

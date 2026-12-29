@@ -237,7 +237,8 @@ export interface ReaderState {
   zoom: 'page-width' | 'page-fit' | 'page-actual' | 'text-width' | number | null
   /** the sides scroll together, as the reader applies it — not the stored setting, which a refused write or an address may not match */
   sync: boolean
-  /** the sides can scroll together (both sides' pages laid out), as the session says; true where it says nothing */
+  /** the sides can scroll together (both sides' pages laid out), as the session says: false until it has spoken, true where it
+   *  says nothing of it */
   syncAvailable: boolean
   /** a host's passing words shown now (ReaderController.toast); null while none stands */
   toast: { words: string; icon: 'check' | 'info' } | null
@@ -295,7 +296,7 @@ export const INITIAL: ReaderState = {
   noPaper: false,
   narrow: false,
   sync: true,
-  syncAvailable: true,
+  syncAvailable: false,
   outline: [],
   zoom: 'page-width',
   toast: null,
