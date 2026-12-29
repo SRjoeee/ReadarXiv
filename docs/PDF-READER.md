@@ -4764,7 +4764,8 @@ The edge cases, decided:
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
 | `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'146'`: the entries of the main job's list are units beside another bibliography
-job's, §19.13; 145 a figure two pages paint, one form, is no page's figure units, and the
+job's, §19.13, and a page whose form holds a source unit's text beside other ink is wrapped, its figures' text units, the figure
+units after it numbered on with them, §19.12; 145 a figure two pages paint, one form, is no page's figure units, and the
 figure units after it are numbered on without it, §19.12; 144 a call of soul's highlight, underline or strike whose argument soul sets
 itself is text of its unit, its ground or line stated on the group; an ask's text keeps its word spaces and a caption's macro is
 asked, §18.51, §18.80; 143 a paper's macro whose text TeX states and whose ink no reading found is
@@ -5246,10 +5247,19 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
-- 146: `fix/cannot-typeset` (2026-12-29, on rebuild/v2 at a76cf7343), no field added; TRANSLATE_VERSION stays 11 (no unit is
-  serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves). A paper that ships no `.bbl` and whose first pass
-  writes a second bibliography job (multibib, bibunits) has the entries of its main list as units, the last of the source's:
-  until 145 it had none (§19.13).
+- 146: one round of three (2026-12-29, on rebuild/v2 at a76cf7343), no field added; TRANSLATE_VERSION stays 11 (no unit is
+  serialised or a reply read otherwise), LAYOUT 53 stays (no source unit's cut moves). The marks digest moves: every marked request
+  is another (§18.134).
+  `fix/cannot-typeset`: a paper that ships no `.bbl` and whose first pass writes a second bibliography job (multibib, bibunits) has
+  the entries of its main list as units, the last of the source's: until 145 it had none (§19.13).
+  `fix/body-in-forms`: today's engine wraps its pages by the package's `wrapOf`, which now writes a unit's group in a form as a
+  figure's (§19.12, "Where a form is written"). A page refused for such a form (`a form partly owned`) is wrapped, so its figures' text is units and every figure
+  unit after it takes a later number: a page of the paper's text and "Initial accuracy" in one form, before one with "Final
+  accuracy", gave the first figure number to "Final accuracy" under 145 and gives it to "Initial accuracy" now, both a text to
+  translate. The other way too: a form a second way leads to on its own page (a pattern, a soft mask, a Type 3 glyph) is
+  written no more, and its figures' text no unit. The recorded cut holds the first (`unit-cut.test.ts`, `beside`). In the
+  seven papers of the lab replayed no number moves. The rebuilt engine's prepare reads no `PIPELINE_VERSION`.
+  `feat/units-by-page`: the units made on arXiv's page are told by the first page that holds them, an order alone.
 - 145: the engine fixes of 2026-12-27 (`fix/engine-2026-12-27`, on rebuild/v2 at acde935e5), no field added; TRANSLATE_VERSION
   stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves, no source unit's cut moves).
   Today's engine wraps its pages by the package's `wrapOf` (`layout/wrap-final.mjs`), which writes a group no more in a form two
@@ -12670,7 +12680,8 @@ name a definition defines a macro the walk visits (`latex-front.ts` `deferredOut
 **B: a path the reading gives no box.** A logo cut by `\includegraphics[trim=…,clip]` is a form whose stream paints every path of
 its file; its clip shows a few. The page's reading (`ink.ts` `pageInk`) cuts each box to the clip in force and leaves out one
 wholly outside it, so those paths have no box and no unit can own them; the wrap counted them as ink no unit owns beside an
-owned path and refused the page, `a form partly owned`. Such a path paints nothing anyone sees: it is no one's ink and does not
+owned path and refused the page, `a form partly owned` (a refusal of its day: §19.12's rule of where a form may be written has
+the form's own stream written since 2026-12-28). Such a path paints nothing anyone sees: it is no one's ink and does not
 count toward a form's owners (`wrap.ts` `paintedOf`, WrapPlan's `painted`, the forms' groups in `wrapPage`). Visible ink no unit
 owns keeps the rule. Tests: `packages/engine/tests/wrap-clipped.test.ts`.
 
@@ -16039,7 +16050,8 @@ staging). LAYOUT stays 16: the layout file does not change; the base PDF's bytes
   wrap's, the proof's of the new stream, the proof's of the unwrapped page — under these bounds of its own, in turn, so that a
   plot of millions of path operators is a refused page and never the process), fails its proof (below), or fails in any
   other way (anything thrown but a failed allocation is the page's, never the paper's),
-  its own `/Properties` already name a group of ours (the page's own entries are kept, never dropped), holds a form partly owned, an owned run in a clipping text mode (Tr 4 to 6: hiding
+  its own `/Properties` already name a group of ours (the page's own entries are kept, never dropped), holds a form partly a
+  unit's that no group may be written in (`a form partly owned`: §19.12, "Where a form is written"), an owned run in a clipping text mode (Tr 4 to 6: hiding
   the only clipping run lifts the clip; Tr 7 glyphs are never ink, so never owned), a split in a vertical font or a Type 3 font
   without widths, or PDF.js read it past its bounds. Past `GROUPS_PAGE` 512 groups or `SEQUENCES_PAGE` 2000 sequences the
   page's `.p` and `.l` groups are merged into the text's (a unit with a placeholder there `bounds`), and refused if still past;
@@ -17024,8 +17036,7 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   its stream's keys and `/Resources`, its resources its own with `/Properties` naming its groups (beside a form's own entries:
   Illustrator's layer `/MC0` kept). A figure's group is left out, its unit the original's, where its font gives no Unicode a reader
   can trust (`remove.mjs unicodeOf`: no `/ToUnicode`, and a `/Differences` naming codes, `g41`, or an Identity CMap: `unicode`),
-  where its form is painted twice on its page, is led to by another page, has no resources of its own or holds a unit's ink
-  (`shared`), and where its page passes the wrap's bounds with it (`bounds`: the page is then wrapped without its figures, so a
+  where its form may not be written (`shared`: "Where a form is written", below), and where its page passes the wrap's bounds with it (`bounds`: the page is then wrapped without its figures, so a
   figure never costs a page). The proof proves each form written as it proves a page (its BDCs balanced, its
   operators, ours taken out, the form's own) and the document's graph (`graphWhy`: each form's dict and resources ours but its
   stream and `/Properties`). `wrapFinal` returns `figures` { units (the drawn ones: page, group, text, font, size, fill, angle,
@@ -17109,16 +17120,32 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   its "What to translate" (`pdfReader.classes`, §9.1: Text in figures the figures' row) as the layer's `classes`, and follows it as it
   lands, from the reading options or the settings page; until configuration v21 it passed the image switch, which the HTML
   page's figure text shares, as `classes.figures`.
-- **A form two pages lead to** (a figure the paper prints twice: LaTeX embeds the file once) holds no group: its figures are
+- **Where a form is written.** A form whose ink is all one unit's is wrapped at its `Do`. In any other each run is wrapped where
+  it is shown, in the form's own stream, a unit's as a figure's: where every form it stands in, up to the page, is an object of
+  its own with resources of its own, painted once on its page and led to one way alone, and the form's own `/Properties` do not
+  name the group already. Where one is not, a figure's group is left out (`shared`) and a unit's page is refused (`a form partly
+  owned`): a unit's text over several pages is hidden whole or not at all. Until 2026-12-28 the units' text was held to the `Do` alone, as the first wrap wrote no form's stream and the figures'
+  text, which brought the writing, asked it for itself: a paper bound into another file (each page one form) was refused whole.
+- **A form led to more than one way** (a figure the paper prints twice: LaTeX embeds the file once) holds no group: its figures are
   `shared`, the original's, on every page. The reader turns a page's groups off in the whole document (`compose/groups.ts`), so
   a group in such a form, once the page it was written for is translated, hides the same text on the other page, where no
-  translation stands for it. Which objects two pages lead to is read before the first page is wrapped (`packages/engine/src/wrap.ts`
-  `onTwoPages`): every object the resources and the annotations' appearances of every page name, at any depth, a page with no
-  plan too, so that a form in another form, in a pattern or in an appearance counts as one a page paints. The first page used to
+  translation stands for it. Which objects one way alone leads to is read once, for the first page that asks to write in a form
+  (`packages/engine/src/wrap.ts` `ledToOnce`): every object the resources and the annotations' appearances of every page name, at
+  any depth, a page with no plan too, so that a form in another form, in a pattern, a soft mask, a Type 3 glyph or an appearance
+  counts as one a page paints. A second way on the same page counts as another page's does (since 2026-12-28; until then the pages
+  were counted, not the ways): a page that paints a form once and again as its pattern's cell lost the pattern's ink with the
+  form's text. The walk's own count (`uses`) stays beside it, as one name may be painted twice. A way is what the document names,
+  painted or not. Measured over 536 papers: of 131,044 forms 620, in 9 papers, are led to twice on one page alone, and of the
+  1,770 forms with groups, in 234 papers, none; the reading takes the time it took. The first page used to
   write its groups there, only later pages being kept out. Measured 2026-12-27 over 574 papers: 59 such forms in 16 papers, 8 of
   them, in 4 papers, with groups before (28 groups, over 6 pages they hid text on: 2608.01260v2 p17, 2608.27577v1 p23) and none
   now; what a reader loses is the translation of 12 labels on the first pages. The reading takes under 3 ms on most papers, 126 ms
   on the largest (2509.01799v2, 99,640 objects).
+  A gap known and left: a Type 3 font or a soft mask's group with no `/Resources`, or a pattern's cell with no `/XObject` in its
+  own, runs its caller's (PDF.js's reading), a way the document names nowhere. Where a page paints a form once and such a stream
+  paints it again, by the page's name for it, the form is written, and the second place's English goes with the first's text and
+  no translation stands there. Of 536 papers' streams with no `/XObject` of their own (2,168 such fonts, cells and masks, 117,083
+  forms) none runs a `Do` (2026-12-28).
 - **Measured** (2026-10-25, `lab/pdf/spikes/figure-gate.mjs`, record `lab/pdf/records/figure-gate.md`): on the gate pack's 7
   bases (the pack `09208b43`, LAYOUT 21: 1810.04805v2's pgfplots axis between its points), 846 of 1,030 figure units drawn, 184
   crowded, 60 forms written again; on 23 of the 25-paper set compiled again under LAYOUT 21

@@ -65,13 +65,15 @@ describe('S5: a form XObject', () => {
     const empty = (await markedSample({ pages: [2], edit: only('q Q\n'), form: FORM })).bytes
     expect(pixelsApart(await renderPage(r.bytes, 2, { off: is('axt:u0') }), await renderPage(empty, 2))).toBe(0)
   })
-  it('partly owned refuses its page: the unit in it is the original\'s (page), no section written', async () => {
-    const form = `/axt-1s ri ${FORM} /axt-1e ri BT /F32 10.9091 Tf 1 0 0 1 72 680 Tm [(the)] TJ ET`
-    const { bytes } = await markedSample({ pages: [2], edit: only('q /Fx1 Do Q\n'), form })
+  it('partly a unit\'s is written with the unit\'s ink in its group: OFF, the rest of it stands', async () => {
+    const rest = 'BT /F32 10.9091 Tf 1 0 0 1 72 680 Tm [(the)] TJ ET'
+    const make = async (form: string) => (await markedSample({ pages: [2], edit: only('q /Fx1 Do Q\n'), form })).bytes
+    const bytes = await make(`/axt-1s ri ${FORM} /axt-1e ri ${rest}`)
     const r = ok(await wrapped(bytes, { units: [{ src: 'x' }, { src: 'Order' }] }))
-    expect(r.stats.refusedPages).toBe(1)
-    expect(r.stats.unhidden.page).toBe(1)
-    expect(r.bytes).toEqual(bytes)
+    expect(r.stats).toMatchObject({ refusedPages: 0, wrapped: 1 })
+    expect(r.stats.unhidden.page).toBe(0)
+    expect(pixelsApart(await renderPage(bytes, 2), await renderPage(r.bytes, 2))).toBe(0)
+    expect(pixelsApart(await renderPage(r.bytes, 2, { off: is('axt:u1') }), await renderPage(await make(rest), 2))).toBe(0)
   })
 })
 

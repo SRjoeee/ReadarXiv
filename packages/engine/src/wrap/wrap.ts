@@ -1,7 +1,7 @@
 // wrap(bytesA, located, pagesA): arXiv's own runs wrapped in optional content, as an incremental update over arXiv's exact
 // bytes (ARCHITECTURE.md §2: the add-on), by wrapOf and planOf (wrap.ts), each page planned from the groups locate carried
 // onto A: `<ord>.<page>.t` a member's text, `.e` its travelling elements, `.l` its label (ARCHITECTURE.md §2). wrapOf
-// refuses what it cannot prove (an encrypted file, a page past its bounds, a form partly owned, a
+// refuses what it cannot prove (an encrypted file, a page past its bounds, a form partly a unit's that may not be written, a
 // split it cannot make, …): a page it refuses keeps every unit on it the original's. Its own proofs run inside it (each page's
 // new stream lexed again and its operators, ours taken out, A's; the section read back over A's bytes; the document's object
 // graph A's but for the catalog's optional content, the pages' contents and properties). The add-on is the section alone.

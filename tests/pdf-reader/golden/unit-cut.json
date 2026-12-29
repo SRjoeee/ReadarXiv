@@ -183,6 +183,10 @@
    "figure: Observed history length",
    "figure: Worst-seed",
    "figure: Rank promotion"
+  ],
+  "beside": [
+   "figure: Initial accuracy",
+   "figure: Final accuracy"
   ]
  }
 }
