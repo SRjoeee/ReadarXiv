@@ -377,13 +377,23 @@ function originalSourceOf(
 }
 
 /** what each page in view has of the translation in `to`, by the key of the picture its slot shows: a translation's says where it comes
- *  from, then its language. `stays`: nothing more comes for page n; `quick`: what it has where its final page is not there */
-function pagesOf(right: Panes['right'], to: string, stays: (n: number) => boolean, quick: (n: number) => PageHas) {
+ *  from, then its language. `quick`: what it has where its final page is not there. One the layer has no part for (`head`) stays with
+ *  that once no more of it is to come; another, where it came to nothing (`settled`) */
+function pagesOf(
+  right: Panes['right'] | undefined,
+  to: string,
+  head: Head | null,
+  settled: (n: number) => boolean,
+  quick: (n: number) => PageHas,
+) {
+  if (!right) return []
   return Array.from({ length: right.pages }, (_, i) => i + 1)
     .filter((n) => right.inView(n))
     .map((n): PageHas => {
       const [from, lang] = (right.covering(n) ?? right.showing(n) ?? '').split(':')
-      return (from === 'laid' && lang === to) || stays(n) ? 'final' : quick(n)
+      const has = quick(n)
+      const stays = head?.parts[n - 1] === null ? has !== 'soon' && typeof has !== 'number' : settled(n)
+      return (from === 'laid' && lang === to) || stays ? 'final' : has
     })
 }
 
@@ -1885,11 +1895,7 @@ export function openReader(
     const to = targetOf(s)
     // (its code under way, a page's glance is to come as one begun)
     const quick = (n: number): PageHas => glance?.has(n) ?? (glancing && glanceMay(n) ? 'soon' : 'none')
-    // (a page that came to nothing; and one the layer has no part for, once no glance of it is to come: it stays with the one it has)
-    const stays = (n: number) => {
-      const has = layerHead()?.parts[n - 1] === null && quick(n)
-      return has ? has !== 'soon' && typeof has !== 'number' : !!composer?.settled(n)
-    }
+    const settled = (n: number) => !!composer?.settled(n)
     const look = lookSaid(s)
     const again = againOf(s)
     const self = (on: boolean) => (on ? { self: true as const } : {})
@@ -1947,7 +1953,7 @@ export function openReader(
         },
         outline,
         back: jumps.depth > 0,
-        pages: translationShown(s) ? (p ? pagesOf(p.right, to, stays, quick) : []) : s.panes.drawn ? ['kept'] : [],
+        pages: translationShown(s) ? pagesOf(p?.right, to, layerHead(), settled, quick) : s.panes.drawn ? ['kept'] : [],
       },
       comes: comes(s) ?? (unmended() ? 'retry' : null),
       reconnecting: wait.reconnecting,
