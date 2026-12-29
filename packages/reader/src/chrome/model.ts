@@ -254,7 +254,7 @@ export interface ReaderState {
   /** what the reader waits for now (the session's `wait`); null: nothing. The open's, until a session tells */
   wait: Waiting | null
   /** a page of the translation has been before the reader this visit, where one is shown: a narrow window's display is settled by it
-   *  for a host that draws the wait (status.ts displayShown), and another language does not bring the original back */
+   *  for a host that words the wait (status.ts displayShown), and another language does not bring the original back */
   landed: boolean
   /** the paper's layer was made during this visit (a prepare told): its run is the making's */
   made: boolean

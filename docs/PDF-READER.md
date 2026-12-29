@@ -320,7 +320,7 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   where a window that showed the paper side by side was narrowed while reading (a page opened narrow, or widened again,
   says nothing); while the paper is made there (prepared, translated after its prepare this visit, or refused for now
   with nothing laid), `shown` holds the original on screen, the switch at the original, until the reader chooses a
-  display (the website's `displayFor`), a hold never written. Where the host draws the wait (`Slots.wait`, §6.6) the switch
+  display (the website's `displayFor`), a hold never written. Where the host words the wait (`StateWords.wait`, §6.6) the switch
   says what is on screen from the first frame: the original, until a page of the translation is there to be read (a paper
   translated before: the switch moves with that page, once) or the reader chooses, and a paper made in this visit keeps the
   original after it is made too. Until 2026-12-29 the switch showed the translation from the open to our server's first
@@ -820,10 +820,11 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
   - `showTranslation`: the run's capsule carries a chip that shows the translation where it is not on screen and some of
     it is there (the original's display, or the original held for the narrow window), pressing it the reader's own
     choice.
-  - **The wait, for a host that draws it** (`Slots.wait`; the owner, 2026-12-29: a reader wants to know how long, never how
-    many passages). Two facts and a place for them: a function of the host's, drawn right after the display switch and
-    asked again as they change (`Wait.tsx`). None given (the extension's, and the website's until it takes it up), everything
-    is as above.
+  - **The wait, in a host's own words** (`StateWords.wait`; the owner, 2026-12-29: a reader wants to know how long, never how
+    many passages). The host gives its sentence for what the reader waits for, asked again as it changes, and this capsule
+    says it, in the place and the look it has for everything else: the one place that speaks. (Beside the display switch it
+    was tried and taken back the same day.) None given (the extension's, and the website's until it takes it up), everything is
+    as above.
     - **What is told is worked out whole from what is so now** (`events.ts` `waitOf`, the one place), at each of the reader's
       changes, and nothing of it is gathered from one event to the next: what the pages in view show (`view.reads`, §8.2: the
       picture each one's slot holds, a glance or a final page, and its language), where the work stands, whether the network
@@ -841,17 +842,28 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
       to 2026-12-27 (34.3 s in all: 28.2 the prepare's, 6.1 the rows'; 6.1 for a paper made before). Within a step it goes ever
       slower and never past the step's end; a step past its median goes on by a point in 3 s, to 90. The rows' step goes by
       their count. Over the 90 opens of them with a run after the layout, it was off the share of the time gone by a median of
-      7 points, never moved by more than 18 in a second, and stood still for 14 s at the longest. It never says the end or a
-      time, and nothing is stored: a page read again, or opened over work under way, stands where the step it finds begins, so a
-      reload may show less than before it.
+      7 points, and stood still for 14 s at the longest. Where it has further to go, a step done sooner than its median, it is
+      counted up to in some 0.4 s. It never says the end or a time, and nothing is stored: a page read again, or opened over
+      work under way, stands where the step it finds begins, so a reload may show less than before it.
     - Each language has a number of its own, kept while the paper is open, which only grows: one left and asked for again goes on
       from where it was. Another language's may be less than the one on screen, which is what it has to do; but a paper being
       prepared is prepared for all of them, so there the next goes on from the one before it. Only the time something is waited
       for counts, in the language waited for: none while the network is lost.
     - Nothing to wait for is null. What goes no further says why instead of a number: `offline`, after which the same wait goes
       on from the number it had; `failed`, with its cause (the original's, a refusal the session does not go on from, a run's).
-    - The line at the bar's foot is then drawn from the same number, there with the second stage, a new line where the number
-      does not go on from it. The words are the host's to draw and to say: the status region tells nothing of a load or a run.
+      The failure is asked for only where a quick translation is there to read, and the switch's displays are not greyed there; else
+      the host's words for that failure say it, as above.
+    - **When it is told** (`Wait.tsx` `waiting`), so that the words change as seldom as they can be read. At the open, and where it
+      goes no further, at once. Other words follow once the ones told have stood 0.6 s. Another language asked for keeps the words
+      and the number there were until it has been waited for 0.6 s, each press beginning that anew: one that comes sooner, or three
+      pressed in a row, change nothing. Over pages that were all final, too short a wait says nothing. The final pages in place, the
+      number counts up to 100, is read there for half a second and goes; the pages wait for none of it.
+    - **It is one element from the open to the end**, whatever it says: the spinner's place and the words change in it by the motion
+      above, the icon at the words' own moment (for every host: a new icon was drawn at once, 0.2 s before the words it stands for),
+      and the last one leaves as the element it was. The number is told step by step, each drawn as it comes, those within 300 ms of
+      the last with no fade; one that gains a digit opens its cell first, so 99 is never followed by 00. Under reduced motion it is
+      told, not counted up to. A screen reader hears the words, once each, and no number.
+    - The line at the bar's foot is drawn from the same number, there with the second stage, and keeps its steps (100 ms).
   - `htmlLink`: the link beside a bilingual version not to be had in the host's address and words (the extension's store
     page, where the extension is not on the page), or none (a phone). The HTML version itself is our server's word first
     (its prepare's `html`, after a prepare that cannot be made), arXiv asked only where it says nothing. Every link the

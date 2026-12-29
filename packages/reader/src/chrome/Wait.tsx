@@ -111,25 +111,19 @@ export function WaitOf({ controller, children }: { controller: ReaderController;
 
 export const useWait = (): Wait | null => useContext(Now)
 
-/** the line, there with the second stage: it leaves at the length it had, and a line of its own begins where the number does not go on
- *  from it (the next wait's, another language's) */
+/** the line, there with the second stage; it leaves at the length it had */
 export function WaitLine(): ReactNode {
   const wait = useWait()
-  const line = useRef({ wait: 0, on: false, progress: 0 }).current
   const on = wait?.stage === 'rest'
-  if (on) {
-    if (!line.on || wait.progress < line.progress) line.wait++
-    line.progress = wait.progress
-  }
-  line.on = on
+  const length = useRef(0)
+  if (on) length.current = wait.progress / 100
   return (
     <div
-      key={line.wait}
       className="progress-line"
       aria-hidden="true"
       data-told
       data-on={on || undefined}
-      style={{ '--p': line.progress / 100 } as React.CSSProperties}
+      style={{ '--p': length.current } as React.CSSProperties}
     />
   )
 }
