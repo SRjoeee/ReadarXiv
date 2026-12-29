@@ -6584,22 +6584,20 @@ await check(
         page,
         () =>
           window.__h.marks.some((m) => m.what === 'lay' && m.gen === 2) &&
-          window.__h.readers[0].reader.probe().laidPages > 0,
+          window.__h.readers[0].reader.probe().laidPages === 2,
         null,
         25_000,
       )
-      // (the first layout comes late; then every near page laid again, by what to translate changed)
+      // (the first layout comes late; then both pages laid again, in another language: a kind of text they have none of lays neither)
       const from = await page.evaluate(() => {
         window.__h.releaseLay()
         return window.__h.marks.length
       })
       await page.waitForTimeout(500)
       await page.evaluate(() => {
-        const r = window.__h.readers[0].reader
-        const c = r.state().prefs.classes
-        r.do({ do: 'set', prefs: { classes: { ...c, heads: !c.heads } } })
+        window.__h.readers[0].reader.do({ do: 'set', prefs: { target: 'fr' } })
       })
-      await waitFor(page, (n) => window.__h.marks.slice(n).some((m) => m.what === 'lay'), from, 10_000)
+      await waitFor(page, (n) => window.__h.marks.slice(n).filter((m) => m.what === 'lay').length >= 2, from, 10_000)
       await page.waitForTimeout(500)
       const gens = await page.evaluate(
         (n) =>
