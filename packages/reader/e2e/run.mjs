@@ -17049,6 +17049,16 @@ if (browserName === 'chromium')
         const x = t.thumb[0] + t.thumb[2] / 2,
           y = t.thumb[1] + t.thumb[3] / 2,
           to = t.track[1] + t.track[3] + 20
+        // (the thumb hides 900 ms after the pane's last scroll, and a slow machine took longer than that from the scroll above to
+        // the finger: the pane scrolls once more, and the finger comes down as the thumb's time begins anew)
+        await page.evaluate(
+          () =>
+            new Promise((shown) => {
+              const pane = document.getElementById('right')
+              pane.addEventListener('scroll', () => shown(), { once: true })
+              pane.scrollTop += 1
+            }),
+        )
         const lift = await fingers(
           page,
           cdp,
