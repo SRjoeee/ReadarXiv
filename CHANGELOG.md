@@ -4,6 +4,8 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 
 ## Unreleased
 
+- Fixed: in the PDF reader, the toolbar's switch shows the display you use from the first moment. It had shown the original as chosen for an instant at each open.
+- Changed: in the PDF reader, a message at the foot of the page with nothing to press in it no longer keeps you from a link or the text under it.
 - Changed: in the PDF reader, choosing another language keeps the translation you are reading on the page until the page in the new language is ready, near or far, and the one gives way to the other by a short fade; where the new language has nothing for a page, the translation you had stays. The pages had gone back to the original meanwhile, or changed all at once. Turning the translation of one kind of text off, such as tables, changes the pages that have it and no other. Nothing changes while you hold a page or have words of it selected. A font wanted while you are offline is read once you are back.
 - Changed: in the PDF reader, some papers are ready sooner when they are opened for the first time, mostly those whose bibliography defines commands of its own. Reading such a paper's source could take from several seconds to over a minute; it now takes about a second.
 - Added: in the PDF reader on the Read arXiv website, a better translation that is finished while you read replaces the first one without the page being loaded again. The whole paper changes at once, when you stop after reading on for a screen, jump, or come back to the page, and stays at the same place and zoom. Nothing changes while text is selected or a PDF is being made.

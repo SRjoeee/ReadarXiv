@@ -6,8 +6,9 @@ import { kindOfWhy } from '@readarxiv/format'
 import type { ProviderErrorKind } from '@readarxiv/ui'
 import { GLANCE } from '../glance/built.ts'
 import type { ReaderState } from '../reader.ts'
-import type { LayerWhy, RowsStop, RowsWhy } from '../session/machine.ts'
-import type { SessionEvent, Unavailable } from './model.ts'
+import { GOES_ON, type LayerWhy, type RowsStop, type RowsWhy } from '../session/machine.ts'
+import type { SessionEvent, Unavailable, Waiting } from './model.ts'
+import { prepareShare } from './progress.ts'
 
 /** the reader's reason a layer was refused, as the chrome says it: a lasting refusal keeps the original and greys the translated
  *  displays, a passing one offers a retry. Which last is the session's one table (session/machine.ts LASTING), which the
@@ -28,24 +29,6 @@ export const LAYER_WHY: Readonly<Record<LayerWhy, Unavailable>> = {
   unreachable: 'unreachable',
 }
 
-/**
- * Each stage of a prepare (our server's record's `prepare.stage`, its PREPARE_STAGES in order) at a fixed place on the prepare's
- * stretch, as a share of it: where the stage starts in the time a prepare takes, the mean of the two staging timelines
- * measured 2026-11-11 (a new paper's, 2610.20266v1: 87.9 s; a paper prepared again after a deploy, 2610.21924v1: 95.6 s).
- * Fetching is short (10 % of the time), compiling the long one (59 % and 22 %), the units and their layout the rest, the
- * bundle the last few seconds. No time-based creeping: the line moves as the record's stage does, never back (ProgressLine;
- * status.ts lineOf)
- */
-const PREPARE_PLACES: Readonly<Record<string, number>> = {
-  fetching: 0.02,
-  compiling: 0.12,
-  units: 0.52,
-  'laying-out': 0.68,
-  bundle: 0.97,
-}
-/** a prepare's stage as the share of the prepare's stretch the line stands at: 0 before its first stage, or for a stage this reader
- *  does not know */
-const prepareShare = (stage: string | null): number => (stage !== null && PREPARE_PLACES[stage]) || 0
 /** a rows' failure as the chrome's error kind, which the chrome words as the popup does: a unit's (the translator's `Why`) read
  *  by format's one reading of it (kindOfWhy, the extension's own errorOf too); our server's run of the target failed, the
  *  network (a wait, not a fault: status.ts WAITS); a target the reader does not set is told apart (eventsOf) */
@@ -53,6 +36,29 @@ export function kindOf(why: RowsWhy | RowsStop): ProviderErrorKind {
   if (why.kind === 'server') return 'network'
   if (why.kind === 'target') return 'unknown'
   return kindOfWhy(why)
+}
+
+/**
+ * What the reader waits for, from what is so now and nothing before it: what the pages in view show of the translation asked for
+ * (`view.reads`), and what our server's work for it is at. Null: every page in view is as it stays, or, where the original alone is
+ * shown, nothing more is under way. `first`: nothing to read yet of what is asked for; `rest`: some, and more comes. What the session
+ * goes on from by itself (our server busy, the rate of asks) is the wait still, at no step of the work; the network lost and a failure
+ * are told with their cause, and so is what is asked again only at a time our server names (the limit's: it may be a day away)
+ */
+export function waitOf({ original, layer: l, rows: r, view: v, network }: ReaderState): Waiting | null {
+  if (v.reads === 'all') return null
+  if (original.s === 'failed') return { stage: 'failed', why: 'original' }
+  const stop = l.s === 'refused' ? l : l.s === 'ready' ? l.stopped : undefined
+  if (network || stop?.why === 'network') return { stage: 'offline' }
+  if (stop && !(stop.self && GOES_ON.has(stop.why)))
+    return { stage: 'failed', why: LAYER_WHY[stop.why] ?? 'unreachable' }
+  if (r.s === 'failed') return { stage: 'failed', why: r.why.kind === 'target' ? 'target' : kindOf(r.why) }
+  // (a run ended: nothing more of it comes, what failed of it neither)
+  const count = r.s === 'none' ? { got: 0, total: 0 } : { got: r.s === 'complete' ? r.total : r.got, total: r.total }
+  const comes = !!stop || l.s === 'preparing' || (r.s === 'arriving' && (!count.total || count.got < count.total))
+  if (v.display === 'original' && v.reads === 'some' && !comes) return null
+  const work = l.s === 'preparing' ? { prepare: l.stage } : l.s === 'ready' && !stop && r.s !== 'none' ? count : null
+  return { stage: v.reads === 'some' ? 'rest' : 'first', target: r.target, work }
 }
 
 /** what changed from `prev` (null: the first state) to `next`, as the chrome's events, in the order the chrome folds them */
@@ -161,10 +167,11 @@ export function eventsOf(prev: ReaderState | null, next: ReaderState): SessionEv
     out.push({ type: 'translating', got: r.got, total: r.total, lost: r.lost })
   if (r.s === 'arriving' && !r.waits && waited)
     out.push({ type: 'translated', got: r.got, total: r.total, lost: r.lost, stopped: null })
-  // (the rows' end and its counts, told again whenever the view's counts change after it: the layer's units read after the end,
-  // a toggle, the passages a run our server started again brings. One statement, the view's, told whenever it changes)
+  // (the rows' end and its counts, told again whenever the view's counts change after it: another target's, the layer's units
+  // read after the end, a toggle, the passages a run our server started again brings. One statement, the view's, told whenever
+  // it changes)
   const counts = (x: ReaderState['rows']) => (x.s === 'none' ? '' : `${x.got} ${x.total} ${x.lost}`)
-  const recount = !!pr && pr.s === r.s && counts(pr) !== counts(r)
+  const recount = !!pr && pr.s === r.s && (counts(pr) !== counts(r) || pr.target !== r.target)
   if (r.s === 'complete' && (pr?.s !== 'complete' || recount))
     out.push({
       type: 'translated',
@@ -188,5 +195,7 @@ export function eventsOf(prev: ReaderState | null, next: ReaderState): SessionEv
         ...(r.self ? { self: true as const } : {}),
       })
   }
+  const wait = waitOf(next)
+  if (!p || JSON.stringify(wait) !== JSON.stringify(waitOf(p))) out.push({ type: 'wait', now: wait })
   return out
 }

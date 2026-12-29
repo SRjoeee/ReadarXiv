@@ -6,7 +6,7 @@
 import { createContext, type HTMLAttributes, type ReactNode, useContext } from 'react'
 import { LOCALES, localeInUse, type ProviderErrorKind } from '@readarxiv/ui'
 import { DEFAULTS, type Prefs } from '../prefs.ts'
-import type { ReaderController, Session } from './model.ts'
+import type { ReaderController, Session, Stopped } from './model.ts'
 
 export interface LanguageItem {
   id: string
@@ -42,6 +42,11 @@ export interface Slots {
   /** the action under a failure's card whose remedy is the host's (a key: its settings) */
   card?: (action: 'settings') => ReactNode
 }
+/** what the reader waits for (`StateWords.wait`; events.ts waitOf), by the pages in view. `first`: none of them can be read yet in the
+ *  display and the language chosen; `rest`: some can, and the final pages are on their way. `progress`: how far the whole of the work
+ *  has come, 1 to 99 percent, whole, and 100 as the final pages are in place; each language has its own, which only grows. Or why
+ *  nothing moves (`offline`, `failed`) */
+export type Wait = { stage: 'first' | 'rest'; progress: number } | Stopped
 /** a host's surface for the bar's arXiv link (`Slots.arxivLink`) */
 export interface LinkSurface {
   /** what the link carries besides its own: handlers (pointer, focus, keys, a press), `aria-*` (`aria-describedby`, the
@@ -69,6 +74,13 @@ export interface LinkSurface {
  * is due, ms since the epoch) and is asked again as it changes
  */
 export interface StateWords {
+  /** what the reader waits for, in the host's words, its number drawn as a part of its own: the capsule says it from the open to the
+   *  final pages, one capsule whose words change in place, instead of the run's three stages below, `rate` and `network`. Asked
+   *  again each time it changes; a failure is asked for only while there is a quick translation to read, else its own words below
+   *  say it. Given, the line at the bar's foot is drawn from the same number, and a narrow window whose rule is `shown` has the
+   *  original chosen until a page of the translation is before the reader: a paper made in this visit keeps it so until they
+   *  choose. None: the stages, the line's own length (status.ts lineOf) */
+  wait?: (now: Wait) => string
   /** the paper waiting its turn: our server at capacity (a `busy` refusal of the open, status.ts `causeOf`), which the reader asks
    *  again by itself at our server's time for as long as it answers so (the website's "waiting in line"); none: the refusal's
    *  words (`busy`, else `limited`) with its retry, the extension's */

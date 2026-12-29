@@ -671,7 +671,7 @@ describe("the signs by the host's rule (parts.tsx `signs`; L11's second round, g
   const signOf = (node: typeof Check) => JSON.stringify(node.map(([, a]) => a))
   const drawn = (el: Element) =>
     JSON.stringify(
-      [...(el.querySelector(':scope > svg')?.children ?? [])].map((x) =>
+      [...(el.querySelector(':scope > svg, :scope > .sign > svg')?.children ?? [])].map((x) =>
         Object.fromEntries([...x.attributes].filter((a) => a.name !== 'key').map((a) => [a.name, a.value])),
       ),
     )

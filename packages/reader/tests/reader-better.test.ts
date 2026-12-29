@@ -72,7 +72,7 @@ vi.mock('../src/panes/panes.ts', async (real) => ({
         Math.abs(at.at - seen.y[seen.only ?? at.side]) < views,
       containerOf: () => document.createElement('div'),
       left: stubOf({ pages: 2, near: () => false }),
-      right: stubOf({ pages: 2, near: () => false }),
+      right: stubOf({ pages: 2, near: () => false, inView: () => false }),
     }),
 }))
 vi.mock('../src/compose/composer.ts', async (real) => ({

@@ -236,12 +236,17 @@ export interface ReaderState {
     /** a jump to go back from (the capsule stands while it is so); absent, none */
     back?: boolean
     /** a page of the visit's glance has been before the reader in this opening of the original (glance/glance.ts), and that
-     *  word is not taken back yet (the original no longer open, another language asked): a translation was there to read on
+     *  word is not taken back yet (the original no longer open): a translation was there to read on
      *  the right before any page was laid. No word of the page in view now, which may have no glance (far from the
      *  page drawn, or its final page in place), nor of how much of a page is translated. A live reader's word: nothing is
      *  promised of it once the reader is closed. Told where the host gives a glance (`Host.glance`), false until a page of
      *  it is so; absent where it gives none */
     glance?: boolean
+    /** what the pages in view have to read of what is asked for, by the picture each one's slot shows now. The translation in the
+     *  language asked for: `all`, each its final page, or what stays in its place; `some`, a page of it or of its glance; `none`,
+     *  neither, whatever language stands there meanwhile. The original alone shown: `some` once a page is drawn. None said is
+     *  `none` */
+    reads?: 'none' | 'some' | 'all'
   }
   /** our server's document followed, its stream lost while the browser is online and asked again, nothing heard since (the
    *  website says "reconnecting") */
@@ -365,6 +370,16 @@ function originalSourceOf(
     },
   })
   return { source: proven, url: (list[0] as Origin).url, proven }
+}
+
+/** the view's `reads` of the translation in `to`, by the key of each picture in view: a translation's says where it comes from, then its
+ *  language, and the original's neither. `stays`: nothing more comes for page n */
+function readsOf(right: Panes['right'], to: string, stays: (n: number) => boolean) {
+  const seen = Array.from({ length: right.pages }, (_, i) => i + 1)
+    .filter((n) => right.inView(n))
+    .map((n) => [n, ...(right.covering(n) ?? right.showing(n) ?? '').split(':')] as const)
+  if (seen.length && seen.every(([n, from, lang]) => (from === 'laid' && lang === to) || stays(n))) return 'all'
+  return seen.some(([, , lang]) => lang === to) ? 'some' : 'none'
 }
 
 /** each origin's counts summed over a visit's proven sources (a host's counters of where its original came from):
@@ -673,6 +688,7 @@ export function openReader(
       }
     })
     for (const k2 of ['page', 'scale', 'sync', 'display'] as const) panes.on(k2, () => tellSoon())
+    for (const k2 of ['shown', 'view'] as const) panes.right.on(k2, () => tellSoon())
     // (the scale shown is the one the panes tell: a pinch's at its commit, its steps telling nothing (§6.8). Read from their
     // viewer instead, the state had kept the scale from before a pinch whose last step told its commit's scale, and the
     // toolbar with it)
@@ -1847,6 +1863,9 @@ export function openReader(
       laid: s.panes.laid > 0,
     })
     const p = panes as Panes | null
+    const to = targetOf(s)
+    // (a page the layer has no part for, or one that came to nothing)
+    const stays = (n: number) => layerHead()?.parts[n - 1] === null || !!composer?.settled(n)
     const look = lookSaid(s)
     const again = againOf(s)
     const self = (on: boolean) => (on ? { self: true as const } : {})
@@ -1903,6 +1922,7 @@ export function openReader(
         },
         outline,
         back: jumps.depth > 0,
+        reads: translationShown(s) ? (p ? readsOf(p.right, to, stays) : 'none') : s.panes.drawn ? 'some' : 'none',
         // (a fact of a host that gives a glance alone: no key of the view where it gives none)
         ...(GLANCE && host.glance ? { glance: !!s.panes.glanced } : {}),
       },

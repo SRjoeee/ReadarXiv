@@ -320,7 +320,13 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   where a window that showed the paper side by side was narrowed while reading (a page opened narrow, or widened again,
   says nothing); while the paper is made there (prepared, translated after its prepare this visit, or refused for now
   with nothing laid), `shown` holds the original on screen, the switch at the original, until the reader chooses a
-  display (the website's `displayFor`), a hold never written. A cold open's glance (§8.2, a prototype behind a
+  display (the website's `displayFor`), a hold never written. Where the host words the wait (`StateWords.wait`, §6.6) the switch
+  says what is on screen from the first frame: the original, until a page of the translation is there to be read (a paper
+  translated before: the switch moves with that page, once) or the reader chooses, and a paper made in this visit keeps the
+  original after it is made too. Until 2026-12-29 the switch showed the translation from the open to our server's first
+  answer and then went back to the original (0.2 to 1.5 s, as long as that answer took). Either way the display is settled
+  for the visit once a page of the translation has been read there, as by the reader's own choice: another language does not
+  bring the hold back. A cold open's glance (§8.2, a prototype behind a
   switch) begins in such a window once the reader chooses the translation, and nothing is asked for it before (the owner,
   2026-12-26: the tap is enough, this rule stays as it is). The widths are to be checked by reading at them while
   building.
@@ -336,7 +342,8 @@ off-state track, n-5 in the harness (1.5:1 against chrome), uses ink-3 here.
   not measured on a device, current iPhones give about 730 to 830 px. One function decides it (App.tsx `narrowAt`: the
   document area's width, as its ResizeObserver reads it, and the pointer, by the kit's one reading `coarsePointer`); a
   pointer that changes while the reader is open (a tablet given a mouse) is followed at its media query's change (the
-  kit's `onPointerChange`), at the width last laid out; whatever follows the narrow window (the displays the switch shows,
+  kit's `onPointerChange`), at the width last laid out; the reader's own width tells it before anything is drawn (`mount.tsx`),
+  so the switch stands from its first frame where it is to stay; whatever follows the narrow window (the displays the switch shows,
   a host's `narrow` rule, the capsule's words, the first sight, the place kept across the change, the fit laid again)
   follows it unchanged. Measured (the harness's `sideways:` rows; Chromium with a Pixel 7's descriptor, WebKit with an
   iPhone 15's, Firefox with a touch screen): under a finger at 734 × 340 two panes of 363 px (356 at 720 × 340), the
@@ -711,7 +718,7 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
   header, not the line — and then for no capsule while it runs: the line says it.)
 - **The prepare on the line** (the coordinator's decision 4, 2026-11-11): where a paper's layer is made in the process,
   the half of the line after the download is the prepare's, and the line moves by the stage our server's record names
-  (`prepare.stage`, `events.ts` `PREPARE_PLACES`): each stage at a fixed place on that stretch, where it starts in the time
+  (`prepare.stage`, `progress.ts` `STEPS`): each stage at a fixed place on that stretch, where it starts in the time
   a prepare takes, the mean of the two staging timelines of 2026-11-11 (a new paper's, 2610.20266v1, 87.9 s; a paper
   prepared again after a deploy, 2610.21924v1, 95.6 s). No stage names on screen and no time-based creeping; it never
   runs back. The translation after it takes what remains, from the prepare's end to the whole line; a process without a
@@ -813,6 +820,75 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
   - `showTranslation`: the run's capsule carries a chip that shows the translation where it is not on screen and some of
     it is there (the original's display, or the original held for the narrow window), pressing it the reader's own
     choice.
+  - **The wait, in a host's own words** (`StateWords.wait`; the owner, 2026-12-29: a reader wants to know how long, never how
+    many passages). The host gives its sentence for what the reader waits for, asked again as it changes, and this capsule
+    says it, in the place and the look it has for everything else: the one place that speaks. (Beside the display switch it
+    was tried and taken back the same day.) None given (the extension's, and the website's until it takes it up), everything is
+    as above.
+    - **What is told is worked out whole from what is so now** (`events.ts` `waitOf`, the one place), at each of the reader's
+      changes, and nothing of it is gathered from one event to the next: what the pages in view show (`view.reads`, §8.2: the
+      picture each one's slot holds, a glance or a final page, and its language), where the work stands, whether the network
+      is there. The chrome is told the outcome as one event, so it never shows one put together from half a change.
+    - `stage`: `first` while no page in view shows anything of the translation in the language asked for; `rest` once one does,
+      until every page in view shows its final page, or what stays in its place (a page with nothing to translate, one whose
+      final page could not be had). A page out of view counts for nothing, laid or not. So another language is `first` over the
+      pages of the one before it; a paper translated before is `first` until its page is there, on a phone too, where the
+      switch stands on the original meanwhile; and a page scrolled to that has nothing yet, in a paper still being translated,
+      is `first` again; each page in view says for itself that it is final, or that it stays the original's, and none by what
+      stands elsewhere. Where the original alone is shown (the display the reader chose, or a paper being made in a narrow window),
+      there is something to read once a page of it is drawn, and the wait is over with the translation's last row.
+    - `progress`, how far the whole of the work is, 1 to 99 (`progress.ts`): what the steps done take, and the part had of the
+      one under way, over what all of them take, each step its median of 153 first prepares recorded on staging from 2026-11-09
+      to 2026-12-27 (34.3 s in all: 28.2 the prepare's, 6.1 the rows'; 6.1 for a paper made before). Within a step it goes ever
+      slower and never past the step's end; a step past its median goes on by a point in 3 s, to 90. The rows' step goes by
+      their count. Over the 90 opens of them with a run after the layout, it was off the share of the time gone by a median of
+      7 points, and stood still for 14 s at the longest. It never says the end or a time, and nothing is stored: a page read again, or opened over
+      work under way, stands where the step it finds begins, so a reload may show less than before it.
+    - Each language has a number of its own, kept while the paper is open, which only grows: one left and asked for again goes on
+      from where it was. Another language's may be less than the one on screen, which is what it has to do; but a paper being
+      prepared is prepared for all of them, so there the next goes on from the one before it. Only the time it is waited for
+      counts, the network lost meanwhile or not: our server stops for none of it.
+    - Nothing to wait for is null. What goes no further says why instead of a number: `offline`, after which the same wait goes
+      on, its number no less than it was; `failed`, with its cause (the original's, a refusal the session does not go on from, a run's;
+      one it asks again of only at a time our server names, the limit's or a failed prepare's, is no wait until then, §8.1).
+      The failure is asked for only where the reader has had a page of the quick translation before them (never by a prepare of this
+      visit alone), and the switch's displays are not greyed there; it is a word about the paper and no wait, so it is said once a
+      visit and leaves by itself after 6 s of being read (the keyboard's focus holds it, as the narrow window's words, S-R-14), and
+      no other language or page brings it back. Else the host's words for that failure say it, as above.
+    - What the session goes on from by itself (our server at capacity, the visitor's rate of asks, the network) is said by this wait
+      alone, at its time, and by none of the capsule's other sentences: until then nothing is said of it, and the limit's words are
+      said of the limit only (`status.ts` `capsuleOf`). For a host that gives no words for the wait, each is said as above.
+    - **When it is told**, one function says (`Wait.tsx` `waiting`), and when to look again: the page sets one timer by it, and none
+      where nothing may change by itself. At the open, and where it goes no further, at once. Another language asked for is said
+      to load (`first`) once it has not come in 0.25 s, counted from the first press of several in a row, the language before
+      them pressed again among them, until there is something to read, so that the words before
+      it stand no longer the more are pressed, and never from the page scrolled to before it, whose wait is another: one that comes
+      sooner (one read before) changes nothing, and is the one read since. (Nothing the reader holds at
+      the press says that it will: another language's pages are laid anew, from rows read again.) With its first page on screen the next words come in the same moment. Words told stand
+      0.6 s at the least, so that none only flashes, the network's once it is back too; and what is so of a page scrolled to,
+      nothing or not all of it, is told once it has been so for 0.6 s, and so is that of a page still to be drawn when every
+      passage is translated, the words before it standing till then: a paper translated before, whose second page in view comes a
+      moment after its first, says no more than that it loads, and says it until both are there.
+    - A number with further to go is counted up to in some 0.4 s, and while its sentence stands it never goes back in one language.
+      The pages in view final for 0.25 s, it counts up to 100, is read there for half a second and goes; the pages wait for none of
+      it. One of them not final again before that (a page scrolled to), it goes no further than it had come. The whole goes 0.7 s
+      after it was first told, whatever is so by then (a page with nothing of the translation, another language, the network lost):
+      what is so is said by a time of its own, as above, and until it nothing is. More to come is said anew 0.6 s after it, by its
+      own number.
+    - **It is one element from the open to the end**, whatever it says: the spinner's place and the words change in it by the motion
+      above, the icon at the words' own moment (for every host: a new icon was drawn at once, 0.2 s before the words it stands for),
+      and the last one leaves as the element it was. Its words cross-fade at once whichever way the box goes, what is past its edge
+      cut, so that an opening box is never empty; and by opacity and transform alone, so that they go on while the page's own thread
+      draws a page (held for 0.5 s as the words changed, WebKit finished the fade, and the box alone waited). The number is told step by step, each drawn as it comes, those within 300 ms of
+      the last with no fade; one that gains a digit opens its cell first, so 99 is never followed by 00. Under reduced motion it is
+      told, not counted up to. A screen reader hears the words, once each, and no number.
+    - Words with nothing to press take no press from the page under them (a link there, a selection), in every host: this wait's,
+      a stage's, a toast's, and those of a paper with no bilingual version and no HTML version to link. A retry, a link or a close
+      in the capsule is pressed as before, and the narrow window's words are still held by the pointer (S-R-14).
+    - The line at the bar's foot is drawn from the same number, there with the second stage, and keeps its steps (100 ms). A host
+      that gives no words keeps a line of its own (`status.ts` `lineOf`): the number holds neither the share of the original's
+      download, which is all there is to show of the original alone, nor the time a reader's own translator takes, minutes where
+      our server's rows take 6 s (227 passages, 3 a second, after a prepare: from 58 to 100 % by that line, 93 to 98 by the number).
   - `htmlLink`: the link beside a bilingual version not to be had in the host's address and words (the extension's store
     page, where the extension is not on the page), or none (a phone). The HTML version itself is our server's word first
     (its prepare's `html`, after a prepare that cannot be made), arXiv asked only where it says nothing. Every link the
@@ -1697,6 +1773,11 @@ reader today: no host is built with it on.
   it stays true once the final pages have taken every cover's place; and a page with one block of its glance tells it as
   a page with all of them. It is a live reader's word: nothing is promised of it once the reader is closed. A host that
   wants "is there a translation on the page in view" must not read it from here.
+- **`view.reads` is what the pages in view have to read of what is asked for**, by the picture each one's slot holds now, whose
+  key says where it comes from and its language (`glance:<language>:…`, `laid:<language>:…`): `all`, each its final page or
+  what stays in its place; `some`, one of them a glance or a final page; `none`, neither, whatever language still stands
+  there. A page near the view and out of it counts for nothing. Where the original alone is shown it is `some` once a page is
+  drawn. Every host is told it, glance or none (§6.6, the wait).
 - **The original opened again** (its file proved another and our copy opened; a retry after a failure): the glance is of
   one opening of the original. Its pages are read anew from the document open now, and nothing read from one document is
   put over another, whatever PDF.js's fingerprint says of the two. A block whose words are the same is not asked again (an

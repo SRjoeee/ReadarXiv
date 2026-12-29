@@ -7,7 +7,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { PopoverSheet } from '@readarxiv/ui'
-import { App } from './App.tsx'
+import { App, narrowAt } from './App.tsx'
 import type { ReaderController } from './model.ts'
 import type { Parts } from './parts.tsx'
 
@@ -16,6 +16,9 @@ export function mountChrome(root: HTMLElement, o: { controller: ReaderController
   const html = root.ownerDocument.documentElement
   html.toggleAttribute('data-axt-no-fingers', !fingers)
   const r = createRoot(root)
+  // (a narrow window known before anything is drawn: the switch stands where it is to stay from the first frame, and a glance is
+  // begun by the display shown. Every width after it is the document area's to tell, App.tsx)
+  if (root.clientWidth) o.controller.setNarrow(narrowAt(root.clientWidth, fingers))
   r.render(
     <StrictMode>
       <PopoverSheet.Provider value={fingers ? { className: 'axt-sheet', container: root } : null}>

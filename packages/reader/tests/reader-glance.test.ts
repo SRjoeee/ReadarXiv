@@ -45,11 +45,14 @@ const { seen } = vi.hoisted(() => ({
     on: [] as [string, (e: object) => void][],
     /** the served faces made, each by how often it was let go */
     faces: [] as number[],
-    /** how often the stack was told that something is put back to the original */
+    /** the right's slots: what each shows, what lies over it, and whether it is in view */
+    slots: new Map<number, { showing: string; covering: string | null; out?: boolean }>(),
     /** the displays the panes were given, and each going on and stopping of a glance, in the order they came */
     order: [] as string[],
     /** the pages of the layer that wait for rows, as the composer says it, and who it tells so */
     waits: new Set<number>(),
+    /** the pages of the layer that came to nothing, as the composer says it */
+    settled: new Set<number>(),
     waiting: [] as ((e: { n: number }) => void)[],
   },
 }))
@@ -100,7 +103,7 @@ vi.mock('../src/bytes/proven.ts', async (real) => ({
 }))
 // (the panes and each side's stack: every call answered, the listeners kept for the test to tell)
 vi.mock('../src/panes/panes.ts', async (real) => {
-  const stub = (top: boolean): object =>
+  const stub = (top: boolean, right = false): object =>
     new Proxy(
       {},
       {
@@ -109,12 +112,16 @@ vi.mock('../src/panes/panes.ts', async (real) => {
           if (name === 'on')
             return (k: string, f: (e: object) => void) => {
               if (top) seen.on.push([k, f])
+              else if (right) seen.on.push([`right ${k}`, f])
               return () => {}
             }
           if (name === 'reading') return () => null
           if (name === 'containerOf') return () => document.createElement('div')
-          if (name === 'near') return () => false
-          if (name === 'pages') return 0
+          if (name === 'near') return (n: number) => seen.slots.has(n)
+          if (name === 'inView') return (n: number) => !!seen.slots.get(n) && !seen.slots.get(n)?.out
+          if (name === 'pages') return seen.slots.size
+          if (name === 'showing') return (n: number) => seen.slots.get(n)?.showing ?? null
+          if (name === 'covering') return (n: number) => seen.slots.get(n)?.covering ?? null
           if (name === 'setDisplay')
             return (d: string) => {
               if (seen.order.at(-1) === d) return
@@ -122,7 +129,7 @@ vi.mock('../src/panes/panes.ts', async (real) => {
               // (the panes put their pages back at the reader's place two frames after, panes.ts `relayout`)
               requestAnimationFrame(() => requestAnimationFrame(() => seen.order.push(`${d} at its place`)))
             }
-          if (name === 'left' || name === 'right') return stub(false)
+          if (name === 'left' || name === 'right') return stub(false, name === 'right')
           return () => true
         },
       },
@@ -169,7 +176,12 @@ vi.mock('../src/compose/composer.ts', async (real) => {
         if (k === 'waits') seen.waiting.push(f)
         return c.on(k as never, f)
       }) as typeof c.on
-      return { ...c, on, waits: (n: number) => seen.waits.has(n) }
+      return {
+        ...c,
+        on,
+        waits: (n: number) => seen.waits.has(n),
+        settled: (n: number) => seen.settled.has(n),
+      }
     },
   }
 })
@@ -218,7 +230,9 @@ let told: ReturnType<typeof server> | null = null
 beforeEach(() => {
   seen.glances.length = seen.on.length = seen.refused.length = asks.length = seen.order.length = seen.faces.length = 0
   seen.gate = null
+  seen.slots.clear()
   seen.waits.clear()
+  seen.settled.clear()
   seen.waiting.length = 0
   slow.clear()
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] })
@@ -362,6 +376,7 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
       'sides',
       'outline',
       'back',
+      'reads',
     ])
     drawn()
     await pass()
@@ -557,6 +572,58 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
   /** the display the reader chooses */
   const choose = (r: Reader, display: 'original' | 'translation' | 'bilingual') =>
     r.do({ do: 'set', prefs: { display } })
+
+  /** a page of the right's in view, or out of it: what it shows, and what lies over it */
+  const stands = async (r: Reader, n: number, showing: string, covering: string | null = null, out = false) => {
+    seen.slots.set(n, { showing, covering, out })
+    for (const [k, f] of seen.on) if (k === 'right shown') f({ n, key: covering ?? showing })
+    await pass()
+    return r.state().view.reads
+  }
+
+  it('tells what the pages in view have to read, by the picture each shows: of the language asked for alone, and of none out of view, near or not', async () => {
+    const r = await opened()
+    expect(r.state().view.reads).toBe('none')
+    expect(await stands(r, 1, 'original')).toBe('none')
+    // (the page after it laid first, its top under the view's foot; scrolled to, the two in view)
+    expect(await stands(r, 2, 'laid:de:4', null, true)).toBe('none')
+    seen.slots.set(2, { showing: 'laid:de:4', covering: null })
+    for (const [k, f] of seen.on) if (k === 'right view') f({ n: 2, on: true })
+    await pass()
+    expect(r.state().view.reads).toBe('some')
+    expect(await stands(r, 1, 'original', 'glance:de:1,2;')).toBe('some')
+    expect(await stands(r, 1, 'laid:de:5')).toBe('all')
+    r.do({ do: 'set', prefs: { target: 'fr' } })
+    await pass()
+    expect(r.state().view.reads).toBe('none')
+    expect(await stands(r, 1, 'laid:fr:6')).toBe('some')
+    expect(await stands(r, 2, 'laid:fr:7')).toBe('all')
+  })
+
+  it('tells the original shown alone as something to read once a page is drawn, not as it is opened', async () => {
+    const r = await opened()
+    choose(r, 'original')
+    await pass()
+    expect([r.state().original.s, r.state().view.reads]).toEqual(['open', 'none'])
+    drawn()
+    await pass()
+    expect(r.state().view.reads).toBe('some')
+  })
+
+  it('tells a page as it stays where the layer has no part for it, or it came to nothing; a glance over one whose page is to come is not', async () => {
+    const doc = readyDoc(2, true, false)
+    if (doc.layer) doc.layer = { ...doc.layer, units: [{ path: 'u', sha256: 'b'.repeat(64), bytes: 1 }] }
+    const r = await opened(false, { ...doc, targets: { de: runOf({ state: 'running' }) } })
+    await until(() => r.state().layer.s === 'ready')
+    await until(() => seen.waiting.length > 0)
+    expect(await stands(r, 1, 'original', null, true)).toBe('none')
+    expect(await stands(r, 2, 'original')).toBe('all')
+    expect(await stands(r, 1, 'original')).toBe('none')
+    seen.settled.add(1)
+    expect(await stands(r, 1, 'original')).toBe('all')
+    seen.settled.delete(1)
+    expect(await stands(r, 1, 'original', 'glance:de:1;')).toBe('some')
+  })
 
   it('is kept where its reader looks at the original and comes back: out of sight and not taken off, the one glance there again at the return, its pages looked at anew once the pane is back on screen at its reader’s place and not before, whether a page of it was drawn yet or not', async () => {
     const r = await opened()

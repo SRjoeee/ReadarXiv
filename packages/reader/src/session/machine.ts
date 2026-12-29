@@ -137,7 +137,7 @@ export type StopWhy = 'busy' | 'limit' | 'rate' | 'network' | 'unreachable'
  *  server at capacity (the queue), the visitor's rate of asks, the network (PDF-READER §8.1). The one table: the view's wait
  *  (rows.ts runOf), the session's own next ask (refusedFor's wake), what it asks again by itself (againOf) and the chrome's
  *  (model.ts, status.ts) are read from it */
-export const GOES_ON: ReadonlySet<StopWhy> = new Set<StopWhy>(['busy', 'rate', 'network'])
+export const GOES_ON: ReadonlySet<LayerWhy> = new Set<LayerWhy>(['busy', 'rate', 'network'])
 export type LinkRegion =
   | { s: 'off' }
   /** `lost`: its stream broke, fell silent or ended while work runs, and is asked again, nothing heard since (the website's

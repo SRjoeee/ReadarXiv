@@ -3,6 +3,7 @@
 import { act, createElement } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { R, S, setLocale } from '@readarxiv/ui'
+import { INITIAL } from '../../src/chrome/model.ts'
 import type { Slots } from '../../src/chrome/parts.tsx'
 import { Toolbar } from '../../src/chrome/Toolbar.tsx'
 import { stubPopovers } from '../popover-stub.ts'
@@ -105,6 +106,8 @@ describe("the toolbar (the reader's design, §6.1)", () => {
     const own = await mount({ syncAvailable: false })
     expect(sync(own.container)).toBeNull()
     document.body.innerHTML = ''
+    // (and from the first frame, before the session has said anything of it)
+    expect(INITIAL.syncAvailable).toBe(false)
     const fake = fakeController({ syncAvailable: false })
     const { container } = await mountElement(
       withParts(createElement(Toolbar, { controller: fake.controller, contents: false, onContents }), {
