@@ -423,6 +423,12 @@ export function createComposer(o: ComposerOptions): Composer {
     }
     return P
   }
+  /** a page's stall clock stopped, where one runs */
+  const unclock = (P?: PageRec) => {
+    if (!P) return
+    clock.clear(P.clock)
+    P.clock = 0
+  }
   /** A's text content of each page of the composed document (the same for every target) */
   const texts = new Map<number, Promise<TextContent>>()
   let tick = 0,
@@ -920,8 +926,7 @@ export function createComposer(o: ComposerOptions): Composer {
         if (!stack.near(k)) uncommit(k)
       }
     const P = rec(n)
-    clock.clear(P.clock)
-    P.clock = 0
+    unclock(P)
     // (a page committed holds something of its own: the original's by the rule no more)
     P.nothing = false
     P.read = none()
@@ -967,11 +972,7 @@ export function createComposer(o: ComposerOptions): Composer {
     if (!c) return
     if (c.was) commits.set(n, c.was)
     else commits.delete(n)
-    const P = recs.get(n)
-    if (P?.clock) {
-      clock.clear(P.clock)
-      P.clock = 0
-    }
+    unclock(recs.get(n))
     // (the groups of a page another generation still shows stay as they are until it goes)
     if (c.was) groups?.set(c.was.page)
     else groups?.clear(n)
@@ -1011,8 +1012,7 @@ export function createComposer(o: ComposerOptions): Composer {
     pages.clear()
     rearm.clear()
     for (const P of recs.values()) {
-      clock.clear(P.clock)
-      P.clock = 0
+      unclock(P)
       P.failed = false
       P.stalled = false
       P.nothing = false
@@ -1242,10 +1242,7 @@ export function createComposer(o: ComposerOptions): Composer {
         marks.unmark(n)
         // (a commit gone far before it is in place: its drawing went with its nearness (stack.ts goFar), and the hold and the
         // stall clock are the reader's wait for a page near the view; neither stays for it)
-        if (P?.clock) {
-          clock.clear(P.clock)
-          P.clock = 0
-        }
+        unclock(P)
         if (holding?.n === n && !holding.faces) letHoldGo(true)
       }
       // (a wait for faces holds for the page in the middle of the view only: a jump away lets the next lay go)
@@ -1271,8 +1268,7 @@ export function createComposer(o: ComposerOptions): Composer {
       const c = commits.get(n)
       const P = recs.get(n)
       if (!c || !P || keyOf(c) !== key) return
-      clock.clear(P.clock)
-      P.clock = 0
+      unclock(P)
     }),
     stack.on('failed', ({ n, key }) => {
       const c = commits.get(n)
