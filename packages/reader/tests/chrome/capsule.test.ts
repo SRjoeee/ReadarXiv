@@ -240,7 +240,7 @@ describe('the capsule', () => {
 
 describe('the count', () => {
   /** a box and its cell, laid out nowhere (happy-dom): the count's timing alone */
-  function capsule(counting = false) {
+  function capsule(one = false) {
     const box = document.createElement('div'),
       cell = document.createElement('span')
     box.className = 'capsule'
@@ -250,7 +250,7 @@ describe('the count', () => {
     const added: string[] = []
     const shown = () =>
       [...cell.querySelectorAll('.line:not([data-state]) .d:not([data-out])')].map((d) => d.textContent).join('')
-    const motion = capsuleMotion(box, cell, { reduced: () => false, counting })
+    const motion = capsuleMotion(box, cell, { reduced: () => false, one })
     // every digit ever put in the cell, as it is put there
     const record = () => {
       for (const d of cell.querySelectorAll('.d'))
@@ -330,7 +330,7 @@ describe('an action that comes while the box opens for it (Codex on #317)', () =
    * paddings 12 and 6, its gap 8. The words drawn, then a chip to come with the box growing for it (141 → 229 px), which
    * shows it once the box is open: 300 ms
    */
-  function opening(reduced: boolean) {
+  function opening(reduced: boolean, one = false) {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
     const slot = document.createElement('div'),
       box = document.createElement('div'),
@@ -347,7 +347,8 @@ describe('an action that comes while the box opens for it (Codex on #317)', () =
     chip.textContent = 'Show translation'
     after.append(chip)
     const real = window.getComputedStyle.bind(window)
-    const width = (el: Element) => (el === icon ? 15 : el.classList.contains('line') ? 100 : el === after ? 80 : 0)
+    const width = (el: Element) =>
+      el === icon ? 15 : el.classList.contains('line') ? 9 * el.textContent.length + 1 : el === after ? 80 : 0
     const box3 = { paddingInlineStart: '12px', paddingInlineEnd: '6px', columnGap: '8px' } as Record<
       string | symbol,
       string
@@ -363,10 +364,10 @@ describe('an action that comes while the box opens for it (Codex on #317)', () =
           },
         }),
     )
-    const motion = capsuleMotion(box, cell, { reduced: () => reduced })
+    const motion = capsuleMotion(box, cell, { reduced: () => reduced, one })
     motion.change(plain('Translating'))
     box.append(after)
-    return { motion, after, chip }
+    return { motion, after, chip, cell }
   }
   afterEach(() => {
     vi.restoreAllMocks()
@@ -408,6 +409,32 @@ describe('an action that comes while the box opens for it (Codex on #317)', () =
     unseen.motion.change(plain('Translating'), [], [unseen.after])
     expect(unseen.after.isConnected).toBe(false)
     unseen.motion.stop()
+  })
+
+  it('the one capsule of a host that words the wait: longer words come at once, by opacity and transform alone; others wait for the box', () => {
+    /** the fades of the words that come and of those that go: when each begins, and what it changes */
+    const fades = (one: boolean) => {
+      const { motion, after, cell } = opening(false, one)
+      after.remove()
+      const animate = vi.spyOn(HTMLElement.prototype, 'animate')
+      motion.change(plain('Translating, and in more words'))
+      const lines = [...cell.children]
+      expect(lines.length).toBe(2)
+      const out = animate.mock.calls.flatMap(([frames, o], i) =>
+        lines.includes(animate.mock.contexts[i] as Element)
+          ? [{ at: (o as KeyframeAnimationOptions).delay as number, of: Object.keys((frames as Keyframe[])[0] ?? {}) }]
+          : [],
+      )
+      motion.stop()
+      vi.restoreAllMocks()
+      document.body.innerHTML = ''
+      return out
+    }
+    const own = { at: 0, of: ['opacity', 'transform'] }
+    expect(fades(true)).toEqual([own, own])
+    const [gone, come] = fades(false)
+    expect([gone?.of, come]).toEqual([['opacity', 'translate', 'filter'], gone])
+    expect(gone?.at).toBeGreaterThan(150)
   })
 
   it('a change before it shows takes its wait with it: stopped, nothing is left inert', async () => {

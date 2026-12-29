@@ -18,8 +18,9 @@ import type { Languages, Parts, StateWords, Wait } from './parts.tsx'
 
 export type Capsule =
   /** the paper cannot be had as a bilingual PDF: said, with its HTML version (`href`) offered where there is one; not
-   *  closable. `label`: the link's words where the host gives its own (StateWords `htmlLink`) */
-  | { kind: 'unavailable'; words: CapsuleWords; href?: string; label?: string }
+   *  closable. `label`: the link's words where the host gives its own (StateWords `htmlLink`). `passing`: a word of a host that
+   *  words the wait, over the quick translation that is all there is of the paper: read once a visit, it leaves by itself */
+  | { kind: 'unavailable'; words: CapsuleWords; href?: string; label?: string; passing?: true }
   /** the bilingual version cannot be had right now (our server out of reach, S-R-24; or at its limit, a 429, S-R-26: its own
    *  words): said, with its retry and the HTML version offered where there is one; passing, not remembered; not closable.
    *  `wait`: its retry withheld until its time (a host's rule, parts.tsx `retry`: the website's). `self`: the session asks again
@@ -97,6 +98,8 @@ interface Seen {
   /** the passages that had failed when the reader closed their notice (0: not closed): closed for the visit unless more fail */
   noticeClosed: number
   narrowShown: boolean
+  /** the host's word that the quick translation is all there is of the paper, read */
+  quickRead?: boolean
   refusalsSeen: number
 }
 
@@ -194,17 +197,19 @@ export function capsuleOf(
   }
   // what the reader waits for, in the words of a host that gives them; what goes no further with its own sign
   const { wait } = rules
-  if (wait && words.wait && (wait.stage !== 'failed' || (!state.available && readable(state, words)))) {
+  const quick = !state.available && readable(state, words)
+  if (wait && words.wait && (wait.stage !== 'failed' || (quick && !seen.quickRead))) {
     const text = words.wait(wait)
     if ('progress' in wait) return { kind: 'progress', stage: wait.stage, words: withCount(text, wait.progress) }
     return wait.stage === 'offline'
       ? { kind: 'notNow', words: plain(text), self: true }
-      : { kind: 'unavailable', words: plain(text) }
+      : { kind: 'unavailable', words: plain(text), passing: true }
   }
   // no paper: its card says that much, and nothing about a paper is true of it. A failure's card is the pane's whole answer, but
   // the original's own card standing apart: the translation's state is told beside it (PDF-READER §6.6)
   if (
     state.noPaper ||
+    quick ||
     (state.phase === 'failed' && !originalApart(state, words)) ||
     (state.phase === 'loading' && !words.wait)
   )

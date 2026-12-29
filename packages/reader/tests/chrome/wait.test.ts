@@ -348,15 +348,15 @@ describe('when it is told', () => {
       ['first', 3000],
       ['rest', 2000],
     ])
-    // (a translation there at once leaves as it comes: no time is added)
+    // (nor do they only flash where the final pages are there at once)
     expect(
       told([
         [DE, 0.3],
         [null, 1],
       ]).stages,
     ).toEqual([
-      ['first', 300],
-      [null, 1000],
+      ['first', 600],
+      [null, 700],
     ])
   })
 
@@ -375,47 +375,66 @@ describe('when it is told', () => {
     expect(steps.length).toBeLessThan(11)
   })
 
-  it('another language that comes soon changes no words, however often one is asked for; one that does not is said', () => {
+  it('another language that comes in 0.25 s changes no words, however often one is asked for', () => {
     const quick = told([
       [REST, 2],
-      [FR, 0.4],
+      [FR, 0.2],
       [{ ...FR, stage: 'rest' }, 2],
     ])
-    expect(quick.stages).toEqual([['rest', 4400]])
+    expect(quick.stages).toEqual([['rest', 4200]])
     const thrice = told([
       [REST, 2],
-      [FR, 0.3],
-      [{ ...FR, target: 'ja' }, 0.3],
+      [FR, 0.2],
+      [{ ...FR, target: 'ja' }, 0.2],
       [DE, 0.1],
       [REST, 1],
     ])
-    expect(thrice.stages).toEqual([['rest', 3700]])
+    expect(thrice.stages).toEqual([['rest', 3500]])
+    // (over pages that were all final, and its own come one after the other)
     expect(
+      told([
+        [null, 2],
+        [FR, 0.2],
+        [{ ...FR, stage: 'rest' }, 0.5],
+        [null, 2],
+      ]).stages,
+    ).toEqual([[null, 4700]])
+  })
+
+  it('one that does not is said to load, and what follows is said as its first page comes, never sooner than 0.6 s after', () => {
+    const took = (seconds: number, before: ReaderState['wait'] = REST) =>
+      told([
+        [before, 2],
+        [FR, seconds],
+        [{ ...FR, stage: 'rest' }, 2],
+      ]).stages
+    expect(took(1.5)).toEqual([
+      ['rest', 2250],
+      ['first', 1250],
+      ['rest', 2000],
+    ])
+    expect(took(0.4)).toEqual([
+      ['rest', 2250],
+      ['first', 600],
+      ['rest', 1550],
+    ])
+    expect(took(1.5, null)).toEqual([
+      [null, 2250],
+      ['first', 1250],
+      ['rest', 2000],
+    ])
+  })
+
+  it('one asked for as the whole is told: the whole stands until it comes, or until it is said to load', () => {
+    const asked = (seconds: number) =>
       told([
         [REST, 2],
-        [FR, 2],
-      ]).stages,
-    ).toEqual([
-      ['rest', 2600],
-      ['first', 1400],
-    ])
-    // (over pages that were all final: nothing is told of a wait too short to read)
-    expect(
-      told([
-        [null, 2],
-        [FR, 0.4],
-        [null, 2],
-      ]).stages,
-    ).toEqual([[null, 4400]])
-    expect(
-      told([
-        [null, 2],
-        [FR, 2],
-      ]).stages,
-    ).toEqual([
-      [null, 2600],
-      ['first', 1400],
-    ])
+        [null, 1],
+        [FR, seconds],
+        [{ ...FR, stage: 'rest' }, 2],
+      ]).stages.map(([s]) => s)
+    expect(asked(0.2)).toEqual(['rest'])
+    expect(asked(1)).toEqual(['rest', 'first', 'rest'])
   })
 
   it('what stops it at once, and the number it had again once it goes on', () => {
@@ -611,7 +630,8 @@ describe('in the bar', () => {
     await m.unmount()
   })
 
-  it('a paper that cannot be prepared: with its quick translation to read, the host’s one sentence and a switch that works; else as before', async () => {
+  it('a paper that cannot be prepared: with its quick translation to read, the host’s one sentence, once, and a switch that works; else as before', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'], shouldAdvanceTime: true })
     const wait = vi.fn((now: Wait) => now.stage)
     const gone = { available: false, unavailable: { why: 'cannot-prepare', retryAt: null }, phase: 'ready' } as const
     const failed = { wait: { stage: 'failed', why: 'cannot-prepare' } } as const
@@ -619,6 +639,24 @@ describe('in the bar', () => {
     const says = () => m.container.querySelector('.capsule .sr-only')?.textContent
     const off = () => m.container.querySelectorAll('.seg.display [role=radio][aria-disabled=true]').length
     expect([says(), off()]).toEqual(['failed', 0])
+    // (once a visit: it leaves by itself, waiting while it is read, and nothing says it again)
+    const pass = (ms: number) => act(async () => vi.advanceTimersByTime(ms))
+    const capsule = m.container.querySelector('.capsule') as HTMLElement
+    await pass(3000)
+    await act(async () => capsule.focus())
+    await pass(9000)
+    expect([says(), capsule.isConnected]).toEqual(['failed', true])
+    await act(async () => capsule.blur())
+    await pass(3000)
+    expect(capsule.hasAttribute('data-out')).toBe(true)
+    await pass(200)
+    expect(m.container.querySelector('.capsule')).toBeNull()
+    await act(async () => m.set({ wait: { stage: 'first', target: 'ja', work: null } }))
+    await pass(300)
+    expect(says()).toBe('first')
+    await act(async () => m.set(failed))
+    await pass(200)
+    expect([m.container.querySelector('.capsule'), off()]).toEqual([null, 0])
     await act(async () => m.set({ made: false }))
     expect(says()).toBe('no pdf')
     expect(off()).toBeGreaterThan(0)

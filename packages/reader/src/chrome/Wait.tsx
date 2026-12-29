@@ -9,8 +9,11 @@ import { counted, type Meter, moved, START } from './progress.ts'
 /** how often the number is read anew while something is waited for, ms: from 10 to 22 % it is told in six steps, 0.3 s (measured,
  *  frame by frame) */
 const TICK_MS = 50
-/** words stand this long before others take their place, and a wait begun while reading lasts this long before it is told, s */
+/** words stand this long before others take their place, so that none only flashes; and more to come of what is read, from nothing
+ *  told, is told once it has been so for as long, s */
 const STANDS = 0.6
+/** another language is said to load once it has not come in this long, s: soon enough to show that the press was taken */
+const WAITED = 0.25
 /** the whole of the work is told this long once the final pages are in place, s: read for some 0.5 of it, its third digit's cell opening
  *  first (capsule-motion.ts) */
 const WHOLE = 0.7
@@ -39,10 +42,10 @@ export function measured(still = () => false): (state: Pick<ReaderState, 'wait'>
 }
 
 /**
- * The wait as it is told. At the open, and where it goes no further, at once. Other words take the place of those told once these
- * have stood for STANDS; from nothing told, or back to nothing to read (another language asked for), once that has lasted as long,
- * so that a language that comes soon changes no words. The final pages in place, the number counts up to the whole, stands for WHOLE
- * and goes. `still`: a number is not counted up to, but told
+ * The wait as it is told. At the open, and where it goes no further, at once. Another language asked for: once it has not come in
+ * WAITED, so that one that does changes no words; and with its first page on screen the next words come in the same moment, those told
+ * having stood for STANDS. The final pages in place, the number counts up to the whole, stands for WHOLE and goes. `still`: a number is
+ * not counted up to, but told
  */
 export function waiting(still = () => false): (state: Pick<ReaderState, 'wait'>, now: number) => Wait | null {
   const measure = measured(still)
@@ -66,19 +69,17 @@ export function waiting(still = () => false): (state: Pick<ReaderState, 'wait'>,
       told = next
       return next
     }
-    const stood = now - at >= STANDS,
-      lasts = now - from >= STANDS
     if (told === undefined || (is && !('progress' in is))) return say(is)
-    if (told === null) return lasts ? say(is) : null
-    if (told.stage === 'rest' && !(is?.stage === 'first' && lasts) && (ends || !is)) {
+    const first = is?.stage === 'first',
+      lasts = now - from >= (first ? WAITED : STANDS)
+    if (told?.stage === 'rest' && (ends || !is) && !(first && lasts)) {
       ends = true
-      if (told.progress === 100) return now - at >= WHOLE ? say(is) : told
+      if (told.progress === 100) return now - at >= WHOLE && !first ? say(is) : told
       at = now
       told = { stage: 'rest', progress: still() ? 100 : Math.ceil(counted(told.progress, 100, dt)) }
       return told
     }
-    if (!is || is.stage === told.stage) return say(is)
-    return (told.stage === 'rest' ? lasts : stood) ? say(is) : told
+    return is?.stage === told?.stage || (first || !told ? lasts : now - at >= STANDS) ? say(is) : told
   }
 }
 

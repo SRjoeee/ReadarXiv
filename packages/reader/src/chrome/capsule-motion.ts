@@ -13,6 +13,9 @@
 // lone 0. A change mid-way retargets from where things stand: the width from its current value, a fade from its current
 // opacity; words not yet shown are dropped unseen. Under reduced motion nothing slides: the words cross-fade by opacity
 // with their 2 px blur, at once, and the width snaps, growing at once and shrinking once the old words have gone.
+// The one capsule of a host that words the wait (`one`) changes while the pages under it are being drawn: its words cross-fade at
+// once whichever way the box goes, what is past its edge cut, so that an opening box is never empty; by opacity and transform alone,
+// which go on while the page's own thread is busy; and its count is told step by step, each drawn as it comes.
 //
 // The box holds its icon (`.sign`), the cell (whose content is the engine's alone), anything absolute that takes no
 // room (a screen reader's line), and at most one `.after` — what follows the words, a chip or a close — which reader.css
@@ -107,7 +110,7 @@ interface Count {
 export function capsuleMotion(
   box: HTMLElement,
   cell: HTMLElement,
-  o: { reduced?: () => boolean; counting?: boolean } = {},
+  o: { reduced?: () => boolean; one?: boolean } = {},
 ): Motion {
   const doc = box.ownerDocument,
     win = doc.defaultView as Window & typeof globalThis
@@ -148,15 +151,17 @@ export function capsuleMotion(
       b: f.from.b + (f.to.b - f.from.b) * p,
     }
   }
-  /** a fade from one look to another, after `delay`, on --ease-out; under reduced motion nothing slides */
+  /** a fade from one look to another, after `delay`, on --ease-out; under reduced motion nothing slides, and the one capsule's is
+   *  not blurred */
   function fade(el: HTMLElement, from: Look, to: Look, ms: number, delay: number, fill: FillMode): Animation {
     fades.get(el)?.anim.cancel()
     unwait(el)
     const still = reduced()
-    const frame = (l: Look) =>
-      still
-        ? { opacity: l.o, filter: `blur(${l.b}px)` }
-        : { opacity: l.o, translate: `0 ${l.y}px`, filter: `blur(${l.b}px)` }
+    const frame = (l: Look) => ({
+      opacity: l.o,
+      ...(!still && (o.one ? { transform: `translateY(${l.y}px)` } : { translate: `0 ${l.y}px` })),
+      ...(!o.one && { filter: `blur(${l.b}px)` }),
+    })
     const anim = el.animate([frame(from), frame(to)], { duration: ms, delay, easing: css(OUT), fill })
     fades.set(el, { anim, from, to, ms, delay })
     return anim
@@ -392,7 +397,7 @@ export function capsuleMotion(
   /**
    * The change's choreography: the width moved once, the words that go and come cross-faded at its moment. With
    * something after the words, pinned to the box's end, the new words fit only once the box is open: they would stand
-   * under it before
+   * under it before (and so they do for the one capsule, whose words else wait for nothing)
    */
   function settle(incoming: readonly HTMLElement[], outgoing: readonly HTMLElement[]) {
     const from = current(),
@@ -411,8 +416,9 @@ export function capsuleMotion(
     const grow = d > 0.5 && !wrapped,
       shrink = d < -0.5 && !wrapped
     resize(from, to, wrapped ? 'snap' : still ? (shrink ? 'late' : 'snap') : grow ? 'grow' : shrink ? 'shrink' : 'snap')
-    const need = after() ? to : to - px(style(box).paddingInlineEnd)
-    const swap = grow && !still ? swapAt(from, to, incoming.length ? [need] : []) : 0
+    const pinned = after()
+    const need = pinned ? to : to - px(style(box).paddingInlineEnd)
+    const swap = grow && !still && (pinned || !o.one) ? swapAt(from, to, incoming.length ? [need] : []) : 0
     for (const el of outgoing) leave(el, swap)
     for (const el of incoming) enter(el, swap)
   }
@@ -508,14 +514,14 @@ export function capsuleMotion(
     })
     if (resized) settle([], [])
   }
-  /** a burst lands on its latest: shown at once, then at most once per 300 ms; or, told step by step (`counting`), each step as it
+  /** a burst lands on its latest: shown at once, then at most once per 300 ms; or, told step by step (`one`), each step as it
    *  comes, those within 300 ms of the one before without a fade, but for one that gains a digit, whose cell opens first */
   function flush() {
     const c = live?.count
     if (!live || !c) return
     c.timer = 0
     const wait = c.next - now()
-    if (wait > 0 && (!o.counting || c.opens)) {
+    if (wait > 0 && (!o.one || c.opens)) {
       c.timer = win.setTimeout(flush, wait)
       return
     }
@@ -571,7 +577,7 @@ export function capsuleMotion(
         return
       }
       const same = keyOf(w) === keyOf(live.words)
-      if (!same && sameShape(live.words, w) && (o.counting || lookOf(live.el).o > SEEN)) {
+      if (!same && sameShape(live.words, w) && (o.one || lookOf(live.el).o > SEEN)) {
         // the count alone, in place (told step by step, that of words still to be shown too: they come when they were to)
         live.words = w
         count(w.count as number)

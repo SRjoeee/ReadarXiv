@@ -851,16 +851,20 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
       for counts, in the language waited for: none while the network is lost.
     - Nothing to wait for is null. What goes no further says why instead of a number: `offline`, after which the same wait goes
       on from the number it had; `failed`, with its cause (the original's, a refusal the session does not go on from, a run's).
-      The failure is asked for only where a quick translation is there to read, and the switch's displays are not greyed there; else
-      the host's words for that failure say it, as above.
-    - **When it is told** (`Wait.tsx` `waiting`), so that the words change as seldom as they can be read. At the open, and where it
-      goes no further, at once. Other words follow once the ones told have stood 0.6 s. Another language asked for keeps the words
-      and the number there were until it has been waited for 0.6 s, each press beginning that anew: one that comes sooner, or three
-      pressed in a row, change nothing. Over pages that were all final, too short a wait says nothing. The final pages in place, the
-      number counts up to 100, is read there for half a second and goes; the pages wait for none of it.
+      The failure is asked for only where a quick translation is there to read, and the switch's displays are not greyed there; it is
+      a word about the paper and no wait, so it is said once a visit and leaves by itself after 6 s of being read (as the narrow
+      window's words do, S-R-14), and no other language or page brings it back. Else the host's words for that failure say it, as above.
+    - **When it is told** (`Wait.tsx` `waiting`), so that the words change with the pages, and as seldom as they can be read. At the
+      open, and where it goes no further, at once. Another language asked for is said to load (`first`) once it has not come in
+      0.25 s, each press beginning that anew: one that comes sooner (one read before), or three pressed in a row, change nothing.
+      With its first page on screen the next words come in the same moment. Words told stand 0.6 s at the least, so that none only
+      flashes; and more to come of what is read, from nothing told (a page scrolled to), is told once it has been so for 0.6 s. The
+      final pages in place, the number counts up to 100, is read there for half a second and goes; the pages wait for none of it.
     - **It is one element from the open to the end**, whatever it says: the spinner's place and the words change in it by the motion
       above, the icon at the words' own moment (for every host: a new icon was drawn at once, 0.2 s before the words it stands for),
-      and the last one leaves as the element it was. The number is told step by step, each drawn as it comes, those within 300 ms of
+      and the last one leaves as the element it was. Its words cross-fade at once whichever way the box goes, what is past its edge
+      cut, so that an opening box is never empty; and by opacity and transform alone, so that they go on while the page's own thread
+      draws a page (held for 0.5 s as the words changed, WebKit finished the fade, and the box alone waited). The number is told step by step, each drawn as it comes, those within 300 ms of
       the last with no fade; one that gains a digit opens its cell first, so 99 is never followed by 00. Under reduced motion it is
       told, not counted up to. A screen reader hears the words, once each, and no number.
     - The line at the bar's foot is drawn from the same number, there with the second stage, and keeps its steps (100 ms).

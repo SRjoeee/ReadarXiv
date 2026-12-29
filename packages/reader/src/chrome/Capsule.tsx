@@ -23,8 +23,8 @@ interface CapsuleProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> 
   afterKey?: string
   out?: boolean
   alone?: boolean
-  /** its count is told step by step, each drawn as it comes (capsule-motion.ts) */
-  counting?: boolean
+  /** it is the one capsule of a host that words the wait (capsule-motion.ts) */
+  one?: boolean
 }
 
 /** the words whole, as a screen reader is told them, in their drawn order: a part keeps its own language */
@@ -52,7 +52,7 @@ export function Capsule({
   afterKey = '',
   out,
   alone,
-  counting = false,
+  one = false,
   className,
   ...rest
 }: CapsuleProps) {
@@ -66,14 +66,14 @@ export function Capsule({
   const signKey = JSON.stringify(icon)
   const follows = after === undefined || after === null || after === false ? null : after
   useLayoutEffect(() => {
-    const m = capsuleMotion(box.current!, cell.current!, { counting })
+    const m = capsuleMotion(box.current!, cell.current!, { one })
     motion.current = m
     return () => {
       m.stop()
       motion.current = null
       last.current = []
     }
-  }, [counting])
+  }, [one])
   // every render: the words, what follows them, or anything that moved the width the box needs (a label in another
   // language); the motion does nothing where nothing changed
   useLayoutEffect(() => {

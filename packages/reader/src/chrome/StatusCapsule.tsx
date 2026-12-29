@@ -10,7 +10,8 @@
 // for a reason a retry mends
 // (status.ts capsuleOf); the sentence for a write storage refused (S-R-22) is one of them, an error that stays until it
 // is closed or a later write lands. The narrow window's words leave by themselves after 5 s of being read, waiting while
-// the pointer is over them or they hold the focus (S-R-14). Settings that cannot be read are said
+// the pointer is over them or they hold the focus (S-R-14), and so, after 6 s, does a host's word that a paper has its quick
+// translation alone. Settings that cannot be read are said
 // for as long as it is so, with the way to the settings page and no close (S-R-21). A paper that cannot be had as a bilingual PDF has no close: its HTML version is a link, opened where
 // the settings say — a new tab, or this one, the reader's own or the PDF page it lies over (`_top`; a click lets a frame
 // navigate its page). A failure never takes the focus; the card's reason is said in this region
@@ -56,6 +57,7 @@ export function StatusCapsule({
   // the notice of failed passages closed, at its count (status.ts Seen)
   const [noticeClosed, setNoticeClosed] = useState(0)
   const [narrowShown, setNarrowShown] = useState(false)
+  const [quickRead, setQuickRead] = useState(false)
   // the refused writes closed: a new refusal is told again
   const [refusalsSeen, setRefusalsSeen] = useState(0)
   const parts = useParts()
@@ -73,12 +75,13 @@ export function StatusCapsule({
   const clock = useClock(useReader(controller, (s) => dueAt(s, Date.now())))
   const wait = useWait()
   const wanted = useReader(controller, (s) =>
-    capsuleOf(s, { noticeClosed, narrowShown: narrowShown || !owed, refusalsSeen }, parts.languages, parts.words, {
-      retry: parts.retry,
-      now: clock,
-      wait,
-      ...(parts.linkOrigins ? { origins: parts.linkOrigins } : {}),
-    }),
+    capsuleOf(
+      s,
+      { noticeClosed, narrowShown: narrowShown || !owed, quickRead, refusalsSeen },
+      parts.languages,
+      parts.words,
+      { retry: parts.retry, now: clock, wait, ...(parts.linkOrigins ? { origins: parts.linkOrigins } : {}) },
+    ),
   )
   // a capsule that goes is kept 160 ms, leaving (reader.css .capsule[data-out]); one that comes replaces it at once
   const [leaving, setLeaving] = useState<Capsule | null>(null)
@@ -105,7 +108,11 @@ export function StatusCapsule({
     last.current = now
     setLeaving(null)
   }, [now?.kind, now?.words])
-  const linger = useTimedLeave(now?.kind === 'narrow', NARROW_MS, () => setNarrowShown(true))
+  const quick = now?.kind === 'unavailable' && !!now.passing
+  const passing = quick || now?.kind === 'narrow'
+  const linger = useTimedLeave(passing, quick ? QUICK_MS : NARROW_MS, () =>
+    quick ? setQuickRead(true) : setNarrowShown(true),
+  )
   // (the last until it is kept: never a frame without it, nor another element in its place)
   const capsule = now ?? leaving ?? last.current
   // a run's capsule (a host's words) says its stage once, with the count it starts at: the count that moves is not said again
@@ -129,8 +136,7 @@ export function StatusCapsule({
   // group its words name, whose focus holds it as the pointer does. The others are reached by
   // their actions
   const words = useId()
-  const timed =
-    capsule?.kind === 'narrow' && now !== null ? { tabIndex: 0, role: 'group', 'aria-labelledby': words } : {}
+  const timed = passing ? { tabIndex: 0, role: 'group', 'aria-labelledby': words } : {}
   const link = capsule && (capsule.kind === 'unavailable' || capsule.kind === 'notNow') && capsule.href
   // the host's settings page, as every link the chrome draws from a host (chrome/links.ts)
   const settings = linkable(parts.settingsHref, parts.linkOrigins)
@@ -148,7 +154,7 @@ export function StatusCapsule({
       {capsule && look && (
         <Drawn
           key={one ? 'one' : capsule.kind}
-          counting={one}
+          one={one}
           kind={capsule.kind}
           icon={look.sign === 'spinner' ? 'spinner' : SIGNS[look.sign === 'file' ? 'info' : look.sign]}
           data-tone={look.tone}
@@ -244,6 +250,8 @@ export function StatusCapsule({
 
 /** how long the narrow window's words are read before they leave, ms: a ruling (UI.md S-R-14), unmeasured */
 const NARROW_MS = 5000
+/** how long the word that a paper has its quick translation alone is read, ms: a notice, not the state of a wait; a ruling, unmeasured */
+const QUICK_MS = 6000
 /** how long a run's wait lasts before its capsule enters, ms (PDF-READER §6.6): a wait the reader cannot perceive is not
  *  announced. Of the family of the page's mark, which PDF.js shows after 400 ms (`--loading-icon-delay`), and of the
  *  translating marks' 0.3 s delay (styles.ts `--axt-tr-delay`); a ruling, unmeasured */
