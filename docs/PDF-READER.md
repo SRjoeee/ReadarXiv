@@ -1587,7 +1587,10 @@ translation went on over the table's upright line.
   drawn out to both margins, parts it in two for itself alone, and the rows that hold it whole are its lines still.
 - **Its room goes on over an empty place beside it, to what stands in its rows**: the next text, an upright line, a text the page
   turns or sets from above to below (`glyphs.ts` `walls`; no such text is asked, and all of it is in the way). A cell whose
-  column no other line tells has its own width and no more.
+  column no other line tells has its own width and no more. The blank between two cells that may both come nearer, the one in
+  the middle of its column or at its right edge and the one before it, is shared by halves: each had all of it, and 13 pairs of
+  translations of the 47 papers met there. A cell in the middle of its column has as much room on either side, or its translation
+  stands off that middle.
 - **It costs what the table has of cells, and nothing with no table**: a page of 4,000 short words between 201 rules is read in 35 ms
   where the reading before tables took 15, and each cell's search of the whole page took 350.
 

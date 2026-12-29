@@ -1396,7 +1396,7 @@ describe('a table between its rules', () => {
           ...bars,
         )
       ).Mean,
-    ).toEqual([101, 372, 'c'])
+    ).toEqual([165.5, 314.5, 'c'])
     expect(
       (
         await rooms(
@@ -1404,7 +1404,7 @@ describe('a table between its rules', () => {
           ...bars,
         )
       ).Mean,
-    ).toEqual([101, 260, 'r'])
+    ).toEqual([170.5, 260, 'r'])
     const over: Item[] = [...column(() => 200), ['Error of both of them at once', 90, 554, 10]]
     expect((await rooms(over, rule(566), rule(490)))['Error of both of them at once']).toEqual([90, 235, 'c'])
     // (a line drawn out to both margins of its cell parts the column for no other row)
@@ -1416,6 +1416,24 @@ describe('a table between its rules', () => {
       ...[540, 526, 512].map((y): Item => ['Row', 200, y, 10]),
     ]
     expect((await rooms(drawn, rule(552), rule(504)))['Longest line']).toEqual([80, 194, 'l'])
+  })
+
+  it('shares the blank beside it with a cell that may come nearer too; one in the middle of its column has as much on either side', async () => {
+    const heads = [100, 200, 260].flatMap((x, i): Item[] =>
+      [['Accuracy', 'Recall', 'Precision'][i] as string, '81.42', '7.1'].map((s, k) => [
+        s,
+        x - s.length * 2.5,
+        540 - 14 * k,
+        10,
+      ]),
+    )
+    const at = await rooms(heads, rule(552), rule(536), rule(504))
+    // (the last two are 22.5 apart: 8.25 each and a column's gap between them)
+    expect([at.Accuracy, at.Recall, at.Precision]).toEqual([
+      [72, 128, 'c'],
+      [176.75, 223.25, 'c'],
+      [229.25, 290.75, 'c'],
+    ])
   })
 
   it('is none with one rule, with rules of two widths, nor of a figure’s words alone on their lines: those are read as before', async () => {

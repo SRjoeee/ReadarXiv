@@ -170,7 +170,7 @@ function celled(table: Place, rows: L[][], barsAt: At<Box>, wallsAt: At<Place>) 
         cells.at(-1)?.push(l)
       else cells.push([l])
     }
-    for (const lines of cells) {
+    const placed = cells.map((lines) => {
       const { size } = lines[0] as L
       const c = columnOf(lines[0] as L)
       const own = { x0: Math.min(...lines.map((l) => l.x0)), x1: Math.max(...lines.map((l) => l.x1)) }
@@ -183,23 +183,38 @@ function celled(table: Place, rows: L[][], barsAt: At<Box>, wallsAt: At<Place>) 
       const most = Math.max(...shared)
       const told = c ? c.of > lines.length : most > 1
       const align = c || told ? (['l', 'c', 'r'] as const)[shared.indexOf(most)] : 'c'
-      // (its room: to the next text of its row, a column's gap before it, to half of one before a wall, or to the table's end; its
-      // own width where this cell alone says its column)
       const cell: Cell = { ...own, align: align ?? 'l' }
-      if (told) {
-        const [, low, , high] = round(lines.map((l) => l.ink))
-        const texts = near(low, high).filter((t) => !lines.includes(t))
-        const stops = [
-          ...texts.map((t) => [t, COLUMN * size] as const),
-          ...wallsAt(low, high).map((w) => [w, (COLUMN * size) / 2] as const),
-        ]
-        const [before, after] = [-1, 1].map((by) => stops.filter(([s]) => by * (middle(s) - middle(own)) > 0))
-        const from = Math.max(table.x0, ...(before ?? []).map(([s, gap]) => s.x1 + gap))
-        const to = Math.min(table.x1, ...(after ?? []).map(([s, gap]) => s.x0 - gap))
-        if (align !== 'l') cell.x0 = Math.min(from, own.x0)
-        if (align !== 'r') cell.x1 = Math.max(to, own.x1)
-      }
       for (const l of lines) l.cell = cell
-    }
+      return { lines, cell, told, gap: COLUMN * size }
+    })
+    // (a cell's room: a column's gap short of the next text of its row, or half the blank between them where that one, no number,
+    // may come nearer too; half a gap short of a wall; the table's end; as much on either side of its middle where it stands by
+    // that; its own width where this cell alone says its column)
+    const rooms = placed.map(({ lines, cell, told, gap }): Place => {
+      if (!told) return cell
+      const [, low, , high] = round(lines.map((l) => l.ink))
+      const [from, to] = ([-1, 1] as const).map((by) => {
+        const edge = (p: Place) => by * (by < 0 ? p.x0 : p.x1)
+        const past = (p: Place) => by * (middle(p) - middle(cell)) > 0
+        const facing = (p: Place) => by * (by < 0 ? p.x1 : p.x0)
+        const stops = [
+          edge(table),
+          ...near(low, high).flatMap((t) => {
+            if (lines.includes(t) || !past(t)) return []
+            const still = isNumber(t) || t.cell?.align === (by < 0 ? 'r' : 'l')
+            return [still ? facing(t) - gap : (facing(t) + edge(cell) - gap) / 2]
+          }),
+          ...wallsAt(low, high)
+            .filter(past)
+            .map((w) => facing(w) - gap / 2),
+        ]
+        return by * Math.max(edge(cell), Math.min(...stops))
+      }) as [number, number]
+      const [at, { align }] = [middle(cell), cell]
+      const half = Math.min(at - from, to - at)
+      if (align === 'c') return { x0: at - half, x1: at + half }
+      return align === 'l' ? { x0: cell.x0, x1: to } : { x0: from, x1: cell.x1 }
+    })
+    for (const [i, { cell }] of placed.entries()) Object.assign(cell, rooms[i])
   }
 }
