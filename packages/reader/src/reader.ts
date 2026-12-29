@@ -568,7 +568,7 @@ export function openReader(
     documentReads += d
     if (documentReads === 0) waves?.widen?.()
   })
-  /** the glance, begun once a visit: where the host gives one, a page is to have no final one for now (`glanceMay`), a translation is to
+  /** the glance, begun once a visit: where the host gives one, a page has no final one to come (`lacks`), a translation is to
    *  be shown and the original's first page is drawn (nothing of the glance is asked before it: the original
    *  comes first). Its chunk, the served faces (the visit's, the composer's own: one set of classes, and the
    *  final page's slices already in where the glance's were; the glance's demands let go once the layer is in, so that the
@@ -589,14 +589,17 @@ export function openReader(
   /** whether our server has no layer of the paper to name, as far as it has said: its look stopped with no document (its limit, its
    *  capacity) says it too */
   const unmade = (s: State) => (s.doc ? !s.doc.layer : s.link.s === 'stopped')
-  /** the one word of whether the glance goes on: the document in the foreground, the browser online and the translation shown; and of page n, whether
-   *  it may be asked, by that page alone: no final page of it to come, the layer the session holds having no part for it (its head's
-   *  word, whatever the document says meanwhile of a layer to come), or one that `lags`; none held and none made (`unmade`) */
+  /** whether page n has no final page to come, by that page alone: the layer the session holds has no part for it (its head's word,
+   *  whatever the document says meanwhile of a layer to come), or it `lags`; none held and none made (`unmade`) */
+  const lacks = (n: number) => {
+    const parts = layerHead()?.parts
+    return parts ? parts[n - 1] === null || lags(n) : unmade(rt.state)
+  }
+  /** the one word of whether the glance goes on: the document in the foreground, the browser online and the translation shown; and of
+   *  page n, whether it may be asked */
   const glanceMay = (n?: number) => {
     const s = rt.state
-    const parts = layerHead()?.parts
-    const may = (k: number) => (parts ? parts[k - 1] === null || lags(k) : unmade(s))
-    return s.visible && s.online && translationShown(s) && (!n || may(n))
+    return s.visible && s.online && translationShown(s) && (!n || lacks(n))
   }
   const glanceGoes = (on: boolean) => {
     // (kept for the glance's coming where its code is not in yet)
@@ -612,8 +615,7 @@ export function openReader(
     if (ask && s.doc?.layer) mark('glance.layer')
     const k = kit
     if (glancing || codeless >= GLANCE_TRIES || !ask || !panes || !k || !s.panes.drawn) return
-    const parts = layerHead()?.parts
-    if (parts ? !parts.some((_, i) => lags(i + 1)) : !unmade(s)) return
+    if (!(layerHead()?.parts ?? [null]).some((_, i) => lacks(i + 1))) return
     if (!glanceMay()) return mark('glance.none.hidden')
     glancing = true
     mark('glance.begun')
@@ -1881,10 +1883,13 @@ export function openReader(
     })
     const p = panes as Panes | null
     const to = targetOf(s)
-    // (a page the layer has no part for, or one that came to nothing)
-    const stays = (n: number) => layerHead()?.parts[n - 1] === null || !!composer?.settled(n)
     // (its code under way, a page's glance is to come as one begun)
     const quick = (n: number): PageHas => glance?.has(n) ?? (glancing && glanceMay(n) ? 'soon' : 'none')
+    // (a page that came to nothing; and one the layer has no part for, once no glance of it is to come: it stays with the one it has)
+    const stays = (n: number) => {
+      const has = layerHead()?.parts[n - 1] === null && quick(n)
+      return has ? has !== 'soon' && typeof has !== 'number' : !!composer?.settled(n)
+    }
     const look = lookSaid(s)
     const again = againOf(s)
     const self = (on: boolean) => (on ? { self: true as const } : {})

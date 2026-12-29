@@ -642,6 +642,26 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     expect(await stands(r, 1, 'original')).toEqual(['final', 'final'])
   })
 
+  it('tells a page the layer has no part for by its glance while that is to come, now or at a time, and as it stays from then: with a translation, with nothing to translate, or with none to be had', async () => {
+    const r = await opened(true, readyDoc(2, true, false))
+    drawn()
+    await until(() => r.state().layer.s === 'ready')
+    await until(() => seen.glances.length > 0)
+    await stands(r, 1, 'laid:de:4')
+    const at = Date.now() + 60_000
+    for (const [has, is] of [
+      ['soon', 'soon'],
+      [at, at],
+      ['quick', 'final'],
+      ['kept', 'final'],
+      ['scan', 'final'],
+      ['none', 'final'],
+    ] as [PageHas, PageHas][]) {
+      seen.has.set(2, has)
+      expect(await stands(r, 2, 'original')).toEqual(['final', is])
+    }
+  })
+
   it('is kept where its reader looks at the original and comes back: out of sight and not taken off, the one glance there again at the return, its pages looked at anew once the pane is back on screen at its reader’s place and not before', async () => {
     const r = await opened()
     drawn()
@@ -854,6 +874,21 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     expect(g?.deps.may(2)).toBe(false)
     come()
     await until(() => g?.deps.may(2) === true)
+  })
+
+  it.each([
+    [
+      'is begun for a paper whose layer was made before the visit where that has no part for a page of it, and may ask of that page alone',
+      [true, false],
+      [[false, true]],
+    ],
+    ['is not begun for a paper whose layer has a part for each of its pages', [true, true], []],
+  ])('%s', async (_, parts, may) => {
+    const r = await opened(true, readyDoc(2, ...parts))
+    drawn()
+    await until(() => r.state().layer.s === 'ready')
+    await pass(2000)
+    expect(seen.glances.map(({ deps }) => [1, 2].map((n) => deps.may(n)))).toEqual(may)
   })
 
   it('is begun as the browser is online again for the page that came to wait while it was not, its reader staying there', async () => {

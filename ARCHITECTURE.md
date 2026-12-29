@@ -214,7 +214,7 @@ prepare is the private repository's and not described here.
    is the composed document's page drawn by PDF.js with its laid members' groups off (`packages/reader/src/compose/groups.ts`),
    under the translations and each element's crop (`packages/reader/src/compose/paint.ts`), with our text layer and links
    (`packages/reader/src/compose/text.ts`, `packages/reader/src/compose/links.ts`). A page with no part, a member not laid and a
-   page that failed stay arXiv's. The highlight paints a lit unit's boxes alike on both panes, the union of its boxes and never
+   page that failed stay arXiv's, the first of them under its quick translation where the host gives one. The highlight paints a lit unit's boxes alike on both panes, the union of its boxes and never
    part of one: boxes that share a band are never met (`packages/reader/src/compose/highlight.ts`, `paintRows`).
 
 **The reader on the website's host.** The same `openReader`, under a `Host` the website gives (in the private repository) with

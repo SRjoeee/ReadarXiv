@@ -1770,8 +1770,8 @@ reader today: no host is built with it on.
   - *What the session makes of a paper our server cannot make* follows the two together (`Init.quick`, §8.1): a build that says
     `false`, or a host that gives none, has such a paper refused as before.
 - **It begins once a visit**: there is no layer (whether one is being made, is waited for or is not to be had at all: our server's
-  document names none, or its look stopped before it gave one), or a page of the layer waits for rows still to be made; a
-  translation is to be shown in a document in the foreground; and the original's first page is drawn (nothing of the glance is
+  document names none, or its look stopped before it gave one), or a page of the layer has no part, or waits for rows still to be made
+  (`reader.ts` `lacks`, the same word that says of a page whether it is asked); a translation is to be shown in a document in the foreground; and the original's first page is drawn (nothing of the glance is
   asked before that page: the original comes first). *Whoever can see the original and has no final page of it has its quick
   translation* (the owner, 2026-12-29): a paper with no source, one refused by a limit, one our server cannot make. Until then it began
   only while a prepare ran. It is judged by what is so at each word of the session, never by the one
@@ -1797,6 +1797,12 @@ reader today: no host is built with it on.
   again in the background the layer held says it, whatever the document says meanwhile.
   - *Until 2026-12-29 the first layer ended every page's asks*: a page turned to while its translations were still being made
     was arXiv's until they were in, however long that took.
+  - *A page the layer has no part for keeps its quick translation* (2026-12-30): there is no final page to take its place, so what the
+    glance drew stands, and a paper prepared before the visit has it as its reader comes to the page. Of 797 papers prepared, 70 have
+    such pages, 426 in all: the most are a supplement the authors put in as a PDF, which no source sets; then a page turned in its file, and
+    one that could not be matched to the compile. All of these are prose or tables nobody else translates. The others are blank, or
+    formulas, code or a list of references alone, and there the glance finds nothing to ask, as anywhere. So the page's kind is asked by
+    nothing here. Until then a glance begun before the layer stood on such a page, and one of a paper prepared already was never begun.
   - *A page the layer has data for and the reader's settings leave in English* (a list of references) is asked nothing. A
     glance laid there before the layer came stands for the visit, though the final page is arXiv's own: known, and kept
     (166 of 11,741 pages of 530 papers, 642 paragraphs).
@@ -1877,7 +1883,7 @@ reader today: no host is built with it on.
   the stack whatever else is so.
 - **`view.pages` is what each page in view has to read of what is asked for** (`PageHas`), in their order, by the picture its slot holds now,
   whose key says where it comes from and its language (`glance:<language>:…`, `laid:<language>:…`): `final`, its final page or what
-  stays in its place; else the glance's word (`has`, above), whatever language still stands there; `none` where there is no
+  stays in its place (a page the layer has no part for: once no glance of it is to come, with the one it has or with none); else the glance's word (`has`, above), whatever language still stands there; `none` where there is no
   glance to say. A page near the view and out of it counts for nothing. Where the original alone is shown it is `kept` once a page is
   drawn. **`comes`** beside it is whether final pages come, and when. Every host is told both, glance or none; what the reader is
   told is made of them alone (§6.6, the wait). They took the place of `view.reads` and `view.glance` (2026-12-29).
