@@ -76,8 +76,8 @@
 // `.read.none`; `.ask<i>.u<units>` (its i-th ask of the visit sent), `.ans<i>.ok<rows>of<units>`, with `.left<units>.after<ms>` where
 // some are to be asked again, the first of them then, `.err<i>.<s<status>|timeout|net>.<after<ms>|never>`; `.faces` (laid of what is
 // answered, its faces waited for), `.laid.m<blocks>.x<taken out by the check>`, or `.nolay.stopped`,
-// `.nolay.faces<n>`, `.nolay.none`, with `.x<taken out>`; `.shown.b<blocks>` (a line of it on the page), or `.draw.turned`,
-// `.draw.failed`; `.ground` (the page without its text in its covers, at each drawing), or `.noground` (it could not be, or its
+// `.nolay.faces<n>`, `.nolay.none`, with `.x<taken out>`; `.shown.b<blocks>` (a line of it on the page), or `.draw.nopixels`
+// (its slot's canvas let go meanwhile), `.draw.failed`; `.ground` (the page without its text in its covers, at each drawing), or `.noground` (it could not be, or its
 // cover went first); `.final` (a page of
 // the layer shown in its slot, glanced or not).
 import type { OutPiece, Row, Unit } from '@readarxiv/format'
@@ -90,7 +90,7 @@ import { decidedFor } from '../compose/text-rendering.ts'
 import { backoff, SAID_MS } from '../session/machine.ts'
 import { ownedClock } from '../stack/clock.ts'
 import type { CoverContent, Stack } from '../stack/stack.ts'
-import { BARE_SCALE, type Box, bareOf, legible, onto, redrawn } from './glyphs.ts'
+import { BARE_SCALE, type Box, bareOf, legible, onto, redrawn, seenAt } from './glyphs.ts'
 import { between, type Block, blocksOfPage, partOf, widened } from './read.ts'
 import type { L } from './table.ts'
 
@@ -660,7 +660,7 @@ async function layPage(
 /** some blocks of a page's glance: their originals covered, their translations over that, and their formulas' crops on a canvas. The
  *  covers are white as it is drawn, and take the page without its text once that is painted: a translation never waits for what it
  *  stands on, but one in a colour white does not show, and one that takes the place of another (`over`). That page is this drawing's
- *  own, given up with it. None (null) where it cannot be read as it should: turned, or in need of a ground that could not be painted
+ *  own, given up with it. None (null) where its slot has no pixels to cut from, or it is in need of a ground that could not be painted
  *  (elsewhere the covers stay white) */
 async function draw(
   l: Laid1,
@@ -670,11 +670,13 @@ async function draw(
   { signal, over }: { signal: AbortSignal; over: boolean },
 ): Promise<HTMLElement | null> {
   const n = l.page.page
-  const vp = d.stack.viewport(n)
-  if (!vp || vp.rotation || !d.stack.pixels(n)?.width) {
-    note('draw.turned')
+  const { original, lines, gone } = l.read
+  const scale = d.stack.viewport(n)?.scale
+  if (!scale || !d.stack.pixels(n)?.width) {
+    note('draw.nopixels')
     return null
   }
+  const vp = seenAt(original, scale)
   const el = document.createElement('div')
   el.className = 'axt-over'
   el.dataset.axtGlance = ''
@@ -686,7 +688,6 @@ async function draw(
   el.style.width = 'var(--axt-frame-w)'
   el.style.height = 'var(--axt-frame-h)'
   signal.addEventListener('abort', () => dropAll(el))
-  const { original, lines, gone } = l.read
   const page: Page = { ...l.page, members: blocks.map((x) => x.m) }
   const stay = inkBeside(
     lines,
@@ -738,7 +739,7 @@ async function formulas(
   const n = page.page
   const pageOf = async () => ({ render: (how) => redrawn(original, how) }) as PDFPageProxy
   /** what they are to be cut for, as last told: the canvas the slot shows and its place there, and the part of it in view */
-  const now = () => ({ from: d.stack.pixels(n), vp: d.stack.viewport(n) as PageViewport })
+  const now = () => ({ from: d.stack.pixels(n), vp: seenAt(original, d.stack.viewport(n)?.scale ?? 1) })
   let want = { ...now(), seen: null as Box | null }
   /** what they are cut for: the whole page's (`base`) from that canvas (`had`), and those of a part of it drawn anew over them
    *  (`at`, device pixels at `scale`) */

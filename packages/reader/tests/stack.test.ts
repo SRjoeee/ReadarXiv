@@ -1182,7 +1182,9 @@ describe("a slot's cover (ViewContent.cover): what lies over the original's page
       lastChunk: true,
     }
     return {
+      ...page,
       pageNumber: n,
+      userUnit: 1,
       commonObjs: { has: () => true, get: () => ({ name: 'CMR10' }) },
       _intentStates: new Map([['', { displayReadyCapability: {}, operatorList }]]),
     }

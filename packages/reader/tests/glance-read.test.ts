@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { kindShown } from '../src/compose/classes.ts'
 import { type Box, legible } from '../src/glance/glyphs.ts'
 import { blocksOfPage, partOf } from '../src/glance/read.ts'
+import { viewportAt } from './helpers/page-view.ts'
 
 /** (`slant`: how far the page leans an upright face to the right for its height; `fill`: its colour, else black; `turned`: whether
  *  the page turns it to be read from below) */
@@ -96,6 +97,8 @@ const page = (items: Item[], n: number, bars: Box[] = [], ...colours: string[]) 
   }
   return {
     pageNumber: n,
+    userUnit: 1,
+    getViewport: ({ scale }: { scale: number }) => viewportAt(scale),
     commonObjs: { has: () => true, get: (name: string) => ({ name, loadedName: name }) },
     _intentStates: new Map([
       ['', { displayReadyCapability: {}, operatorList: { fnArray, argsArray, lastChunk: true } }],

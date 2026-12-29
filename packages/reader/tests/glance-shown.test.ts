@@ -9,19 +9,31 @@ import type { Stack } from '../src/stack/stack.ts'
 import { drawing } from './drawing.ts'
 import { pdf } from './export/pdf-build.ts'
 
+/** how a page is set in its file: turned (its /Rotate), its box from `at` on, its points `unit` of a point's each */
+type Way = { turn: 0 | 90 | 180 | 270; at?: [number, number]; unit?: number }
+const LEVEL: Way = { turn: 0 }
 /** a PDF of one page of these drawing commands, its faces /R, its text's, /B, that in bold, and /M, its mathematics': every letter half
- *  its size wide */
-const paper = (content: string) =>
-  pdf([
+ *  its size wide. Whatever way it is set, its reader sees it 600 wide and 800 high, what is drawn level and at the same places: a
+ *  paper that turns a page sets what is on it turned back */
+const paper = (content: string, { turn, at: [x, y] = [0, 0], unit = 1 }: Way) => {
+  const back = {
+    0: [1, 0, 0, 1, x, y],
+    90: [0, 1, -1, 0, x + 800, y],
+    180: [-1, 0, 0, -1, x + 600, y + 800],
+    270: [0, -1, 1, 0, x, y + 600],
+  }
+  const [w, h] = turn % 180 ? [800, 600] : [600, 800]
+  return pdf([
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Resources << /Font << /R 5 0 R /B 6 0 R /M 7 0 R >> >> >>',
-    { dict: '', data: content },
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 2000 2000] /CropBox [${x} ${y} ${x + w} ${y + h}] /Rotate ${turn} /UserUnit ${unit} /Contents 4 0 R /Resources << /Font << /R 5 0 R /B 6 0 R /M 7 0 R >> >> >>`,
+    { dict: '', data: `${back[turn].join(' ')} cm ${content}` },
     ...['CMR10', 'CMBX10', 'CMMI10'].map(
       (name) =>
         `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /FirstChar 32 /LastChar 126 /Widths [250 ${'500 '.repeat(94)}] >>`,
     ),
   ])
+}
 const text = (x: number, y: number, s: string, face = 'R') => `BT /${face} 10 Tf ${x} ${y} Td (${s}) Tj ET `
 const [LINE, NEXT] = [
   'We measured the two groups of adults with care and',
@@ -43,11 +55,11 @@ type Member = {
 }
 /** a page of these commands with its glance over it, once all of it is there: what is seen at a point of the page (its foot
  *  zero), and the words set on it; each translation set a line on each of its original's baselines (a formula's between them aside), and on past the last while
- *  the room it is told of lets it, eight lines at most. `bare`: whether the page can be painted without its text */
-async function opened(content: string, bare = true) {
-  const doc = await getDocument({ data: paper(content), verbosity: 0 }).promise
+ *  the room it is told of lets it, eight lines at most. `bare`: whether the page can be painted without its text; `way`: how it is set */
+async function opened(content: string, bare = true, way = LEVEL) {
+  const doc = await getDocument({ data: paper(content, way), verbosity: 0 }).promise
   const page = await doc.getPage(1)
-  const viewport = page.getViewport({ scale: 1 })
+  const viewport = page.getViewport({ scale: 1 / page.userUnit })
   const canvas = Object.assign(document.createElement('canvas'), { width: 600, height: 800 })
   await page.render({ canvas, viewport }).promise
   if (!bare) page.render = () => ({ promise: Promise.reject(new Error('not painted')), cancel() {} }) as never
@@ -174,6 +186,42 @@ it('covers an item’s number with its text, and leaves the formula between two 
   expect(p.left(number)).toBeLessThan(0.1)
   expect(p.left(words)).toBeLessThan(0.1)
   expect(p.left(formula)).toBe(1)
+})
+
+it.each<[string, Way]>([
+  ['turned a quarter', { turn: 90 }],
+  ['turned upside down', { turn: 180 }],
+  ['turned three quarters', { turn: 270 }],
+  ['its box elsewhere on its sheet', { turn: 0, at: [72, 72] }],
+  ['turned, its box elsewhere, its points of another size', { turn: 90, at: [72, 36], unit: 1.5 }],
+])('is the same to its reader whichever way the file sets the page: %s', async (_, way) => {
+  const [BLUE, box] = [
+    [26, 51, 153],
+    [72, 589, 320, 594],
+  ]
+  // (an item and the formula between its lines; white words on a ground of their own, which is painted under their translation)
+  const page = `${text(72, 700, `3. ${LINE}`)}${text(180, 676, 'x = y + z', 'M')}${text(87, 652, NEXT)}${text(87, 640, NEXT)} 0.1 0.2 0.6 rg 60 560 300 40 re f 1 g ${text(72, 588, LINE)}${text(72, 576, NEXT)}`
+  const seen = async (way: Way) => {
+    const p = await opened(page, true, way)
+    const left = [
+      [70, 701, 82, 706],
+      [178, 672, 230, 686],
+      [87, 701, 330, 706],
+    ].map((b) => p.left(b))
+    return { lines: p.lines(), said: p.said(), left: [...left, p.left(box, BLUE)] }
+  }
+  const level = await seen(LEVEL)
+  expect(level.lines).toEqual(expect.arrayContaining([700, 652, 588]))
+  expect(await seen(way)).toEqual(level)
+})
+
+it('leaves the words its reader sees turned the original’s, on a page the file turns too', async () => {
+  // (the file's own level words on a page it turns)
+  const p = await opened(`${text(72, 700, LINE)}${text(72, 688, NEXT)} 0 1 -1 0 400 100 cm ${text(0, 0, LINE)}`, true, {
+    turn: 90,
+  })
+  expect(p.lines().slice(0, 2)).toEqual([700, 688])
+  expect([p.left([72, 701, 320, 706]), p.left([392, 101, 399, 330])]).toEqual([0, 1])
 })
 
 it('sets no line of a translation over the picture under its original, nor in the next language asked', async () => {

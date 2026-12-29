@@ -14,6 +14,7 @@ import type { Prefs } from '../src/prefs.ts'
 import type { Stack, ViewContent } from '../src/stack/stack.ts'
 import { READER_CSS as SHEET } from '../src/styles.ts'
 import { drawing } from './drawing.ts'
+import { type Viewport, viewportAt } from './helpers/page-view.ts'
 
 /** what the page's read gives: a block of one line, a unit of the page's own (`unit` and the page's number its id: another
  *  file's page is another unit); or, where the test says, a name alone (no unit); `more`: the baselines of its lines after the
@@ -136,18 +137,6 @@ const laying =
     return page
   }
 
-/** a page's place on a drawing of `scale` pixels a point, each of the page's own units (`unit`, its UserUnit) that many points:
- *  in its size and its places, never in its `scale`, as PDF.js has it */
-const viewportAt = (scale: number, unit = 1) => ({
-  scale,
-  viewBox: [0, 0, 612, 792],
-  rotation: 0,
-  width: 612 * scale * unit,
-  height: 792 * scale * unit,
-  convertToViewportPoint: (x: number, y: number) => [x * scale * unit, (792 - y) * scale * unit],
-  clone: ({ scale }: { scale: number }) => viewportAt(scale, unit),
-})
-type Viewport = ReturnType<typeof viewportAt>
 /** what the pages have under their text: a colour from one height to another, from the page's top, on white, as far to the left
  *  as the page's edge or `right`; `wait`: painted when the test says (`painted`, one a painting), `fails`: never; the paintings
  *  begun, by page, those given up, and the canvases they were painted on */
@@ -161,9 +150,10 @@ const ground = {
   on: [] as HTMLCanvasElement[],
 }
 /** page n of a file as PDF.js has one that is drawn: its list held, and painted again when it is asked */
-const drawnPage = (pageNumber: number) => ({
+const drawnPage = (pageNumber: number, userUnit = 1) => ({
   pageNumber,
-  getViewport: ({ scale }: { scale: number }) => viewportAt(scale),
+  userUnit,
+  getViewport: ({ scale }: { scale: number }) => viewportAt(scale, userUnit),
   _intentStates: new Map([['0_', { displayReadyCapability: {}, operatorList: { lastChunk: true } }]]),
   render: ({
     canvas,
@@ -344,10 +334,10 @@ function pane(pages = 3, unit = 1) {
 /** a document that hides no layer */
 const ALL = async () => ({ isVisible: () => true })
 /** the original open: a document of a file (PDF.js's fingerprint of it `id`), each page of it asked for told */
-const fileOf = (id: string) => ({
+const fileOf = (id: string, userUnit = 1) => ({
   fingerprints: [id, null],
   getOptionalContentConfig: ALL,
-  getPage: vi.fn(async (n: number) => drawnPage(n)),
+  getPage: vi.fn(async (n: number) => drawnPage(n, userUnit)),
 })
 const FILE = fileOf('a')
 const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDeps => ({
@@ -512,7 +502,8 @@ describe('a page’s glance, its slot’s cover', () => {
 
   it('covers them where they stand on a page whose own unit is no point (/UserUnit): the canvas as large as the page’s frame, which counts the unit already', async () => {
     const p = pane(1, 1.5)
-    glance(deps(p))
+    const file = fileOf('a', 1.5)
+    glance(deps(p, { doc: () => file as never }))
     p.show(1, 'left')
     await settled()
     const [el] = p.over(1)
@@ -776,17 +767,9 @@ describe('a page’s glance, its slot’s cover', () => {
     })
   })
 
-  it('is not drawn over a page turned, nor over a canvas of no pixels: drawn whole once the page’s pixels are there', async () => {
+  it('is not drawn over a canvas of no pixels: drawn whole once the page’s pixels are there', async () => {
     const p = pane(2)
     glance(deps(p))
-    p.viewport.rotation = 90
-    p.show(1, 'left')
-    await settled()
-    expect(p.over(1)).toHaveLength(0)
-    p.viewport.rotation = 0
-    p.stack.refresh(1)
-    await taskDone()
-    expect(p.over(1)).toHaveLength(1)
     // (page 2's canvas let go under it while it is read)
     p.show(2, 'left')
     const canvas = p.slot(2).querySelector('.axt-slot-view canvas') as HTMLCanvasElement
@@ -1316,12 +1299,13 @@ describe('a page’s glance, its slot’s cover', () => {
       let file: typeof FILE | null = FILE
       const told: unknown[] = []
       glance(deps(p, { doc: () => file as never, told: () => told.push(file) }))
-      // (the page laid while its slot's page is turned: nothing drawn yet)
-      p.viewport.rotation = 90
+      // (the page laid while its slot's canvas is let go: nothing drawn yet)
       p.show(1, 'left')
+      const canvas = p.slot(1).querySelector('.axt-slot-view canvas') as HTMLCanvasElement
+      canvas.width = 0
       await settled()
       expect([p.over(1).length, told]).toEqual([0, []])
-      p.viewport.rotation = 0
+      canvas.width = 612
       // (drawn, and the original gone before the turn after)
       p.show(1, 'left')
       const off = p.stack.on('shown', () => {
@@ -1430,7 +1414,7 @@ describe('a page’s glance, its slot’s cover', () => {
     const first = {
       fingerprints: ['a', null],
       getOptionalContentConfig: ALL,
-      getPage: (n: number) => new Promise((f) => (late = () => f({ pageNumber: n }))),
+      getPage: (n: number) => new Promise((f) => (late = () => f(drawnPage(n)))),
     }
     let file: object = first
     const ask = vi.fn(deps(p).ask)
@@ -1458,7 +1442,7 @@ describe('a page’s glance, its slot’s cover', () => {
     const first = {
       fingerprints: ['a', null],
       getOptionalContentConfig: ALL,
-      getPage: (n: number) => new Promise((f) => (late = () => f({ pageNumber: n }))),
+      getPage: (n: number) => new Promise((f) => (late = () => f(drawnPage(n)))),
     }
     let file: object = first
     const ask = vi.fn(deps(p).ask)
@@ -2114,8 +2098,8 @@ describe('a glance’s asks of the host', () => {
         ...fileOf('a'),
         getPage: (n: number) =>
           new Promise((f) => {
-            if (n === 2) late = () => f({ pageNumber: n })
-            else f({ pageNumber: n })
+            if (n === 2) late = () => f(drawnPage(n))
+            else f(drawnPage(n))
           }),
       }
       glance(deps(p, { ask: h.ask, doc: () => file as never, told: (n) => told.push(n) }))
@@ -2607,7 +2591,7 @@ describe('a glance’s asks of the host', () => {
       getOptionalContentConfig: ALL,
       getPage: async (n: number) => {
         if (++reads > 1) throw new Error('the page read twice')
-        return { pageNumber: n }
+        return drawnPage(n)
       },
     }
     const once: GlanceDeps['ask'] = async (units, n, lang, signal) => {
@@ -3014,7 +2998,10 @@ describe('a glance’s asks of the host', () => {
     const doc = {
       fingerprints: ['a', null],
       getOptionalContentConfig: ALL,
-      getPage: (n: number) => (n === 2 ? new Promise((f) => (read = () => f({}))) : Promise.resolve({})),
+      getPage: async (n: number) => {
+        if (n === 2) await new Promise<void>((f) => (read = f))
+        return drawnPage(n)
+      },
     }
     const g = glance(deps(p, { ask: h.ask, lay: async () => counted, doc: () => doc as never }))
     p.show(1, 'left')
@@ -3082,7 +3069,7 @@ describe('a glance’s asks of the host', () => {
         fingerprints: ['a', null],
         getOptionalContentConfig: ALL,
         getPage: vi.fn((n: number) =>
-          n === 5 ? new Promise((f) => (read5 = () => f({ pageNumber: 5 }))) : Promise.resolve({ pageNumber: n }),
+          n === 5 ? new Promise((f) => (read5 = () => f(drawnPage(5)))) : Promise.resolve(drawnPage(n)),
         ),
       }
       for (let n = 1; n <= 6; n++) p.show(n, 'left')
@@ -3939,7 +3926,7 @@ describe('the record of a page’s glance (note)', () => {
     }
   })
 
-  it('says what kept a page read from being drawn: nothing read of it, the glance stopped as it was laid, its faces not all in, no block laid, every block taken out by its check, its page turned', async () => {
+  it('says what kept a page read from being drawn: nothing read of it, the glance stopped as it was laid, its faces not all in, no block laid, every block taken out by its check, its page’s canvas of no pixels', async () => {
     let stop = () => {}
     const steps = async (o: Partial<GlanceDeps>, before = (_p: ReturnType<typeof pane>) => {}) => {
       const p = pane()
@@ -3960,10 +3947,11 @@ describe('the record of a page’s glance (note)', () => {
       return lay(part, rows)
     }
     expect((await steps({ lay: async () => late })).slice(-2)).toEqual(['p1.faces', 'p1.nolay.stopped'])
-    const turned = await steps({}, (p) => {
-      p.viewport.rotation = 90
+    const bare = await steps({}, (p) => {
+      const { pixels } = p.stack
+      p.stack.pixels = (n) => pixels(n) && Object.assign(document.createElement('canvas'), { width: 0 })
     })
-    expect(turned.slice(-2)).toEqual(['p1.laid.m1.x0', 'p1.draw.turned'])
+    expect(bare.slice(-2)).toEqual(['p1.laid.m1.x0', 'p1.draw.nopixels'])
     read.name = true
     expect(await steps({})).toEqual(['p1.read.b1.u0', 'p1.faces', 'p1.laid.m1.x0', 'p1.shown.b1', 'p1.ground'])
   })

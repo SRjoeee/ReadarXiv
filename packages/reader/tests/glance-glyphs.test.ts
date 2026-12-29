@@ -272,8 +272,8 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
   it('are none where a face of theirs is not there', async () => {
     const page = await pageOf('BT /F 10 Tf 100 700 Td (ab) Tj ET')
     await draw(page).promise
-    const late = { _intentStates: page._intentStates, commonObjs: { has: () => false } }
-    expect(glyphsOf(late as unknown as typeof page, OPS, ALL)).toBe('face')
+    vi.spyOn(page.commonObjs, 'has').mockReturnValue(false)
+    expect(glyphsOf(page, OPS, ALL)).toBe('face')
   })
 
   it('say a ligature by its letters, a unit’s sign by the letter it is, and a sign TeX sets at a blank’s code by a private one; one with no ink is none', async () => {

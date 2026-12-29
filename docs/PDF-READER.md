@@ -1910,7 +1910,12 @@ reader today: no host is built with it on.
   server cannot make held it too, and a page of the glance once read lifted that hold: with no such hold, no such rule.)
 - **A page taken back from its final page has its glance again until that is drawn anew** (a page far and back, the original
   opened again), where it had one: never arXiv's page between two translations. No page remembers that it was final once.
-- **Known limits.** A page turned has no glance. A block is left as arXiv's where its
+- **A page is read, laid and drawn as its reader sees it** (2026-12-30): in points of the page as it is shown, level, from its lower left corner
+  (`glance/glyphs.ts` `seenAt`), into which the walk over its list begins by PDF.js's own viewport, whatever way the file sets the page (`/Rotate`, a
+  box that begins elsewhere, a user unit). Nothing past that is told that a page is turned: a landscape table, which a paper turns with its page, is
+  read as any table, and a text that stands turned to the reader stays arXiv's on any page. A page turned had no glance until then, and one whose box
+  begins elsewhere had it as far off as the box does.
+- **Known limits.** A block is left as arXiv's where its
   translation would stand over another block's or over ink of the page that still shows (a figure's words over its
   drawing), and a page left with no block has none. A bold heading set under 95 % of the body's size, with no number and
   no word of the headings' list, stays arXiv's until its final page. A glance translates the page's own text as PDF.js
@@ -1939,7 +1944,7 @@ reader today: no host is built with it on.
   `err<i>.<s<status>|timeout|net>.<after<ms>|never>` (refused or failed, and when it may be asked again); `ask.held` / `ask.gone` (nothing to ask; given up, the original opened again);
   `ask.away` / `ask.paused` / `ask.asked` (let go unasked: out of view, the glance stopped, another language or choice asked for); `faces` (its rows in, the fonts waited for); `laid.m<blocks>.x<out>` / `nolay.none.x<out>` /
   `nolay.faces<n>` / `nolay.stopped` (laid with the blocks the check left and those it took out, or not: none left, fonts that did not come, the glance
-  stopped meanwhile); `shown.b<blocks>` / `draw.turned` / `draw.failed` (a line of it on the page, or none: the page turned, or the drawing failed, for want of a canvas above all);
+  stopped meanwhile); `shown.b<blocks>` / `draw.nopixels` / `draw.failed` (a line of it on the page, or none: arXiv's page with no pixels in its slot, or the drawing failed, for want of a canvas above all);
   `ground` / `noground` (the page without its text in the covers, at each drawing; or not: it could not be painted, or its cover went first);
   `final` (the page's final layout shown in its slot). No word of the paper is in it. On the website's page one line
   reads it: `Object.fromEntries(Object.entries(__reader.probe()).filter(([k]) => k.startsWith('at.')))`.
