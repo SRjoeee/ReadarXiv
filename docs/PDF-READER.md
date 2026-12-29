@@ -1583,7 +1583,7 @@ that stand closer than 0.6 with no line between them are one text still; a table
 blanks as wide as a column's. In a paragraph such a line, cut at its blanks, is one again where a whole line over it or under it has its
 two edges. In a table it is not joined: of the rows of like blanks between two edges the table has, 28 were a line of a cell and more
 than 40 were columns (2,315 pages). Its cell stays the original's, where each of its words was asked by itself; a row with a
-number in it is columns. Known: seven rows of true columns on those pages stay the original's by it.
+number in it is columns. Known: five rows of true columns on those pages stay the original's by it, and eight lines of cells are asked still.
 
 Its rows and its columns are worked out once a table, and each cell takes its place from them (`celled`). Each cell had guessed its
 own edges: two rows' names were asked as one and drawn on the first row, the second's numbers left with no name; a longer
