@@ -12,6 +12,7 @@ import { type PaperDoc as Doc, type Head, read, write } from '@readarxiv/format'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { INITIAL } from '../src/chrome/model.ts'
 import { heldOf } from '../src/chrome/status.ts'
+import type { Page } from '../src/compose/page.ts'
 import { ATTRIBUTE, decidedFor, renderingOf } from '../src/compose/text-rendering.ts'
 import { DEFAULTS } from '../src/prefs.ts'
 import type { PageHas, Reader } from '../src/reader.ts'
@@ -57,9 +58,12 @@ const { seen } = vi.hoisted(() => ({
     order: [] as string[],
     /** the pages of the layer that wait for rows, as the composer says it, and who it tells so */
     waits: new Set<number>(),
-    /** the pages of the layer that came to nothing, as the composer says it */
+    /** the pages of the layer that came to nothing, as the composer says it, and who it tells so */
     settled: new Set<number>(),
     waiting: [] as ((e: { n: number }) => void)[],
+    settling: [] as ((e: { n: number }) => void)[],
+    /** the pages of the layer as the composer laid them, by their members' states */
+    laid: new Map<number, string[]>(),
   },
 }))
 vi.mock('../src/pdfjs/kit.ts', async (real) => ({
@@ -125,7 +129,7 @@ vi.mock('../src/panes/panes.ts', async (real) => {
           if (name === 'containerOf') return () => document.createElement('div')
           if (name === 'near') return (n: number) => seen.slots.has(n)
           if (name === 'inView') return (n: number) => !!seen.slots.get(n) && !seen.slots.get(n)?.out
-          if (name === 'pages') return seen.slots.size
+          if (name === 'pages') return Math.max(0, ...seen.slots.keys())
           if (name === 'showing') return (n: number) => seen.slots.get(n)?.showing ?? null
           if (name === 'covering') return (n: number) => seen.slots.get(n)?.covering ?? null
           if (name === 'setDisplay')
@@ -182,6 +186,7 @@ vi.mock('../src/compose/composer.ts', async (real) => {
       const c = C.createComposer(o)
       const on = ((k: string, f: never) => {
         if (k === 'waits') seen.waiting.push(f)
+        if (k === 'settled') seen.settling.push(f)
         return c.on(k as never, f)
       }) as typeof c.on
       return {
@@ -189,11 +194,19 @@ vi.mock('../src/compose/composer.ts', async (real) => {
         on,
         waits: (n: number) => seen.waits.has(n),
         settled: (n: number) => seen.settled.has(n),
+        page: (n: number) => pageOf(n),
       }
     },
   }
 })
 const { openReader } = await import('../src/reader.ts')
+/** page n as the composer laid it (seen.laid), or null */
+function pageOf(n: number): Page | null {
+  const members = seen.laid
+    .get(n)
+    ?.map((state, ord) => ({ ord, page: n, state, off: Number(state === 'laid'), lines: [] }))
+  return members ? ({ page: n, wait: { rows: [], faces: [] }, members, links: [] } as unknown as Page) : null
+}
 
 /** the heads the server has, by their path: each a sample's over other parts */
 const heads = new Map<string, Uint8Array>()
@@ -259,7 +272,8 @@ beforeEach(() => {
   seen.codeless = 0
   seen.waits.clear()
   seen.settled.clear()
-  seen.waiting.length = 0
+  seen.waiting.length = seen.settling.length = 0
+  seen.laid.clear()
   slow.clear()
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] })
 })
@@ -324,6 +338,23 @@ const until = async (ok: () => boolean) => {
 /** the pane's first page drawn, as the panes tell it */
 const drawn = () => {
   for (const [k, f] of seen.on) if (k === 'drawn') f({ side: 'left', page: 1 })
+}
+/** a page of the right's in view, or out of it: what it shows, and what lies over it */
+const stands = async (r: Reader, n: number, showing = 'original', covering: string | null = null, out = false) => {
+  seen.slots.set(n, { showing, covering, out })
+  for (const [k, f] of seen.on) if (k === 'right shown') f({ n, key: covering ?? showing })
+  for (const [k, f] of seen.on) if (k === 'right view') f({ n, on: !out })
+  await pass()
+  return r.state().view.pages
+}
+/** page n of the layer laid by the composer, its members in these states, and told where nothing of it hides the original's */
+const laid = async (n: number, ...states: string[]) => {
+  seen.laid.set(n, states)
+  if (!states.includes('laid')) {
+    seen.settled.add(n)
+    for (const f of seen.settling) f({ n })
+  }
+  await pass()
 }
 
 describe('the visit’s glance, as the reader begins it, tells it and takes it off', () => {
@@ -597,14 +628,6 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
   const choose = (r: Reader, display: 'original' | 'translation' | 'bilingual') =>
     r.do({ do: 'set', prefs: { display } })
 
-  /** a page of the right's in view, or out of it: what it shows, and what lies over it */
-  const stands = async (r: Reader, n: number, showing: string, covering: string | null = null, out = false) => {
-    seen.slots.set(n, { showing, covering, out })
-    for (const [k, f] of seen.on) if (k === 'right shown') f({ n, key: covering ?? showing })
-    await pass()
-    return r.state().view.pages
-  }
-
   it('tells the final page of each page in view by the picture it shows: of the language asked for alone, and of none out of view, near or not', async () => {
     const r = await opened()
     expect(r.state().view.pages).toEqual([])
@@ -633,35 +656,40 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     expect(r.state().view.pages).toEqual(['kept'])
   })
 
-  it('tells a page as it stays where the layer has no part for it, or it came to nothing', async () => {
+  it('tells a page as it stays where all of it is to stay the original’s, and one that has no final version by what it has', async () => {
     const doc = readyDoc(2, true, false)
     if (doc.layer) doc.layer = { ...doc.layer, units: [{ path: 'u', sha256: 'b'.repeat(64), bytes: 1 }] }
     const r = await opened(false, { ...doc, targets: { de: runOf({ state: 'running' }) } })
     await until(() => r.state().layer.s === 'ready')
     await until(() => seen.waiting.length > 0)
     expect(await stands(r, 1, 'original')).toEqual(['none'])
-    expect(await stands(r, 2, 'original')).toEqual(['none', 'final'])
-    seen.settled.add(1)
-    expect(await stands(r, 1, 'original')).toEqual(['final', 'final'])
+    expect(await stands(r, 2, 'original')).toEqual(['none', 'none'])
+    expect(r.state().comes).toBe('now')
+    // (page 1's references, left as they are: nothing more is to come to either)
+    await laid(1, 'left', 'left')
+    expect([await stands(r, 1), r.state().comes]).toEqual([['final', 'none'], null])
+    // (and with nothing of it to be laid)
+    await laid(1, 'unfit', 'left')
+    expect([await stands(r, 1), r.state().comes]).toEqual([['none', 'none'], null])
   })
 
-  it('tells a page the layer has no part for by its glance while that is to come, now or at a time, and as it stays from then: with a translation, with nothing to translate, or with none to be had', async () => {
+  it('tells a page that has no final version by its glance alone, as in a paper with no layer: no word of one to come', async () => {
     const r = await opened(true, readyDoc(2, true, false))
     drawn()
     await until(() => r.state().layer.s === 'ready')
-    await until(() => seen.glances.length > 0)
     await stands(r, 1, 'laid:de:4')
+    expect([r.state().view.pages, r.state().comes]).toEqual([['final'], null])
     const at = Date.now() + 60_000
     for (const [has, is] of [
       ['soon', 'soon'],
       [at, at],
-      ['quick', 'final'],
-      ['kept', 'final'],
-      ['scan', 'final'],
-      ['none', 'final'],
+      ['quick', 'quick'],
+      ['kept', 'kept'],
+      ['scan', 'scan'],
+      ['none', 'none'],
     ] as [PageHas, PageHas][]) {
       seen.has.set(2, has)
-      expect(await stands(r, 2, 'original')).toEqual(['final', is])
+      expect([await stands(r, 2, 'original'), r.state().comes]).toEqual([['final', is], null])
     }
   })
 
@@ -848,9 +876,9 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     const doc = readyDoc(2, true, true)
     const units = [{ path: 'u', sha256: 'b'.repeat(64), bytes: 1 }]
     if (doc.layer) doc.layer = { ...doc.layer, units }
-    await opened(true, { ...doc, targets: { de: runOf({ state: 'running', rows: [row] }) } })
+    const r = await opened(true, { ...doc, targets: { de: runOf({ state: 'running', rows: [row] }) } })
     drawn()
-    await pass()
+    await stands(r, 2)
     const waits = async (...ns: number[]) => {
       seen.waits = new Set(ns)
       for (const n of ns) for (const f of seen.waiting) f({ n })
@@ -881,28 +909,82 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     await until(() => g?.deps.may(2) === true)
   })
 
-  it.each([
-    [
-      'is begun for a paper whose layer was made before the visit where that has no part for a page of it, and may ask of that page alone',
-      [true, false],
-      [[false, true]],
-    ],
-    ['is not begun for a paper whose layer has a part for each of its pages', [true, true], []],
-  ])('%s', async (_, parts, may) => {
-    const r = await opened(true, readyDoc(2, ...parts))
+  /** a paper made before the visit, its layer's parts these, its reader at page 1: page 2 out of view */
+  const made = async (...parts: boolean[]) => {
+    const doc = readyDoc(2, ...parts)
+    if (doc.layer) doc.layer = { ...doc.layer, units: [{ path: 'u', sha256: 'b'.repeat(64), bytes: 1 }] }
+    const r = await opened(true, { ...doc, targets: { de: runOf({ state: 'running' }) } })
     drawn()
-    await until(() => r.state().layer.s === 'ready')
+    await until(() => seen.settling.length > 0)
+    await stands(r, 1)
+    await stands(r, 2, 'original', null, true)
+    return r
+  }
+  const may = () => seen.glances.map(({ on, deps }) => [on, ...[1, 2].map((n) => deps.may(n))])
+
+  it.each([
+    ['no part for it', [true, false], []],
+    ['a part that places nothing', [true, true], [[]]],
+    ['a part of which nothing could be laid', [true, true], [['unfit', 'none']]],
+  ] as [string, boolean[], string[][]][])(
+    'is begun for a paper made before the visit once a page with no final version (%s) is in view, and may ask of that page alone',
+    async (_, parts, states) => {
+      const r = await made(...parts)
+      await laid(1, 'laid', 'unfit')
+      for (const s of states) await laid(2, ...s)
+      expect(may()).toEqual([])
+      await stands(r, 2)
+      expect(may()).toEqual([[true, false, true]])
+    },
+  )
+
+  it('is begun where the page in view is found to have no final version as it is laid, not before', async () => {
+    await made(true, true)
+    expect(may()).toEqual([])
+    await laid(1, 'unlocated')
+    expect(may()).toEqual([[true, true, false]])
+  })
+
+  it('is not begun for a paper each page of which has its final version, a page of references its reader leaves the original’s too', async () => {
+    const r = await made(true, true)
+    await laid(1, 'laid', 'none')
+    await laid(2, 'left', 'kept')
+    await stands(r, 2)
     await pass(2000)
-    expect(seen.glances.map(({ deps }) => [1, 2].map((n) => deps.may(n)))).toEqual(may)
+    expect(may()).toEqual([])
+  })
+
+  it('asks for its page again in another language, where the layer has as little of it: nothing of the one before is told as that', async () => {
+    const r = await made(true, true)
+    await laid(1, 'unfit')
+    seen.has.set(1, 'quick')
+    expect(await stands(r, 1, 'original', 'glance:de:1')).toEqual(['quick'])
+    r.do({ do: 'set', prefs: { target: 'fr' } })
+    seen.has.set(1, 'soon')
+    await pass()
+    expect([r.state().view.pages, may(), seen.glances[0]?.deps.lang()]).toEqual([['soon'], [[true, true, false]], 'fr'])
+  })
+
+  it('lets its page go where another layer has a final version of it', async () => {
+    const r = await made(true, true)
+    await laid(1, 'unfit')
+    expect([may(), r.state().comes]).toEqual([[[true, true, false]], null])
+    seen.laid.clear()
+    seen.settled.clear()
+    told?.tell(readyDoc(3, true, true))
+    await until(() => seen.glances[0]?.deps.may(1) === false)
+    await laid(1, 'laid')
+    expect([may(), await stands(r, 1, 'laid:de:4')]).toEqual([[[true, false, false]], ['final']])
   })
 
   it('is begun as the browser is online again for the page that came to wait while it was not, its reader staying there', async () => {
     const doc = readyDoc(2, true, true)
     const units = [{ path: 'u', sha256: 'b'.repeat(64), bytes: 1 }]
     if (doc.layer) doc.layer = { ...doc.layer, units }
-    await opened(true, { ...doc, targets: { de: runOf({ state: 'running', rows: [] }) } })
+    const r = await opened(true, { ...doc, targets: { de: runOf({ state: 'running', rows: [] }) } })
     drawn()
     await until(() => seen.waiting.length > 0)
+    await stands(r, 2)
     window.dispatchEvent(new Event('offline'))
     await pass()
     seen.waits = new Set([2])

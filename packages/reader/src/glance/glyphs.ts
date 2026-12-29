@@ -321,11 +321,12 @@ export function glyphsOf(
     s.shown = [Math.max(left, x0), Math.max(low, y0), Math.min(right, x1), Math.min(high, y1)]
   }
   const bar = (box: Box, i: number) => {
-    if (s.at[1] || s.at[2] || shown.includes(false)) return
+    // (one that slants is no rule; which way one lies is told of it as it is seen, however its file sets it)
+    if (((s.at[1] || s.at[2]) && (s.at[0] || s.at[3])) || shown.includes(false)) return
     const set = boxOf(s.at, box)
     if (erect(set)) walls.push(set)
-    // (dvips's upright rule may be a formula's bracket: among the bars too)
-    if (!erect(box)) bars.set(i, set)
+    // (dvips's upright rule, its one dot, may be a formula's bracket: among the bars too)
+    if (!erect(set) || box === UNIT) bars.set(i, set)
   }
   /** what step i draws in this box of the page, with what it drew before */
   const shape = ([x0, y0, x1, y1]: Box, i: number, ground?: string, white = false) => {

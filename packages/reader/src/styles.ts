@@ -363,6 +363,9 @@ ${DIMMED} .axt-hl-layer { mix-blend-mode: screen; }
 .axt-reader .axt-over > svg { position: absolute; left: 0; top: 0; width: var(--axt-frame-w, 100%); height: var(--axt-frame-h, 100%); overflow: visible; font-synthesis: none; text-rendering: geometricPrecision; -webkit-font-smoothing: auto; -webkit-user-select: none; user-select: none; pointer-events: none; }
 .axt-reader[data-axt-layer-text="auto"] .axt-over > svg { text-rendering: auto; }
 .axt-reader .axt-over > svg text { white-space: pre; fill: #000; }
+/* a page's quick translation: seen and never in the way, the links and the words of the page under it the pointer's
+   (docs/PDF-READER.md §8.2) */
+.axt-reader .axt-over[data-axt-glance] { pointer-events: none; }
 /* its text layer laid out in the same text rendering, so that a span's characters advance as their glyphs are drawn (each span
    scaled across by the reader's measure made in it: text.ts laidText's scales; docs/PDF-READER.md §11.11); a translated span in
    its run's face's class (its weight, style, small capitals) but at the browser's own spacing of CJK punctuation, which the

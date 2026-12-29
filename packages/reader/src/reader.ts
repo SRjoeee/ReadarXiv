@@ -73,6 +73,7 @@ import {
   type PaperContext,
   ranked,
   heldOn,
+  bare,
   shownAsOriginal,
   stopOf,
   toldWait,
@@ -244,8 +245,8 @@ export interface ReaderState {
      *  alone shown: `kept` once a page is drawn */
     pages: readonly PageHas[]
   }
-  /** whether the final pages come, and when (session/machine.ts `comes`); `retry` also where a part of the reader that a quick
-   *  translation is made with could not be had, which the page loaded again mends */
+  /** whether a final page comes to one in view, and when (session/machine.ts `comes`), null where each has its own or is to have none;
+   *  `retry` also where a part of the reader that a quick translation is made with could not be had, which the page loaded again mends */
   comes: Comes
   /** our server's document followed, its stream lost while the browser is online and asked again, nothing heard since (the
    *  website says "reconnecting") */
@@ -376,26 +377,9 @@ function originalSourceOf(
   return { source: proven, url: (list[0] as Origin).url, proven }
 }
 
-/** what each page in view has of the translation in `to`, by the key of the picture its slot shows: a translation's says where it comes
- *  from, then its language. `quick`: what it has where its final page is not there. One the layer has no part for (`head`) stays with
- *  that once no more of it is to come; another, where it came to nothing (`settled`) */
-function pagesOf(
-  right: Panes['right'] | undefined,
-  to: string,
-  head: Head | null,
-  settled: (n: number) => boolean,
-  quick: (n: number) => PageHas,
-) {
-  if (!right) return []
-  return Array.from({ length: right.pages }, (_, i) => i + 1)
-    .filter((n) => right.inView(n))
-    .map((n): PageHas => {
-      const [from, lang] = (right.covering(n) ?? right.showing(n) ?? '').split(':')
-      const has = quick(n)
-      const stays = head?.parts[n - 1] === null ? has !== 'soon' && typeof has !== 'number' : settled(n)
-      return (from === 'laid' && lang === to) || stays ? 'final' : has
-    })
-}
+/** the pages the right has in view */
+const inView = (right: Panes['right'] | undefined) =>
+  Array.from({ length: right?.pages ?? 0 }, (_, i) => i + 1).filter((n) => right?.inView(n))
 
 /** each origin's counts summed over a visit's proven sources (a host's counters of where its original came from):
  *  `original.<name>.asks|bytes|proven`, and `.left` the first fault any of them left it for (null: none) */
@@ -600,12 +584,12 @@ export function openReader(
   /** whether our server has no layer of the paper to name, as far as it has said: its look stopped with no document (its limit, its
    *  capacity) says it too */
   const unmade = (s: State) => (s.doc ? !s.doc.layer : s.link.s === 'stopped')
-  /** whether page n has no final page to come, by that page alone: the layer the session holds has no part for it (its head's word,
-   *  whatever the document says meanwhile of a layer to come), or it `lags`; none held and none made (`unmade`) */
-  const lacks = (n: number) => {
-    const parts = layerHead()?.parts
-    return parts ? parts[n - 1] === null || lags(n) : unmade(rt.state)
-  }
+  /** whether the layer the session holds has no final version of page n (rows.ts `bare`), as it says now: by its head at once where
+   *  that names no part, whatever the document says meanwhile of a layer to come, else once the page is laid */
+  const without = (n: number) => bare(layerHead()?.parts[n - 1], composer?.page(n) ?? null)
+  /** whether page n has no final page to come, by that page alone: the layer has none (`without`), or it `lags`; no layer held and none
+   *  made (`unmade`) */
+  const lacks = (n: number) => (layerHead() ? without(n) || lags(n) : unmade(rt.state))
   /** the one word of whether the glance goes on: the document in the foreground, the browser online and the translation shown; and of
    *  page n, whether it may be asked */
   const glanceMay = (n?: number) => {
@@ -626,7 +610,8 @@ export function openReader(
     if (ask && s.doc?.layer) mark('glance.layer')
     const k = kit
     if (glancing || codeless >= GLANCE_TRIES || !ask || !panes || !k || !s.panes.drawn) return
-    if (!(layerHead()?.parts ?? [null]).some((_, i) => lacks(i + 1))) return
+    // (for a page in view; with no layer to be had, before the pane tells one)
+    if (!(layerHead() ? inView(panes.right).some(lacks) : unmade(rt.state))) return
     if (!glanceMay()) return mark('glance.none.hidden')
     glancing = true
     mark('glance.begun')
@@ -648,7 +633,7 @@ export function openReader(
           lang: () => targetOf(rt.state),
           classes,
           may: glanceMay,
-          final: () => comes(rt.state) !== null,
+          final: () => comes(rt.state) !== null && !without(1),
           stayMs: GLANCE_STAY_MS,
           ask: (units, page, target, signal) => ask(units, { paper: ref, page, target, signal }),
           told: (n) => mark(`glance${n}`),
@@ -716,6 +701,7 @@ export function openReader(
     })
     for (const k2 of ['page', 'scale', 'sync', 'display'] as const) panes.on(k2, () => tellSoon())
     for (const k2 of ['shown', 'view'] as const) panes.right.on(k2, () => tellSoon())
+    if (GLANCE) panes.right.on('view', () => glanceSoon(rt.state))
     // (the scale shown is the one the panes tell: a pinch's at its commit, its steps telling nothing (§6.8). Read from their
     // viewer instead, the state had kept the scale from before a pinch whose last step told its commit's scale, and the
     // toolbar with it)
@@ -1355,12 +1341,13 @@ export function openReader(
           })
           // (a page settled as arXiv's is told no `laid`: the units it holds as the original are told by the state read anew)
           composer.on('settled', () => tellSoon())
-          // (a page its rows are not made for yet: its glance meanwhile)
+          // (a page its rows are not made for yet, its glance meanwhile; one that has no final version, its glance in its place)
           if (GLANCE)
-            composer.on('waits', () => {
-              glanceSoon(rt.state)
-              glance?.run(glanceRuns)
-            })
+            for (const k of ['waits', 'settled'] as const)
+              composer.on(k, () => {
+                glanceSoon(rt.state)
+                glance?.run(glanceRuns)
+              })
           composer.on('laid', tellLaid)
           highlight = H.createHighlight({ panes, composer, clock, on: rt.state.prefs.value.highlight.on })
           // (the previews, a chunk of their own: what each link of the paper lands on, shown at the reader's dwell)
@@ -1874,6 +1861,18 @@ export function openReader(
   }
   /** a part of the reader a glance is made with could not be had in this visit: its code, or a face */
   const unmended = () => GLANCE && !!host.glance && (codeless >= GLANCE_TRIES || facesLost)
+  /** whether page n in view shows its final page, by the key of the picture its slot shows (a translation's says where it comes from,
+   *  then its language), or what stays in its place where one was to be */
+  const final = (n: number) => {
+    const [from, lang] = (panes?.right.covering(n) ?? panes?.right.showing(n) ?? '').split(':')
+    return (from === 'laid' && lang === targetOf(rt.state)) || (!without(n) && !!composer?.settled(n))
+  }
+  /** `comes` (session/machine.ts), to the pages in view: null where each shows its final page or is to have none, as in a paper with no
+   *  layer */
+  const comesHere = () => {
+    const view = translationShown(rt.state) ? inView(panes?.right) : []
+    return !view.length || view.some((n) => !final(n) && !without(n)) ? comes(rt.state) : null
+  }
   /** the rows as told, with the units held as the original over the pages the composer laid in its generation now */
   function withHeld(r: ReaderState['rows'], held: ReadonlyMap<string, Row>): ReaderState['rows'] {
     const c = composer
@@ -1897,10 +1896,8 @@ export function openReader(
       laid: s.panes.laid > 0,
     })
     const p = panes as Panes | null
-    const to = targetOf(s)
     // (its code under way, a page's glance is to come as one begun)
     const quick = (n: number): PageHas => glance?.has(n) ?? (glancing && glanceMay(n) ? 'soon' : 'none')
-    const settled = (n: number) => !!composer?.settled(n)
     const look = lookSaid(s)
     const again = againOf(s)
     const self = (on: boolean) => (on ? { self: true as const } : {})
@@ -1958,9 +1955,13 @@ export function openReader(
         },
         outline,
         back: jumps.depth > 0,
-        pages: translationShown(s) ? pagesOf(p?.right, to, layerHead(), settled, quick) : s.panes.drawn ? ['kept'] : [],
+        pages: translationShown(s)
+          ? inView(p?.right).map((n) => (final(n) ? 'final' : quick(n)))
+          : s.panes.drawn
+            ? ['kept']
+            : [],
       },
-      comes: comes(s) ?? (unmended() ? 'retry' : null),
+      comes: comesHere() ?? (unmended() ? 'retry' : null),
       reconnecting: wait.reconnecting,
       network: wait.network,
       faces: facesLost ? 'lost' : null,
@@ -2011,7 +2012,7 @@ export function openReader(
       }
       if (c.do === 'retry') {
         // (nothing of our server's to ask for: what is lacking is the reader's own, which the page has as it is loaded again)
-        if (comes(rt.state) === null && unmended()) location.reload()
+        if (comesHere() === null && unmended()) location.reload()
         else rt.input({ i: 'cmd.retry' })
         return
       }

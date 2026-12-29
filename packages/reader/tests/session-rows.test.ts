@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ABSTRACT_MAX_CHARS,
   anchorOf,
+  bare,
   contextOf,
   keep,
   missingOf,
@@ -32,6 +33,21 @@ const ok = (x: Unit): Row => ({ id: x.id, ok: true, content: [{ t: 'text', s: 'x
 const lost = (x: Unit): Row => ({ id: x.id, ok: false, why: { kind: 'unavailable' } })
 const UNITS = Array.from({ length: 10 }, (_, i) => u(i))
 const at = (xs: Unit[]) => xs.map((x) => UNITS.indexOf(x))
+/** a page as the composer laid it: its members' states (`off`, the groups a laid one takes off the original), the rows it waits for */
+const page = (states: string[], wait: string[] = [], off = 1): Page =>
+  ({
+    page: 1,
+    wait: { rows: wait, faces: [] },
+    members: states.map((state, ord) => ({
+      ord,
+      page: 1,
+      state,
+      off: state === 'laid' ? off : 0,
+      lines: [],
+      lit: { left: [], right: [], own: [] },
+    })),
+    links: [],
+  }) as unknown as Page
 
 describe('the rows made here', () => {
   it('asks the units the page in view waits on first, then ahead before behind, behind counted twice as far', () => {
@@ -86,26 +102,27 @@ describe('the rows made here', () => {
     expect(stopOf(UNITS, held)).toEqual({ kind: 'unconfigured', code: 'no-key' })
   })
   it("counts a page near the view as arXiv's by the rule: no part lays a line on it, or it was laid with nothing of its own", () => {
-    const page = (states: string[], wait: string[] = []): Page =>
-      ({
-        page: 1,
-        wait: { rows: wait, faces: [] },
-        members: states.map((state, ord) => ({
-          ord,
-          page: 1,
-          state,
-          off: 0,
-          lines: [],
-          lit: { left: [], right: [], own: [] },
-        })),
-        links: [],
-      }) as unknown as Page
     expect(shownAsOriginal(null, null)).toBe(true)
     expect(shownAsOriginal('d'.repeat(64), page(['none', 'unfit']))).toBe(true)
     expect(shownAsOriginal('d'.repeat(64), page(['laid', 'none']))).toBe(false)
+    // (laid, and none of the original's words taken off for it: nothing of its own is seen)
+    expect(shownAsOriginal('d'.repeat(64), page(['laid'], [], 0))).toBe(true)
     // (a page still waiting for its rows, or not laid yet, is not settled)
     expect(shownAsOriginal('d'.repeat(64), page(['waiting'], ['x']))).toBe(false)
     expect(shownAsOriginal('d'.repeat(64), null)).toBe(false)
+  })
+  it('tells a page with no final version, one word for each way it has none: no part, a part that places nothing, one of which nothing could be laid; and not one all of which is to stay the original’s, by the reader’s choice or the paper’s own', () => {
+    const part = 'd'.repeat(64)
+    expect(bare(null, null)).toBe(true)
+    expect(bare(part, page([]))).toBe(true)
+    expect(bare(part, page(['none', 'unfit']))).toBe(true)
+    expect(bare(part, page(['kept', 'unlocated']))).toBe(true)
+    expect(bare(part, page(['left', 'kept', 'left']))).toBe(false)
+    expect(bare(part, page(['laid', 'unfit']))).toBe(false)
+    // (not laid yet, or a row of it still to come; a paper whose head is not read has no word of any)
+    expect(bare(part, null)).toBe(false)
+    expect(bare(part, page([], ['x']))).toBe(false)
+    expect(bare(undefined, null)).toBe(false)
   })
 })
 

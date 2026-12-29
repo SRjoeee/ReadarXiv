@@ -244,6 +244,10 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     expect(await bars('10 50 m 30 70 l S')).toEqual([])
     expect(await bars('10 50 20 1 re W n')).toEqual([])
     expect(await bars('q 0 1 -1 0 0 0 cm 10 50 20 1 re f Q')).toEqual([])
+    // (which way it lies is told of it as it is seen: an upright box the file lays level is one, a slanted one never)
+    expect(await bars('q 0 1 -1 0 200 0 cm 10 50 1 20 re f Q')).toEqual([[130, 10, 150, 11]])
+    expect(await bars('q 0 -1 1 0 0 200 cm 10 50 1 20 re f Q')).toEqual([[50, 189, 70, 190]])
+    expect(await bars('q 1 1 -1 1 200 0 cm 10 50 20 1 re f Q')).toEqual([])
   })
 
   it('are the same whatever scale the page is drawn at, and drawn again', async () => {
