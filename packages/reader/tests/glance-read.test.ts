@@ -194,9 +194,8 @@ async function alone(item: Item) {
 // their weight alone, 171 are set under 0.95 of their page's body (the highest at 0.906) and none of them is a heading of
 // the final page; 49 stand between 0.98 and 1.02 (the final page's own bold headings at 0.992); none in between, so any
 // bound from 0.95 to 0.98 reads those pages alike, and 1.0 would lose four true headings. The cases below stand on both
-// sides of that gap, and at the bound itself. Known, and kept: a paper's own bold heading set under the bound with no
-// number and no word of the list (9 pt "Ablation" over a 10 pt body) is left the original's by the glance, and is
-// translated when its final page comes.
+// sides of that gap, and at the bound itself. Known: a paper's own bold heading set under the bound with no
+// number and no word of the list (9 pt "Ablation" over a 10 pt body) is read as a label, a paragraph.
 describe('a heading by its weight alone', () => {
   it('is one where it is set no smaller than the body: under 12 letters a unit still, and a heading by its kind', async () => {
     expect(await alone(['Setup', 72, 620, 9.92, 'CMBX10'])).toBe('heading')
@@ -208,9 +207,9 @@ describe('a heading by its weight alone', () => {
     expect(await alone(['Setup', 72, 620, 9.5, 'CMBX10'])).toBe('heading')
     expect(await alone(['Setup', 72, 620, 9.51, 'CMBX10'])).toBe('heading')
     expect(await alone(['Setup', 72, 620, 9.49, 'CMBX10'])).toBeUndefined()
-    // (known, and kept: a paper's own bold heading at 9 pt over a 10 pt body, no number and no word of the list, is left
-    // the original's until its final page; with its number, or a word of the list, it is a heading at that size too)
-    expect(await alone(['Ablation', 72, 620, 9, 'CMBX10'])).toBeUndefined()
+    // (a paper's own bold heading at 9 pt over a 10 pt body, no number and no word of the list, is read as a label; with
+    // its number, or a word of the list, it is a heading at that size too)
+    expect(await alone(['Ablation', 72, 620, 9, 'CMBX10'])).toBe('para')
     expect(await alone(['3 Ablation', 72, 620, 9, 'CMBX10'])).toBe('heading')
     expect(await alone(['Conclusion', 72, 620, 9, 'CMBX10'])).toBe('heading')
   })
@@ -225,14 +224,14 @@ describe('a heading by its weight alone', () => {
     expect(blocks.find((x) => x.lines[0]?.base === 620)).toBeUndefined()
     expect(await alone(['Approach', 72, 620, 11, 'CMR10'])).toBe('heading')
     expect(await alone(['Approach', 72, 620, 10.9, 'CMR10'])).toBeUndefined()
-    // (a number makes a heading only before a capital letter: this one, in bold under the bound, stays the original's)
-    expect(await alone(['3 ablation', 72, 620, 9, 'CMBX10'])).toBeUndefined()
+    // (a number makes a heading only before a capital letter: this one, in bold under the bound, is a label)
+    expect(await alone(['3 ablation', 72, 620, 9, 'CMBX10'])).toBe('para')
   })
 
-  it('is none where it is set smaller than the body: a figure’s bold label under 12 letters stays the original’s, a longer one is a paragraph', async () => {
-    expect(await alone(['Decoder', 300, 620, 6, 'CMBX10'])).toBeUndefined()
+  it('is none where it is set smaller than the body: a figure’s bold label is a paragraph, under 12 letters too', async () => {
+    expect(await alone(['Decoder', 300, 620, 6, 'CMBX10'])).toBe('para')
     // (the largest of the 171: 0.906 of the body)
-    expect(await alone(['Decoder', 300, 620, 9.06, 'CMBX10'])).toBeUndefined()
+    expect(await alone(['Decoder', 300, 620, 9.06, 'CMBX10'])).toBe('para')
     expect(await alone(['Sparse student groups', 300, 620, 6, 'CMBX10'])).toBe('para')
     // (the same words in the body's face and size were never a heading: the original's)
     expect(await alone(['Decoder', 300, 620, 10, 'CMR10'])).toBeUndefined()
@@ -257,7 +256,7 @@ describe('a heading by its weight alone', () => {
     }
     // ("Contents" is no heading by its word: in bold at the body's size it is the part's name, smaller it is a figure's word)
     expect(await alone(['Contents', 72, 620, 9.92, 'CMBX10'])).toBe('name:contents')
-    expect(await alone(['Contents', 300, 620, 6, 'CMBX10'])).toBeUndefined()
+    expect(await alone(['Contents', 300, 620, 6, 'CMBX10'])).toBe('para')
   })
 })
 
@@ -1263,6 +1262,22 @@ describe('a block’s class', () => {
     expect(members.map((m) => m.kind)).toEqual(['para', 'heading', 'inkorphan', 'para', 'caption', 'inkorphan'])
     // (asked for as before: a unit's kind is its id's)
     expect(blocks.map((b) => 'unit' in b && b.unit.kind)).toEqual(['para', 'heading', 'para', 'para', 'para', 'para'])
+  })
+
+  it('is a figure’s label where it is small, asked however short: a number, a symbol, a name of code and a listing’s word are kept, and a short line of the body’s size', async () => {
+    const said = async (...item: [s: string, size: number, face?: string]) => {
+      const [s, size, face] = item
+      const { blocks } = await read([...para(PROSE, 700), [s, 300, 620, size, face], ...para(PROSE, 560)], 2)
+      return blocks.find((b) => b.lines[0]?.base === 620)?.of
+    }
+    for (const s of ['User', 'Success (%)', 'on']) expect(await said(s, 7), s).toEqual(['cell', 'figure'])
+    for (const s of ['81.4', 'x', 'GPT-4', 'BLEU-4']) expect(await said(s, 7), s).toBeUndefined()
+    expect(await said('User', 7, 'CMTT10')).toBeUndefined()
+    // (a longer one is a text, in capitals too: a journal's head)
+    expect(await said('IEEE TRANSACTIONS ON ROBOTICS', 7)).toEqual(['cell', 'figure'])
+    // (the bound: 0.93 of the body's size)
+    expect(await said('User', 9.2)).toEqual(['cell', 'figure'])
+    expect(await said('User', 9.4)).toBeUndefined()
   })
 
   it('is no block at all for a listing, set in a typewriter face; a word of one in a sentence is the sentence’s', async () => {

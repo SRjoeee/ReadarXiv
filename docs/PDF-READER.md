@@ -1564,6 +1564,13 @@ paragraph's lines may stand is read off the page, where a full line follows a fu
 prose), and a bound of 1.55 cut it line by line. Against the final pages of 34 such papers (252 pages): 3,173 paragraphs cut
 before, 61 since, 19 not parted of 1,104. A heading's size is told against the page's body, not at 11.5 pt.
 
+**A small text is a label, however short** (2026-12-29). A text of under 12 letters set at the body's size is a figure's word or a
+scrap, and stays the original's; one smaller than 0.93 of it is a figure's label, an axis's name, a legend's entry, and is asked
+where it says a word, as a table's cell is (a number, a symbol, a method's name are kept). On the final pages of 47 papers 1,832
+such labels were translated and stayed English on the glance, 267 since; a page's prose is named before its labels, so none of it
+is left out by a page's limit for them. Known: a page that is a figure alone has the figure's size for its body's, and its short
+labels stay (53 of 2,315 pages).
+
 **A table is read from its rules** (2026-12-29; `table.ts` `cellsIn`). What two level rules of one width at one place have between
 them is a table's rows, where two texts stand side by side, none goes across, and no more than a quarter are full lines of the page's
 text (the rules at a page's head and foot have two columns of it between them). In a table a line ends at a gap of 0.6 of a size,

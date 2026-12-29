@@ -472,12 +472,12 @@ function listed(blocks: Block[]): boolean[] {
 }
 /** the page's blocks as units: each block's text, its formula runs (with what stands between two of them) its elements,
  *  numbered within the block (a unit's id is of its kind and content: two blocks of the same words share an answer, and its
- *  elements); a number, a formula's line, a figure's word (under 12 letters, no heading), a display, a block with a
- *  formula in no box of its own and the first page's front matter stay the original's. A heading that is a name alone ("Abstract",
- *  "References") is no unit: a translator given the one word answers with any sense of it (zh: the adjective, "not concrete",
- *  on 29 of the third sample's 57 pages), where the final page sets the target's name for it; so does the glance (partOf). A
- *  heading with its number ("1 Introduction") is a unit, as on the final page. `gone`: the steps of the page's list it is
- *  painted again without (glyphs.ts `bareOf`), its words and its formulas' bars */
+ *  elements); a number, a formula's line, a few letters of the body's own size (under 12, no heading), a label that holds no
+ *  word, a display, a block with a formula in no box of its own and the first page's front matter stay the original's. A heading
+ *  that is a name alone ("Abstract", "References") is no unit: a translator given the one word answers with any sense of it (zh:
+ *  the adjective, "not concrete", on 29 of the third sample's 57 pages), where the final page sets the target's name for it; so
+ *  does the glance (partOf). A heading with its number ("1 Introduction") is a unit, as on the final page. `gone`: the steps of
+ *  the page's list it is painted again without (glyphs.ts `bareOf`), its words and its formulas' bars */
 export function blocksOfPage(
   page: PDFPageProxy,
   ops: typeof OPS,
@@ -506,8 +506,11 @@ export function blocksOfPage(
     }
     const { cell } = b[0] as L
     const heading = !cell && headingOf(b, text, c)
-    // (the letters a block has at least: a line of a few is a figure's word, but in a table a cell's, which holds a word or is kept)
-    const few = heading ? 3 : cell ? 2 : 12
+    const small = (b[0] as L).size < 0.93 * c.body
+    // (the letters a block has at least: in a table or set small, a figure's, it is a label, of which a short one holds a word or is
+    // kept)
+    const label = !heading && (!!cell || small)
+    const few = heading ? 3 : label ? 2 : 12
     const all = b.flatMap((l) => l.runs)
     if (
       kept(b[0] as L, text, c) ||
@@ -573,7 +576,7 @@ export function blocksOfPage(
     if (
       !whole ||
       letters(words) < few ||
-      (cell && !saysWord(words)) ||
+      ((cell || (label && letters(words) < 12)) && !saysWord(words)) ||
       b.some((l) => near(l.base - tall, l.base + tall).some((m) => levels(l, m) || (!b.includes(m) && lost(l, m)))) ||
       // (white letters among others stand on a dark ground of their own, a number's disc: the translation has no place on it; and a
       // white formula is lost, a crop of the page darkening what it is put on: the final page leaves its block the original's too)
@@ -583,7 +586,6 @@ export function blocksOfPage(
     if (s) content.push({ t: 'text', s })
     // (a line alone at the page's head or foot; the first page's notes; a small text or a narrow one, a table's or a figure's)
     const { base, size } = b[0] as L
-    const small = size < 0.93 * c.body
     const narrow = b.every((l) => l.x1 - l.x0 < 20 * l.size)
     const end = b.length === 1 && (base > top - 1 || base < foot + 1)
     const of = cell ? ['cell'] : end ? ['inkheads'] : []
