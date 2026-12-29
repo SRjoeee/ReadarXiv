@@ -175,9 +175,12 @@ function celled(table: Place, rows: L[][], wallsAt: At<Place>) {
   for (const texts of rows) {
     const near = heightsOf(texts, inkOf)
     const cells: L[][] = []
+    const alone = (l: L) => near(...inkOf(l)).every((t) => over(t, l))
     for (const l of texts) {
       const [last, c] = [cells.at(-1)?.at(-1), columnOf(l)]
-      if (last && c && columnOf(last) === c && over(last, l) && last.base > l.base) cells.at(-1)?.push(l)
+      const goesOn = last && c && columnOf(last) === c && over(last, l) && last.base > l.base
+      // (a line alone in its row over one with others beside it is a group's name)
+      if (goesOn && (alone(l) || !alone(last))) cells.at(-1)?.push(l)
       else cells.push([l])
     }
     const placed = cells.map((lines) => {

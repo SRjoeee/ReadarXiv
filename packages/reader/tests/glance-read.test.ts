@@ -1508,7 +1508,7 @@ describe('a table between its rules', () => {
     )
   }
 
-  it('has a line go on with the one over it in its column, and with none a rule parts from it', async () => {
+  it('has a line go on with the one over it in its column, and with none a rule parts from it, nor with a group’s name', async () => {
     const [names, numbers]: [Item[], Item[]] = [
       [
         ['The size of', 80, 540, 10],
@@ -1526,9 +1526,10 @@ describe('a table between its rules', () => {
     ]
     // (drawn a column after another)
     expect(await cells([...names, ...numbers], rule(552), rule(522), rule(506))).toEqual([first, last])
-    expect(await cells([...names, ...numbers], rule(552), rule(506))).toEqual([
-      ['The size of/the sample/Losses', ['cell']],
-    ])
+    expect(await cells([...names, ...numbers], rule(552), rule(506))).toEqual([first, last])
+    // (alone in its row, over a row's own name)
+    const group = [...names.slice(1), ...numbers.slice(1)]
+    expect(await cells(group, rule(538), rule(506))).toEqual([['the sample', ['cell']], last])
   })
 
   it('gives a cell no room over a line of the table’s, nor over a text that is turned', async () => {
