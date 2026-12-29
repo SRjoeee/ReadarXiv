@@ -1224,11 +1224,12 @@ describe('a block’s class', () => {
       1,
     )
     expect(notes.map(([, of]) => of.includes('author'))).toEqual([false, false, true, false])
-    // (whatever small print it ends with; a caption is the figure's)
+    // (whatever small print it ends with, and none over that; a caption is the figure's)
     const said = await classes(
       [
         ...para(PROSE, 640),
         ...para(PROSE, 570),
+        ['The abstract may be as small too', 72, 400, 8, 'CMR8', 300],
         ['Both of them wrote the half of it', 72, 200, 8, 'CMR8', 300],
         ['Figure 1: the page as it is read', 72, 150, 8, 'CMR8', 300],
         ['Mail to reader@press.org as a rule', 72, 90, 8, 'CMR8', 300],
@@ -1236,7 +1237,7 @@ describe('a block’s class', () => {
       ],
       1,
     )
-    expect(said.map(([, of]) => of.includes('author'))).toEqual([false, false, true, false, true, false])
+    expect(said.map(([, of]) => of.includes('author'))).toEqual([false, false, false, true, false, true, false])
     // (a heading there, its letters small capitals, is the text's)
     const heads = await classes(
       [...para(PROSE, 640), ['I. I', 72, 200, 10], ['NTRODUCTION', 92, 200, 8], ...para(PROSE, 180)],

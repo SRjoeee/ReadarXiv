@@ -493,12 +493,12 @@ export function blocksOfPage(
   const near = heightsOf(lines, (l) => [Math.min(l.base, l.ink[1]), Math.max(l.base, l.ink[3])])
   const tall = Math.max(...lines.map((l) => l.size))
   const out: Block[] = []
-  for (const [at, b] of blocks.entries()) {
+  for (const [i, b] of blocks.entries()) {
     const text = textOf(b)
     /** whether a bracket a formula leaves open is shut in the block after this one, or was opened in the one before; where there
      *  is none, in the page's next or its last */
     const halved = (open: string) => {
-      const [before, after] = [blocks[at - 1], blocks[at + 1]].map((o) => o && lone(textOf(o)))
+      const [before, after] = [blocks[i - 1], blocks[i + 1]].map((o) => o && lone(textOf(o)))
       return (
         (/[)\]}]/.test(open) && (before === undefined || lone(before + open).length < before.length + open.length)) ||
         (/[([{]/.test(open) && (after === undefined || lone(open + after).length < open.length + after.length))
@@ -587,7 +587,7 @@ export function blocksOfPage(
     const narrow = b.every((l) => l.x1 - l.x0 < 20 * l.size)
     const end = b.length === 1 && (base > top - 1 || base < foot + 1)
     const of = cell ? ['cell'] : end ? ['inkheads'] : []
-    if (!cell && n === 1 && small && !heading && at < 0.35 * top && !CAPTION.test(text.trim())) of.push('author')
+    if (!cell && n === 1 && small && !heading && base < 0.35 * top && !CAPTION.test(text.trim())) of.push('author')
     if (!cell && b.length < 5 && (small || narrow) && !heading && !CAPTION.test(text.trim())) of.push('cell', 'figure')
     // (a title too long for a heading's line, by its size)
     const kind = heading || (size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
