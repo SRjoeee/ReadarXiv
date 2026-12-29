@@ -102,8 +102,8 @@ const PROSE = 'We study the problem of reading a paper in a language that is not
 const TITLE: Item = ['Reading a Paper in a Language of One’s Own', 110, 700, 17, 'CMBX12']
 /** the blocks of a page and its part's members: the first page's under its title (the title's aside), or a later page's */
 async function read(items: Item[], n = 1, bars: Box[] = []) {
-  const { blocks, lines, shapes } = blocksOfPage(page(n === 1 ? [TITLE, ...items] : items, n, bars), OPS, ALL)
-  const members = partOf(n, blocks, lines, shapes).flows.map((f) => f[0] as Placed)
+  const { blocks, lines, things } = blocksOfPage(page(n === 1 ? [TITLE, ...items] : items, n, bars), OPS, ALL)
+  const members = partOf(n, blocks, lines, things).flows.map((f) => f[0] as Placed)
   return n === 1 ? { blocks: blocks.slice(1), members: members.slice(1) } : { blocks, members }
 }
 const isName = (b: object) => 'name' in b
@@ -1065,8 +1065,9 @@ describe('a paragraph among columns and pictures', () => {
     await apart(right(205, '- another item of the other measurements in the end'))
     await apart([[ON, 20, 222, 10, 'CMR10', 250]])
     await apart(right(222, ON, AFTER), [[20, 130, 560, 180]])
-    // (nor where a line of its column stands under it, or one of the next over that)
+    // (nor where a line of its column stands under it, a formula's set small to fit it too, or one of the next over that)
     await apart([...right(222, ON, AFTER), ...right(300, 'The other column begins with this whole sentence.')])
+    await apart([['a=b+c+d+e+f+g+h', 25, 50, 9, 'CMMI10', 230], ...right(222, ON, AFTER)])
   })
 
   it('goes on into a name and a number with a stop, set as the text is; with a colon, in a face of their own, or after a whole sentence they are a label', async () => {
@@ -1119,7 +1120,7 @@ describe('a paragraph among columns and pictures', () => {
     expect(await said([...over, ...formula, ...next], [[42, 158, 48, 158.4]])).toHaveLength(1)
   })
 
-  it('has the room under it down to what the page draws next there: a picture’s top, the foot of the box it stands in, none beside a picture', async () => {
+  it('has the room under it down to what the page draws next there: a picture’s top, a line’s own width too; none where a picture stands over its last line, or beside it', async () => {
     const text = TOP.map((s, i): Item => [s, 20, 215 - 12 * i, 10, 'CMR10', 250])
     const next = async (...bars: Box[]) => {
       const { members } = await read(
@@ -1131,9 +1132,10 @@ describe('a paragraph among columns and pictures', () => {
       return [next, runs?.[0]?.[1]].map((v) => v && Math.round(v * 10) / 10)
     }
     expect(await next()).toEqual([97, 97])
-    expect(await next([20, 151, 264, 187])).toEqual([16, 16])
-    // (a frame's foot ends its room, and is nothing that stands next under it)
-    expect(await next([10, 160, 280, 230])).toEqual([97, 43])
+    // (a line of 1, half of it over the box)
+    expect(await next([20, 151, 264, 187])).toEqual([15.5, 15.5])
+    // (one that begins over its last line's foot leaves none, and is nothing that stands next under it)
+    for (const top of [200.5, 203, 230]) expect(await next([10, 160, 280, top]), `${top}`).toEqual([97, 2.2])
     expect(await next([200, 160, 280, 230])).toEqual([97, 2.2])
     expect(await next([300, 160, 380, 230])).toEqual([97, 97])
   })
@@ -1159,7 +1161,7 @@ describe('a block on a colour', () => {
     expect((await read(some)).members.map((m) => m.style.fill)).toEqual([undefined])
   })
 
-  it('stays the original’s where a word white does not show stands on a ground of its own, which stays where it is; on the page’s own white it is as the page has it', async () => {
+  it('stays the original’s where a word white does not show stands on or at anything the page draws; on the page’s own white it is as the page has it', async () => {
     const spans = async (fill: string, ...bars: Box[]) => {
       const word: Item = ['not', 162, 600, 10, 'CMBX10', undefined, undefined, 0, fill]
       const rest: Item = ['as given, and write no more of it here and there', 182, 600, 10, 'CMR10', 275]
@@ -1170,9 +1172,11 @@ describe('a block on a colour', () => {
     const ground: Box = [161, 596, 179, 610]
     expect(await spans('#c80000', ground)).toEqual([['1', { style, colour: 0xc80000 }]])
     expect(await spans('#fefefe', ground)).toBeUndefined()
-    // (on the page's own white, or in the box its paragraph stands in, a pale link is as the page has it)
+    // (one box round it and a word of its paragraph far from it, as a path of two holds both)
+    expect(await spans('#fefefe', [60, 596, 179, 610])).toBeUndefined()
+    // (on the page's own white a pale link is as the page has it)
     expect(await spans('#76b900')).toEqual([['1', { style, colour: 0x76b900 }]])
-    expect(await spans('#76b900', [60, 500, 500, 620])).toEqual([['1', { style, colour: 0x76b900 }]])
+    expect(await spans('#76b900', [60, 500, 500, 520])).toEqual([['1', { style, colour: 0x76b900 }]])
   })
 
   it('is said to be read on white from 3 to 1, by the colour most of its words have', async () => {

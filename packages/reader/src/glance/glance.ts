@@ -484,7 +484,7 @@ async function layPage(
   note: (step: string) => void,
 ): Promise<Omit<Laid1, 'by'> | null> {
   const [original, layers] = await Promise.all([doc.getPage(n), doc.getOptionalContentConfig()])
-  const { blocks: all, lines, gone, shapes, lacks } = blocksOfPage(original, d.ops, layers)
+  const { blocks: all, lines, gone, things, lacks } = blocksOfPage(original, d.ops, layers)
   // (the page went as it was begun, and its list or its faces with it: no page with nothing to draw, but one to be begun again
   // once drawn)
   if (lacks) {
@@ -497,7 +497,7 @@ async function layPage(
     note('read.none')
     return null
   }
-  const part = partOf(n, blocks, lines, shapes)
+  const part = partOf(n, blocks, lines, things)
   // (each unit asked once: two blocks of the same content share its answer; a page of names alone asks nothing. A refusal is
   // the page's, taken where it is awaited)
   const units = [...new Map(blocks.flatMap((b) => ('unit' in b ? [[b.unit.id, b.unit] as const] : []))).values()]

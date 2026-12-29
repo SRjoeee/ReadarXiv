@@ -86,6 +86,7 @@ const START = {
   alpha: 1,
   fill: '#000000',
   stroke: '#000000',
+  thick: 1,
   shown: [-Infinity, -Infinity, Infinity, Infinity] as Box,
 }
 
@@ -144,21 +145,10 @@ function inkOf(face: any, g: Exclude<Drawn, number>, ops: typeof OPS): Box | nul
  *  character (TeX's large bars, angles and braces, at a tab's code or a return's) a private sign */
 const told = (s: string) => (!s.trim() ? '\ue000' : /[\u00b5\u2126\ufb00-\ufb06]/.test(s) ? s.normalize('NFKC') : s)
 
-/** the most of a page that is walked, its list's steps that move text and its glyphs together: 10 ms of the main thread at a
- *  quarter of its speed. Four of 1,302 pages of papers have more (figures of 40,000 marks and up, each with its transform) */
+/** the most of a page that is walked, of its text (its steps and its glyphs together), of its level lines and of what else it
+ *  draws, each by itself: 10 ms of the main thread at a quarter of its speed. Four of 1,302 pages of papers have more (figures of
+ *  40,000 marks and up, each with its transform) */
 const WALKED = 25_000
-/** the steps that draw a shape or a picture */
-const DRAWS = [
-  'constructPath',
-  'paintImageXObject',
-  'paintInlineImageXObject',
-  'paintImageMaskXObject',
-  'paintImageXObjectRepeat',
-  'paintInlineImageXObjectGroup',
-  'paintImageMaskXObjectGroup',
-  'paintImageMaskXObjectRepeat',
-  'shadingFill',
-] as const
 
 /** the list PDF.js drew the page from on the screen, whole; none where it is still coming, or was let go with the page or with
  *  a drawing cancelled. The one place that reads a field of PDF.js's own (`_intentStates`: the page's lists by what they are
@@ -230,13 +220,17 @@ const UNIT: Box = [0, 0, 1, 1]
  *  a `face` of it (let go with the page, as the list is, or not in yet).
  *
  *  `shapes`: the boxes of all else the page draws, by their steps: its lines, its fills, its pictures, and the text that is left
- *  out, each cut to what is shown of it (a clip's box and a form's), and one whose own box is not told all that is shown there.
- *  None where the page draws more of them than are walked: what stands where is not known then */
+ *  out, each cut to what is shown of it (a clip's box and a form's), and one whose own box is not told all that is shown there;
+ *  what is white is none. No `shapes`, and no `bars`, where the page draws more than are walked: what stands where is not known
+ *  then, and its text is read still */
 export function glyphsOf(
   page: PDFPageProxy,
   ops: typeof OPS,
   layers: Pick<OptionalContentConfig, 'isVisible'>,
-): { glyphs: Glyph[]; bars: Map<number, Box>; shapes: Map<number, Box> | null; texts: Set<number> } | 'list' | 'face' {
+):
+  | { glyphs: Glyph[]; bars: Map<number, Box> | null; shapes: Map<number, Box> | null; texts: Set<number> }
+  | 'list'
+  | 'face' {
   const list = drawnList(page)
   if (!list) return 'list'
   let faces = true
@@ -301,26 +295,16 @@ export function glyphsOf(
   /** (the path a clip is told by is the next one, which may be painted too) */
   let clips = false
   const clip = () => (clips = true)
-  const on: Record<number, Step> = {
-    [ops.save]: save,
-    [ops.restore]: restore,
-    [ops.transform]: (m: Matrix) => (s.at = by(s.at, m)),
-    [ops.beginGroup]: ([{ matrix, bbox }]: [{ matrix: Matrix | null; bbox: Box | null }]) => {
-      save()
-      within(matrix, bbox)
-    },
-    [ops.endGroup]: restore,
-    [ops.paintFormXObjectBegin]: ([m, box]: [Matrix | null, Box | null]) => {
-      save()
-      within(m, box)
-      if (m) s.at = by(s.at, m)
-    },
-    [ops.paintFormXObjectEnd]: restore,
-    [ops.clip]: clip,
-    [ops.eoClip]: clip,
+  const lined = Object.entries(ops).flatMap(([name, fn]) => (/stroke$/i.test(name) ? [fn] : []))
+  /** the steps that draw a shape or a picture */
+  const draws: Record<number, Step> = {
     [ops.constructPath]: (path: Path, i) => {
       const [fn, , box] = path
-      if (box && fn !== ops.endPath) shape(boxOf(s.at, box), i)
+      const [line, only] = [lined.includes(fn), fn === ops.stroke || fn === ops.closeStroke]
+      const white = [only ? s.stroke : s.fill, line ? s.stroke : s.fill].every((c) => c === '#ffffff')
+      const by = line ? s.thick / 2 : 0
+      const [x0, y0, x1, y1] = box ?? UNIT
+      if (box && fn !== ops.endPath && !white) shape(boxOf(s.at, [x0 - by, y0 - by, x1 + by, y1 + by]), i)
       if (box && level(path, ops)) bar(box, i)
       if (clips) within(null, box)
       clips = false
@@ -338,6 +322,25 @@ export function glyphsOf(
     [ops.paintImageMaskXObjectGroup]: somewhere,
     [ops.paintImageMaskXObjectRepeat]: somewhere,
     [ops.shadingFill]: somewhere,
+  }
+  const on: Record<number, Step> = {
+    ...draws,
+    [ops.save]: save,
+    [ops.restore]: restore,
+    [ops.transform]: (m: Matrix) => (s.at = by(s.at, m)),
+    [ops.beginGroup]: ([{ matrix, bbox }]: [{ matrix: Matrix | null; bbox: Box | null }]) => {
+      save()
+      within(matrix, bbox)
+    },
+    [ops.endGroup]: restore,
+    [ops.paintFormXObjectBegin]: ([m, box]: [Matrix | null, Box | null]) => {
+      save()
+      within(m, box)
+      if (m) s.at = by(s.at, m)
+    },
+    [ops.paintFormXObjectEnd]: restore,
+    [ops.clip]: clip,
+    [ops.eoClip]: clip,
     [ops.beginText]: () => line(ONE),
     [ops.setTextMatrix]: ([m]: [Matrix]) => line(m),
     [ops.moveText]: ([x, y]: [number, number]) => move(x, y),
@@ -352,11 +355,16 @@ export function glyphsOf(
       for (const [key, value] of states)
         if (key === 'Font') font(...(value as [string, number]))
         else if (key === 'ca') s.alpha = value as number
+        else if (key === 'LW') s.thick = value as number
     },
     [ops.setFillRGBColor]: ([hex]: [string]) => (s.fill = hex),
     [ops.setFillTransparent]: () => (s.fill = ''),
+    // (a pattern is no colour a text is set in: what it fills stays the page's)
+    [ops.setFillColorN]: () => (s.fill = ''),
     [ops.setStrokeRGBColor]: ([hex]: [string]) => (s.stroke = hex),
     [ops.setStrokeTransparent]: () => (s.stroke = ''),
+    [ops.setStrokeColorN]: () => (s.stroke = ''),
+    [ops.setLineWidth]: ([v]: [number]) => (s.thick = v),
     [ops.setCharSpacing]: ([v]: [number]) => (s.char = v),
     [ops.setWordSpacing]: ([v]: [number]) => (s.word = v),
     [ops.setHScale]: ([v]: [number]) => (s.wide = v / 100),
@@ -417,11 +425,11 @@ export function glyphsOf(
   // (a step waits for a text to need it, and is dropped with the state it was in: a figure keeps its state, moves, draws a line
   // and takes the state back, a hundred thousand times over)
   const { fnArray, argsArray } = list
-  const draws = new Set<number>(DRAWS.map((name) => ops[name]))
   const wait: number[] = []
   const saves: number[] = []
-  let [walked, drawn, held, saved] = [0, 0, 0, 0]
-  for (let i = 0; i < fnArray.length && walked + out.length < WALKED; i++) {
+  const spent = { text: 0, line: 0, shape: 0 }
+  let [held, saved] = [0, 0]
+  for (let i = 0; i < fnArray.length && spent.text + out.length < WALKED; i++) {
     const op = fnArray[i] ?? -1
     if (op === ops.endMarkedContent) shown.pop()
     if (op === ops.beginMarkedContent || op === ops.beginMarkedContentProps) {
@@ -429,12 +437,13 @@ export function glyphsOf(
       shown.push(tag !== 'OC' || layers.isVisible(layer))
     }
     if (!on[op]) continue
-    const text = op === ops.showText || op === ops.paintSolidColorImageMask
-    const line = op === ops.constructPath && level(argsArray[i] as Path, ops)
-    const other = !text && !line && draws.has(op) && (argsArray[i] as Path | null)?.[0] !== ops.endPath
-    // (a shape has a walk of its own, no longer than the text's, and is passed over past it, but for one a clip is told by)
-    if (other && drawn >= WALKED) {
-      drawn = Infinity
+    const path = op === ops.constructPath ? (argsArray[i] as Path) : undefined
+    const line = path ? level(path, ops) : op === ops.paintSolidColorImageMask
+    const kind =
+      op === ops.showText ? 'text' : line ? 'line' : draws[op] && path?.[0] !== ops.endPath ? 'shape' : undefined
+    // (a figure is passed over past what is walked of it, but for a path a clip is told by)
+    if (kind && kind !== 'text' && spent[kind] >= WALKED) {
+      spent[kind] = Infinity
       const before = fnArray[wait[held - 1] ?? -1]
       if (before !== ops.clip && before !== ops.eoClip) continue
     }
@@ -444,16 +453,16 @@ export function glyphsOf(
     }
     if (op === ops.save) saves[saved++] = held
     wait[held++] = i
-    if (!text && !line && !other) continue
+    if (!kind) continue
     for (let k = 0; k < held; k++) {
       const j = wait[k] ?? 0
       on[fnArray[j] ?? -1]?.(argsArray[j], j)
-      // (a figure's lines have a colour each, and none moves text)
-      if (other) drawn++
-      else if (fnArray[j] !== ops.setStrokeRGBColor && fnArray[j] !== ops.setStrokeTransparent) walked++
+      // (an outline's colour moves no text, which many a page sets one with each word of)
+      if (fnArray[j] !== ops.setStrokeRGBColor) spent[kind]++
     }
     held = saved = 0
   }
-  const all = drawn < Infinity && walked + out.length < WALKED
-  return faces ? { glyphs: out, bars, shapes: all ? shapes : null, texts } : 'face'
+  if (!faces) return 'face'
+  const all = spent.text + out.length < WALKED && spent.line + spent.shape < Infinity
+  return { glyphs: out, bars: spent.line < Infinity ? bars : null, shapes: all ? shapes : null, texts }
 }

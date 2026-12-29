@@ -103,7 +103,7 @@ const boxes = async (content: string, form?: string) => {
   const all = glyphsOf(page, OPS, ALL)
   if (typeof all === 'string') throw new Error(`no ${all}`)
   const close = (b: number[]) => b.map((v) => Math.round(v * 1000) / 1000)
-  return { ink: all.glyphs.map((g) => close(g.ink)), bars: [...all.bars.values()].map(close) }
+  return { ink: all.glyphs.map((g) => close(g.ink)), bars: [...(all.bars?.values() ?? [])].map(close) }
 }
 const told = (page: Awaited<ReturnType<typeof pageOf>>) => {
   const all = glyphsOf(page, OPS, ALL)
@@ -300,6 +300,32 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
   it('are read behind a figure of a hundred thousand steps that no text needs', async () => {
     const figure = 'q 1 0 0 1 5 5 cm 0 0 m 9 9 l S 1 1 m 2 2 l S Q '.repeat(30_000)
     expect(await glyphs(`${figure}BT /F 10 Tf 100 700 Td (a) Tj ET`)).toEqual([['a', 100, 105, 700, 10]])
+  })
+
+  it('are read whole behind a figure with more lines, or more shapes, than are walked: what else the page draws is not told then', async () => {
+    const of = async (figure: string) => {
+      const page = await pageOf(`${figure} BT /F 10 Tf 100 700 Td (a) Tj ET`)
+      await draw(page).promise
+      const { glyphs, shapes, bars } = glyphsOf(page, OPS, ALL) as Exclude<ReturnType<typeof glyphsOf>, string>
+      return [glyphs.length, shapes?.size, bars?.size]
+    }
+    // (each cut to a box of its own)
+    const marks = (n: number, wide: number) => `q 0 0 90 90 re W n 1 0 0 1 9 9 cm 0 0 ${wide} 1 re f Q `.repeat(n)
+    expect(await of(marks(20, 13))).toEqual([1, 20, 20])
+    expect(await of(marks(8000, 13))).toEqual([1, undefined, undefined])
+    expect(await of(`${marks(20, 13)}${marks(8000, 1)}`)).toEqual([1, undefined, 20])
+  })
+
+  it('stand among shapes as far as their lines are wide, and none that is white', async () => {
+    const shapes = async (path: string) => {
+      const page = await pageOf(path)
+      await draw(page).promise
+      return [...((glyphsOf(page, OPS, ALL) as { shapes: Map<number, number[]> }).shapes.values() ?? [])]
+    }
+    expect(await shapes('q 2 0 0 2 0 0 cm 13 w 10 50 m 30 50 l S Q')).toEqual([[7, 87, 73, 113]])
+    expect(await shapes('13 w 10 50 20 1 re f')).toEqual([[10, 50, 30, 51]])
+    expect(await shapes('1 1 1 rg 10 50 20 1 re f')).toEqual([])
+    expect(await shapes('1 1 1 rg 2 w 10 50 20 1 re B')).toEqual([[9, 49, 31, 52]])
   })
 
   it('are read no further than 25,000 steps and glyphs, counted as they are read', async () => {
