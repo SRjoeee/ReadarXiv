@@ -1549,15 +1549,14 @@ covers that wiped a colour or a line 642 and none; edges of the original's lette
 - **A glance that fails is no cover** (`glance.ts` `cover`): a device with no canvas left for its formulas threw in the stack's own task,
   the page's final layer never put in place. Whatever fails, there is no picture to put in place: the page keeps the one it has.
 
-A translation takes its original's colour, the one most of its words have. A block stays arXiv's where its words stand on
-more grounds than one, or one of them has the colour of its ground and is not seen (2026-12-29; `groundOf`): the words move, and
-the grounds under them stay. One ground under the whole block, a table's row or a dark legend, is no reason; nor is one as light as
-paper whose words are read on it in the colour they have there (3 to 1, `legible`), a highlight: with every highlight a ground of its own
-0.7 points of 2,151 pages' letters stayed English, half of them one paper's (2608.03272v1), and 0.1 do so. White laid over another
-ground is a ground as any other (`glyphs.ts` `Shape`): it is no ink only to what looks for an obstacle. The two tests answer two
-questions. A word of its ground's own colour is seen by nobody where it stands; at 3 to 1 a word is still read on the ground it is moved
-to. With the second asked for the first, LaTeX's green citations (#00ff00, 1.37 to 1 on paper) were taken for unseen: 88,148 more of 4,499,804
-letters stayed English, on 121 of the 2,151 pages. So does a white block that holds a formula, a citation or an
+A translation takes its original's colour, the one most of its words have. The words move and the grounds under them stay, so a block over
+more grounds than one (`groundOf`) stays arXiv's unless each of its words is read on every one of them, at 3 to 1 (2026-12-29; `legible`):
+white on two dark colours and a highlight as light as paper are translated, a word on a patch the others are not read on is not. One ground
+under the whole block, a table's row or a dark legend, is no reason to ask. White laid over another ground is a ground as any other
+(`glyphs.ts` `Shape`): it is no ink only to what looks for an obstacle. A block also stays where one of its words, not all, has its ground's own colour. These are
+two questions: such a word is seen by nobody where it stands; at 3 to 1 a word is still read where it is moved to. With the second asked for the
+first, LaTeX's green citations (#00ff00, 1.37 to 1 on paper) were taken for unseen, and 88,148 more of 4,499,804 letters stayed English, on 121 of
+2,151 pages. So does a white block that holds a formula, a citation or an
 icon: these are cut from the page, and a crop darkens what it is laid on, so a white one shows on no ground. It is the final page's rule too,
 or a translation would come and turn English again (one block of 1,609 pages; the 85 white ones with nothing to cut are translated). Known: a rule of the page that crosses a cover shows under the
 translation (48 blocks of 37 pages by more than 3 square points: a table's column rules under a head set across them); an

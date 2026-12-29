@@ -1218,7 +1218,7 @@ describe('a block on a colour', () => {
     expect((await read(some)).members.map((m) => m.style.fill)).toEqual([undefined])
   })
 
-  it('stays the original’s where its words stand on more grounds than one, or one of them is lost on it: the words move, and the grounds stay', async () => {
+  it('stays the original’s where one of its words is not read on each of its grounds, or is lost on its own: the words move, and the grounds stay', async () => {
     const spans = async (fill: string, bar?: Box, ground = '#101010', rest = '#000000') => {
       const items = [
         coloured('We take the value', 72, 600, rest),
@@ -1233,7 +1233,7 @@ describe('a block on a colour', () => {
       [60, 530, 500, 612],
     ]
     const style = { role: 'serif', size: 10, bold: 1 }
-    // (a word on a tile of its own, whatever its colour)
+    // (a word on a tile the others are not read on, whatever its colour)
     expect(await spans('#fefefe', tile)).toBeUndefined()
     expect(await spans('#c80000', tile)).toBeUndefined()
     // (no reader sees it: white on the page's own white; the others' ground in its own colour)
@@ -1242,8 +1242,14 @@ describe('a block on a colour', () => {
     // (one ground under them all, the page's own among them, pale as the word may be on it)
     expect(await spans('#f27100', all, '#e0f0ff')).toEqual([['1', { style, colour: 0xf27100 }]])
     expect(await spans('#76b900')).toEqual([['1', { style, colour: 0x76b900 }]])
-    // (a highlight as light as paper is paper, where its word is read on it in its own colour; a pale word on a pale tile is on a
-    // ground of its own, and one pale ground under them all is one)
+    // (white on two dark grounds, black on two light ones, a highlight with a word read on it: wherever they go they are read. A pale
+    // word on a pale tile may go where it is not, and on one pale ground under them all it goes nowhere)
+    const both = Array.from({ length: 4 }, (_, i) => coloured(PROSE, 72, 600 - 12 * i, '#ffffff'))
+    const halves: Box[] = [
+      [60, 530, 240, 612],
+      [240, 530, 500, 612],
+    ]
+    expect(blocksOfPage(page(both, 1, halves, '#001a66', '#66001a'), OPS, ALL).blocks.length).toBe(1)
     expect(await spans('#0055aa', tile, '#dcecff')).toEqual([['1', { style, colour: 0x0055aa }]])
     for (const pale of ['#c0c0c0', '#ffe099', '#ffffff'])
       expect([pale, await spans(pale, tile, '#dcecff')]).toEqual([pale, undefined])

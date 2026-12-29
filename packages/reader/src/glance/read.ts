@@ -875,13 +875,12 @@ export function blocksOfPage(
         i = last
       }
     }
-    // (its words move, and the grounds under them stay: all on one ground, one as light as paper being paper where its words are read
-    // on it, a highlight's. Two questions, not one: a word of its ground's own colour is seen by nobody where it stands (`===`); at
-    // 3 to 1 (`legible`) a word is still read where it is moved to, and a green citation at 1.4 is seen)
+    // (its words move, and the grounds under them stay: over more than one, each word is to be read on every one of them. Two
+    // questions, not one: at 3 to 1 (`legible`) a word is still read where it is moved to; one of its ground's own colour is seen by
+    // nobody where it stands (`===`), and a green citation at 1.4 is seen)
     const seen = all.filter(inked).map((r) => ({ fill: r.fill, on: groundOf(r) }))
-    const light = (fill: string, on: string) => /^#\w{6}$/.test(on) && !legible(rgb(on)) && legible(rgb(fill), rgb(on))
-    const apart = (paper: typeof light) =>
-      new Set(seen.map(({ fill, on }) => `${paper(fill, on) ? '#ffffff' : on} ${fill === on}`)).size > 1
+    const grounds = [...new Set(seen.map((r) => r.on))]
+    const reads = (fill: string) => grounds.every((on) => /^#\w{6}$/.test(on) && legible(rgb(fill), rgb(on)))
     if (
       !whole ||
       letters(words) < fewest(b, heading, c) ||
@@ -889,7 +888,8 @@ export function blocksOfPage(
       own.some((l) => near(l.base - tall, l.base + tall).some((m) => levels(l, m) || (!b.includes(m) && lost(l, m)))) ||
       // (a white formula is lost, a crop of the page darkening what it is put on: the final page leaves its block the original's too)
       (base.fill === '#ffffff' && els.length > 0) ||
-      (apart(() => false) && apart(light))
+      new Set(seen.map((r) => r.fill === r.on)).size > 1 ||
+      (grounds.length > 1 && !seen.every((r) => reads(r.fill)))
     )
       return undefined
     // (a line alone at the page's head or foot; the first page's notes; a small text or a narrow one, a table's or a figure's)
