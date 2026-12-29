@@ -1580,7 +1580,8 @@ translation went on over the table's upright line.
   that none tells 1,650 are one cell's. The numbers tell 25, one of them two rows: a cell cut in two is a fragment translated, two
   rows joined a number with no name, so they part all the same.
 - **A cell stands as the most lines of its column do with it**, by their left edges, their middles or their right ones. A text over
-  two columns stands in their middle.
+  two columns stands in their middle, unless other lines of the table stand at an edge of its own: one row of a justified column,
+  drawn out to both margins, parts it in two for itself alone, and the rows that hold it whole are its lines still.
 - **Its room goes on over an empty place beside it, to what stands in its rows**: the next text, an upright line, a text the page
   turns or sets from above to below (`glyphs.ts` `walls`; no such text is asked, and all of it is in the way). A cell whose
   column no other line tells has its own width and no more.

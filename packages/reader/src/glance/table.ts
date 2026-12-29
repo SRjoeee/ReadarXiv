@@ -131,20 +131,21 @@ export function cellsIn(all: Run[][], bars: Box[], upright: Box[], lineOf: (rs: 
 type At<T> = (low: number, high: number) => T[]
 /** the cells of a table (`rows`: its texts from one rule to the next, in the order they are drawn), told to its lines */
 function celled(table: Place, rows: L[][], barsAt: At<Box>, wallsAt: At<Place>) {
-  // (its columns, by its texts from the narrowest: a text over two of them is of neither)
-  const columns: (Place & { edges: number[][] })[] = []
+  // (its columns, by its texts from the narrowest, each with how many it holds: a text over two of them is of neither)
+  const columns: (Place & { of: number })[] = []
   const columnOf = (l: L) => {
     const [c, more] = columns.filter((c) => over(c, l))
     return more ? null : c
   }
-  for (const l of rows.flat().sort((a, b) => a.x1 - a.x0 - (b.x1 - b.x0))) {
+  const all = rows.flat()
+  for (const l of [...all].sort((a, b) => a.x1 - a.x0 - (b.x1 - b.x0))) {
     const c = columnOf(l)
     if (c) [c.x0, c.x1] = [Math.min(c.x0, l.x0), Math.max(c.x1, l.x1)]
-    else if (c === undefined) columns.push({ x0: l.x0, x1: l.x1, edges: [[], [], []] })
+    else if (c === undefined) columns.push({ x0: l.x0, x1: l.x1, of: 0 })
   }
   const edges = (l: Place) => [l.x0, middle(l), l.x1]
-  for (const l of rows.flat()) for (const [i, v] of edges(l).entries()) columnOf(l)?.edges[i]?.push(v)
-  for (const e of columns.flatMap((c) => c.edges)) e.sort((a, b) => a - b)
+  for (const c of all.map(columnOf)) if (c) c.of++
+  const sorted = [0, 1, 2].map((i) => all.map((l) => edges(l)[i] as number).sort((a, b) => a - b))
   for (const texts of rows) {
     const near = heightsOf(texts, inkOf)
     const beside = (l: L) => near(...inkOf(l)).filter((t) => !over(t, l))
@@ -174,14 +175,18 @@ function celled(table: Place, rows: L[][], barsAt: At<Box>, wallsAt: At<Place>) 
       const c = columnOf(lines[0] as L)
       const own = { x0: Math.min(...lines.map((l) => l.x0)), x1: Math.max(...lines.map((l) => l.x1)) }
       const shared = edges(own).map((v, i) => {
-        const e = c?.edges[i] ?? []
+        const e = sorted[i] as number[]
         return firstOf(e, (x) => x > v + 0.1 * size) - firstOf(e, (x) => x >= v - 0.1 * size)
       })
-      const align = c ? (['l', 'c', 'r'] as const)[shared.indexOf(Math.max(...shared))] : 'c'
+      // (a text over two columns stands in the middle of them, unless others of the table say where: one line drawn out to both
+      // margins has parted a column that the others hold whole)
+      const most = Math.max(...shared)
+      const told = c ? c.of > lines.length : most > 1
+      const align = c || told ? (['l', 'c', 'r'] as const)[shared.indexOf(most)] : 'c'
       // (its room: to the next text of its row, a column's gap before it, to half of one before a wall, or to the table's end; its
       // own width where this cell alone says its column)
       const cell: Cell = { ...own, align: align ?? 'l' }
-      if (c && (c.edges[0]?.length ?? 0) > lines.length) {
+      if (told) {
         const [, low, , high] = round(lines.map((l) => l.ink))
         const texts = near(low, high).filter((t) => !lines.includes(t))
         const stops = [

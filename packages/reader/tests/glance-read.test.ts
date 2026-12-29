@@ -1397,6 +1397,15 @@ describe('a table between its rules', () => {
     ).toEqual([101, 260, 'r'])
     const over: Item[] = [...column(() => 200), ['Error of both of them at once', 90, 554, 10]]
     expect((await rooms(over, rule(566), rule(490)))['Error of both of them at once']).toEqual([90, 235, 'c'])
+    // (a line drawn out to both margins of its cell parts the column for no other row)
+    const drawn: Item[] = [
+      ['Total', 80, 540, 10],
+      ['Time', 130, 540, 10],
+      ['Longest line', 80, 526, 10],
+      ['Whole area', 80, 512, 10],
+      ...[540, 526, 512].map((y): Item => ['Row', 200, y, 10]),
+    ]
+    expect((await rooms(drawn, rule(552), rule(504)))['Longest line']).toEqual([80, 194, 'l'])
   })
 
   it('is none with one rule, with rules of two widths, nor of a figure’s words alone on their lines: those are read as before', async () => {
