@@ -53,24 +53,29 @@ async function opened(content: string, bare = true) {
   if (!bare) page.render = () => ({ promise: Promise.reject(new Error('not painted')), cancel() {} }) as never
   const slot = document.createElement('div')
   let lang = 'fr'
-  let given: AbortController | null = null
-  const cover = () => {
-    given?.abort()
-    given = new AbortController()
-    slot.replaceChildren(...[stack.coverOf?.(1, true)?.(canvas, viewport, given.signal) ?? []].flat())
+  /** what lies over the page, one picture in another's place */
+  let has = ''
+  const cover = async (): Promise<void> => {
+    const next = one.cover(1)
+    if (!next || next.key === has) return
+    const el = await next.over({ signal: new AbortController().signal, over: !!has })
+    if (!el) return
+    slot.replaceChildren(el)
+    has = next.key
+    void cover()
   }
   const stack = {
     pages: 1,
-    coverOf: null as Stack['coverOf'],
     inView: () => true,
     main: () => 1,
     stands: () => true,
     page: () => slot,
     viewport: () => viewport,
     showing: () => 'original',
+    pixels: () => canvas,
+    covering: () => has || null,
     turn: async (_n: number, _key: string, _signal: AbortSignal, f: () => unknown) => f(),
     on: () => () => {},
-    covers: cover,
     refresh: cover,
   }
   const lay: Lay = (part, rows) => {
@@ -96,7 +101,7 @@ async function opened(content: string, bare = true) {
     doc: () => doc,
     ops: OPS,
     served: { faces: { ready: async () => {}, classOf: () => 'f' } } as never,
-    lay: Promise.resolve(lay),
+    lay: async () => lay,
     ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
     lang: () => lang,
     classes: () => null,
@@ -106,20 +111,15 @@ async function opened(content: string, bare = true) {
   const settled = async () => {
     for (let i = 0; i < 20; i++) await new Promise((f) => setTimeout(f))
   }
-  const begun = async () => {
-    const g = glance(deps)
-    g.run(true)
-    cover()
-    await settled()
-    return g
-  }
-  let one = await begun()
+  const one = glance(deps)
+  one.run(true)
+  await settled()
   return {
     /** the page in another language */
     async to(next: string) {
-      one.dispose()
       lang = next
-      one = await begun()
+      one.asked()
+      await settled()
     },
     /** the baselines of the translations' lines, from the top */
     lines: () =>

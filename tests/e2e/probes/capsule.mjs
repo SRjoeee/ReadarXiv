@@ -340,7 +340,7 @@ for (const engine of engines) {
         // over time
         const moved = cap.getAnimations({ subtree: true }).filter(a => !['capsule-in', 'capsule-out'].includes(a.animationName) && (a.effect?.getTiming().duration ?? 1) > 0)
           .flatMap(a => (a.animationName ? [`animation ${a.animationName}`] : a.transitionProperty ? [a.transitionProperty] : a.effect.getKeyframes().flatMap(k => Object.keys(k).filter(x => !['offset', 'easing', 'composite', 'computedOffset'].includes(x)))))
-        const spin = cap.querySelector(':scope > .spin')
+        const spin = cap.querySelector(':scope > .sign > .spin')
         return { moved, spin: spin && getComputedStyle(spin).animationName }
       })
       for (const p of sample.moved) seen.add(p)

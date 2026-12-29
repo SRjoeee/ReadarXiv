@@ -20,26 +20,28 @@ export async function layerChecks(t) {
   /** a laid page's translation on the right (its text layer is built after the page is put in place) */
   const echoed = (page, timeout = 15_000) => page.waitForFunction(sel => (document.querySelector(sel)?.textContent ?? '').includes('[echo]'), RIGHT, { timeout }).then(() => true, () => false)
   const asks = kind => api.asked(kind).length
-  /** from now on, each original's picture going out over its translation on the right: what is under it in the task it is put
-   *  there, what the pointer meets, its opacity then and in each frame after, and the last
-   *  frame that had any of it (a busy page takes the element out late, never the picture: the browser runs the fade by itself) */
+  /** from now on, each picture of the original going out over its translation on the right (stack.ts `leave`: what stood in the slot,
+   *  whole, now out of the reader's way): what is under it as it begins to go, what the pointer meets, its opacity then and in each
+   *  frame after, and the last frame that had any of it (a busy page takes the element out late, never the picture: the browser runs
+   *  the fade by itself) */
   const watchGoing = page => page.evaluate(sel => {
     window.__going = []
     new MutationObserver(records => {
-      for (const el of records.flatMap(r => [...r.addedNodes])) {
-        if (el.localName !== 'canvas' || !el.inert) continue
-        const slot = el.parentElement, box = slot.getBoundingClientRect(), pane = slot.closest(sel).getBoundingClientRect()
+      for (const el of records.map(r => r.target)) {
+        const slot = el.parentElement, canvas = el.querySelector('canvas')
+        if (!el.inert || !slot?.matches('.axt-slot') || !canvas) continue
+        const box = slot.getBoundingClientRect(), pane = slot.closest(sel).getBoundingClientRect()
         const at = document.elementFromPoint(box.left + box.width / 2, Math.max(box.top, pane.top) + 80), t0 = performance.now()
-        const one = { laid: !!slot.querySelector('.axt-over'), pointer: slot.contains(at) && at !== el, seen: [Number(getComputedStyle(el).opacity)] }
+        const one = { laid: !!slot.querySelector(':scope > :not([inert]) .axt-over'), pointer: slot.contains(at) && !el.contains(at), seen: [Number(getComputedStyle(el).opacity)] }
         const frame = () => {
-          if (!el.isConnected) return Object.assign(one, { width: el.width })
+          if (!el.isConnected) return Object.assign(one, { width: canvas.width })
           if (one.seen[one.seen.push(Number(getComputedStyle(el).opacity)) - 1] > 0) one.last = performance.now() - t0
           requestAnimationFrame(frame)
         }
         window.__going.push(one)
         requestAnimationFrame(frame)
       }
-    }).observe(document.querySelector(sel), { childList: true, subtree: true })
+    }).observe(document.querySelector(sel), { attributeFilter: ['inert'], subtree: true })
   }, RIGHT)
   /** the first of them once it is gone, or null where none came */
   const wentOut = page => page.waitForFunction(() => window.__going[0]?.width === undefined ? null : window.__going[0], null, { timeout: 15_000 }).then(h => h.jsonValue(), () => null)

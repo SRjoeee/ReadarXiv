@@ -6,6 +6,7 @@ import { act, createElement } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLocale } from '@readarxiv/ui'
 import { App } from '../../src/chrome/App.tsx'
+import { mountChrome } from '../../src/chrome/mount.tsx'
 import { stubPopovers } from '../popover-stub.ts'
 import { mountElement } from '../render-hook.ts'
 import { fakeController } from './fake-controller.ts'
@@ -96,9 +97,7 @@ async function mounted(o: { fingers?: false } = {}) {
 }
 
 describe('the narrow window: one rule, from the document area and the pointer (PDF-READER §5)', () => {
-  it('is told as the page is put on screen, before any observer’s word, by the width the area is laid out at and the pointer (a build with the glance: one begun side by side in a phone’s window asks before its width is known)', async () => {
-    const width = (w: number) =>
-      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: w } as DOMRect)
+  it('is told before anything of the page is drawn, by the width it is mounted in and the pointer: no first frame, and no glance begun, on another display', async () => {
     // (by the pointer's rule too: a phone held sideways shows both panes where a mouse's window of its width shows one)
     for (const [w, finger, narrow] of [
       [390, true, true],
@@ -107,11 +106,18 @@ describe('the narrow window: one rule, from the document area and the pointer (P
       [1280, false, false],
     ] as const) {
       coarse = finger
-      const rect = width(w)
-      const { m, told } = await mounted()
-      rect.mockRestore()
-      expect(told()).toBe(narrow)
-      await m.unmount()
+      const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(w)
+      const { controller } = fakeController()
+      const root = document.createElement('div')
+      controller.setNarrow.mockImplementation(() => void drawn.push(root.childElementCount))
+      const drawn: number[] = []
+      let leave = () => {}
+      await act(async () => {
+        leave = mountChrome(root, { controller, parts: TEST_PARTS })
+      })
+      width.mockRestore()
+      expect([controller.setNarrow.mock.calls[0]?.[0], drawn[0]]).toEqual([narrow, 0])
+      await act(async () => leave())
     }
   })
 

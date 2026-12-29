@@ -248,6 +248,12 @@ ${DIMMED} { --axt-sk: oklch(0.275 0.004 255); --axt-sk-paper: rgb(29 29 29); }
    have them); its size is PDF.js's rule over the stack's --scale-factor; what it shows sits in its holder, which fills it */
 .axt-reader .pdfViewer .page.axt-slot { container-type: inline-size; }
 .axt-reader .axt-slot-view { position: absolute; inset: 0; }
+/* one picture of a page is printed, the one its slot has taken: not the one on its way out over it, nor one still coming in (stack.ts
+   leave, lay; an important declaration is above an animation) */
+@media print {
+  .axt-reader .pdfViewer .page.axt-slot > [inert] { display: none !important; }
+  .axt-reader .pdfViewer .page.axt-slot > .axt-over { opacity: 1 !important; }
+}
 /* a drawing kept off the view while its slot is far (stack.ts keep): out of the layout tree, as today's reader held it out of the
    document. A face added to the document re-lays every text node that is laid out ("Fonts changed"), and a reader keeping a
    whole paper's drawings laid out paid it over 41-49k objects a time, 134 ms at the end of a 30-page paper

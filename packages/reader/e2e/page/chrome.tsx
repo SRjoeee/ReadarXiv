@@ -35,6 +35,8 @@ interface Options {
   /** a host's own controls in every slot: its way home, its short link, its share (which says "copied" in the chrome's toast
    *  place), its interface language */
   slots?: boolean
+  /** a host that words the wait (parts.tsx StateWords `wait`): its stage and its number (`waits`) */
+  wait?: boolean
   /** a host's words for the capsule's and the cards' states (HOST_WORDS) */
   words?: boolean
   /** the host's rule for the narrow window (none: the extension's) */
@@ -86,6 +88,8 @@ const HOST_LANGUAGES: Parts['languages'] = {
 
 /** the website's words beside HOST_WORDS: its chip that shows the translation, its way to arXiv's PDF, its link where the
  *  extension is not on the page, its card's lines */
+const waitWords: StateWords['wait'] = (now) => (c.waits = Object.values(now).join(' '))
+
 const SITE_WORDS: StateWords = {
   translating: (got, total, chip, first) =>
     first ? 'Translating, the first time' : chip ? 'Translating' : `Translating ${got} / ${total}`,
@@ -135,9 +139,9 @@ const c = {
   controller: null as ReaderController | null,
   /** the session's events told to the chrome, as the reader tells them (a check's own: a page of a count no fixture has) */
   emit: null as ((e: SessionEvent) => void) | null,
-  /** the sign an element's own icon draws (its first svg child), by name; null where it is none of these */
+  /** the sign an element's own icon draws (its svg child, a capsule's in its place for it), by name; null where it is none of these */
   signOf(el: Element | null) {
-    const svg = el?.querySelector(':scope > svg')
+    const svg = el?.querySelector(':scope > svg, :scope > .sign:not([data-state]) > svg')
     if (!svg) return null
     const drawn = JSON.stringify(
       [...svg.children].map((x) => Object.fromEntries([...x.attributes].map((a) => [a.name, a.value]))),
@@ -150,6 +154,8 @@ const c = {
   lays: {} as Record<number, number>,
   /** what the host's own controls were pressed for, and the preferences' writes the reader asked of the host */
   clicked: [] as string[],
+  /** the wait as the capsule was last asked to say it */
+  waits: '',
   writes: [] as Partial<Prefs>[],
   /** the pages the host's glance was asked for, in order */
   asks: [] as number[],
@@ -331,7 +337,9 @@ const c = {
     const parts: Parts = {
       ...PARTS,
       ...(o.slots ? { slots: hostSlots(controller) } : {}),
-      ...(o.words || o.site ? { words: { ...HOST_WORDS, ...(o.site ? SITE_WORDS : {}) } } : {}),
+      ...(o.words || o.site
+        ? { words: { ...HOST_WORDS, ...(o.site ? SITE_WORDS : {}), ...(o.wait ? { wait: waitWords } : {}) } }
+        : {}),
       ...(o.narrow ? { narrow: o.narrow } : {}),
       ...(o.languages ? { languages: HOST_LANGUAGES } : {}),
       ...(o.site

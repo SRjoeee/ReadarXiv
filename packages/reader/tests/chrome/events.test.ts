@@ -96,7 +96,11 @@ describe("the reader's state as the chrome's", () => {
     expect(eventsOf(open, at('later')).find((e) => e.type === 'preparing')).toEqual({ type: 'preparing', progress: 0 })
   })
   it('rows read of a run done, or a run that restates rows the view holds, tell no translation under way: their end alone', () => {
-    const laid = { ...open, layer: { s: 'ready' as const, laid: 2, total: 2, asOriginal: 0 } }
+    const laid = {
+      ...open,
+      layer: { s: 'ready' as const, laid: 2, total: 2, asOriginal: 0 },
+      view: { ...open.view, reads: 'all' as const },
+    }
     const reading = {
       ...laid,
       rows: { target: 'de', from: 'server' as const, s: 'arriving' as const, got: 0, total: 15, lost: 0, waits: false },
@@ -120,7 +124,11 @@ describe("the reader's state as the chrome's", () => {
     for (const s of [reading, held]) expect(fold([base, laid, s]).phase).toBe('ready')
   })
   it("the view's wait over while the rows still come (every unit shown holds its translation) is told as the run's end", () => {
-    const laid = { ...open, layer: { s: 'ready' as const, laid: 2, total: 2, asOriginal: 0 } }
+    const laid = {
+      ...open,
+      layer: { s: 'ready' as const, laid: 2, total: 2, asOriginal: 0 },
+      view: { ...open.view, reads: 'all' as const },
+    }
     const waits = {
       ...laid,
       rows: { target: 'de', from: 'server' as const, s: 'arriving' as const, got: 10, total: 15, lost: 0, waits: true },

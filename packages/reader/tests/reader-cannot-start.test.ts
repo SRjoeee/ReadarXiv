@@ -223,7 +223,7 @@ beforeEach(() => {
       if (throws === 'panes') throw new Error('no panes')
       // (what the session calls on its panes and on the right one's stack, each doing nothing: no page is laid here)
       const idle = (names: string) => Object.fromEntries(names.split(' ').map((name) => [name, () => null]))
-      const stack = { pages: 0, element: document.createElement('div'), ...idle('near centre refresh asked dropKept') }
+      const stack = { pages: 0, element: document.createElement('div'), ...idle('near centre refresh asked') }
       return {
         ...idle('setDisplay setSync setSwapped noLayer drop dispose settle letAheadGo leftDrawing'),
         open: calls.open,
