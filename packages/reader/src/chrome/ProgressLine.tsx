@@ -4,24 +4,20 @@
 // out at the length it reached. Decorative: the capsule says in words what is under way, in the status region
 import { useRef } from 'react'
 import type { ReaderController } from './model.ts'
-import { useParts } from './parts.tsx'
-import { firstOf, heldOf, lineOf } from './status.ts'
+import { firstOf, lineOf } from './status.ts'
 import { useReader } from './use-reader.ts'
 
 /** a stage just begun still shows, as a sliver */
 const START = 0.02
 
 export function ProgressLine({ controller }: { controller: ReaderController }) {
-  // (the original held by the host's rules while the paper is made: its load, as the website's page draws it)
-  const { narrow, refusal } = useParts()
   // (the line both ways, with and without a first making before it in this process, and whether the paper is being made now)
   const line = useReader(controller, (s) => {
-    const held = heldOf(s, { narrow, refusal })
-    const plain = lineOf(s, held, false)
+    const plain = lineOf(s, false)
     return {
       on: plain.on,
       plain: plain.value,
-      prepared: lineOf(s, held, true).value,
+      prepared: lineOf(s, true).value,
       making: s.phase === 'preparing' || firstOf(s),
     }
   })

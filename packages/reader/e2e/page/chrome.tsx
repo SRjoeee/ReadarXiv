@@ -35,15 +35,12 @@ interface Options {
   /** a host's own controls in every slot: its way home, its short link, its share (which says "copied" in the chrome's toast
    *  place), its interface language */
   slots?: boolean
-  /** a host that words the wait (parts.tsx StateWords `wait`): its stage and its number (`waits`) */
-  wait?: boolean
   /** a host's words for the capsule's and the cards' states (HOST_WORDS) */
   words?: boolean
   /** the host's rule for the narrow window (none: the extension's) */
   narrow?: 'told' | 'shown'
-  /** the website's rules for the states (L11's second and third rounds): its signs, its retry at its time, the original alone over
-   *  a refusal for now, the sync greyed until the sides can scroll together, the bare bar where neither side has anything to show
-   *  (none: the extension's) */
+  /** the website's words and rules: it words the wait (SITE_WORDS), greys the sync until the sides can scroll together, and has the
+   *  bare bar where neither side has anything to show (none: the extension's) */
   site?: boolean
   /** where the original is read: our copy (the default), or an address our server answers 503 (the original lost) */
   original?: 'ours' | 'broken'
@@ -86,23 +83,18 @@ const HOST_LANGUAGES: Parts['languages'] = {
     ].map(([id, name]) => ({ id: id as string, name: name as string, keywords: '', selected: id === current })),
 }
 
-/** the website's words beside HOST_WORDS: its chip that shows the translation, its way to arXiv's PDF, its link where the
- *  extension is not on the page, its card's lines */
-const waitWords: StateWords['wait'] = (now) => (c.waits = Object.values(now).join(' '))
-
+/** the website's words, each naming its state: it words the wait, which is all it says of a paper (parts.tsx StateWords `wait`), its
+ *  stage and its number (`waits`) */
 const SITE_WORDS: StateWords = {
-  translating: (got, total, chip, first) =>
-    first ? 'Translating, the first time' : chip ? 'Translating' : `Translating ${got} / ${total}`,
-  showTranslation: 'Show translation',
-  originalLost: 'The original cannot be shown here',
-  openOriginal: 'Open the PDF on arXiv',
-  htmlLink: () => ({ href: 'https://example.org/store', label: 'Install the extension' }),
-  notNow: (at) => (at !== null && Date.now() < at ? 'Unavailable until later' : 'Unavailable for now'),
-  limited: (at) => (at !== null && Date.now() < at ? 'Limit until later' : 'Limit for now'),
-  cardLines: (_kind, at) => ({ sub: at !== null && Date.now() < at ? 'Retry later' : null }),
+  wait: (now) => (c.waits = Object.values(now).join(' ')),
+  until: (at) => `Later, ${at > Date.now() ? 'to come' : 'come'}`,
+  scan: 'A scan',
+  lost: 'The translation did not load',
+  originalLost: 'The original did not load',
+  openOriginal: 'Open on arXiv',
 }
 
-/** a host's words, each naming its state, as the website's table says its own */
+/** a host's words that words no wait, each naming its state, with a link of its own beside a paper that cannot be had */
 const HOST_WORDS: StateWords = {
   queued: 'Waiting in line',
   translating: (got, total, _chip, first) => (first ? 'Translating, the first time' : `Translating ${got} / ${total}`),
@@ -113,6 +105,7 @@ const HOST_WORDS: StateWords = {
   limited: () => 'Your share of new papers is spent',
   failed: () => 'The translation is unavailable',
   originalLost: 'The original could not be read',
+  htmlLink: () => ({ href: 'https://example.org/store', label: 'Install the extension' }),
 }
 interface Fixture {
   paper: string
@@ -337,23 +330,18 @@ const c = {
     const parts: Parts = {
       ...PARTS,
       ...(o.slots ? { slots: hostSlots(controller) } : {}),
-      ...(o.words || o.site
-        ? { words: { ...HOST_WORDS, ...(o.site ? SITE_WORDS : {}), ...(o.wait ? { wait: waitWords } : {}) } }
-        : {}),
+      ...(o.site ? { words: SITE_WORDS } : o.words ? { words: HOST_WORDS } : {}),
       ...(o.narrow ? { narrow: o.narrow } : {}),
       ...(o.languages ? { languages: HOST_LANGUAGES } : {}),
       ...(o.site
         ? {
-            signs: 'by-state' as const,
-            retry: 'when-due' as const,
-            refusal: 'original' as const,
             sync: 'located' as const,
             // (its page's bar where neither side has anything to show)
             bar: 'bare' as const,
-            // (its store page's origin, which its HTML link leads to)
-            linkOrigins: ['https://example.org'],
           }
         : {}),
+      // (its store page's origin, which its HTML link leads to)
+      ...(o.words ? { linkOrigins: ['https://example.org'] } : {}),
     }
     mountChrome(document.getElementById('root') as HTMLElement, { controller, parts })
     return { paper: fx.paper }

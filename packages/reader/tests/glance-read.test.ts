@@ -2,7 +2,7 @@
 // no unit (a translator given the one word "Abstract" answers with any sense of it) but a name of the part, which the
 // typesetter sets in the target's own word, as the final page does. Pages stated as PDF.js gives their text: each item its
 // string, its place and size, its face.
-import { type Placed, unitId } from '@readarxiv/format'
+import type { Piece, Placed } from '@readarxiv/format'
 import type { PDFPageProxy } from 'pdfjs-dist'
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -331,12 +331,13 @@ describe('a paragraph', () => {
       ['acid as said.', 72, top, 10],
       ['Then it goes on at length, a word at a time', 157, top, 10],
     ]
+    const head: Item = ['A running head of the paper', 72, 760, 10]
     const whole: Item = [PROSE.slice(0, 60), 72, 576, 10]
-    const { blocks } = await read([...drawn(600), ...drawn(588), whole], 2)
-    expect(blocks.map((b) => b.lines.length)).toEqual([3])
+    const { blocks } = await read([head, ...drawn(600), ...drawn(588), whole], 2)
+    expect(blocks.map((b) => b.lines.length)).toEqual([1, 3])
     // (no whole line has its two edges: cut at its blank)
-    const apart = await read([...drawn(600), ...drawn(588), [PROSE.slice(0, 50), 72, 576, 10]], 2)
-    expect(apart.blocks.length).toBeGreaterThan(1)
+    const apart = await read([head, ...drawn(600), ...drawn(588), [PROSE.slice(0, 50), 72, 576, 10]], 2)
+    expect(apart.blocks.length).toBeGreaterThan(2)
   })
 
   it('is each item of a list, and each entry of a bibliography, whose lines hang from its first', async () => {
@@ -703,7 +704,8 @@ describe('a block’s unit', () => {
             [word, 72, 600, 10],
             ['xy', 72 + 5 * word.length, 600, 10, MATH],
           ],
-          [],
+          // (no line at the page's head or foot, where a word alone is a running title's)
+          [...para(PROSE, 700), ...para(PROSE, 500)],
         )
       expect(await own('Precision of ')).toBeUndefined()
       expect(await own('Precisions of ')).toBeDefined()
@@ -1068,15 +1070,40 @@ describe('a block’s unit', () => {
     expect((await mostly('E=mc2'))?.unit.kind).toBe('para')
   })
 
-  it('is asked and kept by an id of its kind and its content: a heading’s is the heading’s, another than the same words’ as a paragraph', async () => {
-    const { blocks } = await read([...para(PROSE, 700), ['2.1 Setup', 72, 620, 10, 'CMBX10'], ...para(PROSE, 560)], 2)
-    const units = blocks.flatMap((b) => ('unit' in b ? [b.unit] : []))
-    expect(units.map((u) => u.kind)).toEqual(['para', 'heading', 'para'])
-    for (const u of units) expect(u.id).toBe(unitId(u.kind, u.content))
-    const heading = units[1] as (typeof units)[number]
-    expect(heading.id).not.toBe(unitId('para', heading.content))
-    // (the same words read on another page are the same unit: its answer is one, whichever page asked it)
-    expect(units[0]?.id).toBe(units[2]?.id)
+  it('is asked and kept by all it is: its kind, its words, what of them is set apart and how, its formulas, each in its order; the same on another page is the same', async () => {
+    /** the words, `x` close after the first of them: these in a face and a colour, that a formula or a letter */
+    const at = (base: number, face = 'CMR10', math = true, colour = '#000000'): Item[] => [
+      ['The signal', 72, base, 10, face, 50, undefined, 0, colour],
+      ['x', 122, base, 10, math ? 'CMMI10' : 'CMR10', 5],
+      [' denotes the power from the northern source.', 127, base, 10],
+    ]
+    const ids = async (n: number) => {
+      const { blocks } = await read(
+        [
+          ...at(700),
+          ...at(660, 'CMBX10'),
+          ...at(620, 'CMTI10'),
+          ...at(580, 'CMR10', false),
+          ...at(540, 'CMR10', true, '#1a3399'),
+          ['2.1 Setup of the plant', 72, 500, 10, 'CMBX10'],
+          ['Setup of the plant', 72, 460, 10],
+        ],
+        n,
+      )
+      return blocks.flatMap((b) => ('unit' in b ? [b.unit] : []))
+    }
+    const units = await ids(2)
+    const words = (all: readonly Piece[]): string =>
+      all.map((p) => (p.t === 'text' ? p.s : p.t === 'span' ? words(p.content) : p.t === 'el' ? p.src : '')).join('')
+    expect(units.map((u) => [u.kind, words(u.content)])).toEqual([
+      ...Array.from({ length: 5 }, () => ['para', 'The signalx denotes the power from the northern source.']),
+      ['heading', 'Setup of the plant'],
+      ['para', 'Setup of the plant'],
+    ])
+    expect(new Set(units.map((u) => u.id)).size).toBe(units.length)
+    // (as a host's ask names a unit)
+    for (const u of units) expect(u.id).toMatch(/^[0-9a-f]{64}$/)
+    expect((await ids(3)).map((u) => u.id)).toEqual(units.map((u) => u.id))
   })
 })
 
@@ -1409,7 +1436,7 @@ describe('a block’s class', () => {
     expect((await classes(prose)).flatMap(([, of]) => of)).not.toContain('reference')
   })
 
-  it('is the page’s head or foot for a line alone at either end, a note’s on the first page, a table’s or a figure’s where it is narrow or small and no caption', async () => {
+  it('is the page’s head or foot for a line alone at either end, a table’s or a figure’s where it is narrow or small and no caption', async () => {
     const got = await classes([
       wide('A running head of the paper', 760),
       ...para(PROSE, 700),
@@ -1419,41 +1446,96 @@ describe('a block’s class', () => {
       wide('A foot of the page here', 60),
     ])
     expect(got.map(([, of]) => of)).toEqual([['inkheads'], [], ['cell', 'figure'], [], [], ['inkheads']])
+    // (however short: a word, no number)
+    const short = await classes([['Preprint', 280, 760, 10], ...para(PROSE, 700), ['12', 300, 60, 10]])
+    expect(short).toEqual([
+      ['Preprint', ['inkheads', 'cell', 'figure']],
+      ['We study', []],
+    ])
     // (a paragraph that begins the page, or ends it, is neither)
     expect(await classes([...para(PROSE, 700), ...para(PROSE, 600)])).toEqual([
       ['We study', []],
       ['We study', []],
     ])
-    const notes = await classes(
-      [
-        ...para(PROSE, 640),
-        ...para(PROSE, 570),
-        ['The authors are with the Press', 72, 90, 8, 'CMR8', 300],
-        wide('A foot of the page', 60),
-      ],
-      1,
-    )
-    expect(notes.map(([, of]) => of.includes('author'))).toEqual([false, false, true, false])
-    // (whatever small print it ends with, and none over that; a caption is the figure's)
-    const said = await classes(
-      [
-        ...para(PROSE, 640),
-        ...para(PROSE, 570),
-        ['The abstract may be as small too', 72, 400, 8, 'CMR8', 300],
-        ['Both of them wrote the half of it', 72, 200, 8, 'CMR8', 300],
-        ['Figure 1: the page as it is read', 72, 150, 8, 'CMR8', 300],
-        ['Mail to reader@press.org as a rule', 72, 90, 8, 'CMR8', 300],
-        wide('A foot of the page', 60),
-      ],
-      1,
-    )
-    expect(said.map(([, of]) => of.includes('author'))).toEqual([false, false, false, true, false, true, false])
     // (a heading there, its letters small capitals, is the text's)
     const heads = await classes(
       [...para(PROSE, 640), ['I. I', 72, 200, 10], ['NTRODUCTION', 92, 200, 8], ...para(PROSE, 180)],
       1,
     )
     expect(heads).toContainEqual(['INTRODUC', []])
+  })
+
+  it('is an author’s, as the reader’s defaults leave it the original’s, for the small print a first page’s column ends with, however high it begins and to the page’s foot: with a caption or a line of the body under it, it is a figure’s; and on another page nobody’s', async () => {
+    const small = (s: string, x: number, base: number): Item => [s, x, base, 8, 'CMR8', s.length * 4]
+    const left = (top: number): Item[] => para(PROSE, top).map(([t, x, y]) => [t, x, y, 10, 'CMR10', 210])
+    const right = (top: number): Item[] => left(top).map(([t, , ...of]) => [t, 320, ...of])
+    const items = [
+      ...left(640),
+      ...left(570),
+      ...[480, 471, 462, 453].map((base) => small('All of them wrote the half of it, in the order', 72, base)),
+      small('Mail to reader@press.org as a rule', 72, 140),
+      small('12', 180, 50),
+      ...right(640),
+      small('The words read of it', 340, 200),
+      ['Figure 1: the words read', 320, 170, 10] as Item,
+      small('A model of the paper', 340, 150),
+      ...right(130),
+      small('A meeting of the readers of papers, 2026', 320, 60),
+    ]
+    const of = async (n: number) =>
+      (await classes(items, n)).filter(([s]) => s !== 'We study').map(([s, k]) => [s, k.includes('author')])
+    expect(await of(1)).toEqual([
+      ['All of t', true],
+      ['Mail to ', true],
+      ['The word', false],
+      ['Figure 1', false],
+      ['A model ', false],
+      ['A meetin', true],
+    ])
+    expect((await of(2)).filter(([, is]) => is)).toEqual([])
+  })
+
+  it('is a title’s for all that is set as large as it and as heavy under it, whatever it is cut in; the names under that stay the original’s', async () => {
+    const kinds = ({ blocks }: { blocks: Awaited<ReturnType<typeof read>>['blocks'] }) =>
+      blocks.map((b) => ('name' in b ? b.name : b.unit.kind))
+    const place = 'The University of Paper and of the Press'
+    const abstract: Item[] = [['Abstract', 240, 600, 12, 'CMBX12'], ...para(PROSE, 580)]
+    const two = await read([
+      ['and of Those of Others, Read by All of Them', 90, 664, 17, 'CMBX12'],
+      ['Ada Reader and Ben Writer', 230, 640, 12],
+      ['The University of Paper, reader@press.org', 200, 626, 10],
+      ...abstract,
+    ])
+    expect(kinds(two)).toEqual(['heading', 'abstract', 'para'])
+    // (names as large as it and lighter; their places in TeX's 8 points under a body of its 10, a line each)
+    const alone = (...items: Item[]) => kinds(blocksOfPage(page(items, 1), OPS, ALL))
+    const lighter = alone(
+      ['Reading a Paper in a Language', 150, 700, 12, 'CMBX12'],
+      ['Ada Reader and Ben Writer', 230, 670, 12],
+      ...[640, 628, 616].map((y): Item => [place, 200, y, 7.97, 'CMR8']),
+      ...abstract,
+    )
+    expect(lighter).toEqual(['heading', 'abstract', 'para'])
+    // (a title of the body's own size is told by its weight, the abstract's name in its first line; a line no heavier is none)
+    const same = (face: string) =>
+      alone(
+        ['READING A PAPER IN A LANGUAGE', 150, 700, 10, face],
+        ['ADA READER AND BEN WRITER', 170, 670, 10],
+        [`Abstract. ${PROSE}`, 72, 640, 10],
+        ...para(PROSE, 628),
+      )
+    expect([same('CMBX10'), same('CMR10')]).toEqual([
+      ['heading', 'para'],
+      ['para', 'para', 'para'],
+    ])
+    // (and where no abstract and no prose stands under it, it is a heading like any other)
+    const lines = [670, 640, 610].map((y): Item => ['Some of the words that are read here', 72, y, 10])
+    expect(alone(['1 Methods and Materials', 72, 700, 10, 'CMBX10'], ...lines)).toEqual([
+      'heading',
+      'para',
+      'para',
+      'para',
+    ])
   })
 
   it('is told to the typesetter where it may be no body text, whose lines alone say how far apart the page’s stand: a heading stays a heading', async () => {

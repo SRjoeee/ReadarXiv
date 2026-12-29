@@ -2,14 +2,14 @@ import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import { coarsePointer, localeInUse, onLocale, onPointerChange, reveal } from '@readarxiv/ui'
 import type { ReaderController, Side } from './model.ts'
 import { type Appearance, applyAppearance, dimmed, themeOf, withoutTransitions } from './appearance.ts'
-import { FailureCard, OriginalCard } from './FailureCard.tsx'
+import { FailureCard } from './FailureCard.tsx'
 import { BackCapsule } from './BackCapsule.tsx'
 import { Outline } from './Outline.tsx'
 import { PagePill } from './PagePill.tsx'
 import { ScrollIndicator } from './ScrollIndicator.tsx'
 import { useScrollShow } from './scroll-show.ts'
 import { usePinch } from './pinch.ts'
-import { cardOf, heldOf, originalCardOf, originalCardSide } from './status.ts'
+import { cardOf, heldOf } from './status.ts'
 import { StatusCapsule } from './StatusCapsule.tsx'
 import { Toolbar } from './Toolbar.tsx'
 import { type Parts, PartsProvider, useParts } from './parts.tsx'
@@ -53,12 +53,7 @@ function Page({ controller }: { controller: ReaderController }) {
     dimPages: s.prefs?.dim,
     swapped: s.prefs?.swapped ?? false,
     title: s.paper.title,
-    // (the original not read, where the host draws its own card for it, StateWords `openOriginal`: on the original's pane where
-    // it is shown, else on the translation's)
-    card:
-      (cardOf(s, reason, words) !== null && !s.noPaper) ||
-      (originalCardOf(s, reason, words) !== null && originalCardSide(s) === 'right'),
-    leftCard: originalCardOf(s, reason, words) !== null && originalCardSide(s) === 'left',
+    card: cardOf(s, reason, words) !== null && !s.noPaper,
     noPaper: s.noPaper,
   }))
   const doc = useRef<HTMLElement>(null)
@@ -174,7 +169,7 @@ function Page({ controller }: { controller: ReaderController }) {
       {/* the page's main landmark, beside the toolbar's banner and the contents' complementary region, so that a screen
           reader reaches each; its layout is the class's */}
       <main className="doc" ref={doc}>
-        <Pane controller={controller} side="left" scroller={left} card={state.leftCard} empty={state.noPaper} />
+        <Pane controller={controller} side="left" scroller={left} empty={state.noPaper} />
         <Pane controller={controller} side="right" scroller={right} card={state.card} empty={state.noPaper} />
         {/* an address with no paper: its card is the page's, not a pane's (the display may hide the pane) */}
         {state.noPaper && <FailureCard controller={controller} of="page" />}
@@ -239,7 +234,6 @@ function Pane({
       <PagePill ref={pill} controller={controller} side={side} />
       <ScrollIndicator ref={indicator} controller={controller} side={side} />
       {side === 'right' && <FailureCard controller={controller} />}
-      <OriginalCard controller={controller} side={side} />
     </section>
   )
 }

@@ -21,14 +21,16 @@
 //
 // Our server's pacing (PDF-READER §8, §11.10, UI.md S-R-24, S-R-26): a 429 waits the time our server names, as it names it
 // (the one source of the time said, of the retry's and of the session's own next ask, which is never sooner than a second on
-// and backs off over a refusal of capacity or rate answered again and again: refusedFor), and asks again, REFUSED_ASKS times in
-// a row at most, then the look stops until a retry, which asks once that time has come, for as many more; an answer that moves
-// the paper on ends a run of them. Our server out of reach (an ask failed twice,
-// the client's) stops the look until a retry; so does a prepare followed for PREPARE_DEADLINE_MS with the tab shown. Nothing is
-// asked of our server while the tab is hidden, and that time is not counted. A head that cannot draw ends the look before a unit
-// goes to the service; a head over another original than the left shows puts our copy of it on the left before the layer is used.
+// and backs off over a refusal answered again and again: refusedFor), and asks again, however often it is answered so. Our server
+// out of reach (an ask failed twice, the client's) stops the look until a retry; so does one attempt of a prepare followed for
+// PREPARE_DEADLINE_MS with the tab shown. A look stopped by either, or by the limit, looks again as the tab is shown again, for as
+// long again: another may have had the paper made meanwhile. Nothing is asked of our server while the tab is hidden. A
+// head that cannot draw ends the look before a unit goes to the service; a head over another original than the left shows puts our
+// copy of it on the left before the layer is used.
+//
+// Of a host that gives a glance (`quick`) a paper our server cannot make is a paper with no layer, and its glance is what it
+// has: refused by nothing, no display held for it, our server followed as for any other, asked again at the time it names.
 import { type FailureReason, FORMATS, fold, type Head, type PaperDoc, type Ref } from '@readarxiv/format'
-import { GLANCE } from '../glance/built.ts'
 import type { Prefs } from '../prefs.ts'
 
 export type { Prefs }
@@ -64,11 +66,7 @@ export const BACKOFF_MAX_MS = 30_000
 const WAIT_MIN_MS = 1000
 /** the longest reconnection time a stream may name that a follow waits (client.ts): its polling's pace alone, never a time said */
 export const WAIT_MAX_MS = 600_000
-/** how many 429s in a row are waited out and asked again by the reader itself; the next stops the look, said as our server's
- *  limit with its time, and a retry asks once that time has come (R run.ts REFUSED_ASKS: a visitor's limit lasts up to a day,
- *  and a tab left open asked again for as long as it stayed open, #88 E5) */
-export const REFUSED_ASKS = 3
-/** a prepare followed this long with the tab shown is given up: the bilingual version not to be had now, a retry asks again
+/** one attempt of a prepare followed this long with the tab shown is given up: the bilingual version not to be had now, a retry asks again
  *  (R run.ts PREPARE_DEADLINE_MS) */
 export const PREPARE_DEADLINE_MS = 600_000
 /** the formats of the bundle this reader reads (format's) */
@@ -99,6 +97,9 @@ export const LASTING: ReadonlySet<LayerWhy> = new Set([
   'too-large',
   'outdated',
 ])
+/** those of a paper that can be read and that our server cannot make, as far as it knows: to a host that gives a glance, no
+ *  refusal at all (settle) */
+const UNMADE: ReadonlySet<LayerWhy> = new Set(['no-source', 'cannot-prepare', 'too-large'])
 /** why a unit got no translation, as the translator says (format's Why, the abort aside) */
 export type RowsStop =
   | { kind: 'refused' }
@@ -117,9 +118,10 @@ export type Doc = PaperDoc
 
 /** `pin`: our copy, after a mismatch (a host's origins: those after the first, with the head's facts). `served`: read again from
  *  every origin with no facts after no origin proved the layer's original, our copy either: arXiv's file as served, unproven,
- *  nothing of ours over it, as a visit with no layer shows it; its own refusal with no head to prove it against ends there */
+ *  nothing of ours over it, as a visit with no layer shows it; its own refusal with no head to prove it against ends there. `tries`:
+ *  the network's failures in a row, before this opening of it too */
 export type OriginalRegion =
-  | { s: 'opening'; t: Ticket; pin: boolean; served?: true; loaded: number; total: number }
+  | { s: 'opening'; t: Ticket; pin: boolean; served?: true; loaded: number; total: number; tries?: number }
   | { s: 'open'; t: Ticket; pin: boolean; served?: true; pages: number; bytes: number }
   | {
       s: 'failed'
@@ -202,6 +204,8 @@ export interface State {
   here: boolean
   /** the target languages the reader sets (the typesetter's); null: every one */
   targets: readonly string[] | null
+  /** the host gives a glance: a paper our server cannot make has something to read all the same */
+  quick: boolean
   next: number
   now: number
   visible: boolean
@@ -229,18 +233,16 @@ export interface State {
   docFor: string | null
   link: LinkRegion
   open: OpenRegion
-  /** the 429s answered in a row (REFUSED_ASKS): none since an answer moved the paper on, or a retry */
-  refusals: number
-  /** the 429s of our server's capacity or the visitor's rate answered in a row, none since another answer moved the paper on:
-   *  the session's own next ask backs off over them (refusedFor) */
+  /** the 429s answered in a row, none since another answer moved the paper on: the session's own next ask backs off over them
+   *  (refusedFor) */
   paced: number
-  /** the cause of those (`paced`): the session waiting out our server's capacity or the visitor's rate, from one ask to the next,
+  /** the cause of those (`paced`), where no time is said for it: the session waiting out our server's capacity or the visitor's rate, from one ask to the next,
    *  until an answer moves the paper on; null when none is */
   pacing: 'busy' | 'rate' | null
   /** the network's failures in a row, since a document was heard: the pace of asking again while the browser says it is online */
   netTries: number
-  /** how long the prepare has been followed with the tab shown (its deadline's), since when it is now, and the deadline's timer */
-  prepare: { spent: number; since: number | null; timer: Ticket | null }
+  /** the attempt of the prepare that is followed now (`of`, null: none is), since when, and its deadline's timer */
+  prepare: { of: string | null; since: number; timer: Ticket | null }
   layer: LayerRegion
   /** the layer's code, taken with the first layer ready and kept until the visit ends: the pages it drew stand on it (their faces,
    *  the highlight, the selection's paint) whatever becomes of the layer they were drawn from; `loaded` once it is in */
@@ -251,16 +253,7 @@ export interface State {
   /** the paper's title once known ('' until then): the PDF's, else the abstract page's; never put back */
   title: string
   html: HtmlRegion
-  /** `glanced`: a page of the visit's glance has been before the reader in this opening of the original, and the word is not
-   *  taken back yet (glance/glance.ts): told by the reader once the page they are at is drawn over the original open, in the
-   *  foreground and in a pane on screen (one drawn elsewhere is no such word: it would lift a hold with nobody having read a
-   *  translation), taken back
-   *  by the reader where the glance ends (another target), and here, by `settle`, the moment that original is no longer open
-   *  (opened again, not to be had: its pages' covers went with its slots' pages), none taken while none is open. No word of what is in view now: it stays true with the page drawn far and no cover standing (a cover goes with
-   *  its slot's drawing: stack.ts `cover`), and once the final pages have taken every cover's place. A live session's
-   *  word alone: a closed session's last state is not kept true to it. While it is true no hold takes the pane away: a
-   *  reader who has read a translation keeps the pane, whatever page is in view when the hold comes */
-  panes: { drawn: boolean; laid: number; total: number; glanced?: boolean }
+  panes: { drawn: boolean; laid: number; total: number }
   closed: boolean
   crashed: boolean
 }
@@ -314,7 +307,6 @@ export type Input =
   /** the first page drawn in a pane shown, whichever pane: the reader's first sight, which opens the gate */
   | { i: 'panes.drawn' }
   | { i: 'panes.laid'; laid: number; total: number }
-  | { i: 'panes.glanced'; on: boolean }
   | { i: 'cmd.set'; prefs: Partial<Prefs> }
   | { i: 'cmd.retry' }
   /** the host's hold of the original on screen, on or off (Command hold) */
@@ -342,6 +334,8 @@ export interface Init {
   visit?: State['visit']
   /** the target languages the reader sets; none: every one */
   targets?: readonly string[] | null
+  /** whether the host gives a glance */
+  quick?: boolean
   now: number
   visible: boolean
   online: boolean
@@ -361,13 +355,8 @@ export function holdOf(s: State): 'paper' | 'target' | null {
   if (s.layer.s === 'refused' && LASTING.has(s.layer.why)) return 'paper'
   return s.engaged && !supported(s, targetOf(s)) ? 'target' : null
 }
-/** the display shown: the one chosen, the original where it is held (the paper's, the language's, or the host's for now) and
- *  no page of a glance was before the reader in this opening of the original (`panes.glanced`: a reader who has read a
- *  translation keeps its pane, whatever page is in view when the hold comes; within one opening of the original, and until
- *  that word is taken back, what is shown only moves on). A hold ends no glance: it is out of sight, and goes on once the
- *  translation is shown (reader.ts `glanceMay`) */
-export const displayOf = (s: State): Display =>
-  (holdOf(s) || s.held) && !(GLANCE && s.panes.glanced) ? 'original' : chosenOf(s)
+/** the display shown: the one chosen, the original where it is held (the paper's, the language's, or the host's for now) */
+export const displayOf = (s: State): Display => (holdOf(s) || s.held ? 'original' : chosenOf(s))
 /** whether a composed translation is to be shown: the display shows the translation and the reader sets the target (what is
  *  read ahead for laying it waits on this: a visit that shows the original asks none of it) */
 export const translationShown = (s: State): boolean => displayOf(s) !== 'original' && supported(s, targetOf(s))
@@ -379,6 +368,7 @@ export function init(o: Init): State {
     paper: o.paper,
     here: o.here,
     targets: o.targets ?? null,
+    quick: !!o.quick,
     next: 1,
     now: o.now,
     visible: o.visible,
@@ -394,11 +384,10 @@ export function init(o: Init): State {
     docFor: null,
     link: { s: 'off' },
     open: { t: null, for: [], target: null, asked: [], missing: false, at: null, timer: null },
-    refusals: 0,
     paced: 0,
     pacing: null,
     netTries: 0,
-    prepare: { spent: 0, since: null, timer: null },
+    prepare: { of: null, since: 0, timer: null },
     layer: { s: 'none' },
     code: { t: null, loaded: false },
     bound: null,
@@ -429,8 +418,17 @@ const sameRefs = (a: readonly Ref[], b: readonly Ref[]) =>
   a.length === b.length && a.every((x, i) => x.sha256 === b[i]?.sha256)
 
 /** the session's pace for asking again by itself after a failure, its `tries`-th wait: a second, doubled to BACKOFF_MAX_MS (the
- *  look the network stopped; our server's rows an object of which could not be read, reader.ts) */
+ *  look the network stopped; our server's rows an object of which could not be read, reader.ts; a page's quick translation,
+ *  glance.ts) */
 export const backoff = (tries: number) => Math.min(BACKOFF_MAX_MS, BACKOFF_MS * 2 ** Math.max(0, tries - 1))
+/** an original the network failed to bring this often in a row is told as lost, though it is asked for again */
+const ORIGINAL_TRIES = 3
+/** whether the original is not to be had, as far as the reader is told: it cannot be read, or has not come after so many asks and
+ *  nothing of it has since */
+export const lostOf = ({ original: o }: State): boolean =>
+  o.s === 'failed'
+    ? o.why !== 'network' || o.tries >= ORIGINAL_TRIES
+    : o.s === 'opening' && !o.loaded && (o.tries ?? 0) >= ORIGINAL_TRIES
 /** the original's `served` mark, carried by its next region: the file as served stays so through its open, a failure and the
  *  reading again after it */
 const servedOf = (o: OriginalRegion): { served?: true } => (o.served ? { served: true } : {})
@@ -537,14 +535,18 @@ function rowsOfDoc(s: State, d: Doc, was: Doc['targets'][string] | undefined, be
  * A document heard, read for `target` (null: none named): held where it is newer, the layer and the rows as it states them. One
  * read for another target than the one held is newer where it is the visit's target now: our server's revision is the paper's,
  * not the view's, and a document names the asked target alone (a language switched to is answered at the revision held). So is
- * one of the revision held that names another whole translation of the target: which one our server serves is its policy's to
- * say, and moves no revision
+ * one of the revision held that names another whole translation of the target (which one our server serves is its policy's to
+ * say), or another time to ask for the prepare at (a new build of our server's prepares again what the one before it could not):
+ * neither moves a revision
  */
 function heard(s: State, d: Doc, target: string | null) {
   const now = s.here ? null : targetOf(s)
   const was = s.docFor === target && target !== null ? s.doc?.targets[target] : undefined
   const t = d.targets[target ?? '']
-  const other = !!was && t?.state === 'done' && t.translator !== was.translator && d.rev === s.doc?.rev
+  const same = d.epoch === s.doc?.epoch && d.rev === s.doc.rev
+  const other =
+    same &&
+    ((!!was && t?.state === 'done' && t.translator !== was.translator) || d.prepare.retryAt !== s.doc?.prepare.retryAt)
   if (s.doc && (target === s.docFor ? !newer(s.doc, d) && !other : target !== now)) return
   const before = s.layer
   s.doc = d
@@ -553,7 +555,8 @@ function heard(s: State, d: Doc, target: string | null) {
   s.rows = rowsOfDoc(s, d, was, before)
 }
 /** a need of the visit (`needsOf`): its name, which carries the attempt it follows (an open is asked once for each), and the
- *  time our server's wait for it ends (null: none, or over) */
+ *  time our server's wait for it ends (null: none, or over). A prepare's carries the time too: one an open did not start is asked
+ *  for once more at the next time our server names, whether or not its attempt moved */
 export interface Need {
   id: string
   at: number | null
@@ -577,7 +580,7 @@ export function needsOf(s: State): Need[] {
   const out: Need[] = []
   const p = d.prepare
   if ((!d.layer || d.layer.stale) && p.state !== 'running' && !(p.state === 'failed' && p.retryAt === null))
-    out.push({ id: `prepare#${p.attempt ?? 0}`, at: due(p.retryAt) })
+    out.push({ id: `prepare#${p.attempt ?? 0}${p.retryAt === null ? '' : `@${p.retryAt}`}`, at: due(p.retryAt) })
   if (target !== null && s.docFor === target) {
     const t = d.targets[target]
     if (!t) out.push({ id: `${target}#0`, at: null })
@@ -600,36 +603,29 @@ const layerFinal = (s: State) =>
   s.layer.s === 'ready' && !!s.doc?.layer && !s.doc.layer.stale && s.doc.prepare.state !== 'running'
 /** whether the open is asked for some need now: one whose wait is over, not yet asked this visit */
 const openWanted = (s: State) => needsOf(s).some((n) => n.at === null && !s.open.asked.includes(n.id))
-/** a 429: our server's time as it names it (a second where it names none), said and the retry's; waited out and asked again
- *  (REFUSED_ASKS in a row at most), then the look stopped until a retry, which asks once that time has come. The session's own
- *  next ask is never sooner than WAIT_MIN_MS after the answer, and a refusal of our server's capacity or the visitor's rate
- *  answered again and again backs off: its wait doubled each time, at most BACKOFF_MAX_MS or the time our server names, the
- *  larger (a 429 naming 0 s was asked again at once, without end, once these two stopped counting toward REFUSED_ASKS) */
+/** a 429: our server's time as it names it (a second where it names none), said and the retry's; waited out and asked again,
+ *  however often. The session's own next ask is never sooner than WAIT_MIN_MS after the answer, and a refusal answered again and
+ *  again backs off: its wait doubled each time, at most BACKOFF_MAX_MS or the time our server names, the larger (a 429 naming 0 s
+ *  was asked again at once, without end) */
 function refusedFor(
   s: State,
   why: 'busy' | 'limit' | 'rate',
   afterMs: number | null | undefined,
   at: number | null | undefined = null,
 ) {
-  // (the visitor's rate of asks is no limit to stop at: its wait is a minute, waited out and asked again by itself; our server's
-  // capacity neither: the paper waits in line, asked again at our server's time for as long as it answers so, PDF-READER §6.6
-  // "Waiting in line"; both backed off as said above)
-  if (why === 'limit') s.refusals++
   const named = typeof afterMs === 'number' && Number.isFinite(afterMs) && afterMs >= 0 ? afterMs : WAIT_MIN_MS
   // (the time said is the instant our server names, its period's end, as it names it: never its wait added to this clock, which
   // lands past the minute, and a viewer's clock off by some seconds a minute late; PDF-READER §8.1. Where it names none, the wait
   // from now)
   const retryAt = typeof at === 'number' && Number.isFinite(at) ? at : s.now + named
   const wait = Math.max(WAIT_MIN_MS, named)
-  s.paced = why === 'limit' ? 0 : s.paced + 1
+  s.paced++
   s.pacing = why === 'limit' ? null : why
-  const own = why === 'limit' ? wait : Math.min(Math.max(BACKOFF_MAX_MS, wait), wait * 2 ** (s.paced - 1))
+  const own = s.now + Math.min(Math.max(BACKOFF_MAX_MS, wait), wait * 2 ** (s.paced - 1))
   // (the limit's time is said: the session asks again once both our server's wait has passed on this clock and this clock reads
   // the time said, the later of the two, so that it never asks before the time it said nor before our server would take it,
   // whichever way the viewer's clock is off. A wait no time is said for (capacity, the rate) is our server's wait alone)
-  const due = why === 'limit' ? Math.max(s.now + own, retryAt) : s.now + own
-  const wake = GOES_ON.has(why) || s.refusals <= REFUSED_ASKS ? due : null
-  s.link = { s: 'stopped', why, retryAt, wake, timer: null }
+  s.link = { s: 'stopped', why, retryAt, wake: why === 'limit' ? Math.max(own, retryAt) : own, timer: null }
 }
 /** the network itself failed: asked again by itself, at once when the browser comes online (env.online), and meanwhile, while it
  *  says it is online, at a growing pace (a second, doubled to thirty at most); no time said */
@@ -656,22 +652,21 @@ export const goesOn = (s: State): boolean => s.link.s !== 'stopped' || GOES_ON.h
  *  is offered only where the system will not take it by itself, and a failure is told only where it is not already trying
  *  again):
  *  - `original`: arXiv's PDF that the network failed to bring, opened again a second on, and at once when the browser is online;
- *  - `layer`: the look at our server stopped by a 429 the session waits out (`wake`: the rate, capacity, the limit's first
- *    REFUSED_ASKS), or by the network (asked again once the browser is online, or at a growing pace while it says it is); or our
+ *  - `layer`: the look at our server stopped by a 429, which the session waits out (`wake`), or by the network (asked again once the browser is online, or at a growing pace while it says it is); or our
  *    server's record of a prepare failed for now, whose open the session asks at the time the record names (needsOf), where
  *    this visit has not asked it already;
  *  - `rows`: our server's run of the target failed, whose open the session asks (needsOf): `now`, under way or due at once, `later`
  *    at the time the record names; or a translator's wait the rows wait out by themselves (`later`). Null: nothing asks it again but
- *    the reader's retry (our server out of reach, the limit past its asks, a key, a language, an open asked already this visit) */
+ *    the reader's retry (our server out of reach, a key, a language, an open asked already this visit) */
 export function againOf(s: State): { original: boolean; layer: boolean; rows: 'now' | 'later' | null } {
   const original = s.original.s === 'failed' && s.original.why === 'network'
   const l = s.link
   let layer = false
-  // (the look stopped: by a cause it goes on from (goesOn), or at our server's time for the limit's first asks, which is no wait
-  // of the view's but asks nothing of the reader either)
+  // (the look stopped: by a cause it goes on from (goesOn), or until the limit's time, which is no wait of the view's but asks
+  // nothing of the reader either)
   if (l.s === 'stopped') layer = goesOn(s) || l.wake !== null
   else if (s.layer.s === 'refused' && !LASTING.has(s.layer.why) && s.layer.retryAt !== null)
-    layer = !s.open.asked.includes(`prepare#${s.doc?.prepare.attempt ?? 0}`)
+    layer = needsOf(s).some((n) => n.id.startsWith('prepare#') && !s.open.asked.includes(n.id))
   let rows: 'now' | 'later' | null = null
   const r = s.rows
   if (r.s === 'failed' && r.why.kind === 'server') {
@@ -683,6 +678,29 @@ export function againOf(s: State): { original: boolean; layer: boolean; rows: 'n
       rows = l.s === 'stopped' ? (goesOn(s) || l.wake !== null ? 'later' : null) : need.at === null ? 'now' : 'later'
   } else if (r.s === 'failed' && r.why.kind === 'unavailable' && r.retryAt !== null) rows = 'later'
   return { original, layer, rows }
+}
+
+/** a wait of this long or less is told by no time, the session's and a page's of the glance alike: what is waited for is asked for
+ *  again as it ends */
+export const SAID_MS = 60_000
+/** whether the final pages come to this reader, as far as the state tells: `now`, work for them is under way or is asked for by
+ *  the session itself; the time it is asked for again, where that is more than SAID_MS off; `offline`, once the network is back;
+ *  `retry`, once the reader asks; null, not at all (our server cannot make the paper, which it may find otherwise another day; the
+ *  reader sets no such language; the original alone was ever chosen). What the chrome says of a page with no final one is read
+ *  from this and from the page alone (chrome/events.ts waitOf) */
+export type Comes = 'now' | 'offline' | 'retry' | number | null
+export function comes(s: State): Comes {
+  const at = (t: number | null): Comes => (t !== null && t - s.now > SAID_MS ? t : 'now')
+  if (!s.engaged || holdOf(s)) return null
+  if (lookSaid(s)?.why === 'network') return 'offline'
+  const { link, layer, rows, doc, open } = s
+  if (link.s === 'stopped') return goesOn(s) ? 'now' : link.wake === null ? 'retry' : at(link.retryAt)
+  const again = againOf(s)
+  if (layer.s === 'refused') return !again.layer ? 'retry' : GOES_ON.has(layer.why) ? 'now' : at(layer.retryAt)
+  if (layer.s === 'ready') return rows.s !== 'failed' ? 'now' : again.rows === null ? 'retry' : at(rows.retryAt)
+  if (layer.s === 'preparing' || !doc || open.t || open.missing || openWanted(s)) return 'now'
+  // (nothing runs and nothing is asked for: the paper has no layer to be had, or its open brought nothing)
+  return doc.layer || doc.prepare.state === 'failed' ? null : link.s === 'on' && !link.heard ? 'now' : 'retry'
 }
 
 /** our server's look as the reader is told it: stopped (its cause, our server's time, whether the session asks again by itself:
@@ -729,9 +747,10 @@ const askedAgain = (r: RowsRegion): RowsRegion =>
 function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
   const s: State = { ...s0 }
   const effects: Effect[] = []
-  if (GLANCE && x.i === 'panes.glanced') s.panes = { ...s.panes, glanced: x.on }
   switch (x.i) {
     case 'env.visible':
+      // (a look stopped that does not go on by itself soon: looked at again as the tab is shown, its time told again if it stands)
+      if (x.on && !s.visible && s.link.s === 'stopped' && !goesOn(s)) s.link = { s: 'off' }
       s.visible = x.on
       break
     case 'env.away':
@@ -755,11 +774,9 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
         s.original = { ...s.original, retryAt: null, timer: null }
       else if (s.link.s === 'stopped' && x.t === s.link.timer) s.link = { s: 'off' }
       else if (x.t === s.open.timer) s.open = { ...s.open, at: null, timer: null }
-      else if (x.t === s.prepare.timer) {
-        // (the prepare followed past its deadline: given up for now, a retry asks again)
-        s.prepare = { spent: PREPARE_DEADLINE_MS, since: null, timer: null }
-        outOfReach(s)
-      } else if (s.layer.s === 'refused' && x.t === s.layer.timer) s.layer = { s: 'none' }
+      // (the prepare followed past its deadline: given up for now, a retry asks again)
+      else if (x.t === s.prepare.timer) outOfReach(s)
+      else if (s.layer.s === 'refused' && x.t === s.layer.timer) s.layer = { s: 'none' }
       else if (s.rows.s === 'failed' && x.t === s.rows.timer) s.rows = { s: 'none', target: s.rows.target }
       break
     case 'prefs.read':
@@ -795,13 +812,13 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
       break
     case 'original.failed':
       if ((s.original.s === 'opening' || s.original.s === 'open') && x.t === s.original.t) {
-        const tries = 1
+        const tries = ((s.original.s === 'opening' && s.original.tries) || 0) + 1
         s.original = {
           s: 'failed',
           why: x.why,
           pin: s.original.pin,
           ...servedOf(s.original),
-          retryAt: x.why === 'network' ? s.now + backoff(tries) : null,
+          retryAt: x.why === 'network' ? s.now + BACKOFF_MS : null,
           timer: null,
           tries,
         }
@@ -865,7 +882,6 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
         // (an answer that moves the paper on ends a run of 429s: one in which the paper lacks nothing the open is wanted for, a
         // catalog or a prepare under way; one of a paper still lacking it does not, a 404 between two prepares)
         if (!openWanted(s)) {
-          s.refusals = 0
           s.paced = 0
           s.pacing = null
         }
@@ -876,9 +892,15 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
         const target = s.link.target
         s.link = { s: 'off' }
         if (x.why === 'not-opened') {
-          // (a paper the server has not opened: the open asked, once a visit; still not opened after it, it cannot be had)
+          // (a paper the server has not opened: the open asked, once a visit; still not opened after it, it cannot be had, which
+          // is our server's trouble and not the paper's to a host whose glance needs no layer)
           if (s.open.asked.includes('paper'))
-            s.layer = { s: 'refused', why: 'cannot-prepare', retryAt: null, timer: null }
+            s.layer = {
+              s: 'refused',
+              why: s.quick ? 'unreachable' : 'cannot-prepare',
+              retryAt: null,
+              timer: null,
+            }
           else s.open = { ...s.open, missing: true }
         } else if (x.why === 'not-found') s.layer = { s: 'refused', why: 'not-found', retryAt: null, timer: null }
         else if (x.why === 'update') s.layer = { s: 'refused', why: 'outdated', retryAt: null, timer: null }
@@ -907,7 +929,6 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
             x.refused.at,
           )
         else {
-          s.refusals = 0
           s.paced = 0
           s.pacing = null
           // (the follow asked again at once: one of a paper in which nothing ran asks again a minute on, client.ts IDLE_MS,
@@ -1027,13 +1048,8 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
       s.open = { ...s.open, asked: [] }
       if (s.rows.s === 'failed' && (s.rows.retryAt === null || s.rows.retryAt <= s.now))
         s.rows = { s: 'none', target: s.rows.target }
-      // (a 429's wait under way: the look asks again once it has passed, never sooner; a look stopped asks at once, the 429s
-      // and the prepare's deadline counted anew)
-      if (s.link.s === 'stopped' && (s.link.retryAt === null || s.link.retryAt <= s.now)) {
-        s.link = { s: 'off' }
-        s.refusals = 0
-        s.prepare = { spent: 0, since: null, timer: null }
-      }
+      // (a 429's wait under way: the look asks again once it has passed, never sooner; a look stopped asks at once)
+      if (s.link.s === 'stopped' && (s.link.retryAt === null || s.link.retryAt <= s.now)) s.link = { s: 'off' }
       break
     case 'cmd.hold':
       s.held = x.on
@@ -1063,17 +1079,23 @@ function settle(s0: State): State {
     return t
   }
   if (s.closed) return s
+  if (s.quick && s.layer.s === 'refused' && UNMADE.has(s.layer.why)) s.layer = { s: 'none' }
   // 1. the original, while there is a paper: a new ticket for every (re)opening
   if (s.original.s === 'opening' && !s.original.t) s.original = { ...s.original, t: take('original') }
   if (s.original.s === 'failed') {
     const o = s.original
     if (o.retryAt !== null && !o.timer) s.original = { ...o, timer: take('timer') }
     else if (o.retryAt === null && o.why === 'network' && s.online)
-      s.original = { s: 'opening', t: take('original'), pin: o.pin, ...servedOf(o), loaded: 0, total: 0 }
+      s.original = {
+        s: 'opening',
+        t: take('original'),
+        pin: o.pin,
+        ...servedOf(o),
+        loaded: 0,
+        total: 0,
+        tries: o.tries,
+      }
   }
-  // (a glance's word of a translation to read is of the opening of the original its pages were drawn over: gone with it,
-  // whatever is told late)
-  if (GLANCE && s.panes.glanced && s.original.s !== 'open') s.panes = { ...s.panes, glanced: false }
   // 2. engaged: a translated display chosen in a visible document, once
   if (!s.engaged && s.visible && chosenOf(s) !== 'original') s.engaged = true
   const lasting = s.layer.s === 'refused' && LASTING.has(s.layer.why)
@@ -1117,12 +1139,9 @@ function settle(s0: State): State {
       else if (at !== s.open.at || !s.open.timer) s.open = { ...s.open, at, timer: take('timer') }
     }
   } else if (s.open.timer) s.open = { ...s.open, at: null, timer: null }
-  // (the prepare's deadline: the time it is followed with the tab shown)
-  const timing = s.layer.s === 'preparing' && s.link.s === 'on'
-  if (timing && s.prepare.since === null) s.prepare = { ...s.prepare, since: s.now }
-  if (!timing && s.prepare.since !== null)
-    s.prepare = { spent: s.prepare.spent + Math.max(0, s.now - s.prepare.since), since: null, timer: null }
-  if (timing && !s.prepare.timer) s.prepare = { ...s.prepare, timer: take('timer') }
+  // (the prepare's deadline: counted from when this attempt of it is followed, anew each time it is come back to)
+  const of = s.layer.s === 'preparing' && s.link.s === 'on' ? `${s.doc?.epoch}#${s.doc?.prepare.attempt}` : null
+  if (of !== s.prepare.of) s.prepare = { of, since: s.now, timer: of && take('timer') }
   // 4. the gate (opened by its inputs); 5. the code while ready and the gate open
   if (s.layer.s === 'ready') {
     const l = s.layer
@@ -1190,11 +1209,7 @@ export function resources(s: State): Map<Ticket, Spec> {
   if (s.prefs.timer) out.set(s.prefs.timer, { slot: 'timer', at: s.now + PREFS_MS })
   if (s.link.s === 'on') out.set(s.link.t, { slot: 'link', target: s.link.target })
   if (s.link.s === 'stopped' && s.link.timer) out.set(s.link.timer, { slot: 'timer', at: s.link.wake ?? s.now })
-  if (s.prepare.timer)
-    out.set(s.prepare.timer, {
-      slot: 'timer',
-      at: (s.prepare.since ?? s.now) + PREPARE_DEADLINE_MS - s.prepare.spent,
-    })
+  if (s.prepare.timer) out.set(s.prepare.timer, { slot: 'timer', at: s.prepare.since + PREPARE_DEADLINE_MS })
   if (s.open.t) out.set(s.open.t, { slot: 'open', target: s.open.target })
   if (s.open.timer) out.set(s.open.timer, { slot: 'timer', at: s.open.at ?? s.now })
   if (s.code.t) out.set(s.code.t, { slot: 'code' })

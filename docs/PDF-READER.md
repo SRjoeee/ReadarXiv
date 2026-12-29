@@ -790,16 +790,9 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
     words alone, asked again at the time so that they drop it), the card's retry greyed and still a stop of the
     keyboard's, pressing it doing nothing, its lines under the reason the host's (`cardLines`: the time, the limit's
     note). The extension's offers it at once, a press before the time asking nothing.
-  - `refusal: 'original'`: a refusal for now with nothing laid holds the original on screen, the two translated displays
-    greyed (swap and sync with them), until it passes. The extension's keeps the display chosen, arXiv's pages where the
-    translation would be.
   - `sync: 'located'`: the sync greyed until the sides can scroll together (both sides' pages laid out).
-  - `openOriginal`: the original that could not be read is the original's pane's card (the file sign in quiet ink, a
-    link to arXiv's PDF of the version), the translation's pane left as it is. Where the original's pane is not shown
-    (the translation alone, side by side in a narrow window) the translation's pane carries it: the package composes the
-    translation over the original's bytes, so that pane has nothing else to show (today's page drew the translation from
-    its own files and left the card to the original's pane). The translation's card, the service's, is due at the
-    service's time. Without the word, the translation's pane's card with its retry.
+  - `openOriginal`, with `originalLost`: the words and the link (to arXiv's PDF of the version) of an original that could not
+    be read, in the capsule, for a host that words the wait (below).
   - **One word for the wait** (the coordinator's decision 1, 2026-11-11, after the owner found the staging prompts
     confusing): a status says what the reader waits for, never what the system is doing. The paper's first making (its
     layer being made, the first time anyone opens it, until the count of its translation is known: `status.ts`
@@ -810,7 +803,7 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
     another language, both in the words' ink), so the hint is one sentence with the stage's word.
   - **Waiting in line** (`queued`; the coordinator's decision 5, 2026-11-11): our server at capacity refuses the open
     `busy` in its answer, with a time (30 s); the reader asks again by itself at that time for as long as it is answered
-    so, never counted with the limit's 429s (`REFUSED_ASKS`). Where the host words the queue (the website), it is a run's
+    so. Where the host words the queue (the website), it is a run's
     capsule, `causeOf(state) === 'busy'` the stage `queued`: the spinner, no retry, the 400 ms of every run's, and the
     first making's words follow it in the same capsule once the open is taken. The extension gives no words for it, so its
     capsule is the refusal's as before (S-R-26's words and retry). The visitor's rate of asks (a 429 that says so) is never
@@ -821,22 +814,44 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
     it is there (the original's display, or the original held for the narrow window), pressing it the reader's own
     choice.
   - **The wait, in a host's own words** (`StateWords.wait`; the owner, 2026-12-29: a reader wants to know how long, never how
-    many passages). The host gives its sentence for what the reader waits for, asked again as it changes, and this capsule
-    says it, in the place and the look it has for everything else: the one place that speaks. (Beside the display switch it
-    was tried and taken back the same day.) None given (the extension's, and the website's until it takes it up), everything is
-    as above.
+    many passages, and is told anything only where there is something they lack). The host gives its sentence for what the
+    reader waits for, asked again as it changes, and this capsule says it, in the place and the look it has for everything else:
+    the one place that speaks of the paper. No failure of the paper has a card or a second sentence there; the one other word
+    of this kind is a language the reader does not set. (Beside the display switch it was tried and taken back the same day.)
+    None given (the extension's), everything is as above.
     - **What is told is worked out whole from what is so now** (`events.ts` `waitOf`, the one place), at each of the reader's
-      changes, and nothing of it is gathered from one event to the next: what the pages in view show (`view.reads`, §8.2: the
-      picture each one's slot holds, a glance or a final page, and its language), where the work stands, whether the network
-      is there. The chrome is told the outcome as one event, so it never shows one put together from half a change.
-    - `stage`: `first` while no page in view shows anything of the translation in the language asked for; `rest` once one does,
-      until every page in view shows its final page, or what stays in its place (a page with nothing to translate, one whose
-      final page could not be had). A page out of view counts for nothing, laid or not. So another language is `first` over the
-      pages of the one before it; a paper translated before is `first` until its page is there, on a phone too, where the
-      switch stands on the original meanwhile; and a page scrolled to that has nothing yet, in a paper still being translated,
-      is `first` again; each page in view says for itself that it is final, or that it stays the original's, and none by what
-      stands elsewhere. Where the original alone is shown (the display the reader chose, or a paper being made in a narrow window),
-      there is something to read once a page of it is drawn, and the wait is over with the translation's last row.
+      changes, and nothing of it is gathered from one event to the next. It reads two things: what each page in view has
+      (`view.pages`, §8.2) and whether final pages come (`comes`, `session/machine.ts`): `now` (work for them is under way, or the
+      session asks for it itself), the time the session asks again where that is more than a minute off, `offline`, `retry` (the
+      reader's press alone brings them), or null (none to be had). The first line that holds is what is told:
+
+      | the pages in view | the final pages | told |
+      |---|---|---|
+      | the original is not to be had | any | `lost`, the original |
+      | each its final page, or the original's for good (`final`, `kept`) | any | nothing |
+      | some of them can be read | under way, and counted | `rest`, with its number |
+      | all of them can be read | under way, not counted yet | `first` |
+      | all of them can be read | any other | nothing: a quick translation under the reader's eyes needs no word |
+      | one cannot be read | the network lost | `offline` |
+      | one cannot be read | come, or its quick translation is to | `first` |
+      | one of a scan (no line of text in what was read) | none | `scan` |
+      | one cannot be read | at a time, or its quick translation is | `until`, the first of those times |
+      | one cannot be read | at the reader's press | `lost`, the translation, with its retry |
+      | one cannot be read | none | nothing |
+
+      A page out of view counts for nothing, laid or not; so another language is `first` over the pages of the one before it, and a
+      page scrolled to that has nothing yet is `first` again. A page of references, which the reader leaves in English, is `kept`:
+      it is done, and never loads. An original the network fails to bring is asked for again a second on, however often, and is
+      not to be had from the third failure in a row until something of it comes (`lostOf`); one that is not there, or is no PDF, at once.
+      Where the original alone is shown there is something to read once a page of it is drawn, and
+      the wait is over with the translation's last row.
+    - A state has one sign and at most one thing to press: the spinner for a wait, a clock for a time, the network's sign, the
+      file for a scan, the alert for a loss with its retry or its link to arXiv (`status.ts` `hintOf`). A host words `until`,
+      `scan`, `lost`, `originalLost` beside `wait`; one it does not word is the state's word above (`notNow`, `noPdf`).
+    - *A refusal says nothing while the reader has something to read.* Our server at its limit, at capacity, or unable to make
+      the paper: the pages in view have their quick translation, and no word is told of what a reader need not do anything about.
+      It is said, at its time, where a page has none. Until 2026-12-29 a refusal held the original on screen with the switch greyed (a
+      host's rule `refusal: 'original'`), and a sentence said for 6 s that the translation read was a quick one.
     - `progress`, how far the whole of the work is, 1 to 99 (`progress.ts`): what the steps done take, and the part had of the
       one under way, over what all of them take, each step its median of 153 first prepares recorded on staging from 2026-11-09
       to 2026-12-27 (34.3 s in all: 28.2 the prepare's, 6.1 the rows'; 6.1 for a paper made before). Within a step it goes ever
@@ -848,16 +863,8 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
       from where it was. Another language's may be less than the one on screen, which is what it has to do; but a paper being
       prepared is prepared for all of them, so there the next goes on from the one before it. Only the time it is waited for
       counts, the network lost meanwhile or not: our server stops for none of it.
-    - Nothing to wait for is null. What goes no further says why instead of a number: `offline`, after which the same wait goes
-      on, its number no less than it was; `failed`, with its cause (the original's, a refusal the session does not go on from, a run's;
-      one it asks again of only at a time our server names, the limit's or a failed prepare's, is no wait until then, §8.1).
-      The failure is asked for only where the reader has had a page of the quick translation before them (never by a prepare of this
-      visit alone), and the switch's displays are not greyed there; it is a word about the paper and no wait, so it is said once a
-      visit and leaves by itself after 6 s of being read (the keyboard's focus holds it, as the narrow window's words, S-R-14), and
-      no other language or page brings it back. Else the host's words for that failure say it, as above.
-    - What the session goes on from by itself (our server at capacity, the visitor's rate of asks, the network) is said by this wait
-      alone, at its time, and by none of the capsule's other sentences: until then nothing is said of it, and the limit's words are
-      said of the limit only (`status.ts` `capsuleOf`). For a host that gives no words for the wait, each is said as above.
+    - *The number is there only once there is work to count*: a prepare under way or rows being made. A quick translation has none of
+      its own, and a paper that is refused shows none.
     - **When it is told**, one function says (`Wait.tsx` `waiting`), and when to look again: the page sets one timer by it, and none
       where nothing may change by itself. At the open, and where it goes no further, at once. Another language asked for is said
       to load (`first`) once it has not come in 0.25 s, counted from the first press of several in a row, the language before
@@ -871,7 +878,9 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
       moment after its first, says no more than that it loads, and says it until both are there.
     - A number with further to go is counted up to in some 0.4 s, and while its sentence stands it never goes back in one language.
       The pages in view final for 0.25 s, it counts up to 100, is read there for half a second and goes; the pages wait for none of
-      it. One of them not final again before that (a page scrolled to), it goes no further than it had come. The whole goes 0.7 s
+      it. It counts up so only where final pages are what ended the wait (the state's `whole`): where the work ended otherwise (a
+      refusal, a paper found to have no layer) the number goes as it stood. One of the pages not final again before that (a page
+      scrolled to), it goes no further than it had come. The whole goes 0.7 s
       after it was first told, whatever is so by then (a page with nothing of the translation, another language, the network lost):
       what is so is said by a time of its own, as above, and until it nothing is. More to come is said anew 0.6 s after it, by its
       own number.
@@ -902,13 +911,10 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
     (its way home) and the reading options alone, without a paper's rows (the appearance, the dimming and its own last
     rows), no progress line (the interface review of 2026-11-03, v-modes-disabled). The extension's keeps its whole bar
     over the card.
-  - With `openOriginal`, the capsule tells the translation's state beside the original's own card (a refusal for now with
-    its retry, the paper's own refusal, a run's stage where the host words it), as its page did; not where the service
-    failed too, whose card is the pane's answer.
-  The hold of the original (`refusal`, `narrow: 'shown'`) is the reader's `hold` command: never written and not a
-  choice, so the run the chosen display engages goes on, and the reader's own choice of a display ends it. While it holds
-  the original as the paper is made, the progress line is the original's load, whole once read, as the website's page
-  drew it (the maintainer's ruling that nothing a website reader sees changes at the cut-over).
+  The hold of the original (`narrow: 'shown'`) is the reader's `hold` command: never written and not a
+  choice, so the run the chosen display engages goes on, and the reader's own choice of a display ends it, as does the first page of
+  the translation before them. It holds a paper that is being made in this visit and no other: one with no final version to come has
+  its quick translation shown there as anywhere.
 
 The states are §8's.
 
@@ -1268,32 +1274,26 @@ No state that tells the reader nothing is shown (no "done").
 | Narrow window | 对照 chosen, the document area under 840 px, under a finger under 720 px (§5) | the translation alone; capsule, once: 窗口较窄，暂只显示译文 |
 | A font lost | a face the translation is set in could not be had (an answer no ask would mend, or a failure met twice: the reader's `faces`). With the served faces, both hosts' readers' (§11.5), its passages stay the original's: a file not there or not a font (a 404, a 410, a body past its bound, bytes no face is made of) or a table not to be had, until the page is loaded again; a file that failed for now, until it comes, asked again by the reader itself while a page that needs it is near, its passages then laid in place, translated. With a host's own faces (an engine's table), its passages drawn in their fallback until the page is loaded again | the chrome's own toast, once a visit, for 8 s, with the information sign and no action: 部分字体加载失败，恢复后会自动显示译文 (UI.md S-R-28, the owner's sentence, approved 2026-11-21: no reload asked, a font lost for now being asked again by itself), on both hosts in the catalogue's one sentence; the website no longer words it |
 
-- **The website's words** (its reader's own table, given to the chrome as `StateWords` by its
-  v2 page; zh-TW, ja and ko in the same table). The extension gives none and keeps the catalogue's above. A run's
-  capsule enters once its wait has lasted 400 ms (§6.6); every other capsule at once.
+- **The website's words** (the owner's drawing of 2026-12-29, given to the chrome as `StateWords` by its v2 page; zh-TW, ja and ko in
+  the same table). It words the wait (§6.6), so these are all its reader says of a paper, each by the table there; the extension
+  gives none and keeps the catalogue's above.
 
-  | State | When | zh-CN | en |
+  | Told | Sign | zh-CN | en |
   |---|---|---|---|
-  | The first making | the paper's layer being made (no layer to show yet: the first time anyone opens it), until the count of its translation is known | 正在翻译 · 首次约需 1–2 分钟 | Translating · the first time takes 1–2 minutes |
-  | Translating, counted | the view waits for paragraphs of the layer shown (Translating above) | 正在翻译 · {n} / {N} 段 | Translating · {n} of {N} passages (under 400 px: Translating {n} of {N}) |
-  | Translating, bare | the same, the layer's count not known yet (a layer shown before this visit), or the count beside the chip in a window under 400 px where the short count does not fit | 正在翻译 | Translating |
-  | Waiting in line | our server at capacity: the open refused `busy`, asked again by itself | 排队中 | Waiting in line |
-  | Reconnecting | our server's document not heard while a run is under way | 正在重新连接 | Reconnecting |
-  | The run's chip | beside a run's words, the translation not on screen and some of it there | 查看译文 | Show translation |
-  | Cannot be had | no bilingual version can be made of the paper | 这篇论文暂时无法翻译 | This paper can't be translated yet |
-  | Too large | the paper too large to prepare | 这篇论文篇幅过大，暂时无法翻译 | This paper is too long to translate |
-  | Not now, our server | out of reach or at fault; the time while it is to come | 翻译暂时不可用，{time} 后可以重试 | Translation is unavailable for now; you can retry at {time} |
-  | Not now, the limit | the visitor's new papers spent; the time while it is to come; then the note today's card said under it, true of this limit alone (the feature list's I7) | 新论文的翻译次数已达上限，{time} 后可以重试 · 已有译文的论文仍可打开 | You've reached the limit for new papers; you can retry at {time} · Papers already translated still open |
-  | The HTML link | beside a paper that cannot be had, where arXiv has an HTML version: the extension on the page, or not (none on a phone) | 改用 HTML 翻译 · 安装扩展翻译 HTML | Translate HTML instead · Get the extension for HTML |
-  | The original lost | its pane's card, with arXiv's PDF of the version | 这里暂时无法显示原文 · 在 arXiv 打开原文 PDF | The original can't be shown here for now · Open the original PDF on arXiv |
+  | `first` | the spinner | 加载中 | Loading |
+  | `rest`, with its number | the spinner | 正在准备 62% | Preparing 62% |
+  | `offline` | the network's | 离线 | Offline |
+  | `until` a time | the clock | 15:19 继续翻译 | Resumes at 3:19 PM |
+  | `scan` | the file | 扫描版，仅提供原文 | Scanned paper, original only |
+  | `lost`, the translation | the alert | 译文未加载 · 重试 | Translation didn't load · Retry |
+  | `lost`, the original | the alert | 原文未加载 · 在 arXiv 打开 | Original didn't load · Open on arXiv |
 
-  A time once come drops from its sentence (the title alone). The visitor's rate of asks and the network itself are
-  the sibling lane's words (flow-refusals, 2026-11-11). Nothing the website says names the paper being prepared: the
-  word 正在准备 is the old page's (production's view of a job) and the extension's screen-reader line (S-R-23)
-  alone.
+  Its sentences before (a count of passages, the time a first making takes, the queue, the limit with its note, a paper that cannot be
+  translated, the way to the extension) went with the states they were said of: each has a quick translation to read, or is one of
+  these.
 - Recovery is automatic where it can be: our server's wait (a 202's, a 429's) is waited, as our server names it, and asked
-  again, a 429's three times in a row at most (S-R-26: a visitor's limit lasts up to a day, and a tab left open asked again
-  for as long as it stayed open; #88 E5), the visitor's rate of asks, our server at capacity (its queue) and the network's at every time (§8.1); 重试 opens the
+  again, however often it is answered so (§8.1; the extension's session a 429's three times in a row at most, S-R-26, §11.10), and
+  the network's; 重试 opens the
   layer again and asks only for the paragraphs that are missing, the rest coming from the cache; rate limiting never shows
   (the chain retries it, and only its final giving-up counts as a failure).
 - A failure never takes focus.
@@ -1321,13 +1321,23 @@ spent the page said "20:26 后可以重试" at 20:16 and "20:36" at 20:26, while
   from its sentence once it has come. A refusal's time is the one our server
   names, as it names it (a failed run's `retryAt` in its document likewise), never capped: the time printed, the moment the retry is offered
   (the website's `retry: 'when-due'`; a press before it asks nothing) and the session's own next ask are that one time. A
-  bound remains only where it paces polling (a stream's reconnection time, `WAIT_MAX_MS`). The fourth refusal in a row keeps
-  the time and only stops the session asking by itself. A refusal told again with another time is told again, and the
+  bound remains only where it paces polling (a stream's reconnection time, `WAIT_MAX_MS`). A refusal told again with another time is told again, and the
   capsule follows it. The session's own next ask has a floor and a pace of its own, never printed (integration, round B10):
-  never sooner than a second after the answer (`WAIT_MIN_MS`), and a refusal of our server's capacity or of the visitor's
-  rate answered again and again backs off, its wait doubled each time, at most thirty seconds (`BACKOFF_MAX_MS`) or the time
+  never sooner than a second after the answer (`WAIT_MIN_MS`), and a refusal answered again and again, whichever it is, backs off, its wait doubled each time, at most thirty seconds (`BACKOFF_MAX_MS`) or the time
   our server names, the larger; an answer that moves the paper on ends the run. A 429 naming 0 s was otherwise asked again
-  at once, without end.
+  at once, without end. **No count of refusals stops the session** (2026-12-29): the limit's fourth in a row had, and a paper left open
+  past its hour had no final version until its reader pressed something. An ask at the time our server names is the one it bade.
+- **What a stopped look starts again by** (2026-12-29). A look stopped for a time, or until the reader's press, looks again as its tab
+  is shown again: another reader may have had the paper made meanwhile. A prepare is followed for ten minutes, counted for each
+  attempt of it and from each time its tab is shown (`prepare.of`, `since`): one come back to after its ten minutes was cut a
+  millisecond on, before our server could say it was made. The open is asked once for each need, and a need carries the
+  time our server names (`needsOf`), so that a prepare it did not start is asked for at the next time; a document that names another
+  such time is heard though its revision stands.
+- **A paper our server cannot make is refused by nothing, of a host with a glance** (`Init.quick`, 2026-12-29): with no source, one that
+  cannot be prepared, one too large, there is no layer, no display is held and none greyed, and its pages have their quick
+  translation (§8.2). Our server's document is followed as any other's: a later build of it may make the paper. A paper it says it has not
+  opened, though the visit's open was answered, is its trouble for now and not the paper's. A paper that is not there, and a version
+  this reader cannot read, last as before.
 - **Printed rounded up.** The time is printed in the viewer's zone, rounded up to its minute only where it is not on one, so
   that at the minute printed a press works (15:19:45 is said 15:20; 21:00:00 is said 21:00). The hour is two digits where the
   language writes it so (zh-CN, zh-TW, ja, ko: 00:00, 09:05, 21:00, each in its own hour cycle), English unpadded (9:05 AM): one
@@ -1337,7 +1347,7 @@ spent the page said "20:26 后可以重试" at 20:16 and "20:36" at 20:26, while
   - the visitor's new papers spent (`quota`): 新论文的翻译次数已达上限，{time} 后可以重试, its time our server's (the website's adds its note, 已有译文的论文仍可打开);
   - our server at capacity (`busy`): its own state (the wait's words, §6.6);
   - the visitor's rate of asks (`rate`: a 429 whose body says `rate-limited`): 请求过于频繁，请稍后再试, no time; the reader
-    asks again by itself once our server's wait has passed, never counted among the three refusals in a row;
+    asks again by itself once our server's wait has passed;
   - the network itself (`network`: a fetch that rejected twice, or the browser offline): 网络连接失败，请检查网络, no time; the
     reader asks again by itself at once when the browser says it is online again (the `online` event), and, while it says it
     is online, at a growing pace (a second, doubled to thirty);
@@ -1353,12 +1363,10 @@ spent the page said "20:26 后可以重试" at 20:16 and "20:36" at 20:26, while
   already trying again** (the coordinator's principle, 2026-11-12; flow-fixes F2, F4). At a refusal's time the retry chip came
   and, the same instant, the session asked again by itself: the chip stood a quarter of a second. The session states, for each
   thing that stopped, whether it asks again by itself (`againOf`): the original the network failed to bring (opened again a
-  second on, at once when the browser is online); the look a 429 stopped that it waits out (the rate, capacity, the limit's
-  first three) or the network stopped; a prepare or a run of the target whose record names a time and whose open this visit has
+  second on, at once when the browser is online); the look a 429 stopped or the network did; a prepare or a run of the target whose record names a time and whose open this visit has
   not asked; a translator's wait. The reader's state carries it (`self`), and no retry is drawn for it: not the capsule's chip
   (`retryOffered`), not the notice's, not the failure card's button, not the original's card's (the extension's v2 build). A
-  retry is offered where nothing asks again but the reader: our server out of reach, the limit past its three asks (at its
-  time on the website), a key, a run this visit asked already. A session that does not say (the extension's today session)
+  retry is offered where nothing asks again but the reader: our server out of reach, a key, a run this visit asked already. A session that does not say (the extension's today session)
   keeps every retry as it was.
 - **The network down while a counted translation is waited for** (flow-fixes F3): where the view waits on our server for a
   translation it counts, the browser offline, or an ask's fetch rejected with nothing heard since (the look stopped for the
@@ -1382,16 +1390,15 @@ spent the page said "20:26 后可以重试" at 20:16 and "20:36" at 20:26, while
   line goes on, nothing reads as done, and the cause stays said from one of the session's asks to the next until an answer
   moves the paper on (`lookSaid`: the refusal's cause kept, `pacing`; the network until a document is heard). Over a layer
   shown it is said as where none is (the reader's `layer.stopped`, while the view lacks what the work would bring).
-- **Where the session will not go on by itself, the wait is over** (R8): the limit of new papers (with its time; its first
-  asks the session's own, at that time, asking nothing of the reader: no retry, §8.1's first bullet), our server out of reach
-  (a retry at once), past the limit's asks (a retry at its time): the notice as round B10 words it, over a layer shown too,
-  never a count that does not move with nothing offered.
+- **Where the session will not go on by itself soon, the wait is over** (R8): the limit of new papers (with its time, the session's
+  own ask: no retry, this section's first bullet), our server out of reach (a retry at once): the notice as round B10 words it, over a
+  layer shown too, never a count that does not move with nothing offered.
 - **The display the reader chose is kept while the session goes on by itself** (flow-fixes F5 and (b), the coordinator,
   2026-11-12): with no period to end and nothing of the reader's (our server at capacity, the visitor's rate of asks, the network:
   `goesOnNow`), the page stands as it does in the first-time wait, the display chosen kept and the translated displays to be
-  chosen, so nothing jumps when the session goes on. The original is held alone, the translated displays greyed (the website's
-  `refusal: 'original'`), where the translation cannot come before a period ends or at all (the limit of new papers, a lasting
-  refusal) and for our server's fault with its time. A narrow window holds the original, as before, whatever the cause.
+  chosen, so nothing jumps when the session goes on. The original is held alone, the translated displays greyed, by a refusal that
+  lasts and by nothing else: a period to end (the limit of new papers) and our server's fault keep the display chosen too since
+  2026-12-29, whose pages have their quick translation meanwhile. A narrow window holds the original while the paper is made (§6.6).
 - **A capsule showing that turns into a run changes its words in place** ((c)): the 400 ms gate (§6.6) is for a wait that
   begins with nothing shown; after the network's words or the failed passages' notice, the count takes the capsule's place at
   once, never a hole of 0.4 s; so does a run's capsule wanted again while it is still leaving (R4, 2026-11-12).
@@ -1659,7 +1666,9 @@ before, 61 since, 19 not parted of 1,104. A heading's size is told against the p
 scrap, and stays the original's; one smaller than 0.93 of it is a figure's label, an axis's name, a legend's entry, and is asked
 where it says a word, as a table's cell is (a number, a symbol, a method's name are kept). On the final pages of 47 papers 1,832
 such labels were translated and stayed English on the glance, 267 since; a page's prose is named before its labels, so none of it
-is left out by a page's limit for them. Known: a page that is a figure alone has the figure's size for its body's, and its short
+is left out by a page's limit for them. Nor has a line alone at the page's head or foot a least length (2026-12-30): "Preprint", a date
+and "Kang et al." stayed English at the head of every page, 71 pages of 94 papers, no paragraph of 2,165 pages cut or joined
+otherwise for it. Known: a page that is a figure alone has the figure's size for its body's, and its short
 labels stay (53 of 2,315 pages).
 
 **A table is read from its rules** (2026-12-29; `table.ts` `cellsIn`). What two level rules of one width at one place have between
@@ -1708,17 +1717,40 @@ as well: a cell's size is held between them, and 504 cells of 47 papers were set
 47 papers' had a say, and without it the mean distance of a body paragraph's leading from the final page's goes from 0.097 of its
 size to 0.079 on the first 24 papers, and from 0.098 to 0.082 on the other 23.
 
-**What the final page leaves the original's, the glance does too**: a translation shown never goes back to English. The
+**What the final page translates by the reader's settings, the glance does, and what it leaves the original's, the glance leaves**.
+Where a page cannot say which, it is translated (the coordinator's ruling, 2026-12-30; it had stayed English), but for the first page's
+small print, below: a paper with no final version is
+read by its glance for good, so what is left out there is left out for good, where a text that goes back to English as the final page comes is seen to change once. The
 settings of what is translated (§9.1) hold for the glance (`read.ts` `Block.of`, the kinds of unit a block may be): a
 bibliography is not asked for by default: what stands under its name, to the next heading; on a page without the name, what stands
 among entries of its own size, each with a year and many marks, a heading and the page's head and foot aside (`listed`). It is told by its text and not by the
 places the citations' links go to: a quarter of 656 papers have none, asking PDF.js for them put the first page off by 26 ms (269 at the 95th
-percentile), and a rule by them left more of the references in the wrong language or more prose in English than this one. Nor is the
-first page's small print in its lower third asked for, whatever it says: some of it is the authors' addresses. A line alone at the
+percentile), and a rule by them left more of the references in the wrong language or more prose in English than this one. Known: a few paragraphs
+that cite or count much are taken for one, on 9 of 2,151 pages.
+
+The small print a first page's columns end with stays the original's while a final version may come (`GlanceDeps.final`, the session's
+`comes`), and is asked for once none is to come: no source, or one that cannot be made (the owner's ruling, 2026-12-30: what is read in translation does
+not go back to English). By default the final page leaves in it what the source ties to
+the authors (§18.71) and translates the rest, and the page shows the two alike: "Equal contribution" with a mark by the names is tied in
+one paper and not in the next. It is told by what stands under it (`read.ts` `endsFirst`): in its column no line of words as large as the
+body's, and no caption, which a figure's words have however low they stand. Where a final version may come again, what is drawn stands.
+
+The front matter, the names and addresses from the title
+to the abstract, stays the original's, whatever comes. The title is the largest text of the page's upper half, one no larger than the body
+where it is bold and stands over an abstract or prose (amsart, AASTeX), with all under it that is as large and as heavy, whatever it is cut in:
+the second line of six titles had stayed English. A subtitle set smaller is read as front matter still (2 of the 94).
+Known: where the first section is not called the introduction, with no abstract over it and only short paragraphs under it, those lines are read as
+front matter, and stay English with no final version to come (1 of 624 first pages).
+
+On the first pages of 94 papers, of the 271,420 letters the final page translates: while it may come, 5,506 stay English, and 40 in one paper (a
+project's address by the names) go back to English as it comes, where 4,248 in 25 did with the small print asked for from the
+start; with none to come 2,073 stay English, where 6,733 did.
+
+A line alone at the
 page's head or foot, and a small or narrow text, a table's or a figure's, go by their toggles. A block with a word read from the right (Hebrew, Arabic) stays the
 original's: its letters are drawn from the left, and were asked in that order. A listing in a typewriter face is
-never asked for. In doubt a block stays English, which nothing takes back. A language or a setting changed
-while a glance stands makes its pages anew: each stays as it was until its new one is whole, which takes its place as any picture
+never asked for. A language or a setting changed
+while a glance stands makes its pages anew: each stays as it was until there is an answer for it, whose picture takes its place as any
 of a slot does (§11.8); what is answered is not asked again, and an ask on its way writes no page of what was asked for before. Measured on the final pages of 524 papers (683 pages), by
 their characters: of a bibliography's 181,470, 179,960 were translated by the glance and English on the final page, 829 since;
 a listing's 1,160, 10 since; prose left English for it, 0.004 %. On 690 pages the rule was not made on: 5,421 of 281,453, prose
@@ -1728,7 +1760,9 @@ the tables' or the figures' toggle off, half of their text is told (a table's lo
 
 A page's glance is a cover of the original in its slot (`stack.ts` `CoverContent`, named by the content of arXiv's page): it fades in
 once over arXiv's page, stands whatever draws that page under it, and gives way to the layer's page or to another glance of the page,
-in the one way a picture of a slot gives way (§11.8). Its text is rendered as the final pages' is (§11.8's fixed probe): one
+in the one way a picture of a slot gives way (§11.8). The page under it keeps its links, which can be pressed through the cover; the
+boxes PDF.js draws round them are not shown there (`styles.ts`), for they stand where arXiv's words stand, not the translation's.
+Its text is rendered as the final pages' is (§11.8's fixed probe): one
 answer for the faces both draw in (`decidedFor`), asked while a page's translation is awaited, which the layer's code takes as
 it is. The glance never waits for it: one drawn before it is in stands in geometricPrecision until it is (its face a file of its
 own: held up for 6.5 s, it kept the glance off the page until the layer came). Decided by the layer's code alone, a glance on
@@ -1744,13 +1778,19 @@ reader today: no host is built with it on.
   - *The build says `true`, or says nothing* (a host that takes the reader as it is, the tests): the glance is the
     host's to give. A host that gives `Host.glance` has one, its module asked once a visit when it begins; a host that
     gives none has none, and its module is never asked.
-  - *The view's key* follows the host alone: `view.glance` is told where the host gives `Host.glance` (false until a
-    page of the glance is before the reader), and the view has no such key where it gives none: a host with no glance is told
-    nothing it was not told before. A build that says `false` tells no key, whatever its host gives.
-- **It begins once a visit**: the prepare runs with no layer yet, or a page of the layer waits for rows still to be made, a
-  translation is to be shown in a document in the foreground, and the original's first page is drawn (nothing of the glance is
-  asked before that page: the original comes first). It is judged by what is so at each word of the session, never by the one
-  event: a page that came to wait while the browser was offline has its glance as it is back, its reader staying there.
+  - *What the session makes of a paper our server cannot make* follows the two together (`Init.quick`, §8.1): a build that says
+    `false`, or a host that gives none, has such a paper refused as before.
+- **It begins once a visit**: there is no layer (whether one is being made, is waited for or is not to be had at all: our server's
+  document names none, or its look stopped before it gave one), or a page of the layer waits for rows still to be made; a
+  translation is to be shown in a document in the foreground; and the original's first page is drawn (nothing of the glance is
+  asked before that page: the original comes first). *Whoever can see the original and has no final page of it has its quick
+  translation* (the owner, 2026-12-29): a paper with no source, one refused by a limit, one our server cannot make. Until then it began
+  only while a prepare ran. It is judged by what is so at each word of the session, never by the one
+  event: a page that came to wait while the browser was offline has its glance as it is back, its reader staying there. Its code that
+  did not come is asked for again, three times in all, a second on and twice as long after each (`GLANCE_TRIES`); after them the
+  translation is `lost`, and its retry loads the page again. Measured on Chromium 153, Firefox 155 and WebKit 26.6: Chromium answers a
+  module it could not fetch once with the same failure for as long as the page is open, the other two ask again; so no number of tries
+  mends it there, and the page is not loaded again without its reader's press.
 - **What shows is what the page has drawn; what is asked is what that page's final one still lacks** (2026-12-27; by the page and
   not by the paper since 2026-12-29). A glance stands until
   the page's own final page is drawn, or another glance of the page, and is taken off by that
@@ -1762,7 +1802,7 @@ reader today: no host is built with it on.
   lacks rows of its own that are not in at that moment (`composer.ts` `waits`), every file of them read that our server's document
   names at that moment (`reader.ts` `lags`: a row on its way to the
   reader is no row to be made; judged as an ask goes, by the document and the rows of then, never by those there were as the page
-  was laid), or no layer is held and the document names none. A page whose rows are in and that is still to be
+  was laid), or no layer is held and our server names none (its document, or a look stopped before one came). A page whose rows are in and that is still to be
   drawn asks nothing, nor does one that keeps another language's final page. A layer named whose head is not read yet, or could
   not be, asks nothing; while a paper is prepared
   again in the background the layer held says it, whatever the document says meanwhile.
@@ -1771,100 +1811,94 @@ reader today: no host is built with it on.
   - *A page the layer has data for and the reader's settings leave in English* (a list of references) is asked nothing. A
     glance laid there before the layer came stands for the visit, though the final page is arXiv's own: known, and kept
     (166 of 11,741 pages of 530 papers, 642 paragraphs).
-  - *Another language, or another choice of what to translate* (one rule since 2026-12-29): the page is laid anew from the
-    answers held in the language asked for, with no ask where a final page is to come; until then what stands stays where it
-    stands. A page changes whole and is in one language: answered, it takes the place of the one that stands; with nothing for the page,
-    an ask failed, or an answer still lacking, the one that stands stays. A block that language is refused for is the original's on
-    the new page, as on any. (Kept by block for a day: a page was in two languages, and twice the state said which block was whose.)
-    A lay nobody has seen yet is let go as another is asked for, and never comes. Only a kind of text the reader has put back to
-    the original goes, with no answer waited for. What a page was laid
-    without is asked once it may be (the layer read since has no part for it, or its rows are still to be made). A lay that comes out the same as the one that
-    stands is that one: nothing is drawn.
+  - *Another language, or another choice of what to translate* (one rule, 2026-12-30): what the page shows stands until the first
+    answer for it in what is asked for now. What there is then takes its place, a part as the whole, with arXiv's text where there is
+    none; where nothing of it is to come the page is arXiv's; where each unit is to be asked again later, what stands stays, and is no
+    translation in what is said of the page. What is held needs no ask: a page answered whole is laid at once, offline too, and one no
+    ask may be made for is laid of what it was once told. (A page changed whole for a day, and what stood stayed wherever the next
+    language had nothing or not yet all: a reader who chose Japanese had Chinese for good on a page refused, and on one with half its
+    Japanese there.) A lay nobody has seen yet is let go as another is asked for, and never comes. A kind of text the reader has put
+    back to the original goes with no answer waited for. A lay that comes out the same as the one that stands is that one: nothing is
+    drawn.
 - **It goes on, or it is stopped, and nothing else.** It goes on while the document is in the foreground, the browser online and the right pane
   shows the translation, a layer in or not: a glance whose settings changed is laid anew with no page left to ask of.
   `reader.ts` `glanceMay` is the one word of it the glance is told (`run`), and says of a page whether it may be asked
   (`may`, above). Stopped, no page is asked or asked again, none counts as read, and no timer waits; an
   ask on its way ends by itself and its answer is kept (it is charged already: given up, it could leave its slot of the
-  server's gate held); what is drawn stands, for its final page to take its place. What is answered needs no ask: a page with a
-  glance whose every block is held in the language chosen is laid in it at once, offline or with the visitor's allowance spent. Going on again, it starts from the page
+  server's gate held); what is drawn stands, for its final page to take its place. Going on again, it starts from the page
   the reader is at then.
-  - *A time is a moment, not a timer*: when a page has stayed long enough, when a page refused may be asked again, when any
-    page may be. One timer stands, at the next of them, where everything is judged anew. So a stop loses nothing: a refusal's
+  - *A time is a moment, not a timer*: when a page has stayed long enough, when a block refused may be asked again. One timer stands, at the next of them, where everything is judged anew. So a stop loses nothing: a refusal's
     time runs on through a look at the original, a tab left and a layer that came and was withdrawn, and the page is asked
     once it is out, not before (until 2026-12-26 a layer's coming ended the clock for good: a page of the paper prepared
-    again had no glance, or spent its six asks in 0.7 s under a wait of 2.7 s).
-  - *A stop is no failure*: a page whose work it ended is begun again, with the rows answered meanwhile.
+    again had no glance, or asked for it over and over under a wait of 2.7 s).
+  - *A stop is no failure*: a page whose lay it ended is laid again, with the rows answered meanwhile.
 - **Work is begun for a page in view alone, and for none ahead of the reader.** The page at the reader's as the
   glance goes on (the stack's `main`: the slot with the most of the view's height) is begun at once; any other once it has
   stayed in view 300 ms without a break (`GLANCE_STAY_MS`, the reader's to tune), so a page scrolled past is
   read and asked nothing and a visit is charged for the pages its reader stopped at. A page partly in view is in view.
   The stack tells a slot's coming into the view and going from it (`view`): a page drawn while it was near has no other
-  event when it is scrolled into the view. A page begun that leaves the view keeps an ask on its way and what comes of
-  it (the page is laid, and its glance is there when the reader comes back); one not asked yet is let go unasked, its
-  task ended, and is begun again once it has stayed in view again.
+  event when it is scrolled into the view. A page that leaves the view keeps an ask on its way and what comes of
+  it (the page is laid, and its glance is there when the reader comes back); one not asked yet is asked once it has stayed in
+  view again.
 - **A page's prose is named first, and after it what may be of another kind** (2026-12-29; `glance.ts`, by `Block.of`: a table's cell,
-  a figure's word, a running head, a reference), each in the page's order. A host takes so many units and characters of a page and
-  no more, in the order given; cells are many and short, and in the page's order they took the places of the paragraphs under them.
-- **One ask of the host is on its way at a time in a language.** Of the pages read and waiting in view, the one the reader is at goes
+  a figure's word, a running head, a reference), each in the page's order. A host takes so many units and characters of an ask,
+  in the order given; cells are many and short, and in the page's order they took the places of the paragraphs under them.
+- **One ask of the host is on its way at a time in a language.** Of the pages in view with blocks to ask, the one the reader is at goes
   first, then the others in their order; an ask on its way is never given up for it, nor for another language: it ends by itself, and its answer is kept under the
   language it was sent in, for a reader who comes back to that one. As it would be asked, a page is
   looked for once more where it stands (the stack's `stands`, by the boxes): the observer's word may come late when the
   pane is back on screen at another place, and a page of the place left is passed over until that word ends its wait. Nor is a page that is ready held
   back for one that is not: of two pages come into view together the one read first asks first, and where that is not the
   reader's, the reader's waits one answer more (a window of 800×900 on a 4G line, the page's top in the middle of the
-  view: its glance 2.9 s after it came, 1.9 s with its top at the view's). What a page lacks is read at its turn: a block
-  another page was answered for meanwhile is not asked again, and a page that lacks nothing by then asks nothing and is
-  charged nothing. An answer that leaves units out is an answer: those units are not asked
-  again in the visit, their blocks stay arXiv's, and a page may have a few blocks of its glance, or none.
-- **What a refusal means is the host's to say**, never read off its words (`GlanceRefusal`: when its like may be asked
-  again, and whether it refuses the page or every page of the visit). A page refused for a while (the server busy) is
-  asked again at the time the host says, with no act of the reader's, while the page is in view; it
-  waits out of the one place, which the ask of a page not asked yet takes meanwhile. A page asked before waits behind
-  the reader's own while that one waits for its time: what refuses the two is mostly one engine's state, so the page
-  being read is the first asked when it ends (two pages told the same moment were asked in the order their clocks
-  fired, the reader's second and a round later on a slow link), and the server is sent one page's asks meanwhile. A page is asked six times a visit in a language at most, whatever the opening of the
-  original and however often the reader comes back to it: the longest wait the website's server makes of itself is a
-  slot of its engines' gate that no request gives back, 15 s, and it says when to come by doubling (0, 1, 2, 4, 8,
-  15 s). A page refused for good is asked no more in that language, whatever is chosen meanwhile. A refusal of every page (the visitor's allowance of the hour spent,
-  every glance's of the day, no leave to ask) lets go the pages that wait and begins none until its time, the latest said (a short one
-  that came after a long one had opened it early), never where it names none; the pages drawn stand. An ask with no answer in 20 s is the page's, asked again a second later. One the network failed, nothing
-  said at all, was sent, and counts: every page waits, a second after the page's first, twice as long after each of its next
-  (16 s at most), until one is answered or the glance goes on again. A browser that says it is offline stops the glance and
-  spends none: until 2026-12-29 a minute without a network spent a page's six asks, and the page had no glance for the visit. The
-  count bars an ask, never an answer: a page its sixth ask answered while the glance was stopped is laid from what is
-  held once the glance goes on.
-- **A page is laid again where its lay lacked an answer** (2026-12-28), said by the lay itself (`lacks`, "none" being an
-  answer; a page with no block, or refused for good, lacks nothing) and never read off the answers held since: another page's
-  ask may have brought it. It is laid again once, as soon as the page may be asked, only what no page was answered being
-  asked, and what is drawn of it stands until then. A page laid while it was not to be asked had been done, and its
-  paragraphs stayed the original's for the visit (2608.01465v1, page 11: two of nine; page 13: the header page 11 has too). One task works on a page at a time. A task
-  writes the page only while the page is still its own (the document of its opening, the glance, the page's number, the
-  task), and a page laid is named to the stack whatever else is so.
-- **`view.glance` says a page of the glance has been before the reader in this opening of the original, and that the word
-  is not taken back yet** (the session's rule, `machine.ts` `panes.glanced`). It is told of the page the
-  reader is at alone, drawn, while the glance goes on: the word lifts a hold (below), and a page nobody read (one drawn in a
-  tab left, one whose blank foot alone shows) would so move a narrow window to the translation with no act of its reader's.
-  A page drawn elsewhere is told as the reader comes to it. It is taken back in the step the
-  original is no longer open (opened again, or not to be had), and is not true again
-  before a page over the original open then is before the reader. It is no word of the page in view, nor of how
-  much is translated: with the first page's glance drawn and a page far from it in view no cover stands, and it is true;
-  it stays true once the final pages have taken every cover's place; and a page with one block of its glance tells it as
-  a page with all of them. It is a live reader's word: nothing is promised of it once the reader is closed. A host that
-  wants "is there a translation on the page in view" must not read it from here.
-- **`view.reads` is what the pages in view have to read of what is asked for**, by the picture each one's slot holds now, whose
-  key says where it comes from and its language (`glance:<language>:…`, `laid:<language>:…`): `all`, each its final page or
-  what stays in its place; `some`, one of them a glance or a final page; `none`, neither, whatever language still stands
-  there. A page near the view and out of it counts for nothing. Where the original alone is shown it is `some` once a page is
-  drawn. Every host is told it, glance or none (§6.6, the wait).
+  view: its glance 2.9 s after it came, 1.9 s with its top at the view's).
+- **Each block keeps its own state** (2026-12-30), by the language and by all it is: its kind, its words, what of them is set apart and how,
+  its formulas, each in its order (`read.ts`, the unit's id, a hash of just that). There are three: the host's row for it; none to come;
+  or when it may be asked again. One never asked has none. The first two are the visit's, whatever page asked; the third is the page's
+  that asked, and no other's: a host keeps what it holds by the page, and says of one page nothing of the next. All else is read off these,
+  and nothing is kept of an ask or of a page but how many answers it was last laid of:
+  - *what is asked*: what the pages in view have with neither an answer nor a time of their own to wait for;
+  - *what is drawn*: a page once each of its blocks was told something and one of them has a row, again as more are answered, and never
+    of names alone where it has more (`due`);
+  - *what is said* (`has`, below), of the language asked for alone.
+
+  A page had kept one time for all its blocks, and one list of what it lacked: a page of 109 blocks whose first hundred were told to
+  wait until the next day never asked for the last nine, which the server held. And the id had been the final version's
+  (`unitId`), which tells a mark by its source's letters: a page has none, so the same words in bold and in red were one block, and
+  the second page's was drawn as the first's. The time told was the visit's for a day: a line on two pages, told on the first to wait until
+  the next day, was not asked for on the second, where the server held it.
+- **What an ask comes to is said block by block** (`GlanceCame`): one with a row is translated; one the host says is `left` is asked
+  again, `afterMs` from now, its own; one it says nothing of gets no translation, is not asked again in the visit, and
+  stays arXiv's. A host takes as much of an ask as it holds and says the rest is left at once (0): so a page is asked until it is done, an
+  allowance spent in the middle of it leaves what came before, and what the host keeps of it is had whatever became of its
+  allowance. An array of rows alone, as a host gave before, is an answer with nothing left.
+- **When to ask again is the host's to say**, never read off its words (`GlanceWhen`: `afterMs` from now, 0 at once, and `at`, that moment by the
+  host's server, where it names one: what a reader is told; of a refusal, null: not in this visit). A block told to wait, whoever
+  failed (the host, the network, no answer in 20 s), waits no less than the session's own pace has it (§8.1: a second, doubled after
+  each time in a row, thirty at most), and is asked again however often, with no act of the reader's, while a page that has it is in view.
+  That pace of ours is let go as the glance goes on again (the browser online, the tab shown); the host's time is not, nor is it
+  by another language chosen and this one again.
+  - *One page's refusal is no other's* (2026-12-29): a page the reader turns to is asked, whatever another was told, and
+    what the host holds of it is there though its allowance is spent. Until then a refusal could be of every page of the visit, a
+    network's failure made every page wait, and a page was asked six times and never again: a reader past
+    a limit had nothing on the pages after it, those translated before among them.
+  - *What a page has to read is one word* (`has`): `quick`, the most of its text translated and drawn (one the host has none for is not
+    translated); `kept`, nothing on it to translate (a
+    list of references, a figure alone); `scan`, no line of text on it nor on any page read so far; `soon`; a time, where the
+    next ask is more than a minute off; `none`. It is all the reader's `view.pages` takes of the glance.
+- **A page is read once and laid as its answers come**, one of these at a time. What is begun of it writes it only while it is still that
+  page (of the opening of the original it was read from, asked for in the same language and choice), and a page laid is named to
+  the stack whatever else is so.
+- **`view.pages` is what each page in view has to read of what is asked for** (`PageHas`), in their order, by the picture its slot holds now,
+  whose key says where it comes from and its language (`glance:<language>:…`, `laid:<language>:…`): `final`, its final page or what
+  stays in its place; else the glance's word (`has`, above), whatever language still stands there; `none` where there is no
+  glance to say. A page near the view and out of it counts for nothing. Where the original alone is shown it is `kept` once a page is
+  drawn. **`comes`** beside it is whether final pages come, and when. Every host is told both, glance or none; what the reader is
+  told is made of them alone (§6.6, the wait). They took the place of `view.reads` and `view.glance` (2026-12-29).
 - **The original opened again** (its file proved another and our copy opened; a retry after a failure): the glance is of
   one opening of the original. Its pages are read anew from the document open now, and nothing read from one document is
   put over another, whatever PDF.js's fingerprint says of the two. A block whose words are the same is not asked again (an
-  answer is kept by its unit's content). Known: where no layer is in yet and the page has something to draw, the same
-  file opened again fades its pages in once more. The pages of the opening before that waited are let go, and a wait one
-  of them was told is dropped with its clock: it was said of that ask, and a page of the new opening asks once it has
-  stayed and is told by the server itself if that is busy still (an ask refused before an engine is charged nothing, and
-  counts among the page's six). What is of the visitor and not of the file is kept: the asks counted, a refusal of
-  every page, the answers by their content. Known: an ask of the opening before, on its way at that moment, keeps
+  answer is kept by its block's content, a time told by its page and that). Known: where no layer is in yet and the page has something to draw, the same
+  file opened again fades its pages in once more. Known: an ask of the opening before, on its way at that moment, keeps
   the one place until it is answered or its 20 s are over, and a page of the new opening with blocks to ask waits behind
   it (and has what it brings of the same blocks); where the page's final layout comes first, the page has no glance.
 - **It ends as the reader closes, and in no other case.** Every cover goes at once, the asks on their
@@ -1884,9 +1918,9 @@ reader today: no host is built with it on.
   - Until 2026-12-26 a look at the original, and then a hold, ended it for the visit: in a window of one pane, where the
     original is a tap away and back, and in a phone turned upright within a second of the open, that left arXiv's page
     until the final one.
-- **A hold shows the original, but not where `view.glance` is true**: a reader who has read a translation keeps the pane,
-  whatever page is in view when the hold comes. Where the original is opened again while a hold stands, the word goes with
-  the original and the original is shown; the glance goes on once the hold is let go.
+- **A hold shows the original, whatever was read before it** (2026-12-29): what still holds it is a paper that is not there, a version this
+  reader cannot read, and a language it does not set, none of which has a translation to go back to. (A refusal for now or a paper our
+  server cannot make held it too, and a page of the glance once read lifted that hold: with no such hold, no such rule.)
 - **A page taken back from its final page has its glance again until that is drawn anew** (a page far and back, the original
   opened again), where it had one: never arXiv's page between two translations. No page remembers that it was final once.
 - **Known limits.** A page turned has no glance. A block is left as arXiv's where its
@@ -1894,9 +1928,6 @@ reader today: no host is built with it on.
   drawing), and a page left with no block has none. A bold heading set under 95 % of the body's size, with no number and
   no word of the headings' list, stays arXiv's until its final page. A glance translates the page's own text as PDF.js
   reads it: the final page, laid from the paper's source, may word and break a passage otherwise.
-  Decided and left so (2026-12-26): while the paper is refused the switch offers no translation (§8), so a reader at the
-  original as the refusal comes has no way back to the glance, nor has one who was at the translation then and goes to the
-  original after.
 - **Held in a browser** by five checks of the reader's harness (`packages/reader/e2e/run.mjs`). One is of its picture ("glance: its picture is …"): a page of
   a white text and a black one, each over two colours that end inside it, said back in its own words and compared with arXiv's page beside it, pixel for pixel in
   where the colours end and in the ink of the letters. Two ("glance: a cold open in …") are of a visit, on a desktop window and on an upright phone's: page 1's glance before the layer, page 2's as it is scrolled to, the final pages
@@ -1912,16 +1943,14 @@ reader today: no host is built with it on.
   from the reader's open, a step's first time): `at.glance.begun` and `at.glance.code` (the glance begun, its code in),
   `at.glance.layer` (the paper's document first seen with its layer: from then a page alone that the layer has no part for, or no
   rows yet, is begun),
-  `at.glance.none.<prepare-<state>|hidden>` (why a visit with no layer yet has none, the translation or the document out of
-  sight the second, said once the original's first
-  page is drawn), and `at.glance.p<n>.<step>` for a page `n`. The steps, in a page's order: `in<i>` / `out<i>` (its slot into
+  `at.glance.none.hidden` (why a visit with no layer yet has none, once the original's first page is drawn: the translation or the
+  document out of sight), and `at.glance.p<n>.<step>` for a page `n`. The steps, in a page's order: `in<i>` / `out<i>` (its slot into
   and out of view, the first three times); `px.view` (arXiv's pixels in its slot and the page in view long enough: the
-  page begun); `skip.nodoc` / `skip.spent` (so and not begun: no original open, its six asks of the visit spent); `read.b<blocks>.u<units>` /
+  page begun); `skip.nodoc` (so and not begun: no original open); `read.b<blocks>.u<units>` /
   `read.none` (its text read); `wait` (another page's ask on its way); `ask<i>.u<units>` (its i-th ask of the visit
-  gone); `ans<i>.ok<rows>of<units>` (answered, the rows that are translations);
-  `err<i>.<s<status>|timeout|net>.<after<ms>|never>` (refused or failed, and when it may be asked again), with `.all`
-  where every page is refused; `ask.held` / `ask.gone` (nothing to ask; given up, the original opened again);
-  `ask.away` / `ask.stopped` / `ask.paused` / `ask.asked` (let go unasked: out of view, every page refused, the glance stopped, another language or choice asked for); `faces` (its rows in, the fonts waited for); `laid.m<blocks>.x<out>` / `nolay.none.x<out>` /
+  gone); `ans<i>.ok<rows>of<units>` (answered, the rows that are translations), with `.left<units>.after<ms>` where some are to be asked again;
+  `err<i>.<s<status>|timeout|net>.<after<ms>|never>` (refused or failed, and when it may be asked again); `ask.held` / `ask.gone` (nothing to ask; given up, the original opened again);
+  `ask.away` / `ask.paused` / `ask.asked` (let go unasked: out of view, the glance stopped, another language or choice asked for); `faces` (its rows in, the fonts waited for); `laid.m<blocks>.x<out>` / `nolay.none.x<out>` /
   `nolay.faces<n>` / `nolay.stopped` (laid with the blocks the check left and those it took out, or not: none left, fonts that did not come, the glance
   stopped meanwhile); `shown.b<blocks>` / `draw.turned` / `draw.failed` (a line of it on the page, or none: the page turned, or the drawing failed, for want of a canvas above all);
   `ground` / `noground` (the page without its text in the covers, at each drawing; or not: it could not be painted, or its cover went first);

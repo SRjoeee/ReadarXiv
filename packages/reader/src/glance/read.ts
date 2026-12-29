@@ -3,7 +3,7 @@
 // (its formulas' runs its elements, their ink cut from the page), placed as a part states a member, so that the reader's own
 // typesetter lays it. No TeX, no layer: what a cold open can show before its prepare ends. Each rule is measured on the third
 // sample's 57 pages against their final pages; a block the rules doubt stays the original's.
-import { type Part, type Piece, type Placed, type Unit, unitId } from '@readarxiv/format'
+import { type Part, type Piece, type Placed, sha256Hex, type Unit, utf8 } from '@readarxiv/format'
 import { isLetterOrDigit, NAME_ENGLISH, type NameKey, sentenceCuts, tokenKind, wordBreak } from '@readarxiv/text'
 import type { OPS, PDFPageProxy } from 'pdfjs-dist'
 import { type Box, type Glyph, glyphsOf, legible, round, type Shape } from './glyphs.ts'
@@ -367,7 +367,7 @@ const lost = (l: L, m: L) =>
     return up > -0.45 && up < 0.95 && l.runs.some(at)
   })
 
-type Ctx = { body: number; page: number; frontTop: number; frontBottom: number }
+type Ctx = Record<'body' | 'page' | 'top' | 'foot' | 'title' | 'frontTop' | 'frontBottom', number> & { heavy: boolean }
 /** the names a heading may be, by their English value's letters in lower case: babel's (@readarxiv/text NAME_ENGLISH) but
  *  the three a class sets as a label or a paragraph's lead and never as a heading of its own (Figure, Table, Proof) */
 const NAMES = new Map(
@@ -384,10 +384,13 @@ const letters = (t: string) => t.match(/\p{L}/gu)?.length ?? 0
 /** whether a text has a word at all: no number, symbol or name of a method alone, which the final page keeps as it is (R1) */
 const saysWord = (t: string) => t.split(/\s+/).some((w) => tokenKind(w) === 'word')
 
+/** whether a block is a line alone at the page's head or foot */
+const atEnd = (b: readonly L[], c: Ctx) =>
+  b.length === 1 && ((b[0] as L).base > c.top - 1 || (b[0] as L).base < c.foot + 1)
 /** the letters a block has at least: in a table or set small, a figure's, it is a label, of which a short one holds a word or is
  *  kept */
 const fewest = (b: readonly L[], heading: boolean, c: Ctx) =>
-  heading ? 3 : b[0]?.cell || (b[0] as L).size < 0.93 * c.body ? 2 : 12
+  heading ? 3 : b[0]?.cell || (b[0] as L).size < 0.93 * c.body || atEnd(b, c) ? 2 : 12
 
 function headingOf(b: L[], t: string, c: Ctx): boolean {
   if (letters(t) < 3 || b.length > 2 || t.includes('@') || CAPTION.test(t.trim())) return false
@@ -423,13 +426,19 @@ function contextOf(blocks: L[][], page: number): Ctx {
       lines.flatMap((l) => l.runs).filter((r) => !r.math),
       (r) => Math.round(r.size * 2) / 2,
     ) ?? 10
-  const top = Math.max(0, ...lines.map((l) => l.base))
-  const c: Ctx = { body, page, frontTop: -1, frontBottom: -1 }
+  const bases = lines.map((l) => l.base)
+  const [top, foot] = [Math.max(0, ...bases), Math.min(...bases)]
+  const c: Ctx = { body, page, top, foot, title: 0, heavy: false, frontTop: -1, frontBottom: -1 }
   if (page !== 1) return c
   const upper = blocks.filter((b) => (b[0] as L).base > 0.55 * top && letters(textOf(b)) >= 8)
   const title = upper.sort((p, q) => (q[0] as L).size - (p[0] as L).size || (q[0] as L).base - (p[0] as L).base)[0]
-  if (!title || (title[0] as L).size < 1.15 * body) return c
-  c.frontTop = (title[title.length - 1] as L).base - 0.3 * (title[0] as L).size
+  if (!title) return c
+  c.title = (title[0] as L).size
+  c.heavy = boldShare(title) > 0.6
+  // (told by its weight alone in the classes that set it at the body's size: only over an abstract or prose, or it is any heading)
+  const large = c.title >= 1.15 * body
+  if (!large && !c.heavy) return c
+  c.frontTop = (title[title.length - 1] as L).base - 0.3 * c.title
   const anchors = blocks.filter((b) => {
     if ((b[0] as L).base >= c.frontTop) return false
     const t = textOf(b).trim()
@@ -437,27 +446,40 @@ function contextOf(blocks: L[][], page: number): Ctx {
     const wide = b.filter((l) => Math.abs(l.size - body) < 0.12 * body).length
     return b.length >= 4 && wide >= 3 && !t.includes('@') && smallWords(t) >= 6
   })
-  c.frontBottom = anchors.length ? Math.max(...anchors.map((b) => (b[0] as L).base)) + 0.1 : -1
+  c.frontBottom = anchors.length ? Math.max(...anchors.map((b) => (b[0] as L).base)) + 0.1 : large ? -1 : c.frontTop
   return c
 }
 
-/** whether a block stays the original's: the first page's front matter (between the title and the abstract) */
+/** whether a block stays the original's: the first page's front matter (between the title, all that is as large as it and as heavy,
+ *  and the abstract), down to four fifths of the body's size, TeX's 8 points under its 10 (7.97 under what `body` rounds to 10) */
 function kept(at: L, t: string, c: Ctx): boolean {
   const s = t.trim()
   return (
     c.page === 1 &&
-    c.frontTop > 0 &&
     at.base < c.frontTop &&
     at.base > c.frontBottom &&
+    (at.size < 0.98 * c.title || boldShare([at]) > 0.6 !== c.heavy) &&
     !HEAD_WORD.test(s) &&
     !CAPTION.test(s) &&
-    at.size >= 0.8 * c.body
+    at.size >= 0.795 * c.body
   )
 }
 
 /** whether a block is a table's cell, or may be one or a figure's words, by its few lines, small or narrow */
 const loose = (b: readonly L[], c: Ctx) =>
   b.some((l) => l.cell) || (b.length < 5 && ((b[0] as L).size < 0.93 * c.body || !prose(b)))
+
+/** whether a block is of the small print a first page's column ends with: no caption, and neither a line of words as large as the
+ *  body's under it nor a caption, which a figure's words have */
+function endsFirst(b: readonly L[], lines: readonly L[], c: Ctx): boolean {
+  if (c.page !== 1 || (b[0] as L).size > 0.93 * c.body) return false
+  const [x0, low, x1] = round(b.map((l) => [l.x0, l.base, l.x1, l.base]))
+  return !lines.some((l) => {
+    const t = textOf([l]).trim()
+    const under = l.base < low - 1 && l.x0 < x1 && l.x1 > x0
+    return under && letters(t) > 0 && (l.size > 0.93 * c.body || CAPTION.test(t))
+  })
+}
 
 /** a paragraph or a part of one as the page's lines give it: a heading; what stays the original's (`still`), or
  *  does by itself, of too few words (`few`), and may be a paragraph's last line; a formula's line, its number, its limits (`display`); what is read by itself, a table's cell or a few letters (`alone`); `parts`: what it
@@ -740,9 +762,9 @@ function listed(blocks: Block[]): boolean[] {
 }
 /** the page's blocks as units: each block's text, its formula runs (with what stands between two of them) its elements,
  *  numbered within the block (a unit's id is of its kind and content: two blocks of the same words share an answer, and its
- *  elements); a number, a formula's line, a few letters of the body's own size (under 12, no heading), a label that holds no
- *  word, a display, a block with a formula in no box of its own and the first page's front matter stay the original's. A heading
- *  that is a name alone ("Abstract", "References") is no unit: a translator given the one word answers with any sense of it (zh:
+ *  elements); a number, a formula's line, a few letters of the body's own size (under 12, no heading, no line alone at
+ *  the page's head or foot), a label that holds no word, a display, a block with a formula in no box of its own and the first
+ *  page's front matter stay the original's. A heading that is a name alone ("Abstract", "References") is no unit: a translator given the one word answers with any sense of it (zh:
  *  the adjective, "not concrete", on 29 of the third sample's 57 pages), where the final page sets the target's name for it; so
  *  does the glance (partOf). A heading with its number ("1 Introduction") is a unit, as on the final page. `gone`: the steps of
  *  the page's list it is painted again without (glyphs.ts `bareOf`), its words and its formulas' bars */
@@ -766,7 +788,6 @@ export function blocksOfPage(
   const c = contextOf(cuts, n)
   const { passages, lines, things } = passagesOf(cuts, read, n, c, drawn.shapes)
   const written = textOf(lines)
-  const [top, foot] = [Math.max(...lines.map((l) => l.base)), Math.min(...lines.map((l) => l.base))]
   const near = heightsOf(lines, (l) => [Math.min(l.base, l.ink[1]), Math.max(l.base, l.ink[3])])
   const tall = Math.max(...lines.map((l) => l.size))
   const drawnAt = heightsOf([...(drawn.shapes ?? [])], ([, { box }]) => [box[1], box[3]])
@@ -892,19 +913,18 @@ export function blocksOfPage(
       seen.some(({ fill, on }) => reads(fill, on) !== false && grounds.some((to) => to !== on && !reads(fill, to)))
     )
       return undefined
-    // (a line alone at the page's head or foot; the first page's notes; a small text or a narrow one, a table's or a figure's)
-    const { base: at, size } = b[0] as L
-    const end = b.length === 1 && (at > top - 1 || at < foot + 1)
+    // (a line alone at the page's head or foot; a small text or a narrow one, a table's or a figure's)
     const caption = CAPTION.test(text.trim())
-    const of = cell ? ['cell'] : end ? ['inkheads'] : []
-    if (!cell && !heading && !caption) {
-      if (n === 1 && size < 0.93 * c.body && at < 0.35 * top) of.push('author')
-      if (loose(b, c)) of.push('cell', 'figure')
-    }
+    const of = cell ? ['cell'] : atEnd(b, c) ? ['inkheads'] : []
+    if (!cell && !heading && !caption && loose(b, c)) of.push('cell', 'figure')
+    if (!cell && !heading && !caption && endsFirst(b, lines, c)) of.push('author')
     // (a title too long for a heading's line, by its size)
-    const kind = heading || (size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
+    const kind = heading || ((b[0] as L).size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
     const { content, spans } = spanned(bits, look, base, plain, els.length)
-    return { ...had, unit: { id: unitId(kind, content), kind, content }, els, spans, math, of }
+    // (all it is, so that an answer is one of these words marked so: the final version's own id (format's `unitId`) tells no mark
+    // that its source has no letters for, and these have none)
+    const id = sha256Hex(utf8(JSON.stringify([kind, content])))
+    return { ...had, unit: { id, kind, content }, els, spans, math, of }
   }
   for (const [i, p] of passages.entries()) {
     const [before, after] = [passages[i - 1], passages[i + 1]]
