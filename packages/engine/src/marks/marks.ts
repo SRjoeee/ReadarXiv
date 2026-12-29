@@ -2335,7 +2335,7 @@ export function readMarkProbe(
  *   (l3text's \l_text_case_exclude_arg_tl; TeX's own \uppercase turns its argument's letters, which the gate's \axt@lc
  *   turns back where the name begins with an upper-case letter): a heading set in capitals keeps its marks' names.
  * - **The points.** Beside each destination, a point (POINTS_TEX): a rendering intent named after it, `/axt-<name> ri`,
- *   in each engine's literal (pdfTeX's and LuaTeX's `direct`, xdvipdfmx's `pdf:code`), which PDF.js keeps in the operator
+ *   a \special in each engine (pdfTeX's and LuaTeX's `pdf:direct:`, xdvipdfmx's `pdf:code`), which PDF.js keeps in the operator
  *   list in its place among the glyphs (it drops DP and MP, and splits its text items at a BMC: tokens moved by up to
  *   14 pt) and its text layer passes over. So the content stream gives each piece's own ink between its points
  *   (own/stream.ts ownedOf). And around each column's body (\@cclv in \@makecol, repacked to its own height and depth: a
@@ -2405,16 +2405,33 @@ export type PointClass = keyof typeof POINT_CLASSES
 export const pointClassOf = (name: string): PointClass =>
   (Object.keys(POINT_CLASSES) as PointClass[]).find((c) => POINT_CLASSES[c].names.test(name))!
 
+/**
+ * TeX's primitives that set, read or take off a list's nodes, kept under names of ours (`\\axt@@<name>`) where LAYOUT_TEX
+ * begins, before the class and every package: a public name is any package's to redefine (varwidth's \\special and \\pdfliteral,
+ * ulem's \\hskip and \\penalty, lineno's \\vadjust: PDF-READER §18.134), and what a mark takes off a list by a primitive it puts
+ * back by one. The marks' TeX is written with the public names and read through `own`. Public on purpose: \\special, which a
+ * package that must wrap a list's whatsits replaces with one that does (varwidth's); \\write and \\message, which a package that
+ * sets a table twice turns off (tabularx's trials); the four CARRY_TEX wraps itself (\\raise, \\lower, \\unhbox, \\unhcopy)
+ */
+const OWN =
+  'pdfdest pdfextension pdfsavepos savepos vadjust hskip vskip kern penalty unskip unkern unpenalty lastnodetype lastskip lastkern lastpenalty parshape'.split(
+    ' ',
+  )
+const OWN_NAME = new RegExp(`\\\\(${OWN.join('|')})(?![A-Za-z@])`, 'g')
+const OWN_TEX = OWN.map((n) => `\\let\\axt@@${n}\\${n}`).join('')
+/** the TeX with those names in the public ones' place (a string's, or a template's raw text) */
+const own = (tex: string | TemplateStringsArray, ...given: string[]): string =>
+  (typeof tex === 'string' ? tex : String.raw(tex, ...given)).replace(OWN_NAME, '\\axt@@$1')
 /** the points (LAYOUT_TEX's last part), each part of its TeX with its class (POINT_CLASSES; null: shared, the point's own
  *  definition and the bodies' and floats' count): `\\axt@point{name}` in each engine, beside each destination; around each column's
  *  body and each float's box; inside each pgf picture's own box (a TikZ or pgfplots picture: `zs` after pgf's
  *  \\pgfsys@beginpicture, `ze` before its \\pgfsys@endpicture, so that nothing outside the box moves), the figure's text between
  *  them (locate/figure-text.ts); at each paragraph's start (`q<n>`, inside its indentation box) and at its end with TeX's
  *  alignment of it (`qe<n><code>`, ink.ts PARA_END) */
-export const POINTS: readonly (readonly [PointClass | null, string])[] = [
+const ROWS: readonly (readonly [PointClass | null, string])[] = [
   [
     null,
-    '\\ifdefined\\XeTeXrevision\\def\\axt@point#1{\\special{pdf:code /axt-#1 ri}}\\else\\ifdefined\\pdfextension\\def\\axt@point#1{\\pdfextension literal direct{/axt-#1 ri}}\\else\\ifdefined\\pdfliteral\\def\\axt@point#1{\\ifnum\\pdfoutput>0 \\pdfliteral direct{/axt-#1 ri}\\fi}\\else\\def\\axt@point#1{}\\fi\\fi\\fi',
+    '\\ifdefined\\XeTeXrevision\\def\\axt@point#1{\\special{pdf:code /axt-#1 ri}}\\else\\ifdefined\\pdfextension\\def\\axt@point#1{\\special{pdf:direct:/axt-#1 ri}}\\else\\ifdefined\\pdfliteral\\def\\axt@point#1{\\ifnum\\pdfoutput>0 \\special{pdf:direct:/axt-#1 ri}\\fi}\\else\\def\\axt@point#1{}\\fi\\fi\\fi',
   ],
   ['mark', '\\let\\axt@destonly\\axt@dest\\def\\axt@dest#1{\\axt@destonly{#1}\\axt@point{#1}}'],
   [null, '\\gdef\\axt@bn{0}\\def\\axt@bump{\\xdef\\axt@bn{\\the\\numexpr\\axt@bn+1\\relax}}'],
@@ -2663,6 +2680,7 @@ export const POINTS: readonly (readonly [PointClass | null, string])[] = [
     '\\def\\axt@dpgo{\\everydisplay\\expandafter{\\the\\everydisplay\\axt@dpopen}\\everymath\\expandafter{\\the\\everymath\\axt@dxma}\\everyvbox\\expandafter{\\the\\everyvbox\\axt@dxvb}\\ifdefined\\textdef@\\let\\axt@@textdef\\textdef@\\def\\textdef@##1##2##3{\\axt@@textdef{##1}{##2}{\\axt@dxa##3\\axt@dxz}}\\fi\\let\\axt@@mbox\\mbox\\long\\def\\mbox##1{\\axt@@mbox{\\axt@dxa##1\\axt@dxz}}\\let\\axt@@fbox\\fbox\\long\\def\\fbox##1{\\axt@@fbox{\\axt@dxa##1\\axt@dxz}}\\let\\axt@@halign\\halign\\protected\\def\\halign{\\ifmmode\\ifinner\\else\\axt@dphal\\fi\\fi\\ifaxt@dxw\\axt@dxrtrue\\fi\\axt@@halign}\\let\\axt@@rbrack\\]\\protected\\def\\]{\\axt@dpclose\\axt@@rbrack}}\\ifdefined\\AddToHook\\AddToHook{begindocument/end}{\\axt@dpgo}\\else\\AtBeginDocument{\\axt@dpgo}\\fi',
   ],
 ]
+export const POINTS = ROWS.map(([c, tex]) => [c, own(tex)] as const)
 /** the points' TeX, every class's (LAYOUT_TEX's last part) */
 export const POINTS_TEX = POINTS.map(([, tex]) => tex).join('')
 /** the points' TeX of every class that is not optional (POINT_CLASSES), the shared parts with it: a reduced marked compile's
@@ -2944,8 +2962,8 @@ const WRITES_TEX = [
   '\\ifdefined\\AddToHook\\AddToHook{begindocument/end}{\\ifx\\protected@write\\axt@pwa\\else\\ifx\\protected@write\\axt@pwb\\else\\let\\axt@pwsb\\protected@write\\let\\protected@write\\axt@pwb\\fi\\fi\\ifdefined\\protected@iwrite\\ifx\\protected@iwrite\\axt@piw\\else\\let\\axt@piws\\protected@iwrite\\let\\protected@iwrite\\axt@piw\\fi\\fi}\\fi',
 ].join('')
 
-export const LAYOUT_TEX = [
-  '\\makeatletter\\newif\\ifaxt@off\\newif\\ifaxt@hold\\global\\let\\axt@pend\\@empty\\let\\axt@icr\\/\\def\\axt@icv{0pt}\\newif\\ifaxt@sig',
+const LAYOUT = [
+  '\\newif\\ifaxt@off\\newif\\ifaxt@hold\\global\\let\\axt@pend\\@empty\\let\\axt@icr\\/\\def\\axt@icv{0pt}\\newif\\ifaxt@sig',
   '\\ifdefined\\XeTeXrevision\\else\\ifdefined\\pdfextension\\def\\axt@dest#1{\\pdfextension dest name{axt-#1} fitr width 0pt height 0pt depth 0pt\\relax}\\else\\ifdefined\\pdfdest\\def\\axt@dest#1{\\ifnum\\pdfoutput>0 \\pdfdest name{axt-#1} fitr width 0pt height 0pt depth 0pt\\relax\\fi}\\fi\\fi\\fi',
   '\\def\\axt@mark#1{\\axt@colseen\\ifaxt@off\\else\\axt@dest{#1}\\ifaxt@hold\\else\\ifx\\axt@pend\\@empty\\else\\axt@dest{\\axt@pend}\\global\\let\\axt@pend\\@empty\\fi\\fi\\fi}',
   '\\def\\axt@icm{\\axt@icr\\ifnum\\lastnodetype=12 \\xdef\\axt@icv{\\the\\lastkern}\\unkern\\ifdim\\axt@icv=\\z@\\else\\global\\axt@sigtrue\\fi\\fi}',
@@ -2975,7 +2993,8 @@ export const LAYOUT_TEX = [
   '\\def\\axt@czw{\\let\\axt@icol\\insert@column\\def\\insert@column{\\noexpand\\axt@cl\\axt@icol}\\axt@cz\\let\\insert@column\\axt@icol\\axt@ate}\\def\\axt@mkw#1{\\let\\axt@cz\\@classz\\let\\@classz\\axt@czw\\axt@mkp{#1}\\let\\@classz\\axt@cz}',
   '\\ifdefined\\AddToHook\\AddToHook{begindocument/end}{\\let\\axt@mkp\\@mkpream\\def\\@mkpream#1{\\ifx\\@classz\\axt@czw\\expandafter\\axt@mkp\\else\\expandafter\\axt@mkw\\fi{#1}}}\\fi',
   '\\protected\\def\\axtmark#1{\\ifaxt@off\\axt@colseen\\else\\axt@align{#1}\\ifhmode\\axt@put{#1}\\else\\axt@mark{#1}\\fi\\fi}',
-  '\\protected\\def\\/{\\ifnum\\lastnodetype=6 \\ifdim\\axt@icv=\\z@\\axt@icr\\else\\kern\\axt@icv\\relax\\fi\\else\\axt@icr\\fi}\\let\\@@italiccorr\\/',
+  // (once the document begins: calc keeps \\@@italiccorr, which must be a primitive, as its \\maxof when it loads: PDF-READER §18.134)
+  '\\AtBeginDocument{\\protected\\def\\/{\\ifnum\\lastnodetype=6 \\ifdim\\axt@icv=\\z@\\axt@icr\\else\\kern\\axt@icv\\relax\\fi\\else\\axt@icr\\fi}\\let\\@@italiccorr\\/}',
   '\\def\\axt@take{\\ifcase\\numexpr\\lastnodetype-10\\relax\\or\\expandafter\\axt@tg\\or\\expandafter\\axt@tk\\or\\expandafter\\axt@tp\\fi}',
   '\\def\\axt@tg{\\edef\\axt@back{\\hskip\\the\\lastskip\\relax\\axt@back}\\unskip\\axt@take}',
   '\\def\\axt@tk{\\ifdim\\lastkern=\\z@\\else\\edef\\axt@back{\\kern\\the\\lastkern\\relax\\axt@back}\\unkern\\expandafter\\axt@take\\fi}',
@@ -3015,6 +3034,7 @@ export const LAYOUT_TEX = [
   POINTS_TEX,
   '\\makeatother',
 ].join('')
+export const LAYOUT_TEX = `\\makeatletter${OWN_TEX}${own(LAYOUT)}`
 /** LAYOUT_TEX with the reduced points (POINTS_TEX_REDUCED in POINTS_TEX's one place): a reduced marked compile's, on the one
  *  line LAYOUT_TEX is, so that no line of the paper moves */
 export const LAYOUT_TEX_REDUCED = LAYOUT_TEX.split(POINTS_TEX).join(POINTS_TEX_REDUCED)
@@ -3066,9 +3086,8 @@ export const GAPS_TEX = [
  */
 export const MEASURE_TEX = [
   String.raw`\makeatletter`,
-  String.raw`\let\axt@parshape\parshape`,
-  String.raw`\def\axt@msr{\begingroup\count@\z@\let\axt@msx\@empty\loop\ifnum\count@<\axt@parshape\advance\count@\@ne\edef\axt@msx{\axt@msx\space\the\parshapeindent\count@\space\the\parshapelength\count@}\repeat\message{^^JAXT-MEASURE \axt@pe\space\the\hsize\space\the\hangindent\space\the\hangafter\space\the\dimexpr\leftskip\relax\space\the\dimexpr\rightskip\relax\space\the\axt@parshape\axt@msx^^J}\endgroup}`,
-  String.raw`\ifdefined\AddToHook\ifdefined\IndentBox\AddToHook{para/end}{\ifaxt@off\else\ifnum\lastnodetype=-1 \else\axt@msr\fi\fi}\fi\fi`,
+  own`\def\axt@msr{\begingroup\count@\z@\let\axt@msx\@empty\loop\ifnum\count@<\parshape\advance\count@\@ne\edef\axt@msx{\axt@msx\space\the\parshapeindent\count@\space\the\parshapelength\count@}\repeat\message{^^JAXT-MEASURE \axt@pe\space\the\hsize\space\the\hangindent\space\the\hangafter\space\the\dimexpr\leftskip\relax\space\the\dimexpr\rightskip\relax\space\the\parshape\axt@msx^^J}\endgroup}`,
+  own`\ifdefined\AddToHook\ifdefined\IndentBox\AddToHook{para/end}{\ifaxt@off\else\ifnum\lastnodetype=-1 \else\axt@msr\fi\fi}\fi\fi`,
   String.raw`\makeatother`,
 ].join('')
 /**
@@ -3089,7 +3108,7 @@ export const BREAKS_TEX = [
   String.raw`\makeatletter`,
   String.raw`\gdef\axt@kb{0}\def\axt@kbpt{\xdef\axt@kb{\the\numexpr\axt@kb+1\relax}\axt@point{kb\axt@kb}}`,
   String.raw`\def\axt@kbskip{0}`,
-  String.raw`\ifdefined\AddToHook\AddToHook{begindocument/end}{\ifdefined\@gnewline\let\axt@gnl\@gnewline\def\@gnewline#1{\ifvmode\else\ifaxt@off\else\unskip\axt@kbpt\fi\fi\def\axt@kbskip{1}\axt@gnl{#1}\def\axt@kbskip{0}}\fi\ifcsname break \endcsname\expandafter\let\expandafter\axt@brk\csname break \endcsname\expandafter\def\csname break \endcsname{\ifhmode\ifinner\else\ifaxt@off\else\ifnum\axt@kbskip=\z@\axt@kbpt\fi\fi\fi\fi\axt@brk}\fi}\fi`,
+  own`\ifdefined\AddToHook\AddToHook{begindocument/end}{\ifdefined\@gnewline\let\axt@gnl\@gnewline\def\@gnewline#1{\ifvmode\else\ifaxt@off\else\unskip\axt@kbpt\fi\fi\def\axt@kbskip{1}\axt@gnl{#1}\def\axt@kbskip{0}}\fi\ifcsname break \endcsname\expandafter\let\expandafter\axt@brk\csname break \endcsname\expandafter\def\csname break \endcsname{\ifhmode\ifinner\else\ifaxt@off\else\ifnum\axt@kbskip=\z@\axt@kbpt\fi\fi\fi\fi\axt@brk}\fi}\fi`,
   String.raw`\makeatother`,
 ].join('')
 /**
@@ -3205,8 +3224,7 @@ export const DVI_POINTS_TEX =
  * source states a call (compile/live.ts originalFiles): every other paper's bytes as before. After LAYOUT_TEX, whose \axt@set it
  * uses. One line
  */
-export const CALL_TEX =
-  '\\makeatletter\\def\\axtcall{\\ifx\\protect\\@typeset@protect\\expandafter\\axt@call\\else\\noexpand\\axtcall\\fi}\\def\\axt@call#1{\\ifhmode\\ifnum\\lastnodetype=-1 \\else\\axt@set{#1c}\\fi\\fi}\\AtBeginDocument{\\ifdefined\\pdfstringdefDisableCommands\\pdfstringdefDisableCommands{\\let\\axtcall\\@gobble}\\fi}\\makeatother'
+export const CALL_TEX = own`\makeatletter\def\axtcall{\ifx\protect\@typeset@protect\expandafter\axt@call\else\noexpand\axtcall\fi}\def\axt@call#1{\ifhmode\ifnum\lastnodetype=-1 \else\axt@set{#1c}\fi\fi}\AtBeginDocument{\ifdefined\pdfstringdefDisableCommands\pdfstringdefDisableCommands{\let\axtcall\@gobble}\fi}\makeatother`
 /**
  * The carrier (PDF-READER §18.106): the TeX of `\axtpmd`, the opening mark the marking writes before every piece but a display
  * that stands first in the paragraph TeX resumes after a display, whatever its class and whether it sets ink, and before every
@@ -3245,7 +3263,7 @@ export const CALL_TEX =
  * bytes as before. After LAYOUT_TEX, whose \axt@pmc and \axt@pm it wraps; without LaTeX's para/end (before 2021-06) it is
  * \axtpma. One line
  */
-export const CARRY_TEX = String.raw`\makeatletter\newbox\axt@cb\newbox\axt@cyc\newif\ifaxt@cyon\newif\ifaxt@cyb\def\axt@cyhook{\ifaxt@cyon\global\axt@cybtrue\fi}\def\axt@cyinstall{\everyhbox\expandafter{\expandafter\axt@cyhook\the\everyhbox}\everyvbox\expandafter{\expandafter\axt@cyhook\the\everyvbox}}\axt@cyinstall\AtBeginDocument{\axt@cyinstall}\let\axt@raise\raise\protected\def\axt@raisew{\axt@cyhook\axt@raise}\let\axt@lower\lower\protected\def\axt@lowerw{\axt@cyhook\axt@lower}\let\axt@unhbox\unhbox\protected\def\axt@unhboxw#1{\ifx#1\voidb@x\else\axt@cyhook\fi\axt@unhbox#1}\let\axt@unhcopy\unhcopy\protected\def\axt@unhcopyw#1{\ifx#1\voidb@x\else\axt@cyhook\fi\axt@unhcopy#1}\def\axt@cyset#1#2{\expandafter\ifx\csname#1\endcsname\relax\else\expandafter\global\expandafter\let\csname#1\endcsname#2\fi}\def\axt@cywrap{\global\let\raise\axt@raisew\global\let\lower\axt@lowerw\global\let\unhbox\axt@unhboxw\global\let\unhcopy\axt@unhcopyw\axt@cyset{tex_raise:D}\axt@raisew\axt@cyset{tex_lower:D}\axt@lowerw\axt@cyset{tex_unhbox:D}\axt@unhboxw\axt@cyset{tex_unhcopy:D}\axt@unhcopyw}\def\axt@cyunwrap{\global\let\raise\axt@raise\global\let\lower\axt@lower\global\let\unhbox\axt@unhbox\global\let\unhcopy\axt@unhcopy\axt@cyset{tex_raise:D}\axt@raise\axt@cyset{tex_lower:D}\axt@lower\axt@cyset{tex_unhbox:D}\axt@unhbox\axt@cyset{tex_unhcopy:D}\axt@unhcopy}${gateTex('axtpmd', 'axt@pmy')}\g@addto@macro\axt@unw{\let\axtpmd\@gobble}\protected\def\axt@pmy{\ifaxt@off\expandafter\@gobble\else\expandafter\axt@pmyb\fi}\def\axt@pmyb{\ifhmode\expandafter\axt@pmyc\else\expandafter\axt@pmv\fi}\def\axt@pmyc{\ifnum\lastnodetype=-1 \expandafter\axt@cnew\else\expandafter\axt@pmyd\fi}\def\axt@pmyd#1{\axt@ifcy{\axt@cadd{#1}}{\axt@pmc@plain{#1}}}\def\axt@ifcy{\ifnum\ifhmode\lastpenalty\else0\fi=10939 \expandafter\@firstoftwo\else\expandafter\axt@ifcyr\fi}\def\axt@ifcyr{\ifnum\ifaxt@cyon\ifaxt@cyb0\else\ifhmode\lastnodetype\else0\fi\fi\else0\fi=1 \expandafter\axt@cyask\else\expandafter\@secondoftwo\fi}\def\axt@cyask#1#2{\space\axt@cyrd{#1}{#2}}\protected\def\axt@cyrd#1#2{\ifnum\lastnodetype=11 \unskip\let\axt@cyig\relax\else\let\axt@cyig\ignorespaces\fi\setbox\axt@cb\lastbox\setbox\axt@cyc\hbox{\axt@unhcopy\axt@cb\xdef\axt@cyv{\the\lastpenalty}}\global\axt@cybfalse\box\axt@cb\ifnum\axt@cyv=10939 \penalty10939 \expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi{#1\axt@cyig}{#2\axt@cyig}}\def\axt@cnew#1{\space\axt@cdo{\hbox{\axt@mark{#1}\penalty10939}\penalty10939\global\axt@cyontrue\global\axt@cybfalse\axt@cywrap\relax}}\def\axt@cadd#1{\space\axt@cdo{\unpenalty\setbox\axt@cb\lastbox\hbox{\axt@unhbox\axt@cb\unpenalty\axt@mark{#1}\penalty10939}\penalty10939\global\axt@cybfalse\relax}}\def\axt@cback{\space\axt@cdo{\unpenalty\setbox\axt@cb\lastbox\global\axt@cyonfalse\axt@cyunwrap\relax}}\protected\def\axt@cdo#1{\ifnum\lastnodetype=11 \unskip#1\else#1\expandafter\ignorespaces\fi}\let\axt@pmc@plain\axt@pmc\def\axt@pmc#1{\axt@ifcy{\axt@cback}{\axt@pmc@plain{#1}}}\let\axt@pm@plain\axt@pm\protected\def\axt@pm#1{\axt@ifcy{\axt@cadd{#1}}{\axt@pm@plain{#1}}}\ifdefined\AddToHook\ifdefined\IndentBox\else\let\axt@pmy\axt@pma\fi\else\let\axt@pmy\axt@pma\fi\AtBeginDocument{\ifdefined\pdfstringdefDisableCommands\pdfstringdefDisableCommands{\let\axtpmd\@gobble}\fi}\ifcsname l_text_case_exclude_arg_tl\endcsname\expandafter\g@addto@macro\csname l_text_case_exclude_arg_tl\endcsname{\axtpmd\axt@pmy}\fi\makeatother`
+export const CARRY_TEX = own`\makeatletter\newbox\axt@cb\newbox\axt@cyc\newif\ifaxt@cyon\newif\ifaxt@cyb\def\axt@cyhook{\ifaxt@cyon\global\axt@cybtrue\fi}\def\axt@cyinstall{\everyhbox\expandafter{\expandafter\axt@cyhook\the\everyhbox}\everyvbox\expandafter{\expandafter\axt@cyhook\the\everyvbox}}\axt@cyinstall\AtBeginDocument{\axt@cyinstall}\let\axt@raise\raise\protected\def\axt@raisew{\axt@cyhook\axt@raise}\let\axt@lower\lower\protected\def\axt@lowerw{\axt@cyhook\axt@lower}\let\axt@unhbox\unhbox\protected\def\axt@unhboxw#1{\ifx#1\voidb@x\else\axt@cyhook\fi\axt@unhbox#1}\let\axt@unhcopy\unhcopy\protected\def\axt@unhcopyw#1{\ifx#1\voidb@x\else\axt@cyhook\fi\axt@unhcopy#1}\def\axt@cyset#1#2{\expandafter\ifx\csname#1\endcsname\relax\else\expandafter\global\expandafter\let\csname#1\endcsname#2\fi}\def\axt@cywrap{\global\let\raise\axt@raisew\global\let\lower\axt@lowerw\global\let\unhbox\axt@unhboxw\global\let\unhcopy\axt@unhcopyw\axt@cyset{tex_raise:D}\axt@raisew\axt@cyset{tex_lower:D}\axt@lowerw\axt@cyset{tex_unhbox:D}\axt@unhboxw\axt@cyset{tex_unhcopy:D}\axt@unhcopyw}\def\axt@cyunwrap{\global\let\raise\axt@raise\global\let\lower\axt@lower\global\let\unhbox\axt@unhbox\global\let\unhcopy\axt@unhcopy\axt@cyset{tex_raise:D}\axt@raise\axt@cyset{tex_lower:D}\axt@lower\axt@cyset{tex_unhbox:D}\axt@unhbox\axt@cyset{tex_unhcopy:D}\axt@unhcopy}${gateTex('axtpmd', 'axt@pmy')}\g@addto@macro\axt@unw{\let\axtpmd\@gobble}\protected\def\axt@pmy{\ifaxt@off\expandafter\@gobble\else\expandafter\axt@pmyb\fi}\def\axt@pmyb{\ifhmode\expandafter\axt@pmyc\else\expandafter\axt@pmv\fi}\def\axt@pmyc{\ifnum\lastnodetype=-1 \expandafter\axt@cnew\else\expandafter\axt@pmyd\fi}\def\axt@pmyd#1{\axt@ifcy{\axt@cadd{#1}}{\axt@pmc@plain{#1}}}\def\axt@ifcy{\ifnum\ifhmode\lastpenalty\else0\fi=10939 \expandafter\@firstoftwo\else\expandafter\axt@ifcyr\fi}\def\axt@ifcyr{\ifnum\ifaxt@cyon\ifaxt@cyb0\else\ifhmode\lastnodetype\else0\fi\fi\else0\fi=1 \expandafter\axt@cyask\else\expandafter\@secondoftwo\fi}\def\axt@cyask#1#2{\space\axt@cyrd{#1}{#2}}\protected\def\axt@cyrd#1#2{\ifnum\lastnodetype=11 \unskip\let\axt@cyig\relax\else\let\axt@cyig\ignorespaces\fi\setbox\axt@cb\lastbox\setbox\axt@cyc\hbox{\axt@unhcopy\axt@cb\xdef\axt@cyv{\the\lastpenalty}}\global\axt@cybfalse\box\axt@cb\ifnum\axt@cyv=10939 \penalty10939 \expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi{#1\axt@cyig}{#2\axt@cyig}}\def\axt@cnew#1{\space\axt@cdo{\hbox{\axt@mark{#1}\penalty10939}\penalty10939\global\axt@cyontrue\global\axt@cybfalse\axt@cywrap\relax}}\def\axt@cadd#1{\space\axt@cdo{\unpenalty\setbox\axt@cb\lastbox\hbox{\axt@unhbox\axt@cb\unpenalty\axt@mark{#1}\penalty10939}\penalty10939\global\axt@cybfalse\relax}}\def\axt@cback{\space\axt@cdo{\unpenalty\setbox\axt@cb\lastbox\global\axt@cyonfalse\axt@cyunwrap\relax}}\protected\def\axt@cdo#1{\ifnum\lastnodetype=11 \unskip#1\else#1\expandafter\ignorespaces\fi}\let\axt@pmc@plain\axt@pmc\def\axt@pmc#1{\axt@ifcy{\axt@cback}{\axt@pmc@plain{#1}}}\let\axt@pm@plain\axt@pm\protected\def\axt@pm#1{\axt@ifcy{\axt@cadd{#1}}{\axt@pm@plain{#1}}}\ifdefined\AddToHook\ifdefined\IndentBox\else\let\axt@pmy\axt@pma\fi\else\let\axt@pmy\axt@pma\fi\AtBeginDocument{\ifdefined\pdfstringdefDisableCommands\pdfstringdefDisableCommands{\let\axtpmd\@gobble}\fi}\ifcsname l_text_case_exclude_arg_tl\endcsname\expandafter\g@addto@macro\csname l_text_case_exclude_arg_tl\endcsname{\axtpmd\axt@pmy}\fi\makeatother`
 /**
  * The carrier's end (CARRY_TEX): at LaTeX's para/end, where the list ends with the carrier (\axt@ifcy), the carrier taken back,
  * so that the paragraph is as empty as the original's and TeX drops it; and no carrier pending after it. Before LAYOUT_TEX in
@@ -3253,7 +3271,7 @@ export const CARRY_TEX = String.raw`\makeatletter\newbox\axt@cb\newbox\axt@cyc\n
  * this runs before every other hook of ours there (POINTS' `qe`, the measures, the code regions), each of which reads an empty
  * list as none. With CARRY_TEX alone, whose macros it calls; one line
  */
-export const CARRY_END_TEX = String.raw`\makeatletter\ifdefined\AddToHook\ifdefined\IndentBox\AddToHook{para/end}{\ifaxt@cyon\axt@ifcy{\unpenalty\setbox\axt@cb\lastbox}{}\global\axt@cyonfalse\axt@cyunwrap\fi}\fi\fi\makeatother`
+export const CARRY_END_TEX = own`\makeatletter\ifdefined\AddToHook\ifdefined\IndentBox\AddToHook{para/end}{\ifaxt@cyon\axt@ifcy{\unpenalty\setbox\axt@cb\lastbox}{}\global\axt@cyonfalse\axt@cyunwrap\fi}\fi\fi\makeatother`
 export const DVI_LAYOUT_TEX = `\\makeatletter\\let\\axt@pdfdo\\axt@destonly\\def\\axt@destonly#1{\\ifnum\\pdfoutput>0 \\axt@pdfdo{#1}\\else\\axt@dvidest{#1}\\fi}${DVI_POINTS_TEX}\\makeatother`
 
 /** a colour piece's name in the log, `c<unit>.<k>` */

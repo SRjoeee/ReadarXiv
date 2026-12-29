@@ -4,6 +4,7 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 
 ## Unreleased
 
+- Fixed: in the PDF reader, a paper that keeps a second reference list, such as an appendix's, opens in translation where arXiv's PDF prints the main list alone; the reader had said that it could not be translated. In such a paper the main list's entries are translated too.
 - Added: in the PDF reader on the Read arXiv website, a better translation that is finished while you read replaces the first one without the page being loaded again. The whole paper changes at once, when you stop after reading on for a screen, jump, or come back to the page, and stays at the same place and zoom. Nothing changes while text is selected or a PDF is being made.
 - Changed: in the PDF reader, with the original and the translation side by side, jumping to a page of a translated paper goes to the translated page directly in most cases. The original had flashed on the translation's side for about a tenth of a second first. Where the translation takes longer, the original still shows meanwhile.
 - Changed: in the PDF reader, a page you saw in the original first gives way to its translation by a short fade instead of changing all at once. The translation is there just as soon: it can be selected and its links work from the first moment.
