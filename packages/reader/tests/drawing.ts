@@ -35,6 +35,11 @@ export function drawing() {
           actualBoundingBoxDescent: 0,
         } as TextMetrics
       }
+      // (and so its letters are drawn: each a block on the baseline, half its size wide)
+      cx.fillText = (said, x, y) => {
+        const size = Number.parseFloat(/([\d.]+)px/.exec(cx.font)?.[1] ?? '10')
+        if (said.trim()) cx.fillRect(x, y - 0.7 * size, 0.45 * size, 0.7 * size)
+      }
       pixels.set(one, get)
       behind.set(c, one)
     }

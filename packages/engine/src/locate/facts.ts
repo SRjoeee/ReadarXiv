@@ -9,6 +9,7 @@ import {
   readFontName as classifyFont,
   type FontNameClass,
   isLetterOrDigit,
+  wordBreak,
 } from '@readarxiv/text'
 import type { DocGlyph } from '../doc.ts'
 import { glyphWith } from '../glyph.ts'
@@ -387,9 +388,6 @@ export const lineChange = (p: DocGlyph, g: DocGlyph) => Math.abs(g.y - p.y) > 0.
 /** the hyphens a line may end in, TeX's own and a word's */
 const HYPHENS = new Set(['-', '\u2010', '\u00ad'])
 const LETTERS = /^\p{L}+$/u
-/** the fewest letters TeX leaves before its hyphen and after it: \lefthyphenmin, \righthyphenmin (LaTeX's, English's) */
-const LEFT_HYPHEN_MIN = 2
-const RIGHT_HYPHEN_MIN = 3
 /** whether glyph `b` stands apart from `a` before it, as PDF.js reads a space: past it by more than TRACKING_SPACE_FACTOR */
 export const apart = (a: DocGlyph, b: DocGlyph) => b.x0 - a.x1 > TRACKING_SPACE_FACTOR * (a.along ?? a.size)
 /** what a reading of an element's text knows of its source: `literal` (a URL, a code mark: TeX sets its characters as written),
@@ -402,19 +400,6 @@ export interface LineEndOptions {
    *  break TeX set in it was no space (a DOI, an ISBN, an eprint a macro sets) */
   oneWord?: boolean
   source?: string
-}
-const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-/** what a source says of the word a line's end breaks after `before` and before `after`: `hyphen` where it writes the word
- *  with a hyphen there (`anti-inflammatory`), `joined` where it writes it whole (`TensorCast`; TeX's own discretionary `\-`
- *  is no hyphen of the word's), null where it writes neither, or both; in any case (a plot's capitalized label "Success-|superior"
- *  whose paper writes "success-superior", 2610.21098v1 p8) */
-function stated(source: string, before: string, after: string): 'hyphen' | 'joined' | null {
-  if (!source) return null
-  const text = source.replace(/\\-/g, '').replace(/[{}]/g, '')
-  const has = (word: string) => new RegExp(`(?<!\\p{L})${escapeRe(word)}(?!\\p{L})`, 'iu').test(text)
-  const hyphen = has(`${before}-${after}`)
-  const joined = has(before + after)
-  return hyphen === joined ? null : hyphen ? 'hyphen' : 'joined'
 }
 /**
  * What a line's end before glyph q is, in an element's text: `space` (PDF.js's end of line), `join` where the line ends in a
@@ -476,18 +461,8 @@ export function lineEnd(gs: readonly DocGlyph[], q: number, o: LineEndOptions): 
     own = HYPHENS.has(b.u)
   }
   // (the source decides where it states the word; TeX's rules where it does not)
-  const said = after ? stated(o.source ?? '', before, after) : null
-  if (said) return said === 'hyphen' ? 'join' : 'drop'
-  const tex =
-    !o.literal &&
-    first &&
-    !own &&
-    [...before].length >= LEFT_HYPHEN_MIN &&
-    [...after].length >= RIGHT_HYPHEN_MIN &&
-    /^\p{Ll}/u.test(after) &&
-    before !== before.toUpperCase() &&
-    classifyFont(h.base).fam !== 'mono'
-  return tex ? 'drop' : 'join'
+  const never = !!o.literal || classifyFont(h.base).fam === 'mono'
+  return wordBreak({ before, after, first, own, never, source: o.source ?? '' })
 }
 /** a glyph as accents.ts reads one: its Unicode, font, size, its advance along its line, its baseline and its ink's top */
 type AccentGlyph = Pick<DocGlyph, 'u' | 'font' | 'size' | 'x0' | 'x1' | 'y' | 'top'>

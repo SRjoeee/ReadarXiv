@@ -84,7 +84,7 @@
 // `.draw.failed`; `.ground` (the page without its text in its covers, at each drawing), or `.noground` (it could not be, or its
 // cover went first); `.final` (a page of
 // the layer shown in its slot, glanced or not).
-import type { Row, Unit } from '@readarxiv/format'
+import type { OutPiece, Row, Unit } from '@readarxiv/format'
 import type { OPS, PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { kindShown, sameClasses } from '../compose/classes.ts'
 import { type Ink, type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
@@ -93,8 +93,9 @@ import type { Served } from '../compose/served.ts'
 import { decidedFor } from '../compose/text-rendering.ts'
 import { ownedClock } from '../stack/clock.ts'
 import type { CoverContent, Stack } from '../stack/stack.ts'
-import { BARE_SCALE, type Box, bareOf, onto, redrawn } from './glyphs.ts'
-import { between, type Block, blocksOfPage, type L, legible, partOf, widened } from './read.ts'
+import { BARE_SCALE, type Box, bareOf, legible, onto, redrawn } from './glyphs.ts'
+import { between, type Block, blocksOfPage, partOf, widened } from './read.ts'
+import type { L } from './table.ts'
 
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
 const ASK_MS = 20_000
@@ -155,9 +156,12 @@ export interface GlanceDeps {
 }
 /** a page of an opening as it is read, once: the original, its blocks and all its lines, and the steps of its text (`gone`), which
  *  the ground of its covers is painted without */
-type Read1 = { original: PDFPageProxy; blocks: Block[]; lines: L[]; gone: ReadonlySet<number> }
+type Read1 = { original: PDFPageProxy; gone: ReadonlySet<number> } & Pick<
+  ReturnType<typeof blocksOfPage>,
+  'blocks' | 'lines' | 'things'
+>
 /** a block laid, and whether it can be read on white, or waits for its ground (`late`) */
-type Set1 = { b: Block; m: Laid; late: boolean }
+type Set1 = { b: Block; own: Own; m: Laid; late: boolean }
 /** a page laid in a language, whole: `key` says which picture it is, two of the same being one; whether its reader has had it
  *  before them (`told`). It is kept for the visit, and so holds no node and no canvas: those are a drawing's own, its slot's while it
  *  stands there and nobody's after */
@@ -179,7 +183,11 @@ const LET_GO = Symbol('let go')
 /** the units of a page's blocks, but those the reader's settings leave the original's: each once, two blocks of the same content
  *  sharing its answer */
 const unitsOf = (read: Read1, d: GlanceDeps) => [
-  ...new Map(read.blocks.flatMap((b) => ('unit' in b && shown(b, d) ? [[b.unit.id, b.unit] as const] : []))).values(),
+  ...new Map(
+    [...read.blocks.filter((b) => !b.of.length), ...read.blocks.filter((b) => b.of.length)].flatMap((b) =>
+      'unit' in b && shown(b, d) ? [[b.unit.id, b.unit] as const] : [],
+    ),
+  ).values(),
 ]
 /** the glances of a visit, drawn for the pages the reader has in view. `run` is the one signal they go by, stopped until it is
  *  told: on, their work goes on from the page the reader is at then; off, none is begun, asked or told, no clock is left, and
@@ -537,8 +545,8 @@ export function glance(d: GlanceDeps): Glance {
  *  to draw, but one to be begun again once drawn */
 async function readPage(d: GlanceDeps, doc: PDFDocumentProxy, n: number, note: (step: string) => void): Promise<Read1> {
   const [original, layers] = await Promise.all([doc.getPage(n), doc.getOptionalContentConfig()])
-  const { blocks, lines, gone, lacks } = blocksOfPage(original, d.ops, layers)
-  if (!lacks) return { original, blocks, lines, gone }
+  const { blocks, lines, gone, things, lacks } = blocksOfPage(original, d.ops, layers)
+  if (!lacks) return { original, blocks, lines, gone, things }
   note(`read.no${lacks}`)
   throw LET_GO
 }
@@ -570,7 +578,7 @@ async function layPage(
     note('read.none')
     return null
   }
-  const part = partOf(n, blocks, lines)
+  const part = partOf(n, blocks, lines, read.things)
   // (a page of names alone asks nothing. A refusal is the page's, taken where it is awaited)
   const units = unitsOf(read, d)
   note(`read.b${blocks.length}.u${units.length}`)
@@ -590,7 +598,14 @@ async function layPage(
   const own = units.map((u) => [u.id, { id: u.id, ok: true, content: u.content, by: '' } as Row] as const)
   void faces(new Map(own))
   void decidedFor(d.root, d.served.faces)
-  const rows = await got
+  const rows = new Map(await got)
+  // (a formula on lines of its own stays where the page has it: a translation that has two of them the other way about says
+  // of each what the other is)
+  for (const b of blocks) {
+    const kept = b.els.flatMap(([id, e]) => (e.keep ? [id] : []))
+    const row = 'unit' in b ? rows.get(b.unit.id) : null
+    if (row?.ok && `${elsIn(row.content).filter((id) => kept.includes(id))}` !== `${kept}`) rows.set(row.id, null)
+  }
   note('faces')
   await faces(rows)
   if (!live()) {
@@ -603,7 +618,7 @@ async function layPage(
     if (m.state !== 'laid' || !b) return []
     // (its place in the page as read, whatever is asked for)
     const ord = read.blocks.indexOf(b)
-    return [{ b, m: { ...m, ord }, late: !legible(part.flows[m.ord]?.[0]?.style.fill) }]
+    return [{ b, own: ownOf(m, b), m: { ...m, ord }, late: !legible(part.flows[m.ord]?.[0]?.style.fill) }]
   })
   const mine = page.wait.faces.length ? [] : standing(laid, lines)
   note(
@@ -651,10 +666,10 @@ async function draw(
   const page: Page = { ...l.page, members: blocks.map((x) => x.m) }
   const stay = inkBeside(
     lines,
-    blocks.map((x) => x.b),
+    blocks.map((x) => x.own),
   )
   const under = underOf(
-    blocks.flatMap((x) => coversOf(x.b, stay)),
+    blocks.flatMap((x) => coversOf(x.own, stay)),
     vp,
   )
   el.append(under, svgOf(page, vp, d.served.faces, l.lang))
@@ -795,25 +810,43 @@ function underOf(covers: Box[], vp: PageViewport): HTMLCanvasElement {
   return under
 }
 
-/** what the translation of block `b` is drawn over: the ink of each of its lines, down to the next line's (the leading between
- *  two lines is the block's too), and of each of its elements, a hair wider (page points, y up) where the ink of a line that
- *  stays the original's (`stay`) leaves room */
-const coversOf = (b: Block, stay: readonly Box[]): Box[] =>
+/** the elements of a translation, in its order */
+const elsIn = (all: readonly OutPiece[]): string[] =>
+  all.flatMap((p) => (p.t === 'span' ? elsIn(p.content) : p.t === 'el' ? [p.id] : []))
+/** the lines a laid block takes from the page, in the order they stand one under another, and its formulas: its text's, and its
+ *  label's where the typesetter has moved it or named it anew (Laid.off, its label's group) */
+type Own = { lines: L[]; els: Block['els'] }
+function ownOf(m: Laid, b: Block): Own {
+  const label = m.off & 4 && b.label ? [b.label.line] : []
+  return { lines: [...label, ...b.lines], els: b.els.filter(([, e]) => !e.keep) }
+}
+/** what a translation is drawn over: the ink of each of its lines, down to the next line's where that stands under it (the
+ *  leading between two lines is the block's too), and of each of its elements, a hair wider (page points, y up) where the ink
+ *  of a line that stays the original's (`stay`) leaves room */
+const coversOf = (b: Own, stay: readonly Box[]): Box[] =>
   [
-    ...b.lines.map(({ ink: [x0, y0, x1, y1] }, i): Box => [x0, Math.min(y0, b.lines[i + 1]?.ink[3] ?? y0), x1, y1]),
+    ...b.lines.flatMap(({ ink: [x0, y0, x1, y1], held }, i): Box[] => {
+      const next = b.lines[i + 1]
+      return held ? [] : [[x0, next && !next.held && next.ink[3] < y1 ? Math.min(y0, next.ink[3]) : y0, x1, y1]]
+    }),
     ...b.els.flatMap(([, e]) => e.ink.map((i): Box => [i[1], i[2], i[3], i[4]])),
   ].map((box) => widened(box, stay, 1.5))
 /** the ink of the lines that stay the original's where the blocks `own` are drawn */
-function inkBeside(lines: L[], own: Block[]): Box[] {
+function inkBeside(lines: L[], own: Own[]): Box[] {
   const gone = new Set(own.flatMap((b) => b.lines))
   return lines.filter((l) => !gone.has(l)).flatMap((l) => l.runs.filter((r) => r.at.length).map((r) => r.ink))
 }
 
 const meet = (a: Box, b: Box) =>
   Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]))
-/** whether one of the lines stands over one of the others */
+/** whether one of the lines stands over one of the others: by the place of a character, as wide as the lower of the two is high, or
+ *  by a seventh of the smaller where that is less */
 const falls = (lines: Box[], others: Box[]) =>
-  lines.some((p) => others.some((q) => meet(p, q) > 0.15 * Math.min(meet(p, p), meet(q, q))))
+  lines.some((p) =>
+    others.some(
+      (q) => meet(p, q) > Math.min(0.15 * meet(p, p), 0.15 * meet(q, q), (p[3] - p[1]) ** 2, (q[3] - q[1]) ** 2),
+    ),
+  )
 /** the blocks that may be drawn, by the laid page alone: none whose cover would stand over the ink of a line that stays the
  *  original's, none with a line that would stand over that ink, or over another block's (the one of fewer characters goes). A
  *  block that goes uncovers its original, so the blocks that stay are read again until none goes */
@@ -823,7 +856,7 @@ function standing(laid: Set1[], lines: L[]): Set1[] {
     const size = m.fit?.size ?? 10
     return {
       x,
-      own: x.b,
+      own: x.own,
       n: m.lines.reduce((n, [, , , items]) => n + items.reduce((c, it) => c + ('s' in it ? it.s.length : 0), 0), 0),
       // (a line's band: its glyphs' body, the accents and the descenders aside)
       lines: m.lines.map(([y, x0, x1]): Box => [x0, y - 0.08 * size, x1, y + 0.67 * size]),
