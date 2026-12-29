@@ -493,8 +493,17 @@ export function blocksOfPage(
   const near = heightsOf(lines, (l) => [Math.min(l.base, l.ink[1]), Math.max(l.base, l.ink[3])])
   const tall = Math.max(...lines.map((l) => l.size))
   const out: Block[] = []
-  for (const b of blocks) {
+  for (const [at, b] of blocks.entries()) {
     const text = textOf(b)
+    /** whether a bracket a formula leaves open is shut in the block after this one, or was opened in the one before; where there
+     *  is none, in the page's next or its last */
+    const halved = (open: string) => {
+      const [before, after] = [blocks[at - 1], blocks[at + 1]].map((o) => o && lone(textOf(o)))
+      return (
+        (/[)\]}]/.test(open) && (before === undefined || lone(before + open).length < before.length + open.length)) ||
+        (/[([{]/.test(open) && (after === undefined || lone(open + after).length < open.length + after.length))
+      )
+    }
     const { cell } = b[0] as L
     const heading = !cell && headingOf(b, text, c)
     // (the letters a block has at least: a line of a few is a figure's word, but in a table a cell's, which holds a word or is kept)
@@ -548,8 +557,9 @@ export function blocksOfPage(
       })
       const src = parts.map((p) => p.src).join(' ')
       const ink = parts.flatMap((p) => (p.ink ? [p.ink] : []))
-      // (a formula whose bracket is shut in another block is half a formula)
-      whole &&= ink.length === parts.length && !lone(src)
+      // (a formula whose bracket is shut in another block is half a formula; a bracket with no other of its pair is none: an item's
+      // number, i), a fraction's stroke that an old face has at the brace's code)
+      whole &&= ink.length === parts.length && !halved(lone(src))
       // (its bars go with it)
       for (const [k, b] of drawn.bars)
         if (ink.some((i) => b[0] >= i[1] && b[1] >= i[2] && b[2] <= i[3] && b[3] <= i[4])) drawn.texts.add(k)
@@ -572,10 +582,10 @@ export function blocksOfPage(
       continue
     if (s) content.push({ t: 'text', s })
     // (a line alone at the page's head or foot; the first page's notes; a small text or a narrow one, a table's or a figure's)
-    const { base: at, size } = b[0] as L
+    const { base, size } = b[0] as L
     const small = size < 0.93 * c.body
     const narrow = b.every((l) => l.x1 - l.x0 < 20 * l.size)
-    const end = b.length === 1 && (at > top - 1 || at < foot + 1)
+    const end = b.length === 1 && (base > top - 1 || base < foot + 1)
     const of = cell ? ['cell'] : end ? ['inkheads'] : []
     if (!cell && n === 1 && small && !heading && at < 0.35 * top && !CAPTION.test(text.trim())) of.push('author')
     if (!cell && b.length < 5 && (small || narrow) && !heading && !CAPTION.test(text.trim())) of.push('cell', 'figure')

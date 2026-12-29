@@ -1536,8 +1536,11 @@ none. Over 1,457 pages: 843 scripts under a word, 353 of them parted from it bef
 the 10 that were the formula's before and no more. Known: a word an author types into a formula's own field (Word's equations,
 "Suppose" in the mathematical face) is the formula's, a picture in the original's words. Where a bracket of a formula
 is open still, it takes all to the other of its pair, words too (2026-12-29; `{keep, prune}`): they are cut from the page with it, a
-word or two in the original's language, where the whole paragraph had been. A formula whose bracket is shut in another block, the next
-column's or the next page's, is half of one, and its block stays the original's. A sign it ends with takes no word: `x = one` of
+word or two in the original's language, where the whole paragraph had been. A formula whose bracket is shut in the block beside it, the
+next column's mostly, is half of one, and its block stays the original's. A bracket that has its other in neither is none, and
+the block is asked: an item's number (`i)`), a fraction's stroke that an old mathematical face has at the brace's code (`13{4`).
+Of 48 such formulas on 100 pages (2026-12-29) 18 have their other half beside them, 17 of them truly; of the 30 with none, about
+seven are halves whose other the page does not give. A sign it ends with takes no word: `x = one` of
 "x = one half" left "half" alone to be translated. A mark raised at a bracket of words is a note's, as at a word. A block with a formula cut across a fraction's levels, with a glyph of its own out of its box or another's in it, or a sign of whose the lines' cut gave to
 a neighbouring line (`lost`), stays the original's. A run is of the line whose ink its baseline is in, a tenth of its size aside
 where one of the two is mathematics (a minus is thin) or a function's name, which is set in the text's own face (`cos`: read

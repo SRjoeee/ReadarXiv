@@ -554,8 +554,16 @@ describe('a block’s unit', () => {
       expect(formulas(await blockOf('We take the case (', ['i', MATH], ') and write no more of it here.'))).toEqual([
         'i',
       ])
-      // (half a formula, its bracket shut in another block, is no formula of this one: the block stays the original's)
-      expect(await blockOf('We take the value ', ['x = (', MATH], 'the first of all that is')).toBeUndefined()
+      // (half a formula, its bracket shut in the block beside it, is no formula of this one: the block stays the original's; a
+      // bracket with no other of its pair is none, a fraction's stroke that an old face has at the brace's code)
+      const stroke = lineOf('We take the case ', ['q', MATH], ' = 13', ['{', MATH], '4 as it is given.')
+      const lower = (s: string): Item[] =>
+        para(PROSE, 540).map((i, k) => (k ? i : ([s + PROSE.slice(s.length), ...i.slice(1)] as Item)))
+      const drawn = async (items: Item[]) =>
+        (await read(items, 2)).blocks.some((b) => formulas(b as Awaited<ReturnType<typeof blockOf>>)?.length)
+      expect(await drawn([...stroke, ...lower('One more of ')])).toBe(true)
+      const half = lineOf('We take the value ', ['x = (', MATH], 'the first of all that is')
+      expect(await drawn([...half, ...lower('given to us) ')])).toBe(false)
       // (a bracket's pair before another formula: one formula, the other within it)
       const pair = blockOf('We take (', ['R', MATH], '–', ['I', MATH], '), 5', ['±', MATH], '2 as it is given to us.')
       expect(formulas(await pair)).toEqual(['(R–I), 5±2'])
