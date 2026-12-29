@@ -5,8 +5,9 @@
 // - **Slots.** A slot is the page's box, sized by PDF.js's own rule (setLayerDimensions: `round(down, var(--total-scale-factor)
 //   × the page's size, var(--scale-round-x))`) under the stack's `--scale-factor`, so that a slot of either pane and a page box of
 //   PDF.js's viewer of the same page at the same scale are the same box, with nothing measured. The stack knows no page's box
-//   itself: it asks its owner at each need (`frame(n)`), who tells it where one is another than it was (`framed(n)`). In the
-//   reader the one place it is known is the left's page view (panes.ts `setUp`), so no page has two boxes.
+//   itself: it asks its owner at each need (`frame(n)`), who tells it where one is another than it was (`framed(n)`), and has it
+//   known before a picture of the page is drawn (`boxed(n)`). In the reader the one place it is known is the left's page view
+//   (panes/boxes.ts), so no page has two boxes, and no picture stands in a box that is not its own.
 // - **What a slot shows** is asked of the owner (`contentOf(n)`): a page view (a document, the optional content it is drawn
 //   with, whether PDF.js's own text and annotation layers are on it, and what is laid over it), the left's own drawing of the
 //   page (`left`: a copy of the left pane's canvas while the page waits for its layer, docs/PDF-READER.md §11.7, no second
@@ -307,6 +308,8 @@ interface StackOptions {
   name(n: number): string
   /** page n's box as it is known now, at any scale: its size, its turn, its unit; null: no document */
   frame(n: number): PageViewport | null
+  /** page n's own box to be known by the owner (`frame`, `framed`) before a picture of the page is put in its slot; none: it is */
+  boxed?(n: number): true | Promise<boolean>
   /** PDF.js's link service for a page view's own annotation layer (its links), or null for none */
   links: unknown | null
   /** the boxes' rounding shared with the reader's other pane (default its own) */
@@ -744,7 +747,12 @@ export function createStack(o: StackOptions): Stack {
       order: () => s.n,
       run: untilGone(d.ac.signal, async () => {
         if (mine !== gen || (s.next !== d && s.shown !== d)) return
-        if (!view.pdfPage) view.setPdfPage(await content.doc.getPage(s.n))
+        if (!view.pdfPage) {
+          // (the page's box known, and its slot sized by it, before a picture of that size is put in it)
+          const [page] = await Promise.all([content.doc.getPage(s.n), o.boxed?.(s.n)])
+          if (mine !== gen || (s.next !== d && s.shown !== d)) return
+          view.setPdfPage(page)
+        }
         if (view.renderingState !== INITIAL) return
         const at = view.scale
         const td = performance.now()

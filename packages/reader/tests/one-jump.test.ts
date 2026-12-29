@@ -49,7 +49,14 @@ function standIn(o: { pages?: Record<string, number>; targets?: Record<string, T
   const asked: { name: string; args: unknown[] }[] = []
   let here: Place = { page: 1, at: 0.25, side: 'right' }
   const pages = o.pages ?? { 'cite.a': 9, 'section.2': 4 }
+  /** the pages whose own box is not known yet, and the moves into them that wait */
+  const unread = new Map<number, (() => void)[]>()
   const panes: JumpPanes = {
+    ready(n, go) {
+      const waits = unread.get(n)
+      if (waits) waits.push(go)
+      else go()
+    },
     async resolve(dest) {
       if (Array.isArray(dest)) return { page: (dest[0] as number) + 1, dest }
       const page = pages[dest]
@@ -99,7 +106,7 @@ function standIn(o: { pages?: Record<string, number>; targets?: Record<string, T
       return t ? { kind: t[1], page: t[2], ord: t[3], box: [...t[4]] as [number, number, number, number] } : null
     },
   })
-  return { asked, panes, landed, h, jumps, one, setNarrow: (on: boolean) => (narrow = on), here: () => here }
+  return { asked, panes, landed, unread, h, jumps, one, setNarrow: (on: boolean) => (narrow = on), here: () => here }
 }
 const settle = () => new Promise<void>((r) => setTimeout(r, 0))
 
@@ -281,6 +288,25 @@ describe('one jump for every source', () => {
     expect(t.h.entries).toHaveLength(1)
   })
 
+  it('waits for the box of the page gone to: no move, no entry and no light until it is known, and none at all where the wait is called off', async () => {
+    const t = standIn({ targets: { 'cite.a': ['"cite.a"', 'reference', 9, 13, [72, 600, 300, 640]] } })
+    for (const n of [9, 4]) t.unread.set(n, [])
+    await t.one.link({ side: 'right', dest: 'cite.a', keyboard: true, origin: null })
+    // (the second's wait called off by the panes: it is never run)
+    await t.one.link({ side: 'right', dest: 'section.2', keyboard: true, origin: null })
+    expect([t.asked, t.landed, t.jumps.depth]).toEqual([[], [], 0])
+    for (const go of t.unread.get(9) ?? []) go()
+    expect(t.asked.map((a) => a.name)).toEqual(['goTo', 'focusPage'])
+    expect(t.landed).toEqual([{ lit: { id: 13, s: -1 } }])
+    expect(t.jumps.depth).toBe(1)
+    // (and the way back into a page of a paper read again)
+    t.unread.set(1, [])
+    t.one.back()
+    expect(t.asked).toHaveLength(2)
+    for (const go of t.unread.get(1) ?? []) go()
+    expect(t.asked.at(-1)?.name).toBe('goToPlace')
+  })
+
   it('a destination that resolves to nothing does nothing', async () => {
     const t = standIn()
     await t.one.link({ side: 'right', dest: 'nowhere', keyboard: false, origin: null })
@@ -339,6 +365,7 @@ describe('the way back', () => {
     }
     const panes: JumpPanes = {
       resolve: async () => null,
+      ready: (_, go) => go(),
       goTo: () => {},
       goToPage(side, n) {
         at[side] = { page: n, at: 0, side }
