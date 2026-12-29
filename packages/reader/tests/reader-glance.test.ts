@@ -53,8 +53,6 @@ const { seen } = vi.hoisted(() => ({
     waits: new Set<number>(),
     /** the pages of the layer that came to nothing, as the composer says it */
     settled: new Set<number>(),
-    /** its rows ended and a page of it in place, as the composer says it */
-    over: false,
     waiting: [] as ((e: { n: number }) => void)[],
   },
 }))
@@ -183,7 +181,6 @@ vi.mock('../src/compose/composer.ts', async (real) => {
         on,
         waits: (n: number) => seen.waits.has(n),
         settled: (n: number) => seen.settled.has(n),
-        over: () => seen.over,
       }
     },
   }
@@ -236,7 +233,6 @@ beforeEach(() => {
   seen.slots.clear()
   seen.waits.clear()
   seen.settled.clear()
-  seen.over = false
   seen.waiting.length = 0
   slow.clear()
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] })
@@ -627,12 +623,6 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     expect(await stands(r, 1, 'original')).toBe('all')
     seen.settled.delete(1)
     expect(await stands(r, 1, 'original', 'glance:de:1;')).toBe('some')
-    // (its rows ended and a page of it in place: a page scrolled to is a load of its own; a glance, or another language, is still
-    // to give way)
-    seen.over = true
-    expect(await stands(r, 1, 'original')).toBe('all')
-    expect(await stands(r, 1, 'original', 'glance:de:1;')).toBe('some')
-    expect(await stands(r, 1, 'laid:fr:3')).toBe('none')
   })
 
   it('is kept where its reader looks at the original and comes back: out of sight and not taken off, the one glance there again at the return, its pages looked at anew once the pane is back on screen at its reader’s place and not before, whether a page of it was drawn yet or not', async () => {

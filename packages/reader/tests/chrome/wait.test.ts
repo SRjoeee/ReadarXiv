@@ -88,7 +88,7 @@ function visit(o: Partial<ReaderState> = {}) {
     now = 0
   const tell = measured()
   const said: { to: string; w: Wait | null }[] = []
-  const look = () => void said.push({ to: s.wait && 'target' in s.wait ? s.wait.target : '', w: tell(s, now) })
+  const look = () => void said.push({ to: s.wait && 'target' in s.wait ? s.wait.target : '', w: tell(s, now * 1000) })
   look()
   const last = () => said.at(-1)?.w ?? null
   return {
@@ -262,13 +262,13 @@ describe('the number', () => {
     expect(v.number()).toBe(later)
   })
 
-  it('counts none of the time the network is lost', () => {
+  it('stands while the network is lost, and has gone on with the work once it is back: our server stopped for none of it', () => {
     const v = visit()
     v.is({ got: 0, total: 12, reads: 'some' }, 0.2)
     const n = v.number() as number
-    expect(v.is({ got: 0, total: 12, reads: 'some', network: true }, 120)).toBe('offline')
+    expect(v.is({ got: 0, total: 12, reads: 'some', network: true }, 3)).toBe('offline')
     expect(v.is({ got: 0, total: 12, reads: 'some' })).toBe('rest')
-    expect(v.number()).toBe(n)
+    expect(v.number()).toBeGreaterThan(n)
   })
 
   it('is where the step stands that is found under way, and a step goes slower the longer it takes, never past what it owes but to 90', () => {
@@ -302,17 +302,22 @@ describe('when it is told', () => {
   const DE = { stage: 'first', target: 'de', work: { got: 0, total: 20 } } as const
   const REST = { ...DE, stage: 'rest' } as const
   const FR = { ...DE, target: 'fr' } as const
-  /** each wait for its seconds, looked at every 50 ms: what is told, each once, with the ms it stood */
+  /** each wait for its seconds, looked at as it comes and at each moment the look before it named, as the page does: what is told,
+   *  each once, with the ms it stood; and the looks there were */
   const told = (waits: readonly (readonly [ReaderState['wait'], number])[], still = false) => {
     const tell = waiting(() => still)
     const seen: { w: Wait | null; ms: number }[] = []
-    let ms = 0
+    let ms = 0,
+      looks = 0
     for (const [wait, seconds] of waits)
-      for (const end = ms + seconds * 1000; ms < end; ms += 50) {
-        const w = tell({ wait }, ms / 1000)
+      for (const end = ms + Math.round(seconds * 1000); ms < end; ) {
+        const [w, next] = tell({ wait }, ms)
+        const stood = Math.min(end - ms, next ?? Infinity)
+        looks++
+        ms += stood
         const last = seen.at(-1)
-        if (last && JSON.stringify(last.w) === JSON.stringify(w)) last.ms += 50
-        else seen.push({ w, ms: 50 })
+        if (last && JSON.stringify(last.w) === JSON.stringify(w)) last.ms += stood
+        else seen.push({ w, ms: stood })
       }
     const stages: [string | null, number][] = []
     for (const { w, ms } of seen) {
@@ -320,14 +325,24 @@ describe('when it is told', () => {
       if (last && last[0] === (w?.stage ?? null)) last[1] += ms
       else stages.push([w?.stage ?? null, ms])
     }
-    return { stages, numbers: seen.flatMap(({ w, ms }) => (w && 'progress' in w ? [[w.progress, ms] as const] : [])) }
+    /** the numbers of each saying of the rest, in order */
+    const runs: number[][] = []
+    for (const [i, { w }] of seen.entries()) {
+      if (w?.stage !== 'rest') continue
+      if (seen[i - 1]?.w?.stage !== 'rest') runs.push([])
+      runs.at(-1)?.push(w.progress)
+    }
+    return {
+      stages,
+      runs,
+      looks,
+      numbers: seen.flatMap(({ w, ms }) => (w && 'progress' in w ? [[w.progress, ms] as const] : [])),
+    }
   }
+  const grows = (ns: readonly number[]) => expect(ns).toEqual([...ns].sort((a, b) => a - b))
 
-  /** the whole, told for 0.7 s, to the look after it */
-  const whole = (last?: readonly [number, number]) => {
-    expect(last?.[0]).toBe(100)
-    expect([700, 750]).toContain(last?.[1])
-  }
+  /** the whole, told for 0.7 s */
+  const whole = (last?: readonly [number, number]) => expect(last).toEqual([100, 700])
 
   it('at the open at once, and the next words once the ones told have stood 0.6 s', () => {
     expect(
@@ -360,19 +375,53 @@ describe('when it is told', () => {
     ])
   })
 
-  it('the final pages in place, the number counts up to 100 in some 0.4 s, stands for 0.7 s and goes', () => {
-    const { stages, numbers } = told([
+  it('the final pages in place for 0.25 s, the number counts up to 100 in some 0.4 s, stands for 0.7 s and goes', () => {
+    const { stages, numbers, runs } = told([
       [DE, 1],
       [REST, 2],
       [null, 2],
     ])
     expect(stages.map(([s]) => s)).toEqual(['first', 'rest', null])
     whole(numbers.at(-1))
-    const up = numbers.map(([n]) => n)
-    expect(up).toEqual([...up].sort((a, b) => a - b))
+    const up = runs[0] ?? []
+    grows(up)
     const steps = up.slice(up.findIndex((n, i) => n - (up[i - 1] ?? n) > 5))
     expect(steps.length).toBeGreaterThan(5)
     expect(steps.length).toBeLessThan(11)
+  })
+
+  it('the number never goes back while it is said, however often the pages in view are final and not: it ends once they have stayed so', () => {
+    const PART = { ...REST, work: { got: 10, total: 15 } } as const
+    // (gone back to a final page for a moment and on again: nothing of an end)
+    for (const away of [0.05, 0.115, 0.2]) {
+      const { stages, runs } = told([
+        [PART, 2],
+        [null, away],
+        [PART, 2],
+      ])
+      expect(stages).toEqual([['rest', Math.round(4000 + away * 1000)]])
+      grows(runs[0] ?? [])
+      expect(runs[0]?.at(-1)).toBeLessThan(100)
+    }
+    // (for so long that its end had begun: it goes no further, and nothing of it is taken back)
+    const half = told([
+      [PART, 2],
+      [null, 0.35],
+      [PART, 2],
+    ])
+    expect(half.stages).toEqual([['rest', 4350]])
+    grows(half.runs[0] ?? [])
+    expect(half.runs[0]?.at(-1)).toBeLessThan(100)
+    // (the whole told: it stands and goes, and more to come is said after it, by its own number)
+    const whole = told([
+      [PART, 2],
+      [null, 1],
+      [PART, 3],
+    ])
+    expect(whole.stages.map(([s]) => s)).toEqual(['rest', null, 'rest'])
+    expect(whole.stages[1]?.[1]).toBe(600)
+    expect(whole.runs.map((r) => r.at(-1) === 100)).toEqual([true, false])
+    for (const r of whole.runs) grows(r)
   })
 
   it('another language that comes in 0.25 s changes no words, however often one is asked for', () => {
@@ -425,7 +474,7 @@ describe('when it is told', () => {
     ])
   })
 
-  it('one asked for as the whole is told: the whole stands until it comes, or until it is said to load', () => {
+  it('one asked for as the whole is told: the whole stands to its end, or until the other is said to load', () => {
     const asked = (seconds: number) =>
       told([
         [REST, 2],
@@ -433,11 +482,11 @@ describe('when it is told', () => {
         [FR, seconds],
         [{ ...FR, stage: 'rest' }, 2],
       ]).stages.map(([s]) => s)
-    expect(asked(0.2)).toEqual(['rest'])
+    expect(asked(0.2)).toEqual(['rest', null, 'rest'])
     expect(asked(1)).toEqual(['rest', 'first', 'rest'])
   })
 
-  it('what stops it at once, and the number it had again once it goes on', () => {
+  it('what stops it at once, and the number once it goes on, no less than it was', () => {
     const { stages, numbers } = told([
       [REST, 2],
       [{ stage: 'offline' }, 0.2],
@@ -448,8 +497,7 @@ describe('when it is told', () => {
       ['offline', 600],
       ['rest', 1600],
     ])
-    const up = numbers.map(([n]) => n)
-    expect(up).toEqual([...up].sort((a, b) => a - b))
+    grows(numbers.map(([n]) => n))
     expect(
       told([
         [DE, 0.1],
@@ -461,15 +509,40 @@ describe('when it is told', () => {
     ])
   })
 
-  it('a page scrolled to under the whole, not final yet, is said after it, by its own number', () => {
-    const { stages, numbers } = told([
-      [REST, 2],
-      [null, 0.6],
-      [REST, 2],
+  it('the network’s words leave within 0.6 s of its coming back, whatever is so then, a paper with nothing more to come too', () => {
+    for (const after of [null, REST, DE] as const)
+      for (const lost of [0.085, 0.165, 5]) {
+        const { stages } = told([
+          [REST, 2],
+          [{ stage: 'offline' }, lost],
+          [after, 2],
+        ])
+        const [, offline, next] = stages
+        expect([offline?.[0], next?.[0]]).toEqual(['offline', after?.stage ?? null])
+        expect(offline?.[1]).toBe(Math.max(600, lost * 1000))
+      }
+  })
+
+  it('a page scrolled to with nothing of the translation yet is said to load once it has been so for 0.6 s: one laid sooner changes nothing', () => {
+    const scrolled = (seconds: number) =>
+      told([
+        [DE, 1],
+        [null, 2],
+        [DE, seconds],
+        [null, 2],
+      ]).stages.slice(1)
+    expect(scrolled(0.5)).toEqual([[null, 4500]])
+    expect(scrolled(1)).toEqual([
+      [null, 2600],
+      ['first', 600],
+      [null, 1800],
     ])
-    expect(stages).toEqual([['rest', 4600]])
-    whole(numbers.find(([n]) => n === 100))
-    expect(numbers.at(-1)?.[0]).toBeLessThan(100)
+  })
+
+  it('is looked at again only where it may change by itself: never while nothing is waited for, a page loads or the network is lost', () => {
+    for (const wait of [null, DE, { stage: 'offline' }] as const) expect(told([[wait, 60]]).looks).toBe(1)
+    // (its number, four times a second)
+    expect(told([[{ ...REST, work: { got: 10, total: 20 } }, 60]]).looks).toBeLessThan(250)
   })
 
   it('motion reduced, a number is told and not counted up to', () => {
@@ -614,7 +687,7 @@ describe('in the bar', () => {
     await act(async () => m.set({ wait: null }))
     await pass(600)
     expect([drawn(), spoken(), m.line().style.getPropertyValue('--p')]).toEqual(['rest 100', 'rest', '1'])
-    await pass(600)
+    await pass(700)
     expect([capsule()?.hasAttribute('data-out'), m.line().hasAttribute('data-on')]).toEqual([true, false])
     expect([m.line(), capsule()]).toEqual([first, one])
     await pass(200)
@@ -635,7 +708,7 @@ describe('in the bar', () => {
     const wait = vi.fn((now: Wait) => now.stage)
     const gone = { available: false, unavailable: { why: 'cannot-prepare', retryAt: null }, phase: 'ready' } as const
     const failed = { wait: { stage: 'failed', why: 'cannot-prepare' } } as const
-    const m = await bar({ words: { wait, noPdf: 'no pdf' } }, { ...gone, ...failed, made: true })
+    const m = await bar({ words: { wait, noPdf: 'no pdf' } }, { ...gone, ...failed, made: true, glance: true })
     const says = () => m.container.querySelector('.capsule .sr-only')?.textContent
     const off = () => m.container.querySelectorAll('.seg.display [role=radio][aria-disabled=true]').length
     expect([says(), off()]).toEqual(['failed', 0])
@@ -657,7 +730,8 @@ describe('in the bar', () => {
     await act(async () => m.set(failed))
     await pass(200)
     expect([m.container.querySelector('.capsule'), off()]).toEqual([null, 0])
-    await act(async () => m.set({ made: false }))
+    // (none was there to read, the paper prepared in this visit or not: the failure's own words)
+    await act(async () => m.set({ glance: false }))
     expect(says()).toBe('no pdf')
     expect(off()).toBeGreaterThan(0)
     await m.unmount()

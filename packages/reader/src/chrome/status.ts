@@ -135,10 +135,10 @@ export const translationThere = (state: ReaderState): boolean =>
  *  reader/Toolbar.tsx), whose bar is then its page's for a paper arXiv does not have (parts.tsx `bar`) */
 export const nothingShown = (state: ReaderState): boolean =>
   state.failures.pdf !== null && !translationThere(state) && (!state.available || state.unavailable !== null)
-/** the translated displays are to be had: the bilingual version, or, for a host that words the wait, the quick translation of a paper
- *  whose making failed in this visit, or of one it was read on */
+/** the translated displays are to be had: the bilingual version, or, for a host that words the wait, the quick translation the reader
+ *  has had before them */
 export const readable = (state: ReaderState, words?: StateWords): boolean =>
-  state.available || (!!words?.wait && (state.made || (GLANCE && !!state.glance)))
+  state.available || (GLANCE && !!words?.wait && !!state.glance)
 /** the paper's first making: its layer being made (no layer to show yet, the first time anyone opens it), or made this visit and
  *  the count of its translation not known yet (the layer's units not read): one wait, the translation's, from the open until the
  *  count shows (PDF-READER §6.6, "One word for the wait") */

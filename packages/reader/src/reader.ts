@@ -373,12 +373,12 @@ function originalSourceOf(
 }
 
 /** the view's `reads` of the translation in `to`, by the key of each picture in view: a translation's says where it comes from, then its
- *  language, and the original's neither. `stays`: nothing more comes for page n, which shows `lang` */
-function readsOf(right: Panes['right'], to: string, stays: (n: number, lang?: string) => boolean) {
+ *  language, and the original's neither. `stays`: nothing more comes for page n */
+function readsOf(right: Panes['right'], to: string, stays: (n: number) => boolean) {
   const seen = Array.from({ length: right.pages }, (_, i) => i + 1)
     .filter((n) => right.inView(n))
     .map((n) => [n, ...(right.covering(n) ?? right.showing(n) ?? '').split(':')] as const)
-  if (seen.length && seen.every(([n, from, lang]) => (from === 'laid' && lang === to) || stays(n, lang))) return 'all'
+  if (seen.length && seen.every(([n, from, lang]) => (from === 'laid' && lang === to) || stays(n))) return 'all'
   return seen.some(([, , lang]) => lang === to) ? 'some' : 'none'
 }
 
@@ -1864,9 +1864,8 @@ export function openReader(
     })
     const p = panes as Panes | null
     const to = targetOf(s)
-    // (a page the layer has no part for, one that came to nothing, or one with no translation yet that waits for its own turn alone)
-    const stays = (n: number, lang?: string) =>
-      layerHead()?.parts[n - 1] === null || !!composer?.settled(n) || (!lang && rowsTarget === to && !!composer?.over())
+    // (a page the layer has no part for, or one that came to nothing)
+    const stays = (n: number) => layerHead()?.parts[n - 1] === null || !!composer?.settled(n)
     const look = lookSaid(s)
     const again = againOf(s)
     const self = (on: boolean) => (on ? { self: true as const } : {})

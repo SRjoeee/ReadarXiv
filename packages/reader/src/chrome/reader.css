@@ -272,7 +272,9 @@ html[data-axt-dim] .axt-hl-layer { mix-blend-mode: screen; }
      wrap; --capsule-end: its end's padding, where what follows the words is pinned on one line */
   .capsule { --capsule-margin: 12px; --capsule-end: 6px; position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 8px; min-height: 34px; max-width: calc(100% - 2 * var(--capsule-margin)); padding-block: 0; padding-inline: 12px var(--capsule-end); overflow: hidden; border-radius: 999px; pointer-events: auto;
     background: var(--float-bg); backdrop-filter: blur(16px) saturate(1.5); box-shadow: var(--float-shadow); color: var(--ink); font-size: 12.5px; animation: capsule-in 240ms var(--ease); }
-  .capsule[data-alone] { padding-inline-end: 14px; }
+  /* (words with nothing to press take no press from the page under them; the narrow window's are held by the pointer, S-R-14) */
+  .capsule[data-alone] { padding-inline-end: 14px; pointer-events: none; }
+  .capsule[data-kind="narrow"] { pointer-events: auto; }
   /* the capsule that leaves by itself is a stop of its own (StatusCapsule): the keyboard's ring, as the chrome's controls */
   .capsule:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .capsule[data-out] { animation: capsule-out 160ms ease-out forwards; pointer-events: none; }

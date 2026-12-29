@@ -834,32 +834,37 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
       final page could not be had). A page out of view counts for nothing, laid or not. So another language is `first` over the
       pages of the one before it; a paper translated before is `first` until its page is there, on a phone too, where the
       switch stands on the original meanwhile; and a page scrolled to that has nothing yet, in a paper still being translated,
-      is `first` again. Once the rows have ended and a page of them is in place, a page scrolled to is a load of its own, and
-      no wait. Where the original alone is shown (the display the reader chose, or a paper being made in a narrow window),
+      is `first` again; each page in view says for itself that it is final, or that it stays the original's, and none by what
+      stands elsewhere. Where the original alone is shown (the display the reader chose, or a paper being made in a narrow window),
       there is something to read once a page of it is drawn, and the wait is over with the translation's last row.
     - `progress`, how far the whole of the work is, 1 to 99 (`progress.ts`): what the steps done take, and the part had of the
       one under way, over what all of them take, each step its median of 153 first prepares recorded on staging from 2026-11-09
       to 2026-12-27 (34.3 s in all: 28.2 the prepare's, 6.1 the rows'; 6.1 for a paper made before). Within a step it goes ever
       slower and never past the step's end; a step past its median goes on by a point in 3 s, to 90. The rows' step goes by
       their count. Over the 90 opens of them with a run after the layout, it was off the share of the time gone by a median of
-      7 points, and stood still for 14 s at the longest. Where it has further to go, a step done sooner than its median, it is
-      counted up to in some 0.4 s. It never says the end or a time, and nothing is stored: a page read again, or opened over
+      7 points, and stood still for 14 s at the longest. It never says the end or a time, and nothing is stored: a page read again, or opened over
       work under way, stands where the step it finds begins, so a reload may show less than before it.
     - Each language has a number of its own, kept while the paper is open, which only grows: one left and asked for again goes on
       from where it was. Another language's may be less than the one on screen, which is what it has to do; but a paper being
-      prepared is prepared for all of them, so there the next goes on from the one before it. Only the time something is waited
-      for counts, in the language waited for: none while the network is lost.
+      prepared is prepared for all of them, so there the next goes on from the one before it. Only the time it is waited for
+      counts, the network lost meanwhile or not: our server stops for none of it.
     - Nothing to wait for is null. What goes no further says why instead of a number: `offline`, after which the same wait goes
-      on from the number it had; `failed`, with its cause (the original's, a refusal the session does not go on from, a run's).
-      The failure is asked for only where a quick translation is there to read, and the switch's displays are not greyed there; it is
-      a word about the paper and no wait, so it is said once a visit and leaves by itself after 6 s of being read (as the narrow
-      window's words do, S-R-14), and no other language or page brings it back. Else the host's words for that failure say it, as above.
-    - **When it is told** (`Wait.tsx` `waiting`), so that the words change with the pages, and as seldom as they can be read. At the
-      open, and where it goes no further, at once. Another language asked for is said to load (`first`) once it has not come in
-      0.25 s, each press beginning that anew: one that comes sooner (one read before), or three pressed in a row, change nothing.
-      With its first page on screen the next words come in the same moment. Words told stand 0.6 s at the least, so that none only
-      flashes; and more to come of what is read, from nothing told (a page scrolled to), is told once it has been so for 0.6 s. The
-      final pages in place, the number counts up to 100, is read there for half a second and goes; the pages wait for none of it.
+      on, its number no less than it was; `failed`, with its cause (the original's, a refusal the session does not go on from, a run's).
+      The failure is asked for only where the reader has had a page of the quick translation before them (never by a prepare of this
+      visit alone), and the switch's displays are not greyed there; it is a word about the paper and no wait, so it is said once a
+      visit and leaves by itself after 6 s of being read (the keyboard's focus holds it, as the narrow window's words, S-R-14), and
+      no other language or page brings it back. Else the host's words for that failure say it, as above.
+    - **When it is told**, one function says (`Wait.tsx` `waiting`), and when to look again: the page sets one timer by it, and none
+      where nothing may change by itself. At the open, and where it goes no further, at once. Another language asked for is said
+      to load (`first`) once it has not come in 0.25 s, each press beginning that anew: one that comes sooner (one read before), or
+      three pressed in a row, change nothing. (Nothing the reader holds at the press says that it will: another language's pages are
+      laid anew, from rows read again.) With its first page on screen the next words come in the same moment. Words told stand
+      0.6 s at the least, so that none only flashes, the network's once it is back too; and what is so of a page scrolled to,
+      nothing or not all of it, is told once it has been so for 0.6 s.
+    - A number with further to go is counted up to in some 0.4 s, and while its sentence stands it never goes back in one language.
+      The pages in view final for 0.25 s, it counts up to 100, is read there for half a second and goes; the pages wait for none of
+      it. One of them not final again before that (a page scrolled to), it goes no further than it had come; after it, the whole
+      stands to its end, and more to come is said anew, by its own number.
     - **It is one element from the open to the end**, whatever it says: the spinner's place and the words change in it by the motion
       above, the icon at the words' own moment (for every host: a new icon was drawn at once, 0.2 s before the words it stands for),
       and the last one leaves as the element it was. Its words cross-fade at once whichever way the box goes, what is past its edge
@@ -867,7 +872,12 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
       draws a page (held for 0.5 s as the words changed, WebKit finished the fade, and the box alone waited). The number is told step by step, each drawn as it comes, those within 300 ms of
       the last with no fade; one that gains a digit opens its cell first, so 99 is never followed by 00. Under reduced motion it is
       told, not counted up to. A screen reader hears the words, once each, and no number.
-    - The line at the bar's foot is drawn from the same number, there with the second stage, and keeps its steps (100 ms).
+    - Words with nothing to press take no press from the page under them (a link there, a selection); a retry, a link or a close
+      in the capsule is pressed as before, and the narrow window's words are still held by the pointer (S-R-14).
+    - The line at the bar's foot is drawn from the same number, there with the second stage, and keeps its steps (100 ms). A host
+      that gives no words keeps a line of its own (`status.ts` `lineOf`): the number holds neither the share of the original's
+      download, which is all there is to show of the original alone, nor the time a reader's own translator takes, minutes where
+      our server's rows take 6 s (227 passages, 3 a second, after a prepare: from 58 to 100 % by that line, 93 to 98 by the number).
   - `htmlLink`: the link beside a bilingual version not to be had in the host's address and words (the extension's store
     page, where the extension is not on the page), or none (a phone). The HTML version itself is our server's word first
     (its prepare's `html`, after a prepare that cannot be made), arXiv asked only where it says nothing. Every link the

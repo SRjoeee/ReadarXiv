@@ -1040,22 +1040,6 @@ describe('the composer over the real stack', () => {
     expect(seen()).toBe('de:f1 de:u1')
   })
 
-  it('the translation is over once its rows have ended and a page of it is in its slot, not as the page is laid; in the next language not before its own is', async () => {
-    const { composer, to } = await paperOf()
-    const rows = await to('de', ['u1', 'f1'])
-    expect([seen(), composer.over()]).toEqual(['de:f1 de:u1', false])
-    rows.end()
-    expect(composer.over()).toBe(true)
-    composer.on('laid', () => saw.push([seen(), composer.over()]))
-    const saw: [string, boolean][] = []
-    const ja = await to('ja', [])
-    ja.come('u1', 'f1')
-    ja.end()
-    await settle()
-    expect(saw).toEqual([['de:f1 de:u1', false]])
-    expect([seen(), composer.over()]).toEqual(['ja:f1 ja:u1', true])
-  })
-
   it('a paragraph’s row stated anew, of the language and the translator read: the page alone is laid again, over the one read in one fade, never by way of the original', async () => {
     const { rows } = await read1()
     const saw: string[] = []

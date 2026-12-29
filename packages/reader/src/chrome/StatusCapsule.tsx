@@ -11,7 +11,7 @@
 // (status.ts capsuleOf); the sentence for a write storage refused (S-R-22) is one of them, an error that stays until it
 // is closed or a later write lands. The narrow window's words leave by themselves after 5 s of being read, waiting while
 // the pointer is over them or they hold the focus (S-R-14), and so, after 6 s, does a host's word that a paper has its quick
-// translation alone. Settings that cannot be read are said
+// translation alone, held by the focus: a press or a pointer there is the page's (reader.css). Settings that cannot be read are said
 // for as long as it is so, with the way to the settings page and no close (S-R-21). A paper that cannot be had as a bilingual PDF has no close: its HTML version is a link, opened where
 // the settings say — a new tab, or this one, the reader's own or the PDF page it lies over (`_top`; a click lets a frame
 // navigate its page). A failure never takes the focus; the card's reason is said in this region

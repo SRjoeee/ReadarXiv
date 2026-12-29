@@ -5457,7 +5457,7 @@ await check(
   },
 )
 await check(
-  'chrome: the wait in a host’s words, every frame of a paper made for the first time: one capsule from the open to the end, nothing to read, then the rest with a number that only grows, from the frame its first page is there to its last and then to 100, the line at the bar’s foot the same; a narrow window on the original from its first frame until the reader chooses, and one that opens a paper made before on the translation as its page is there (PDF-READER §5, §6.6)',
+  'chrome: the wait in a host’s words, every frame of a paper made for the first time: one capsule from the open to the end, nothing to read, then the rest with a number that only grows, from the frame its first page is there to its last and then to 100, the line at the bar’s foot the same; a first page that comes after the one below it waited for still, and its words in the way of no link under them; a narrow window on the original from its first frame until the reader chooses, and one that opens a paper made before on the translation as its page is there (PDF-READER §5, §6.6)',
   async () => {
     const seg = indexOf['s5-links'].seg
     const watch = async (o, viewport, made) => {
@@ -5465,7 +5465,7 @@ await check(
       try {
         const { page, context, errors } = await newPage({ path: 'chrome.html', viewport })
         // (a row each frame that differs, read once it is painted, the document area measured in it by then: what the capsule
-        // says, the line, the display chosen, whether a page of the translation is there; and every capsule there was)
+        // says, the line, the display chosen, whether the translation's first page is there; and every capsule there was)
         await page.evaluate(() => {
           const rows = []
           window.__rows = rows
@@ -5481,7 +5481,7 @@ await check(
               capsule && !capsule.hasAttribute('data-out') ? window.__c.waits : null,
               line?.hasAttribute('data-on') ? Math.round(100 * Number(line.style.getPropertyValue('--p'))) : null,
               ['original', 'bilingual', 'translation'][at.findIndex((x) => x.getAttribute('aria-checked') === 'true')],
-              !!document.querySelector('.pane[data-side="right"] .axt-over'),
+              !!document.querySelector('.pane[data-side="right"] .axt-slot')?.querySelector('.axt-over'),
             ]
             if (at.length && JSON.stringify(rows.at(-1)) !== JSON.stringify(row)) rows.push(row)
             look()
@@ -5489,6 +5489,19 @@ await check(
           look()
         })
         await page.evaluate((x) => window.__c.open('s5-links', x), { wait: true, site: true, narrow: 'shown', ...o })
+        // (a link of the page under the capsule, whose words are what a press there falls on)
+        if (o.late) {
+          await page.waitForSelector('.capsule')
+          const at = await page.evaluate(() => {
+            const { left, top, width, height } = document.querySelector('.capsule').getBoundingClientRect()
+            const link = document.body.appendChild(document.createElement('a'))
+            link.href = '#under'
+            link.style.cssText = `position:fixed;z-index:6;left:${left}px;top:${top}px;width:${width}px;height:${height}px`
+            return [left + width / 2, top + height / 2]
+          })
+          await page.mouse.click(...at)
+          assert((await page.evaluate(() => location.hash)) === '#under', 'the capsule took the press')
+        }
         const over = () => window.__rows.some((r) => r[0]) && !window.__rows.at(-1)[0]
         await waitFor(page, over, null, 25_000).catch(async (e) => {
           throw new Error(`${e.message} ${JSON.stringify(await page.evaluate(() => window.__rows))}`)
@@ -5523,6 +5536,14 @@ await check(
     const late = wide.rows.filter(([w, , , there]) => w?.startsWith('first') && there)
     assert(!before(wide).length && late.length <= 2, `the stage and the page: ${JSON.stringify(wide.rows)}`)
     assert(wide.last === 100, `ends at ${wide.last}`)
+    // (its page is in view and shows nothing yet, whatever the pages out of it have)
+    lateFace.hold = new Promise((f) => setTimeout(f, 3000))
+    const held = await watch({ late: [1] }, { width: 1280, height: 900 }, true)
+    const from = held.rows.findIndex(([w]) => w)
+    assert(
+      held.rows.slice(from).every(([w, , , there]) => w || there),
+      `nothing said of a page still to come: ${JSON.stringify(held.rows)}`,
+    )
     const phone = await watch({}, { width: 390, height: 844 })
     assert(phone.stages === 'first rest -' && phone.shown === 'original', JSON.stringify(phone.rows))
     const again = await watch({}, { width: 390, height: 844 }, true)
