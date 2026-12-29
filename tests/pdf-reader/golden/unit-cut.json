@@ -1,5 +1,5 @@
 {
- "pipeline": "145",
+ "pipeline": "146",
  "units": {
   "sample-1": [
    "heading: text",
@@ -183,6 +183,10 @@
    "figure: Observed history length",
    "figure: Worst-seed",
    "figure: Rank promotion"
+  ],
+  "beside": [
+   "figure: Initial accuracy",
+   "figure: Final accuracy"
   ]
  }
 }

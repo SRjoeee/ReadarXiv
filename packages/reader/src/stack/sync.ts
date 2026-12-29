@@ -162,7 +162,6 @@ export function createFollower<P extends FollowPane>(o: FollowerOptions<P>): Fol
   }
   /** a critically damped spring to a position by script: 250–450 ms as the distance asks; one step with reduced motion */
   function springTo(tc: HTMLElement, target: number) {
-    stopSpring()
     const x0 = tc.scrollTop,
       d = target - x0,
       T = glideMs(d),
@@ -188,8 +187,16 @@ export function createFollower<P extends FollowPane>(o: FollowerOptions<P>): Fol
     Object.assign(glass, { anim: null, kind: null, side: null, from: null, shift: null })
     return g
   }
-  /** the motion under way ended where it stands: the transform's shift into the follower's scrollTop, the transform gone */
+  /** the motion under way ended where it stands, a spring by script there already, a transform's shift taken into the
+   *  follower's scrollTop: what is to change the layout or place the panes ends it by this alone */
   function bake() {
+    if (follow.spring) {
+      stopSpring()
+      if (driver) {
+        follow.lastD ??= driver.container.scrollTop
+        follow.pos = other(driver).container.scrollTop
+      }
+    }
     if (!glass.anim) return
     const c = glass.side.container,
       pos = c.scrollTop + glass.shift(),
@@ -343,10 +350,7 @@ export function createFollower<P extends FollowPane>(o: FollowerOptions<P>): Fol
     }
     const tc = other(side).container,
       D = side.container.scrollTop
-    if (follow.spring) {
-      stopSpring()
-      follow.pos = tc.scrollTop
-    }
+    bake()
     if (follow.lastD == null || follow.pos == null) {
       follow.lastD = D
       follow.pos = tc.scrollTop
@@ -362,7 +366,6 @@ export function createFollower<P extends FollowPane>(o: FollowerOptions<P>): Fol
     if (driver === side) return
     bake()
     driver = side
-    stopSpring()
     clearRest()
     rebase()
   }
@@ -413,11 +416,7 @@ export function createFollower<P extends FollowPane>(o: FollowerOptions<P>): Fol
       // good. Armed again for the new driver, a wheel at its document's end would send the other to its own end
       const calledOff = follow.rest !== 0
       clearRest()
-      if (glass.kind === 'glide') bake()
-      if (follow.spring) {
-        stopSpring()
-        rebase()
-      }
+      if (glass.kind !== 'scroll') bake()
       arm()
       if (calledOff)
         restAfter(
@@ -494,7 +493,6 @@ export function createFollower<P extends FollowPane>(o: FollowerOptions<P>): Fol
       clearFallback()
       follow.moving = false
       bake()
-      stopSpring()
       const want = there + dy - y
       put(tc, want)
       const short = tc.scrollTop - want
@@ -534,7 +532,6 @@ export function createFollower<P extends FollowPane>(o: FollowerOptions<P>): Fol
       clock.clear(zoomRest)
       zoomRest = 0
       bake()
-      stopSpring()
       clearRest()
       clearFallback()
       follow.moving = false
@@ -554,7 +551,6 @@ export function createFollower<P extends FollowPane>(o: FollowerOptions<P>): Fol
     /** the sync turned on or off, or made available: nothing under way, the follower bound again where it runs */
     reset() {
       bake()
-      stopSpring()
       clearRest()
       clearFallback()
       follow.moving = false
