@@ -1,4 +1,4 @@
-// What the reader still waits for, for a host that words it (parts.tsx StateWords `wait`): its stage, or why it goes no further, as
+// What the reader is told of the wait, for a host that words it (parts.tsx StateWords `wait`): its stage, or why it goes no further, as
 // the reader's state gives it now (events.ts waitOf), and one number for the whole of the work (progress.ts); and when each is told,
 // so that the words change as seldom as they can be read. The capsule and the line at the bar's foot are drawn from the same
 import { createContext, type ReactNode, useContext, useLayoutEffect, useRef, useState } from 'react'
@@ -44,12 +44,13 @@ export function measured(): (state: Pick<ReaderState, 'wait'>, now: number) => W
  * further, at once. What follows, once the words told have stood for STANDS; what comes after a number or nothing, or is only to be
  * drawn, once it has been so for as long itself. Another language, once one has not come in LASTS, however many are asked for meanwhile:
  * one that does changes no words. A language's number only grows while its sentence stands: to the whole once the pages in view have been
- * final for LASTS, and no further where one is not again meanwhile. The whole goes WHOLE after it was first told, whatever is so by then,
+ * final for LASTS, and no further where one is not again meanwhile, nor where the number ends for another reason (`whole`): then it goes as any other words do.
+ *  The whole goes WHOLE after it was first told, whatever is so by then,
  * and nothing is told until what is has its own time. `still`: a number is not counted up to, but told
  */
 export function waiting(
   still = () => false,
-): (state: Pick<ReaderState, 'wait'>, now: number) => readonly [told: Wait | null, next: number | null] {
+): (state: Pick<ReaderState, 'wait' | 'whole'>, now: number) => readonly [told: Wait | null, next: number | null] {
   const measure = measured()
   /** what is told, the language it is of, the last one asked for, and what is waited for: a stage, or `another` language, from the
    *  first one pressed until there is something to read, in whichever */
@@ -71,7 +72,7 @@ export function waiting(
     if (sum === 100) {
       if (till > now) return [told ?? null, till - now]
       ;[told, from] = [null, more ? now : from]
-    } else if (sum && (more || !is)) {
+    } else if (sum && (more || (!is && state.whole))) {
       const goal = more || (now - from < LASTS ? sum : 100)
       const progress = to !== of ? goal : Math.max(sum, still() ? goal : Math.ceil(sum + (goal - sum) * STEP))
       ;[told, of] = [{ stage: 'rest', progress }, to]

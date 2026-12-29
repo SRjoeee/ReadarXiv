@@ -1262,6 +1262,7 @@ describe("a slot's cover (ViewContent.cover): what lies over the original's page
           doc: () => pdf as never,
           ops: TITLE_OPS as never,
           may: () => true,
+          final: () => true,
           stayMs: 0,
           lang: () => 'zh',
           classes: () => null,
@@ -1297,25 +1298,9 @@ describe("a slot's cover (ViewContent.cover): what lies over the original's page
     },
   )
 
-  it("is its page's alone, where the session's word of a glance is of the opening and of no page in view (glance/glance.ts, session/machine.ts `panes.glanced`): the page far, no cover stands, the word told at its first drawing is still true, and a hold that comes then leaves both panes; the page back near, its cover is made again and nothing is told again", async () => {
+  it("is its page's alone (glance/glance.ts): the page far, no cover stands; the page back near, its cover is made again and nothing is told again", async () => {
     const { glance } = await import('../src/glance/glance.ts')
-    const M = await import('../src/session/machine.ts')
-    const { DEFAULTS } = await import('../src/prefs.ts')
     const canvases = drawing()
-    // (the session, its original open, as the reader feeds it: reader.ts `glanceSoon`)
-    let s = M.init({
-      paper: { id: '2600.00001', version: 1 },
-      here: false,
-      defaults: { ...DEFAULTS, display: 'bilingual', target: 'zh-Hans', sync: true },
-      now: 0,
-      visible: true,
-      online: true,
-    })
-    const feed = (x: Parameters<typeof M.step>[1]) => {
-      s = M.step(s, x, 0).state
-    }
-    const t = [...M.resources(s)].find(([, spec]) => spec.slot === 'original')?.[0] as string
-    feed({ i: 'original.opened', t, pages: 2, bytes: 1 })
     const pdf = {
       getPage: async (n: number) => titled(n),
       getOptionalContentConfig: async () => ({ isVisible: () => true }),
@@ -1330,16 +1315,14 @@ describe("a slot's cover (ViewContent.cover): what lies over the original's page
       doc: () => pdf as never,
       ops: TITLE_OPS as never,
       may: () => true,
+      final: () => true,
       stayMs: 0,
       lang: () => 'zh',
       classes: () => null,
       lay: async () => (() => one) as never,
       served: { faces: { ready: async () => {} } } as never,
-      ask: async (units) => units as never,
-      told: (n) => {
-        told.push(n)
-        feed({ i: 'panes.glanced', on: true })
-      },
+      ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
+      told: (n) => void told.push(n),
     })
     content = (n) => ({ ...leftOf(), cover: g.cover(n) }) as PageContent
     has.clear()
@@ -1349,17 +1332,13 @@ describe("a slot's cover (ViewContent.cover): what lies over the original's page
     ;(Observer.all[1] as Observer).cb([{ target: stack.page(1) as HTMLElement, isIntersecting: true }])
     await leftDraws(1)
     for (let i = 0; i < 5; i++) await settle()
-    expect([over(), told, s.panes.glanced, M.displayOf(s)]).toEqual([1, [1], true, 'bilingual'])
-    // (the reader far down the paper: the page's drawing let go, its cover with it; nothing tells the session)
+    expect([over(), told]).toEqual([1, [1]])
+    // (the reader far down the paper: the page's drawing let go, its cover with it)
     near()
-    expect([stack.showing(1), over(), told, s.panes.glanced]).toEqual([null, 0, [1], true])
-    // (the host holds the original then: the pane is kept by the word, though no page in view has a glance)
-    feed({ i: 'cmd.hold', on: true })
-    expect([s.held, s.panes.glanced, M.displayOf(s)]).toEqual([true, true, 'bilingual'])
-    expect(M.displayOf({ ...s, panes: { ...s.panes, glanced: false } })).toBe('original')
+    expect([stack.showing(1), over(), told]).toEqual([null, 0, [1]])
     near(1)
     for (let i = 0; i < 5; i++) await settle()
-    expect([over(), told, s.panes.glanced]).toEqual([1, [1], true])
+    expect([over(), told]).toEqual([1, [1]])
     g.dispose()
     canvases.end()
   })

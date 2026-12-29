@@ -37,6 +37,10 @@ const sum = (from: number, to: number) => STEPS.slice(from, to).reduce((n, [, ta
 
 /** what the work is at: the prepare's stage, or the translation's rows */
 export type Work = { prepare: string | null } | { got: number; total: number }
+/** whether the work has come to what a reader is told a number of: the paper's compile, begun once its source is had, and what follows
+ *  it. A paper with none has no compile, and is never told one */
+export const counted = (w: Work): boolean =>
+  !('prepare' in w) || stepOf(w.prepare) >= STEPS.findIndex(([s]) => s === 'compiling')
 /** one language's number, `shown`, 0 to 99 (under 0: none yet), with the step it saw last, for how long, whether the paper was
  *  prepared meanwhile, and the rows there were as that ended (made from its first units: the first to come after them is awaited) */
 export interface Meter {

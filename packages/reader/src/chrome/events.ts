@@ -4,11 +4,10 @@
 // `eventsOf(told, reader.state())` at each of the reader's changes.
 import { kindOfWhy } from '@readarxiv/format'
 import type { ProviderErrorKind } from '@readarxiv/ui'
-import { GLANCE } from '../glance/built.ts'
-import type { ReaderState } from '../reader.ts'
-import { GOES_ON, type LayerWhy, type RowsStop, type RowsWhy } from '../session/machine.ts'
+import type { PageHas, ReaderState } from '../reader.ts'
+import { type LayerWhy, type RowsStop, type RowsWhy } from '../session/machine.ts'
 import type { SessionEvent, Unavailable, Waiting } from './model.ts'
-import { prepareShare } from './progress.ts'
+import { counted, prepareShare } from './progress.ts'
 
 /** the reader's reason a layer was refused, as the chrome says it: a lasting refusal keeps the original and greys the translated
  *  displays, a passing one offers a retry. Which last is the session's one table (session/machine.ts LASTING), which the
@@ -39,27 +38,61 @@ export function kindOf(why: RowsWhy | RowsStop): ProviderErrorKind {
 }
 
 /**
- * What the reader waits for, from what is so now and nothing before it: what the pages in view show of the translation asked for
- * (`view.reads`), and what our server's work for it is at. Null: every page in view is as it stays, or, where the original alone is
- * shown, nothing more is under way. `first`: nothing to read yet of what is asked for; `rest`: some, and more comes. What the session
- * goes on from by itself (our server busy, the rate of asks) is the wait still, at no step of the work; the network lost and a failure
- * are told with their cause, and so is what is asked again only at a time our server names (the limit's: it may be a day away)
+ * What the reader is told of the wait, from what is so now and nothing before it: what each page in view has to read
+ * (`view.pages`), and whether final pages come (`comes`). Null: nothing is said, since every page in view can be read and no number is
+ * told of what is to come, or since nothing more is to be had of it.
+ *
+ * | the pages in view                          | the final pages          | told                                          |
+ * |--------------------------------------------|--------------------------|-----------------------------------------------|
+ * | the original is lost                       | any                      | that                                          |
+ * | all as they stay                           | any                      | nothing                                       |
+ * | some can be read, or all                   | made, and counted        | `rest`, its number                            |
+ * | all can be read                            | made, not counted yet    | `first`                                       |
+ * | all can be read                            | anything else            | nothing                                       |
+ * | one cannot                                 | the network lost         | `offline`                                     |
+ * | one cannot                                 | come, or its own is to   | `first`                                       |
+ * | one cannot, no line of text                | no more                  | `scan`                                        |
+ * | one cannot                                 | at a time, or its own is | `until` that time, the first of them          |
+ * | one cannot                                 | at the reader's retry    | the translation is lost                       |
+ * | one cannot                                 | no more                  | nothing                                       |
  */
-export function waitOf({ original, layer: l, rows: r, view: v, network }: ReaderState): Waiting | null {
-  if (v.reads === 'all') return null
-  if (original.s === 'failed') return { stage: 'failed', why: 'original' }
-  const stop = l.s === 'refused' ? l : l.s === 'ready' ? l.stopped : undefined
-  if (network || stop?.why === 'network') return { stage: 'offline' }
-  if (stop && !(stop.self && GOES_ON.has(stop.why)))
-    return { stage: 'failed', why: LAYER_WHY[stop.why] ?? 'unreachable' }
-  if (r.s === 'failed') return { stage: 'failed', why: r.why.kind === 'target' ? 'target' : kindOf(r.why) }
-  // (a run ended: nothing more of it comes, what failed of it neither)
-  const count = r.s === 'none' ? { got: 0, total: 0 } : { got: r.s === 'complete' ? r.total : r.got, total: r.total }
-  const comes = !!stop || l.s === 'preparing' || (r.s === 'arriving' && (!count.total || count.got < count.total))
-  if (v.display === 'original' && v.reads === 'some' && !comes) return null
-  const work = l.s === 'preparing' ? { prepare: l.stage } : l.s === 'ready' && !stop && r.s !== 'none' ? count : null
-  return { stage: v.reads === 'some' ? 'rest' : 'first', target: r.target, work }
+export function waitOf({ original, layer: l, rows: r, view: v, comes }: ReaderState): Waiting | null {
+  const { pages } = v
+  // (rows of a layer shown; a run ended: nothing more of it comes, what failed of it neither)
+  const rows = l.s === 'ready' && !l.stopped && r.s !== 'none' && r.s !== 'failed'
+  const work =
+    l.s === 'preparing'
+      ? { prepare: l.stage }
+      : rows
+        ? { got: r.s === 'complete' ? r.total : r.got, total: r.total }
+        : null
+  const wait = (stage: 'first' | 'rest') => ({ stage, target: r.target, work })
+  // (one that failed and is not lost: asked for again)
+  if (original.s !== 'open' && (original.lost || original.s === 'failed'))
+    return comes === 'offline'
+      ? { stage: 'offline' }
+      : original.lost
+        ? { stage: 'lost', what: 'original' }
+        : wait('first')
+  const all = (has: (p: PageHas) => boolean) => pages.length > 0 && pages.every(has)
+  const readable = all((p) => p === 'final' || p === 'quick' || p === 'kept')
+  // (the original alone shown is as it stays, and a translation made meanwhile is told of until it is there)
+  const alone = v.display === 'original'
+  if (alone && readable && !(l.s === 'preparing' || (work && r.s === 'arriving' && !(r.total && r.got >= r.total))))
+    return null
+  if (!alone && stays(pages)) return null
+  const some = readable || pages.some((p) => p === 'final' || p === 'quick')
+  if (comes === 'now' && some && work && counted(work)) return wait('rest')
+  if (readable) return comes === 'now' && work ? wait('first') : null
+  if (comes === 'offline') return { stage: 'offline' }
+  if (comes === 'now' || !pages.length || pages.includes('soon')) return wait('first')
+  if (pages.includes('scan')) return { stage: 'scan' }
+  const at = Math.min(...[comes, ...pages].filter((x) => typeof x === 'number'))
+  if (at < Infinity) return { stage: 'until', at }
+  return comes === 'retry' ? { stage: 'lost', what: 'translation' } : null
 }
+/** every page in view is as it stays */
+const stays = (pages: readonly PageHas[]) => pages.length > 0 && pages.every((p) => p === 'final' || p === 'kept')
 
 /** what changed from `prev` (null: the first state) to `next`, as the chrome's events, in the order the chrome folds them */
 export function eventsOf(prev: ReaderState | null, next: ReaderState): SessionEvent[] {
@@ -112,9 +145,10 @@ export function eventsOf(prev: ReaderState | null, next: ReaderState): SessionEv
   if (!p || p.view.outline !== v.outline) out.push({ type: 'outline', entries: v.outline.map((e) => ({ ...e })) })
   // (the way back: told where it changed; a first state with none says nothing, the chrome's having none)
   if (!!v.back !== !!p?.view.back) out.push({ type: 'back', on: !!v.back })
-  if (GLANCE && !!v.glance !== !!p?.view.glance) out.push({ type: 'glance', on: !!v.glance })
   const l = next.layer,
     pl = p?.layer
+  // (the paper has no layer after all: what was made of one in this visit is none)
+  if (l.s === 'none' && pl && pl.s !== 'none') out.push({ type: 'prepared', made: false })
   // (the prepare's stage, our server's record's own, as the share of the prepare the progress line stands at: status.ts)
   if (l.s === 'preparing' && (pl?.s !== 'preparing' || pl.stage !== l.stage))
     out.push({ type: 'preparing', progress: prepareShare(l.stage) })
@@ -195,7 +229,14 @@ export function eventsOf(prev: ReaderState | null, next: ReaderState): SessionEv
         ...(r.self ? { self: true as const } : {}),
       })
   }
-  const wait = waitOf(next)
-  if (!p || JSON.stringify(wait) !== JSON.stringify(waitOf(p))) out.push({ type: 'wait', now: wait })
+  const wait = waitEvent(next)
+  if (!p || JSON.stringify(wait) !== JSON.stringify(waitEvent(p))) out.push(wait)
   return out
 }
+/** the wait as the chrome's event: with whether a page in view has a translation on it, and whether all are as they stay under a layer */
+const waitEvent = (s: ReaderState): Extract<SessionEvent, { type: 'wait' }> => ({
+  type: 'wait',
+  now: waitOf(s),
+  read: s.view.display !== 'original' && s.view.pages.some((p) => p === 'final' || p === 'quick'),
+  whole: s.layer.s === 'ready' && stays(s.view.pages),
+})

@@ -310,22 +310,6 @@ describe("reduce: the layer's states (Task 12)", () => {
     })
   })
 
-  it("a run's rows coming, told whatever the phase: the original's failure holds the phase meanwhile (the capsule beside its own card tells the run, L11 third round, gap 5)", () => {
-    const failed = fold([
-      { type: 'fail', event: 'fetch failed', text: '', kind: 'network' },
-      { type: 'translating', got: 3, total: 9, lost: 0 },
-    ])
-    expect(failed).toMatchObject({ phase: 'failed', rowsComing: true, translated: { got: 3, total: 9 } })
-    expect(fold([{ type: 'translated', got: 9, total: 9, lost: 0, stopped: null }], failed).rowsComing).toBe(false)
-    expect(fold([{ type: 'unavailable', why: 'unreachable', retryAt: null }], failed).rowsComing).toBe(false)
-    // (and with the original read: from the first batch to the end)
-    const read = fold([opened, { type: 'translating', got: 1, total: 9, lost: 0 }])
-    expect([read.rowsComing, INITIAL.rowsComing]).toEqual([true, false])
-    expect(
-      fold([{ type: 'translated', got: 0, total: 9, lost: 0, stopped: 'network', retryAt: null }], read).rowsComing,
-    ).toBe(false)
-  })
-
   it('a target the layer does not set: the language not supported (the menu offered), the paper not greyed', () => {
     expect(fold([opened, { type: 'unavailable', why: 'target', retryAt: null }])).toMatchObject({
       languageSupported: false,
@@ -409,41 +393,23 @@ describe("reduce: the layer's states (Task 12)", () => {
     expect(fetchFailed).toMatchObject({ phase: 'ready', failure: null })
   })
 
-  it("a failure over the glance's pages (a translation to read on the right before any page of the layer) leaves them readable, as laid pages are: no card over them, the notice with its retry; the card as ever where no glance stands, or it was taken off before the failure", () => {
+  it("a failure over a layer's pages laid leaves them readable: no card over them, the notice with its retry; the card where none is", () => {
     const seen = { noticeClosed: 0, narrowShown: false, refusalsSeen: 0 }
-    const glance: SessionEvent = { type: 'glance', on: true }
-    // (a run stopped short with nothing laid)
+    const laid: SessionEvent = { type: 'layer', state: 'open', laid: 1, total: 4 }
+    // (a run stopped short)
     const stop: SessionEvent = { type: 'translated', got: 0, total: 40, lost: 40, stopped: 'network' }
-    const stopped = fold([opened, glance, stop])
+    const stopped = fold([opened, laid, stop])
     expect(stopped).toMatchObject({ phase: 'ready', failure: 'network', failedUnits: 40 })
     expect(cardOf(stopped, PARTS.reason)).toBeNull()
     expect(capsuleOf(stopped, seen, PARTS.languages)).toMatchObject({ kind: 'notice', action: 'retry' })
-    expect(fold([opened, glance, { type: 'glance', on: false }, stop])).toMatchObject({ phase: 'failed' })
-    // (a service's failure)
+    expect(fold([opened, stop])).toMatchObject({ phase: 'failed' })
+    // (a service's failure, the original's own mended by its open or not failed)
     const fail: SessionEvent = { type: 'fail', event: 'service', text: '', kind: 'no-key' }
-    expect(fold([opened, glance, fail])).toMatchObject({ phase: 'ready', failure: 'no-key' })
-    expect(fold([opened, fail])).toMatchObject({ phase: 'failed', failure: 'no-key' })
-    // (the original's own failure mended by its open, a service's still standing: no card kept over the glance)
     const pdf: SessionEvent = { type: 'fail', event: 'fetch failed', text: '', kind: 'network' }
-    expect(fold([pdf, fail, glance, opened])).toMatchObject({ phase: 'ready', failure: 'no-key' })
-    expect(fold([pdf, fail, opened])).toMatchObject({ phase: 'failed', failure: 'no-key' })
-  })
-
-  it("a stop told `unknown` (the service's own abort, the run's toldKind) is the card and its retry over nothing laid, the notice and its retry over pages laid; `aborted`, the reader's own cancel, shows neither (UI.md §3.4)", () => {
-    const seen = { noticeClosed: 0, narrowShown: false, refusalsSeen: 0 }
-    const none = fold([opened, { type: 'translated', got: 0, total: 7, lost: 7, stopped: 'unknown' }])
-    expect(cardOf(none, PARTS.reason)).toEqual({ reason: PARTS.reason('unknown'), action: 'retry' })
-    const part = fold([opened, laid(2), { type: 'translated', got: 3, total: 7, lost: 4, stopped: 'unknown' }])
-    expect(cardOf(part, PARTS.reason)).toBeNull()
-    expect(capsuleOf(part, seen, PARTS.languages)).toMatchObject({ kind: 'notice', action: 'retry' })
-    const own = fold([opened, { type: 'translated', got: 0, total: 7, lost: 7, stopped: 'aborted' }])
-    expect(cardOf(own, PARTS.reason)).toBeNull()
-  })
-
-  it("names a failure by the chain's error kinds alone, the popup's reasons (final review)", () => {
-    expect(fold([{ type: 'fail', event: 'service', text: '', kind: 'auth' }]).failure).toBe('auth')
-    expect(fold([{ type: 'fail', event: 'service', text: '', kind: 'unavailable' as never }]).failure).toBe('unknown')
-    expect(fold([{ type: 'fail', event: 'crashed', text: '' }])).toMatchObject({ phase: 'failed', failure: 'unknown' })
+    for (const before of [[opened], [pdf, opened]]) {
+      expect(fold([...before, laid, fail])).toMatchObject({ phase: 'ready', failure: 'no-key' })
+      expect(fold([...before, fail])).toMatchObject({ phase: 'failed', failure: 'no-key' })
+    }
   })
 })
 

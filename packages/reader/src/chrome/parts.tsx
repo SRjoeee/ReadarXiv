@@ -42,10 +42,10 @@ export interface Slots {
   /** the action under a failure's card whose remedy is the host's (a key: its settings) */
   card?: (action: 'settings') => ReactNode
 }
-/** what the reader waits for (`StateWords.wait`; events.ts waitOf), by the pages in view. `first`: none of them can be read yet in the
- *  display and the language chosen; `rest`: some can, and the final pages are on their way. `progress`: how far the whole of the work
- *  has come, 1 to 99 percent, whole, and 100 as the final pages are in place; each language has its own, which only grows. Or why
- *  nothing moves (`offline`, `failed`) */
+/** what the reader is told of the wait (events.ts waitOf), by the pages in view. `first`: none of them can be read yet in the
+ *  display and the language chosen, or the final pages are not counted yet; `rest`: some can, and the final pages are on their way.
+ *  `progress`: how far the whole of the work has come, 1 to 99 percent, whole, and 100 as the final pages are in place; each language
+ *  has its own, which only grows. Or why nothing moves (model.ts Stopped) */
 export type Wait = { stage: 'first' | 'rest'; progress: number } | Stopped
 /** a host's surface for the bar's arXiv link (`Slots.arxivLink`) */
 export interface LinkSurface {
@@ -74,13 +74,19 @@ export interface LinkSurface {
  * is due, ms since the epoch) and is asked again as it changes
  */
 export interface StateWords {
-  /** what the reader waits for, in the host's words, its number drawn as a part of its own: the capsule says it from the open to the
-   *  final pages, one capsule whose words change in place, instead of the run's three stages below, `rate` and `network`. Asked
-   *  again each time it changes; a failure is asked for only while there is a quick translation to read, else its own words below
-   *  say it. Given, the line at the bar's foot is drawn from the same number, and a narrow window whose rule is `shown` has the
-   *  original chosen until a page of the translation is before the reader: a paper made in this visit keeps it so until they
-   *  choose. None: the stages, the line's own length (status.ts lineOf) */
-  wait?: (now: Wait) => string
+  /** what the reader is told of the wait, in the host's words, its number drawn as a part of its own: the capsule says it, one capsule
+   *  whose words change in place, and says nothing else of the paper but a language the reader does not set. Asked again each time it
+   *  changes. Given, the line at the bar's foot is drawn from the same number, no failure has a card (an address with no paper keeps
+   *  its own), and a narrow window whose rule is `shown` has the original chosen until a page of the translation is before the reader.
+   *  None: the catalogue's states, the line's own length (status.ts lineOf) */
+  wait?: (now: Extract<Wait, { stage: 'first' | 'rest' | 'offline' }>) => string
+  /** with `wait`: nothing to read yet, asked for again by itself at `at`, ms since the epoch (none: `notNow`) */
+  until?: (at: number) => string
+  /** with `wait`: a scan, with no text to translate (none: `noPdf`) */
+  scan?: string
+  /** with `wait`: the translation could not be had, its retry beside it (none: `notNow`). The original's loss is `originalLost`,
+   *  `openOriginal` beside it */
+  lost?: string
   /** the paper waiting its turn: our server at capacity (a `busy` refusal of the open, status.ts `causeOf`), which the reader asks
    *  again by itself at our server's time for as long as it answers so (the website's "waiting in line"); none: the refusal's
    *  words (`busy`, else `limited`) with its retry, the extension's */
@@ -130,11 +136,9 @@ export interface StateWords {
   /** that card's line under its reason (the website's: when a retry can work, while its time is to come), given the kind and
    *  the time a retry is due (null: none named); none, or null: no line */
   cardLines?: (kind: ProviderErrorKind, retryAt: number | null) => { sub?: string | null }
-  /** the card where the original could not be read (the host's `reason` of the network) */
+  /** the original could not be read (the host's `reason` of the network) */
   originalLost?: string
-  /** the way to arXiv's PDF of the paper where the original could not be read: given, the loss is the original's pane's card
-   *  (the file sign in quiet ink, `originalLost` its words, this its link, in a new tab or this one as the settings say), the
-   *  translation's pane left as it is (the website's); none, the translation's pane's card with a retry (the extension's) */
+  /** with `wait`: the way to arXiv's PDF of the paper beside `originalLost`, in a new tab or this one as the settings say */
   openOriginal?: string
   /** the card of an address that names no paper (R.status.noPaper) */
   noPaper?: string
@@ -149,8 +153,8 @@ export interface Parts {
    *  hosts differ in): `told` (the extension's, the default) keeps side by side chosen on the display switch and
    *  says so in the capsule (S-R-14); `shown` (the website's, PDF-READER §5) shows the translation chosen
    *  with side by side greyed (the stored side by side kept for a wider window), and says so only where a window that showed
-   *  the paper side by side was narrowed while reading; and while the paper is made (prepared, translated after its prepare,
-   *  or refused for now with nothing laid) it holds the original on screen until the reader chooses a display */
+   *  the paper side by side was narrowed while reading; and while the paper is made it holds the original on screen until the reader
+   *  chooses a display */
   narrow?: 'told' | 'shown'
   /** the signs the capsule and the cards are drawn with: `plain` (the extension's, the default) the information sign for every
    *  state but a run's spinner and a toast's own, the alert for every card; `by-state` (the website's, PDF-READER §6.6) a
@@ -162,9 +166,7 @@ export interface Parts {
    *  at once, a press before the time asking nothing; `when-due` (the website's) at its time: the capsule's chip absent until
    *  then, the card's greyed (still a stop of the keyboard's, pressing it doing nothing), the chrome drawn again at the time */
   retry?: 'at-once' | 'when-due'
-  /** a refusal for now with nothing laid (our server out of reach, busy, a limit): `kept` (the extension's, the default) keeps
-   *  the display chosen, arXiv's pages where the translation would be, the switch whole; `original` (the website's) shows the
-   *  original alone (held for now, never written) with the translated displays greyed, until the refusal passes */
+  /** (read no more: a refusal for now keeps the display chosen, whatever the host) */
   refusal?: 'kept' | 'original'
   /** when the sync's switch can be pressed: `side-by-side` (the extension's, the default) wherever both sides are shown;
    *  `located` (the website's) there only once the sides can scroll together (both sides' pages laid out), greyed until then */

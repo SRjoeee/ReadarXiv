@@ -626,7 +626,8 @@ export function createStack(o: StackOptions): Stack {
     areaSoon()
     for (const s of turned) tell('view', { n: s.n, on: s.inView })
   }
-  const inView = new IntersectionObserver(inViewEntries, { root: scroller, rootMargin: '0px' })
+  // (a pixel in: a slot whose edge is at the view's, nothing of it shown, meets the root as one in view does)
+  const inView = new IntersectionObserver(inViewEntries, { root: scroller, rootMargin: '-1px 0px' })
 
   // ---------------------------------------------------------------- sizes
   const viewportAt = (n: number): PageViewport | null => o.frame(n)?.clone({ scale: scale * PDF_TO_CSS }) ?? null

@@ -5,38 +5,15 @@
 // (parts.tsx `signs`): the alert, or by state (a clock in quiet ink for a wait, `data-tone`). Where the host's rule offers a
 // retry at its time (`retry`: the website's), the retry is greyed until then and still a stop of the keyboard's, pressing it
 // doing nothing, and the card drawn again at the time; the host's lines under the reason (its time, a limit's note)
-import { ArrowUpRight, CircleAlert, Clock, FileText, type IconNode } from 'lucide'
+import { CircleAlert, Clock, type IconNode } from 'lucide'
 import { R, S, Icon } from '@readarxiv/ui'
 import { useClock } from './clock.ts'
 import type { ReaderController } from './model.ts'
 import { useParts } from './parts.tsx'
-import { cardDueAt, cardLook, cardOf, originalCardOf, originalCardSide, type Sign } from './status.ts'
+import { cardDueAt, cardLook, cardOf, type Sign } from './status.ts'
 import { useReader } from './use-reader.ts'
 
-const SIGNS: Readonly<Partial<Record<Sign, IconNode>>> = { alert: CircleAlert, clock: Clock, file: FileText }
-
-/** the original's pane's card, where the original could not be read and the host draws its loss there (StateWords
- *  `openOriginal`: the website's): the file sign in quiet ink, its words, and a link to arXiv's PDF of the version, opened where
- *  the settings say */
-export function OriginalCard({ controller, side }: { controller: ReaderController; side: 'left' | 'right' }) {
-  const parts = useParts()
-  // (on the pane shown: the original's, else the translation's)
-  const card = useReader(controller, (s) =>
-    originalCardSide(s) === side ? originalCardOf(s, parts.reason, parts.words) : null,
-  )
-  const sameTab = useReader(controller, (s) => s.prefs?.links === 'same-tab')
-  if (!card) return null
-  return (
-    <div className="chrome card" data-card data-tone="wait">
-      <Icon node={FileText} size={20} />
-      <p>{card.reason}</p>
-      <a className="act" href={card.href} target={sameTab ? '_top' : '_blank'} rel="noopener noreferrer">
-        {card.label}
-        <Icon node={ArrowUpRight} size={14} />
-      </a>
-    </div>
-  )
-}
+const SIGNS: Readonly<Partial<Record<Sign, IconNode>>> = { alert: CircleAlert, clock: Clock }
 
 /** `of`: where this one is drawn, the pane's or the page's; a card is drawn in one of them only */
 export function FailureCard({ controller, of = 'pane' }: { controller: ReaderController; of?: 'pane' | 'page' }) {
@@ -45,7 +22,7 @@ export function FailureCard({ controller, of = 'pane' }: { controller: ReaderCon
   const look = useReader(controller, (s) => (card ? cardLook(card, s, parts.signs) : null))
   const sameTab = useReader(controller, (s) => s.prefs?.links === 'same-tab')
   // the retry's time where one is named and to come: drawn again at it
-  const due = useReader(controller, (s) => cardDueAt(s, Date.now(), parts.words))
+  const due = useReader(controller, (s) => cardDueAt(s, Date.now()))
   const now = useClock(due)
   const waiting = parts.retry === 'when-due' && due !== null && now < due
   // the host's lines under the reason, asked at the time drawn

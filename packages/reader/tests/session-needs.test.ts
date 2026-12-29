@@ -66,9 +66,9 @@ describe("the open's needs over a refusal of the paper's own", () => {
     expect(needsOf(refused(null))).toEqual([])
   })
   it('due again since it ended (its retry time past): the prepare asked at once', () => {
-    expect(needsOf(refused(T0 - 3_600_000))).toEqual([{ id: 'prepare#1', at: null }])
+    expect(needsOf(refused(T0 - 3_600_000))).toEqual([{ id: `prepare#1@${T0 - 3_600_000}`, at: null }])
   })
   it('due later: the prepare asked at its time', () => {
-    expect(needsOf(refused(T0 + 60_000))).toEqual([{ id: 'prepare#1', at: T0 + 60_000 }])
+    expect(needsOf(refused(T0 + 60_000))).toEqual([{ id: `prepare#1@${T0 + 60_000}`, at: T0 + 60_000 }])
   })
 })

@@ -15,6 +15,7 @@ import type { StateWords } from '../../src/chrome/parts.tsx'
 import { DEFAULTS, type Prefs } from '../../src/prefs.ts'
 import type { ReaderState } from '../../src/reader.ts'
 import {
+  comes,
   type Doc,
   displayOf,
   type Input,
@@ -216,7 +217,9 @@ function visit(
         narrow: false,
         sides: { left: { page: 1, pages: 4 }, right: { page: 1, pages: 4 } },
         outline: [],
+        pages: [s.panes.laid > 0 ? 'final' : 'none'],
       },
+      comes: comes(s),
       reconnecting: wait.reconnecting,
       network: wait.network,
       faces: null,
@@ -241,12 +244,12 @@ function visit(
     const said = c?.kind === 'progress' ? '' : spokenOf(chrome)
     if (spoken.at(-1)?.[1] !== said) spoken.push([now, said])
     // (ProgressLine: a showing starts at its sliver, then holds the longest it reached; the prepare's stretch where it had one)
-    const plain = lineOf(chrome, false, false),
+    const plain = lineOf(chrome, false),
       making = chrome.phase === 'preparing' || firstOf(chrome)
     if (plain.on && !line.on) Object.assign(line, { last: 0.02, prepared: making })
     else if (making) line.prepared = true
     line.on = plain.on
-    if (plain.on) line.last = Math.max(line.last, lineOf(chrome, false, line.prepared).value)
+    if (plain.on) line.last = Math.max(line.last, lineOf(chrome, line.prepared).value)
     const drawnLine = plain.on ? Math.round(line.last * 1000) / 1000 : -1
     if (lines.at(-1)?.[1] !== drawnLine) lines.push([now, drawnLine])
     const stage = c?.kind === 'progress' ? c.stage : null

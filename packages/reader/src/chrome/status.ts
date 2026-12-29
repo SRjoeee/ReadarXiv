@@ -4,7 +4,6 @@
 // language's own name drawn in that language. Every sentence is the catalogue's, or the host's for its state where it gives
 // one (parts.tsx StateWords: the website's own)
 import { O, type ProviderErrorKind, R, S } from '@readarxiv/ui'
-import { GLANCE } from '../glance/built.ts'
 import { type Display, type ExportForm, GOES_ON, LASTING, type ReaderState } from './model.ts'
 import { type CapsuleWords, plain, withCount, withPart } from './capsule-words.ts'
 import { ARXIV_ORIGIN, linkable } from './links.ts'
@@ -12,9 +11,8 @@ import type { Languages, Parts, StateWords, Wait } from './parts.tsx'
 
 export type Capsule =
   /** the paper cannot be had as a bilingual PDF: said, with its HTML version (`href`) offered where there is one; not
-   *  closable. `label`: the link's words where the host gives its own (StateWords `htmlLink`). `passing`: a word of a host that
-   *  words the wait, over the quick translation that is all there is of the paper: read once a visit, it leaves by itself */
-  | { kind: 'unavailable'; words: CapsuleWords; href?: string; label?: string; passing?: true }
+   *  closable. `label`: the link's words where the host gives its own (StateWords `htmlLink`) */
+  | { kind: 'unavailable'; words: CapsuleWords; href?: string; label?: string }
   /** the bilingual version cannot be had right now (our server out of reach, S-R-24; or at its limit, a 429, S-R-26: its own
    *  words): said, with its retry and the HTML version offered where there is one; passing, not remembered; not closable.
    *  `wait`: its retry withheld until its time (a host's rule, parts.tsx `retry`: the website's). `self`: the session asks again
@@ -39,6 +37,9 @@ export type Capsule =
    *  none where the host words none (the progress line alone shows it, PDF-READER §6.6). `show`: the chip that
    *  shows the translation (StateWords `showTranslation`), where it is not on screen and some of it is there */
   | { kind: 'progress'; stage: Stage; words: CapsuleWords; show?: true }
+  /** what a host that words the wait says of one that goes no further (hintOf): its words, its sign, and at most one thing to press,
+   *  the retry or a link; not closable */
+  | { kind: 'hint'; words: CapsuleWords; sign: Sign; retry?: true; href?: string; label?: string }
   /** a PDF download being made (UI.md S-R-09): its file and its share, a count of its own, with the spinner and its cancel */
   | { kind: 'export'; words: CapsuleWords }
   /** a PDF download that failed: the alert, its retry and its close; it stands until closed or tried again */
@@ -88,27 +89,18 @@ interface Seen {
   /** the passages that had failed when the reader closed their notice (0: not closed): closed for the visit unless more fail */
   noticeClosed: number
   narrowShown: boolean
-  /** the host's word that the quick translation is all there is of the paper, read */
-  quickRead?: boolean
   refusalsSeen: number
 }
 
-/** the original's failure is the phase, its own card standing apart (StateWords `openOriginal`: the website's) and no failure of
- *  the service's beside it: the translation's state is told in the capsule beside that card, as the website's page tells it */
-const originalApart = (state: ReaderState, words: StateWords): boolean =>
-  state.phase === 'failed' && !!words.openOriginal && state.failures.pdf !== null && state.failures.service === null
 /** a run under way and what the reader waits for: its turn, our server at capacity (`causeOf` busy: the reader asks again by
  *  itself at our server's time); our server's document heard again; else the translation, the paper's layer being made included (the first time anyone opens it: the
  *  website says the time a first one takes, `first`). Null where none is under way, and where nothing a run brings is
  *  waited for: the end held for the layer's first page (`laying`) translates nothing, a stored translation's first page is a
- *  load, which the progress line and the page's marks show as they show the original's (PDF-READER §6.6). A run under the
- *  original's failure (the phase held by it) by its own marks: a prepare told, rows coming */
+ *  load, which the progress line and the page's marks show as they show the original's (PDF-READER §6.6) */
 export function stageOf(state: ReaderState): Stage | null {
-  const apart =
-    state.phase === 'failed' && state.failures.pdf !== null && (state.preparing !== null || state.rowsComing)
   // (our server at capacity: the paper waits its turn, asked again by itself; PDF-READER §6.6, "Waiting in line")
   if (causeOf(state) === 'busy') return 'queued'
-  if (!running(state) && !apart) return null
+  if (!running(state)) return null
   if (state.reconnecting) return 'reconnecting'
   // (the first making's end held is still its wait: the early units' rows ended while the layer is made, or the layer landed and
   // its count is not known yet)
@@ -124,10 +116,6 @@ export const translationThere = (state: ReaderState): boolean =>
  *  reader/Toolbar.tsx), whose bar is then its page's for a paper arXiv does not have (parts.tsx `bar`) */
 export const nothingShown = (state: ReaderState): boolean =>
   state.failures.pdf !== null && !translationThere(state) && (!state.available || state.unavailable !== null)
-/** the translated displays are to be had: the bilingual version, or, for a host that words the wait, the quick translation the reader
- *  has had before them */
-export const readable = (state: ReaderState, words?: StateWords): boolean =>
-  state.available || (GLANCE && !!words?.wait && !!state.glance)
 /** the paper's first making: its layer being made (no layer to show yet, the first time anyone opens it), or made this visit and
  *  the count of its translation not known yet (the layer's units not read): one wait, the translation's, from the open until the
  *  count shows (PDF-READER §6.6, "One word for the wait") */
@@ -162,6 +150,34 @@ function linkOf(
   return 'label' in own ? { href, label: own.label } : { href }
 }
 
+/** what the reader is told of the wait, by the host that words it: the whole of what its capsule says of the paper (events.ts waitOf
+ *  says which) */
+function hintOf(wait: Wait | null | undefined, state: ReaderState, words: StateWords): Capsule | null {
+  if (!wait || !words.wait) return null
+  if ('progress' in wait)
+    return { kind: 'progress', stage: wait.stage, words: withCount(words.wait(wait), wait.progress) }
+  if (wait.stage === 'offline') return { kind: 'hint', words: plain(words.wait(wait)), sign: 'offline' }
+  if (wait.stage === 'until')
+    return { kind: 'hint', words: plain((words.until ?? words.notNow)?.(wait.at) ?? R.status.notNow), sign: 'clock' }
+  if (wait.stage === 'scan')
+    return { kind: 'hint', words: plain(words.scan ?? words.noPdf ?? R.status.noPdf), sign: 'file' }
+  if (wait.what === 'translation')
+    return {
+      kind: 'hint',
+      words: plain(words.lost ?? words.notNow?.(null) ?? R.status.notNow),
+      sign: 'alert',
+      retry: true,
+    }
+  // (the paper's id is a document's: its link checked as every other the chrome draws)
+  const href = words.openOriginal && state.paper.id ? linkable(`${ARXIV_ORIGIN}/pdf/${state.paper.id}`) : null
+  return {
+    kind: 'hint',
+    words: plain(words.originalLost ?? R.status.notNow),
+    sign: 'alert',
+    ...(href ? { href, label: words.openOriginal as string } : {}),
+  }
+}
+
 export function capsuleOf(
   state: ReaderState,
   seen: Seen,
@@ -185,27 +201,13 @@ export function capsuleOf(
     if (state.refusals > Math.max(seen.refusalsSeen, state.mended))
       return { kind: 'saveFailed', words: plain(words.saveFailed ?? O.saveFailed) }
   }
-  // what the reader waits for, in the words of a host that gives them; what goes no further with its own sign
-  const { wait } = rules
-  const quick = !state.available && readable(state, words)
-  if (wait && words.wait && (wait.stage !== 'failed' || (quick && !seen.quickRead))) {
-    const text = words.wait(wait)
-    if ('progress' in wait) return { kind: 'progress', stage: wait.stage, words: withCount(text, wait.progress) }
-    return wait.stage === 'offline'
-      ? { kind: 'notNow', words: plain(text), self: true }
-      : { kind: 'unavailable', words: plain(text), passing: true }
-  }
-  // no paper: its card says that much, and nothing about a paper is true of it. A failure's card is the pane's whole answer, but
-  // the original's own card standing apart: the translation's state is told beside it (PDF-READER §6.6)
-  if (
-    state.noPaper ||
-    quick ||
-    (state.phase === 'failed' && !originalApart(state, words)) ||
-    (state.phase === 'loading' && !words.wait)
-  )
-    return null
+  // a host that words the wait says it, and nothing else of the paper but a language that is not set
+  const told = hintOf(rules.wait, state, words)
+  if (told) return told
+  // no paper: its card says that much, and nothing about a paper is true of it. A failure's card is the pane's whole answer
+  if (state.noPaper || (!words.wait && (state.phase === 'failed' || state.phase === 'loading'))) return null
   // before anything else: it says why the translated displays are greyed (S-R-17)
-  if (!state.available) {
+  if (!state.available && !words.wait) {
     const said = plain(
       (state.unavailable?.why === 'too-large' ? words.tooLarge : undefined) ?? words.noPdf ?? R.status.noPdf,
     )
@@ -223,10 +225,8 @@ export function capsuleOf(
       action: 'language',
     }
   }
-  // a wait the session goes on from by itself: where the host words the wait, that alone says it (above, once its time has come:
-  // Wait.tsx), and nothing here does
-  if (words.wait && goesOnNow(state)) return null
-  // else it is said over the run it pauses: the network down
+  if (words.wait) return null
+  // a wait the session goes on from by itself is said over the run it pauses: the network down
   // while a run is waited for, over the count, which cannot move until it is back (the session asks again by itself then: no
   // retry), and the count again once it is (PDF-READER §8.1); the visitor's rate likewise; our server at capacity is the queue, a
   // run's stage where the host words it (stageOf)
@@ -290,7 +290,9 @@ export function capsuleOf(
 /** whether a capsule offers a retry now: a refusal for now neither withheld until its time nor asked again by the session itself,
  *  failed passages whose retry is offered (StatusCapsule draws the chip by this alone) */
 export const retryOffered = (c: Capsule): boolean =>
-  (c.kind === 'notNow' && !c.wait && !c.self) || (c.kind === 'notice' && c.action === 'retry')
+  (c.kind === 'notNow' && !c.wait && !c.self) ||
+  (c.kind === 'notice' && c.action === 'retry') ||
+  (c.kind === 'hint' && !!c.retry)
 
 /** what is under way, said to screen readers in the status region: the progress line is decorative, and no capsule shows it
  *  (where a host's words show it, the capsule says them itself). The end held for the layer's first page (`laying`: the
@@ -322,13 +324,9 @@ const DOWNLOAD = 0.15,
   PREPARE = 0.5
 /** where the prepare's stretch ends, and the translation that follows it in the same process starts */
 const PREPARED = DOWNLOAD + (1 - DOWNLOAD) * PREPARE
-/** `held`: the original held on screen by the host's rules (heldOf): while the paper is made the line is the original's load, whole
- *  once it is read, as the website's page draws it there (its phase still the original's loading in the original's display:
- *  nothing a website reader sees changes at the cut-over, PDF-READER §6.6). `prepared`: this
- *  process of the line had the paper's first making (ProgressLine): the translation takes what remains after the prepare's
- *  stretch, never a share of the whole that leaves the line standing still; a process without one keeps the download's base */
-export function lineOf(state: ReaderState, held = false, prepared = false): Line {
-  if (held && running(state)) return { on: true, value: state.loaded }
+/** `prepared`: this process of the line had the paper's first making (ProgressLine): the translation takes what remains after the
+ *  prepare's stretch, never a share of the whole that leaves the line standing still; a process without one keeps the download's base */
+export function lineOf(state: ReaderState, prepared = false): Line {
   if (state.phase === 'loading')
     return { on: true, value: state.loaded * (state.display === 'original' ? 1 : DOWNLOAD) }
   // (the prepare by its stage; its early units' run ended meanwhile, the end held, is the prepare's still)
@@ -345,34 +343,13 @@ export function lineOf(state: ReaderState, held = false, prepared = false): Line
  *  first-time wait is, never a refusal; the display the reader chose is kept through it (PDF-READER §8.1) */
 const goesOnNow = (state: ReaderState): boolean =>
   state.network || (state.unavailable !== null && GOES_ON.has(state.unavailable.why))
-/** a refusal for now with nothing of the translation laid: the bilingual version not to be had now, and none of it on screen.
- *  A wait the session goes on from by itself is none (goesOnNow): the reader asked for the translation and it comes with nothing
- *  of theirs to do; the limit of new papers (a period's end) and our server's fault with its time are */
-export const refusedNow = (state: ReaderState): boolean => notNowBare(state) && !goesOnNow(state)
-/** the bilingual version not to be had now, whatever the cause, with nothing of it laid */
-const notNowBare = (state: ReaderState): boolean =>
-  state.available && state.unavailable !== null && !LASTING.has(state.unavailable.why) && state.layer.laid === 0
 /**
- * The original held on screen by the host's rules (parts.tsx; ReaderController `hold`): a refusal for now with nothing laid,
- * where `refusal` is `original`: the limit of new papers, our server's fault with its time; never a wait the session goes on from
- * by itself (the queue, the rate, the network: the display the reader chose stands, as in the first-time wait). In a narrow
- * window where `narrow` is `shown`, until the reader chooses a display, while the paper is made (prepared, or translated after a
- * prepare this visit) or not to be had now, whatever the cause, with nothing laid (the website's displayFor); for a host that
- * words the wait (`wait`: parts.tsx StateWords), a paper made in this visit until they choose, however far it has come, and none once a
- * page of the translation has been before them there. Neither rule given (the extension's): never
+ * The original held on screen by the host's rule for a narrow window (parts.tsx `narrow` `shown`; ReaderController `hold`): while the
+ * paper is made in this visit, until the reader chooses a display or a page of the translation is before them. A paper that has no
+ * final version to come is not being made: its quick translation is shown as anywhere
  */
-export function heldOf(state: ReaderState, rules: Pick<Parts, 'narrow' | 'refusal' | 'words'>): boolean {
-  if (state.noPaper) return false
-  if (rules.refusal === 'original' && refusedNow(state)) return true
-  if (rules.narrow !== 'shown' || !state.narrow || state.chose || (rules.words?.wait && state.landed)) return false
-  if (rules.words?.wait && state.made) return true
-  if (state.layer.laid > 0) return false
-  return (
-    state.preparing !== null ||
-    state.phase === 'preparing' ||
-    (state.made && state.phase === 'translating') ||
-    notNowBare(state)
-  )
+export function heldOf(state: ReaderState, rules: Pick<Parts, 'narrow'>): boolean {
+  return rules.narrow === 'shown' && state.narrow && state.made && !state.chose && !state.landed && !state.noPaper
 }
 
 /** the display the switch shows chosen, by the host's rule for a narrow window (parts.tsx `narrow`): side by side shown there as the
@@ -380,31 +357,8 @@ export function heldOf(state: ReaderState, rules: Pick<Parts, 'narrow' | 'refusa
  *  screen, until a page of the translation is before them or they choose */
 export function displayShown(state: ReaderState, rules: Pick<Parts, 'narrow' | 'words'>): Display {
   if (rules.narrow !== 'shown' || !state.narrow) return state.display
-  if (rules.words?.wait && !state.chose && !state.landed && state.phase !== 'failed') return 'original'
+  if (rules.words?.wait && !state.chose && !state.landed) return 'original'
   return state.display === 'bilingual' ? 'translation' : state.display
-}
-
-/** the original's pane's card, where the original could not be read and the host draws its loss there (StateWords
- *  `openOriginal`: the website's): its words, and arXiv's PDF of the version as its link; null otherwise */
-interface OriginalCard {
-  reason: string
-  href: string
-  label: string
-}
-/** the pane the lost original's card stands in: the original's where it is shown (its own display, side by side in a wide
- *  window), else the translation's, the one shown, so that it is in reach in every view (the package's translation is
- *  composed over the original's bytes: with the original lost the translation's pane has nothing else to show) */
-export const originalCardSide = (state: ReaderState): 'left' | 'right' =>
-  state.display === 'original' || (state.display === 'bilingual' && !state.narrow) ? 'left' : 'right'
-export function originalCardOf(
-  state: ReaderState,
-  reason: (kind: ProviderErrorKind) => string,
-  words: StateWords = {},
-): OriginalCard | null {
-  if (state.noPaper || state.failures.pdf === null || !words.openOriginal || !state.paper.id) return null
-  // (the paper's id is a document's: its link checked as every other the chrome draws)
-  const href = linkable(`${ARXIV_ORIGIN}/pdf/${state.paper.id}`)
-  return href ? { reason: words.originalLost ?? reason(state.failures.pdf), href, label: words.openOriginal } : null
 }
 
 /** a file's form as the catalogue's words name it */
@@ -412,8 +366,8 @@ const formKey = (form: ExportForm): 'translation' | 'sideBySide' =>
   form === 'translation' ? 'translation' : 'sideBySide'
 
 /** a capsule's or a card's sign (parts.tsx `signs`): the information sign, a run's spinner, a toast's check; a clock for a wait
- *  (a retry's time to come), the alert for a failure, the file for the original that could not be shown */
-export type Sign = 'info' | 'check' | 'spinner' | 'clock' | 'alert' | 'file'
+ *  (a retry's time to come), the alert for a failure, the file for a scan, the network's for its loss */
+export type Sign = 'info' | 'check' | 'spinner' | 'clock' | 'alert' | 'file' | 'offline'
 /** what a capsule or a card is drawn with: its sign, and its tone where the host's rule gives one (`alert`: the sign in the
  *  danger's red; `wait`: a card's sign in quiet ink) */
 interface Look {
@@ -432,12 +386,10 @@ export function dueAt(state: ReaderState, now: number): number | null {
   const at = u && !LASTING.has(u.why) ? u.retryAt : state.failureAt
   return at !== null && at > now ? at : null
 }
-/** the time a retry of the translation's card is due where one is still to come: that of the failure it shows, the service's
- *  (a rows' wait) where it shows the service's (no original lost, or one the host draws apart: `openOriginal`); none where it
- *  shows the original's, whose retry asks it again at once */
-export function cardDueAt(state: ReaderState, now: number, words: StateWords = {}): number | null {
-  const service = state.failures.pdf === null || (!!words.openOriginal && state.failures.service !== null)
-  const at = service ? state.failureAt : null
+/** the time a retry of the translation's card is due where one is still to come: the service's (a rows' wait); none where it shows the
+ *  original's failure, whose retry asks it again at once */
+export function cardDueAt(state: ReaderState, now: number): number | null {
+  const at = state.failures.pdf === null ? state.failureAt : null
   return at !== null && at > now ? at : null
 }
 /** the host's rules a state is drawn by beside its words (parts.tsx), and the time it is drawn at */
@@ -458,6 +410,7 @@ export function capsuleLook(c: Capsule, state: ReaderState, signs: Parts['signs'
   if (c.kind === 'progress' || c.kind === 'export') return { sign: 'spinner' }
   if (c.kind === 'exportFailed') return { sign: 'alert', tone: 'alert' }
   if (c.kind === 'toast') return { sign: c.icon }
+  if (c.kind === 'hint') return { sign: c.sign }
   if (signs !== 'by-state') return { sign: 'info' }
   // (a refusal for now: the clock while its time is to come; a run stopped by a fault, not a wait: the alert)
   if (c.kind === 'notNow') return { sign: dueAt(state, now) !== null ? 'clock' : 'info' }
@@ -480,23 +433,16 @@ export function cardOf(
   words: StateWords = {},
 ): Card | null {
   if (state.noPaper) return { reason: words.noPaper ?? R.status.noPaper, action: 'arxiv' }
-  if (state.phase !== 'failed' || state.failure === 'aborted') return null
-  // (the original not read, where the host draws its own card for it: this pane's card is the service's alone, and none where
-  // the original's card stands here, its pane not shown)
-  if (
-    state.failures.pdf !== null &&
-    words.openOriginal &&
-    (state.failures.service === null || originalCardSide(state) === 'right')
-  )
-    return null
-  const kind = (words.openOriginal ? state.failures.service : state.failure) ?? 'unknown'
+  // (a host that words the wait says a failure there)
+  if (words.wait || state.phase !== 'failed' || state.failure === 'aborted') return null
+  const kind = state.failure ?? 'unknown'
   // (the original not read: its own words where the host gives them, else the network's, as the failure it is told as)
-  if (state.failures.pdf !== null && words.originalLost && !words.openOriginal)
+  if (state.failures.pdf !== null && words.originalLost)
     return { reason: words.originalLost, action: state.selfAsks.pdf ? null : 'retry' }
   // the chain's own words for a rate limit promise a retry by itself; a stopped run here waits for the reader's (the extension's
   // v1 session says `rate-limit`, its chain's kind as it is). A key's reason is the key's only where the service chosen
   // carries one (the host's reason). No retry where the session asks again by itself for the failure the card shows
-  const self = words.openOriginal || state.failures.pdf === null ? state.selfAsks.service : state.selfAsks.pdf
+  const self = state.failures.pdf === null ? state.selfAsks.service : state.selfAsks.pdf
   return {
     reason: words.failed?.(kind) ?? (kind === 'rate-limit' ? R.status.rateLimited : reason(kind)),
     action: KEYS.has(kind) ? 'settings' : self ? null : 'retry',
