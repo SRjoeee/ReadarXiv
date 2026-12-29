@@ -705,6 +705,44 @@ describe('a final page over what was read', () => {
   })
 })
 
+describe('a glance whose page goes far as it is drawn', () => {
+  it('leaves nothing that listens: none of it once the page is gone, one once it is back, none once the glance ends', async () => {
+    let listening = 0
+    const on = stack.on.bind(stack)
+    stack.on = ((k: 'area', f: () => void) => {
+      const off = on(k, f)
+      if (k !== 'area') return off
+      listening++
+      return () => {
+        listening--
+        off()
+      }
+    }) as typeof stack.on
+    const v = await visit()
+    const refresh = stack.refresh.bind(stack)
+    // (gone in the turn after its drawing is begun)
+    stack.refresh = (n) => {
+      refresh(n)
+      stack.refresh = refresh
+      queueMicrotask(() => {
+        view()
+        near()
+      })
+    }
+    v.last.ok('one')
+    await settle()
+    expect([seen(), listening]).toEqual(['original', 0])
+    near(1)
+    await settle()
+    view(1)
+    await settle()
+    expect([seen(), listening]).toEqual(['zh:one', 1])
+    v.g.dispose()
+    await settle()
+    expect(listening).toBe(0)
+  })
+})
+
 describe('a build without the glance', () => {
   it('has the same one picture of a page, and leaves nothing of one going out as the reader closes', async () => {
     vi.stubGlobal('__AXT_GLANCE__', false)
@@ -954,6 +992,52 @@ describe('the composer over the real stack', () => {
     await settle()
     await to('ja', [])
     expect([seen(1), composer.waits(1), v.asks]).toEqual(['zh:f1 zh:u1', false, []])
+  })
+
+  it('a page is the final one’s alone once that is on screen: a kind put back then leaves the original there, not the glance read before in another language', async () => {
+    read.blocks = [
+      { id: 'one', base: 700 },
+      { id: 'figure', base: 410, of: ['figure'] },
+    ]
+    let waits = (_n: number) => true
+    const v = await visit({ may: (n) => waits(n) })
+    v.last.ok('one', 'figure')
+    await settle()
+    await fadesEnd()
+    const { composer, to } = await paperOf((n) => v.g.cover(n))
+    waits = composer.waits
+    composer.on('waits', () => v.g.run(true))
+    await to('zh', [])
+    expect(seen()).toBe('zh:figure zh:one')
+    // (the next language: its glance refused, and of its final page the figure's words alone)
+    const ja = await to('ja', ['f1'])
+    await v.choose({ lang: 'ja' })
+    v.last.no({ scope: 'all', afterMs: 3_600_000, status: 429 })
+    now += 16
+    ja.end()
+    await settle()
+    await fadesEnd()
+    expect([seen(), v.g.cover(1)]).toEqual(['ja:f1', null])
+    const saw: string[] = []
+    disposers.push(stack.on('shown', () => saw.push(seen())))
+    composer.setClasses(FIGURES_OFF)
+    await v.choose({ classes: FIGURES_OFF })
+    now += 16
+    await settle()
+    await fadesEnd()
+    expect([seen(), saw]).toEqual(['original', ['original']])
+  })
+
+  it('a page waits by the rows in now, not by those there were as it was laid: none, before it is laid again', async () => {
+    const { composer, to } = await paperOf()
+    const rows = await to('de', [])
+    expect(composer.waits(1)).toBe(true)
+    rows.come('u1')
+    expect(composer.waits(1)).toBe(true)
+    rows.come('f1')
+    expect(composer.waits(1)).toBe(false)
+    await settle()
+    expect(seen()).toBe('de:f1 de:u1')
   })
 
   it('a paragraph’s row stated anew, of the language and the translator read: the page alone is laid again, over the one read in one fade, never by way of the original', async () => {

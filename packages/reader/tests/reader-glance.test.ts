@@ -274,6 +274,12 @@ async function opened(
   expect(r.state().original.s).toBe('open')
   return r
 }
+/** passed until `ok`: an object is held to its digest off the main thread, so bounded by real time */
+const until = async (ok: () => boolean) => {
+  const end = Number(process.hrtime.bigint() / 1_000_000n) + 3_000
+  while (!ok() && Number(process.hrtime.bigint() / 1_000_000n) < end) await pass()
+  expect(ok()).toBe(true)
+}
 /** the pane's first page drawn, as the panes tell it */
 const drawn = () => {
   for (const [k, f] of seen.on) if (k === 'drawn') f({ side: 'left', page: 1 })
@@ -716,12 +722,6 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     await pass()
     const g = seen.glances[0]
     const may = () => [1, 2].map((n) => g?.deps.may(n))
-    const until = async (ok: () => boolean) => {
-      // (an object is held to its digest off the main thread: bounded by real time)
-      const end = Number(process.hrtime.bigint() / 1_000_000n) + 3_000
-      while (!ok() && Number(process.hrtime.bigint() / 1_000_000n) < end) await pass()
-      expect(ok()).toBe(true)
-    }
     expect([g?.on, may()]).toEqual([true, [true, true]])
     const first = readyDoc(2, true, false)
     told?.tell(first)
@@ -777,6 +777,37 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     expect([seen.glances.length, g?.on, g?.deps.may(1), g?.deps.may(2)]).toEqual([1, true, false, true])
     await waits()
     expect([g?.on, g?.deps.may(2)]).toEqual([true, false])
+    // (another file of rows named since, not read yet: the page's may be among them. Its bytes in, and none of its rows: asked)
+    await waits(2)
+    expect(g?.deps.may(2)).toBe(true)
+    const more = new TextEncoder().encode('{"rows": []}')
+    const next = { path: `p/2600_00001v1/rows/${sha(more)}`, sha256: sha(more), bytes: more.length }
+    heads.set(`/api/v2/o/${next.path}`, more)
+    let come = () => {}
+    slow.set(`/api/v2/o/${next.path}`, new Promise((f) => (come = f)))
+    told?.tell({ ...doc, rev: 3, targets: { de: runOf({ state: 'running', rows: [row, next] }) } })
+    await pass()
+    expect(g?.deps.may(2)).toBe(false)
+    come()
+    await until(() => g?.deps.may(2) === true)
+  })
+
+  it('is begun as the browser is online again for the page that came to wait while it was not, its reader staying there', async () => {
+    const doc = readyDoc(2, true, true)
+    const units = [{ path: 'u', sha256: 'b'.repeat(64), bytes: 1 }]
+    if (doc.layer) doc.layer = { ...doc.layer, units }
+    await opened(true, { ...doc, targets: { de: runOf({ state: 'running', rows: [] }) } })
+    drawn()
+    await until(() => seen.waiting.length > 0)
+    window.dispatchEvent(new Event('offline'))
+    await pass()
+    seen.waits = new Set([2])
+    for (const f of seen.waiting) f({ n: 2 })
+    await pass()
+    expect(seen.glances).toHaveLength(0)
+    window.dispatchEvent(new Event('online'))
+    await pass()
+    expect([seen.glances.length, seen.glances[0]?.on, seen.glances[0]?.deps.may(2)]).toEqual([1, true, true])
   })
 
   it('is stopped while the document is in the background or the browser offline and goes on once it is back; one whose first page is drawn there is begun as it comes to the foreground', async () => {

@@ -557,8 +557,13 @@ export function openReader(
   let glancing = false
   let glance: Glance | null = null
   let glanceRuns = false
-  /** whether page n of the layer waits for rows our server has yet to make: laid without them, every row it had being in */
-  const lags = (n: number) => rowsHeard && !!composer?.waits(n)
+  /** whether page n of the layer waits for rows our server has yet to make, by its document as it is now: some of its own not in,
+   *  and every file of them that the document names read */
+  const lags = (n: number) => {
+    const s = rt.state
+    const made = s.doc?.targets[targetOf(s)]?.rows ?? []
+    return !s.here && !!composer?.waits(n) && made.every((r) => rowsRead.has(r.sha256))
+  }
   /** the one word of whether the glance goes on: the document in the foreground, the browser online and the translation shown; and of page n, whether
    *  it may be asked, by that page alone: no final page of it to come, the layer the session holds having no part for it (its head's
    *  word, whatever the document says meanwhile of a layer to come), or one that `lags`; none held and none named by the document */
@@ -573,7 +578,7 @@ export function openReader(
     glanceRuns = on
     glance?.run(on)
   }
-  function glanceSoon(s: State, late = false) {
+  function glanceSoon(s: State) {
     // (GLANCE once more, as the build gives it: the bundler takes in a file's imports before it knows another file's constant,
     // and the glance's chunk, asked below, is to be no part of a build without it)
     if (typeof __AXT_GLANCE__ !== 'undefined' && !__AXT_GLANCE__) return
@@ -582,7 +587,9 @@ export function openReader(
     // document is in and the original's first page drawn)
     if (ask && s.doc?.layer) mark('glance.layer')
     const k = kit
-    if (glancing || !ask || !panes || !k || !s.doc || (s.doc.layer && !late) || !s.panes.drawn) return
+    if (glancing || !ask || !panes || !k || !s.doc || !s.panes.drawn) return
+    const late = !!layerHead()?.parts.some((_, i) => lags(i + 1))
+    if (s.doc.layer && !late) return
     const prepare = s.doc.prepare.state
     const why = !late && prepare !== 'running' ? `prepare-${prepare}` : glanceMay() ? '' : 'hidden'
     if (why) return mark(`glance.none.${why}`)
@@ -702,8 +709,8 @@ export function openReader(
   let rows = new Map<string, Row>()
   let rowsTarget = ''
   let rowsDone = false
-  /** every row our server had of the target as the reader took it up is in: what a page lacks from then on is still to be made */
-  let rowsHeard = false
+  /** what is read of the files our server's document names for the target, by their digests */
+  const rowsRead = new Map<string, Row[]>()
   /** the translation the rows held are of, as our server's document names it ('': none yet, or rows made here) */
   let rowsBy = ''
   /** our server's rows asked again (PDF-READER §8.1, "Our server's rows, read"): for the run (`run`: the target and the objects
@@ -739,7 +746,7 @@ export function openReader(
     rowsTarget = target
     rowsBy = by
     rowsDone = by !== ''
-    rowsHeard = false
+    rowsRead.clear()
     asOriginal.clear()
     if (contents?.clearTexts()) outlineSoon()
     composer?.setLayer(composed ? { part: composed.part, pages: head?.paper.pages ?? 0 } : null, rowsSource())
@@ -1303,9 +1310,8 @@ export function openReader(
           composer.on('settled', () => tellSoon())
           // (a page its rows are not made for yet: its glance meanwhile)
           if (GLANCE)
-            composer.on('waits', ({ n }) => {
-              if (!lags(n)) return
-              glanceSoon(rt.state, true)
+            composer.on('waits', () => {
+              glanceSoon(rt.state)
               glance?.run(glanceRuns)
             })
           composer.on('laid', tellLaid)
@@ -1491,7 +1497,7 @@ export function openReader(
           // Another translation than the whole one held is read behind it (`behind`), nothing of what is read changed, and taken
           // once whole, at a break in the reading, in one step; one than a part held takes its place at once. A task is of one
           // translation: the session lets it go as our server's document names another (machine.ts rowsOfDoc)
-          const read1 = new Map<string, Row[]>()
+          rowsRead.clear()
           const runOf = (d: Doc | null) => {
             const tg = d?.targets[spec.target]
             return `${spec.target} ${tg?.translator} ${(tg?.rows ?? []).map((r) => r.sha256).join()}`
@@ -1503,12 +1509,9 @@ export function openReader(
             if (rowsAgain.run !== run) rowsAgain = { run, tries: 0, failed: new Set() }
             let unread = false
             const behind = another(d) && rowsDone
-            if (another(d) && !behind) {
-              rowsAre(spec.target)
-              read1.clear()
-            }
+            if (another(d) && !behind) rowsAre(spec.target)
             for (const r of tg?.rows ?? []) {
-              if (read1.has(r.sha256)) continue
+              if (rowsRead.has(r.sha256)) continue
               const o2 = await objectOf(r)
                 .then((b) => JSON.parse(new TextDecoder().decode(b)) as { rows?: Row[] })
                 .catch(() => null)
@@ -1520,7 +1523,7 @@ export function openReader(
                 rowsAgain.failed.add(r.sha256)
                 continue
               }
-              read1.set(r.sha256, o2.rows ?? [])
+              rowsRead.set(r.sha256, o2.rows ?? [])
               if (rowsAgain.failed.delete(r.sha256)) rowsAgain.tries = 0
               if (behind) continue
               rowsBy = tg?.translator ?? ''
@@ -1539,7 +1542,7 @@ export function openReader(
               if (signal.aborted) return
               // (an object unread is asked again; other rows of it named meanwhile are read)
               if (unread || runOf(rt.state.doc) !== run) continue
-              const rs = tg.rows.flatMap((r) => read1.get(r.sha256) ?? [])
+              const rs = tg.rows.flatMap((r) => rowsRead.get(r.sha256) ?? [])
               rowsAre(spec.target, rs, tg.translator)
               rowsIn(rs)
               emit({ i: 'rows.end', t })
@@ -1559,7 +1562,6 @@ export function openReader(
               )
               return
             }
-            rowsHeard ||= !unread
             await new Promise<void>((resolve, reject) => {
               const off = rt.subscribe(() => {
                 off()

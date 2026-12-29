@@ -269,6 +269,12 @@ export function glance(d: GlanceDeps): Glance {
     task.turn?.drop(LET_GO)
     task.turn = undefined
   }
+  /** page n as it is read and no more, what was under way of it let go: `laid` its glance meanwhile, or none */
+  const anew = (n: number, why: string, laid?: Laid1) => {
+    const { task, read } = pages.get(n) ?? {}
+    if (task?.turn) letGo(n, task, why)
+    pages.set(n, { read, laid })
+  }
   /**
    * Everything judged anew, at each event and at the next moment something waits for: the pages that wait their turn and are
    * ready no more let go unasked, the pages ready and not begun begun, the one place given, the page the reader is at told.
@@ -329,8 +335,12 @@ export function glance(d: GlanceDeps): Glance {
       if (due(n)) step()
     }),
     d.stack.on('shown', ({ n, key }) => {
-      // (a page of the layer: the glance's end there, and the one moment a page with none has)
-      if (key.startsWith('laid:')) return note(n, 'final')
+      // (a page of the layer: the glance's end there, its picture and what was to come of one gone, what is answered kept; and the one
+      // moment a page with none has)
+      if (key.startsWith('laid:')) {
+        note(n, 'final')
+        return anew(n, 'paused')
+      }
       const at = pages.get(n)
       if (!at || !key.startsWith('glance:')) return
       // (its slot has taken it: it is the page's from now, the one before it no more)
@@ -488,10 +498,9 @@ export function glance(d: GlanceDeps): Glance {
     if (lang === d.lang() && sameClasses(by, d.classes())) return
     lang = d.lang()
     by = d.classes()
-    for (const [n, { task, read, laid }] of pages) {
-      if (task?.turn) letGo(n, task, 'asked')
+    for (const [n, { laid }] of pages) {
       const blocks = laid?.blocks.filter(({ b }) => shown(b, d)) ?? []
-      pages.set(n, { read, laid: laid && blocks.length ? laidOf({ ...laid, blocks }) : undefined })
+      anew(n, 'asked', laid && blocks.length ? laidOf({ ...laid, blocks }) : undefined)
     }
     step()
     d.stack.refresh()
@@ -650,6 +659,8 @@ async function draw(
   )
   el.append(under, svgOf(page, vp, d.served.faces, l.lang))
   await formulas(el, page, original, d, note, signal)
+  // (its page gone meanwhile, and all it is told of: nothing more of it is begun)
+  if (signal.aborted) return null
   // (a part of what there is: the rest comes next, on its ground)
   if (blocks.length < l.blocks.length) return el
   const painted = bareOf(original, gone, signal, (bare) => {
@@ -753,6 +764,7 @@ async function formulas(
     el.append(next.el)
   }
   await fit()
+  if (signal.aborted) return
   const off = d.stack.on('area', ({ n: of, seen: [x0, y0, x1, y1] }) => {
     if (of !== n || !d.stack.pixels(n)) return
     const { from, vp } = now()
