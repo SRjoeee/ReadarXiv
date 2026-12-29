@@ -431,21 +431,75 @@ describe('when it is told', () => {
     for (const r of ended.runs) grows(r)
   })
 
-  it('another language that comes in 0.25 s changes no words, however often one is asked for', () => {
+  it('the whole goes 0.7 s after it was first told, whatever is so by then: what follows comes by a time of its own, and until it nothing is said', () => {
+    const PART = { ...REST, work: { got: 10, total: 15 } } as const
+    const count = told([
+      [PART, 2],
+      [null, 3],
+    ])
+    // (when it is told: the pages final since 2 s)
+    const at = count.numbers.reduce((ms, [n, stood]) => ms + (n < 100 ? stood : 0), 0)
+    const flips = [1, 36, 555, 650, 699]
+    // (a page scrolled to with nothing of it, and nothing more happens)
+    for (const flip of flips) {
+      const { stages, numbers } = told([
+        [PART, 2],
+        [null, (at + flip) / 1000 - 2],
+        [DE, 5],
+      ])
+      whole(numbers.find(([n]) => n === 100))
+      const none = Math.max(0, flip + 600 - 700)
+      expect(stages).toEqual([['rest', at + 700], ...(none ? [[null, none]] : []), ['first', 5000 + flip - 700 - none]])
+    }
+    // (another language asked for, nine times in a row: said to load once the first has not come in 0.25 s)
+    for (const flip of flips) {
+      const { stages, numbers } = told([
+        [PART, 2],
+        [null, (at + flip) / 1000 - 2],
+        ...[...'frfrfrfrf'].map((_, i) => [{ ...FR, target: i % 2 ? 'es' : 'fr' }, 0.185] as const),
+        [FR, 2],
+      ])
+      whole(numbers.find(([n]) => n === 100))
+      const none = Math.max(0, flip + 250 - 700)
+      expect(stages.slice(0, none ? 2 : 1)).toEqual([['rest', at + 700], ...(none ? [[null, none]] : [])])
+      expect(stages.at(-1)?.[0]).toBe('first')
+      expect(stages.length).toBe(none ? 3 : 2)
+    }
+  })
+
+  it('nor is a number, or the network lost, said for longer the more other languages are asked for', () => {
+    const PRESSES = Array.from({ length: 9 }, (_, i) => [{ ...FR, target: i % 2 ? 'es' : 'fr' }, 0.185] as const)
+    expect(told([[REST, 2], ...PRESSES]).stages).toEqual([
+      ['rest', 2250],
+      ['first', 1415],
+    ])
+    expect(told([[REST, 2], [{ stage: 'offline' }, 2], ...PRESSES]).stages).toEqual([
+      ['rest', 2000],
+      ['offline', 2250],
+      ['first', 1415],
+    ])
+  })
+
+  it('another language that comes in 0.25 s changes no words, and one asked for after it counts from the first', () => {
     const quick = told([
       [REST, 2],
       [FR, 0.2],
       [{ ...FR, stage: 'rest' }, 2],
     ])
     expect(quick.stages).toEqual([['rest', 4200]])
-    const thrice = told([
-      [REST, 2],
-      [FR, 0.2],
-      [{ ...FR, target: 'ja' }, 0.2],
-      [DE, 0.1],
-      [REST, 1],
+    const thrice = (each: number) =>
+      told([
+        [REST, 2],
+        [FR, each],
+        [{ ...FR, target: 'ja' }, each],
+        [REST, 2],
+      ]).stages
+    expect(thrice(0.1)).toEqual([['rest', 4200]])
+    expect(thrice(0.2)).toEqual([
+      ['rest', 2250],
+      ['first', 600],
+      ['rest', 1550],
     ])
-    expect(thrice.stages).toEqual([['rest', 3500]])
     // (over pages that were all final, and its own come one after the other)
     expect(
       told([

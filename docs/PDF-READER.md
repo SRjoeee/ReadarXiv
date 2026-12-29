@@ -856,17 +856,19 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
       no other language or page brings it back. Else the host's words for that failure say it, as above.
     - **When it is told**, one function says (`Wait.tsx` `waiting`), and when to look again: the page sets one timer by it, and none
       where nothing may change by itself. At the open, and where it goes no further, at once. Another language asked for is said
-      to load (`first`) once it has not come in 0.25 s, each press beginning that anew: one that comes sooner (one read before), or
-      three pressed in a row, change nothing. (Nothing the reader holds at the press says that it will: another language's pages are
-      laid anew, from rows read again.) With its first page on screen the next words come in the same moment. Words told stand
+      to load (`first`) once it has not come in 0.25 s, counted from the first press of several in a row, so that the words before
+      it stand no longer the more are pressed: one that comes sooner (one read before) changes nothing. (Nothing the reader holds at
+      the press says that it will: another language's pages are laid anew, from rows read again.) With its first page on screen the next words come in the same moment. Words told stand
       0.6 s at the least, so that none only flashes, the network's once it is back too; and what is so of a page scrolled to,
       nothing or not all of it, is told once it has been so for 0.6 s, and so is that of a page still to be drawn when every
       passage is translated, the words before it standing till then: a paper translated before, whose second page in view comes a
       moment after its first, says no more than that it loads, and says it until both are there.
     - A number with further to go is counted up to in some 0.4 s, and while its sentence stands it never goes back in one language.
       The pages in view final for 0.25 s, it counts up to 100, is read there for half a second and goes; the pages wait for none of
-      it. One of them not final again before that (a page scrolled to), it goes no further than it had come; after it, the whole
-      stands to its end, and more to come is said anew, by its own number.
+      it. One of them not final again before that (a page scrolled to), it goes no further than it had come. The whole goes 0.7 s
+      after it was first told, whatever is so by then (a page with nothing of the translation, another language, the network lost):
+      what is so is said by a time of its own, as above, and until it nothing is. More to come is said anew 0.6 s after it, by its
+      own number.
     - **It is one element from the open to the end**, whatever it says: the spinner's place and the words change in it by the motion
       above, the icon at the words' own moment (for every host: a new icon was drawn at once, 0.2 s before the words it stands for),
       and the last one leaves as the element it was. Its words cross-fade at once whichever way the box goes, what is past its edge
@@ -874,7 +876,8 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
       draws a page (held for 0.5 s as the words changed, WebKit finished the fade, and the box alone waited). The number is told step by step, each drawn as it comes, those within 300 ms of
       the last with no fade; one that gains a digit opens its cell first, so 99 is never followed by 00. Under reduced motion it is
       told, not counted up to. A screen reader hears the words, once each, and no number.
-    - Words with nothing to press take no press from the page under them (a link there, a selection); a retry, a link or a close
+    - Words with nothing to press take no press from the page under them (a link there, a selection), in every host: this wait's,
+      a stage's, a toast's, and those of a paper with no bilingual version and no HTML version to link. A retry, a link or a close
       in the capsule is pressed as before, and the narrow window's words are still held by the pointer (S-R-14).
     - The line at the bar's foot is drawn from the same number, there with the second stage, and keeps its steps (100 ms). A host
       that gives no words keeps a line of its own (`status.ts` `lineOf`): the number holds neither the share of the original's

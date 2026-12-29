@@ -42,45 +42,48 @@ export function measured(): (state: Pick<ReaderState, 'wait'>, now: number) => W
 /**
  * The wait as it is told, and in how many ms to look again though nothing of it changes (null: never). At the open, and where it goes no
  * further, at once. What follows, once the words told have stood for STANDS; what comes after a number or nothing, or is only to be
- * drawn, once it has been so for as long itself. Another language, once it has not come in LASTS, so that one that does changes no words. A language's number only grows
- * while its sentence stands: to the whole once the pages in view have been final for LASTS, and no further where one is not again
- * meanwhile. The whole stands for WHOLE and goes, whatever comes. `still`: a number is not counted up to, but told
+ * drawn, once it has been so for as long itself. Another language, once one has not come in LASTS, however many are asked for meanwhile:
+ * one that does changes no words. A language's number only grows while its sentence stands: to the whole once the pages in view have been
+ * final for LASTS, and no further where one is not again meanwhile. The whole goes WHOLE after it was first told, whatever is so by then,
+ * and nothing is told until what is has its own time. `still`: a number is not counted up to, but told
  */
 export function waiting(
   still = () => false,
 ): (state: Pick<ReaderState, 'wait'>, now: number) => readonly [told: Wait | null, next: number | null] {
   const measure = measured()
-  /** what is told, the language it is of, and what is so */
+  /** what is told, the language it is of, and the stage that is so */
   let told: Wait | null | undefined,
     of = '',
-    so = ''
-  /** since when: what is told stands (the whole, for WHOLE), and what is so has been */
-  let at = 0,
+    so: string | undefined
+  /** until when what is told stands, whatever comes; and since when that stage has been so, in one language or another */
+  let till = 0,
     from = 0
   return (state, now) => {
     const is = measure(state, now)
     const { target: to, work } = state.wait && 'target' in state.wait ? state.wait : { target: of, work: null }
-    if (so !== `${is?.stage} ${to}`) [so, from] = [`${is?.stage} ${to}`, now]
+    if (so !== is?.stage) [so, from] = [is?.stage, now]
     const more = is?.stage === 'rest' ? is.progress : 0,
       sum = told?.stage === 'rest' ? told.progress : 0
-    if (sum && sum < 100 && (more || !is)) {
+    // (the whole: more to come under it is a wait of its own, not its number gone back)
+    if (sum === 100) {
+      if (till > now) return [told ?? null, till - now]
+      ;[told, from] = [null, more ? now : from]
+    } else if (sum && (more || !is)) {
       const goal = more || (now - from < LASTS ? sum : 100)
       const progress = to !== of ? goal : Math.max(sum, still() ? goal : Math.ceil(sum + (goal - sum) * STEP))
       ;[told, of] = [{ stage: 'rest', progress }, to]
-      if (progress === 100) at = now + WHOLE - STANDS
+      if (progress === 100) till = now + WHOLE
       return [told, progress === 100 ? WHOLE : progress < goal ? TICK_MS : more ? LASTS : from + LASTS - now]
     }
-    // (more to come under the whole is a wait of its own, told after it)
-    const next = sum && more ? null : is
     // (of a paper whose passages are all translated a page is only to be drawn, and most often comes in a moment)
     const drawn = told?.stage === 'first' && !!work && 'got' in work && work.total > 0 && work.got === work.total
-    let due = (next && (!told || sum || drawn) ? Math.max(at, from) : at) + STANDS
-    if (told === undefined || next?.stage === told?.stage || (is && !('progress' in is))) due = now
-    else if (is?.stage === 'first' && to !== of) due = from + LASTS
+    const lasts = is?.stage === 'first' && to !== of ? LASTS : !told || sum || drawn ? STANDS : 0
+    const once = told === undefined || is?.stage === told?.stage || (is && !('progress' in is))
+    const due = once ? now : Math.max(till, from + lasts)
     if (due > now) return [told ?? null, due - now]
-    if (next?.stage !== told?.stage) at = now
-    ;[told, of] = [next, to]
-    return [next, more ? LASTS : null]
+    if (is?.stage !== told?.stage) till = now + STANDS
+    ;[told, of] = [is, to]
+    return [is, more ? LASTS : null]
   }
 }
 
