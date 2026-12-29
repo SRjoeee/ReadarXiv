@@ -20,7 +20,8 @@ import { drawing } from './drawing.ts'
  *  file's page is another unit); or, where the test says, a name alone (no unit); `more`: the baselines of its lines after the
  *  first; `formula`: with an element, whose ink this is; `first`: the colour of its letters; `second`: a second block under it, its letters in `colour`, its unit's name `secondUnit`, of `kinds`; `lacks`: what of the page's
  *  drawing was not there to read its letters' places off; `beside`: the baselines of lines of the page that are of no block.
- *  `figure`: the ink of a number of that element's, in the text's face.
+ *  `figure`: the ink of a number of that element's, in the text's face; `displays`: the formulas on lines of their own the first
+ *  block goes on past.
  *  Every line as wide as another, of 10 pt, its ink 2.2 under its baseline and 6.9 over it */
 const read = vi.hoisted(() => ({
   name: false,
@@ -36,6 +37,7 @@ const read = vi.hoisted(() => ({
   figure: undefined as number[] | undefined,
   of: [] as string[],
   kinds: [] as string[],
+  displays: [] as string[],
 }))
 const line = (base: number, fill = '#000000') => {
   const ink = [72, base - 2.2, 300, base + 6.9]
@@ -59,7 +61,10 @@ vi.mock('../src/glance/read.ts', async (real) => ({
             }),
         lines: first,
         of: read.of,
-        els: read.formula ? [['e1', { kind: 'other', ink: [[1, ...read.formula, 700]] }]] : [],
+        els: [
+          ...(read.formula ? [['e1', { kind: 'other', ink: [[1, ...read.formula, 700]] }]] : []),
+          ...read.displays.map((id) => [id, { kind: 'display', ink: [], keep: 1 }]),
+        ],
         math: read.figure ? first[0]?.runs.slice(1) : [],
       },
       ...(read.second
@@ -358,6 +363,7 @@ beforeEach(() => {
   read.beside = []
   read.more = []
   read.unit = 'u'
+  read.displays = []
   FILE.getPage.mockClear()
   fades = []
   Element.prototype.animate = (() => ({ finished: new Promise<void>((f) => fades.push(f)) })) as never
@@ -1127,6 +1133,22 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(await drawn(710, 690)).toBe(1)
     expect(await drawn(708)).toBe(0)
     expect(await drawn(692)).toBe(0)
+  })
+
+  it('leaves the original where a translation has two formulas of lines of their own the other way about: they stay where they are, and each would be said to be the other', async () => {
+    read.displays = ['1', '2']
+    const el = (id: string) => ({ t: 'el', id })
+    const drawn = async (...content: object[]) => {
+      const p = pane(1)
+      const ask = async (units: readonly { id: string }[]) =>
+        units.map((u) => ({ id: u.id, ok: true, content, by: 'mt' }) as never)
+      glance(deps(p, { ask, lay: Promise.resolve(answered) }))
+      p.show(1, 'left')
+      await settled()
+      return p.over(1).length
+    }
+    expect(await drawn({ t: 'text', s: 'de ' }, el('1'), { t: 'text', s: ' à ' }, el('2'))).toBe(1)
+    expect(await drawn({ t: 'text', s: 'de ' }, { t: 'span', id: '3', content: [el('2')] }, el('1'))).toBe(0)
   })
 
   it('is no cover at all where its check takes every block out: nothing put over the page, no fade, no canvas made, nothing told of a translation to read; and none at any asking after', async () => {

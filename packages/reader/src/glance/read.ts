@@ -4,7 +4,7 @@
 // typesetter lays it. No TeX, no layer: what a cold open can show before its prepare ends. Each rule is measured on the third
 // sample's 57 pages against their final pages; a block the rules doubt stays the original's.
 import { type Part, type Piece, type Placed, type Unit, unitId } from '@readarxiv/format'
-import { NAME_ENGLISH, type NameKey, opensAfter, sentenceCuts, wordBreak } from '@readarxiv/text'
+import { isLetterOrDigit, NAME_ENGLISH, type NameKey, opensAfter, sentenceCuts, wordBreak } from '@readarxiv/text'
 import type { OPS, PDFPageProxy } from 'pdfjs-dist'
 import { type Box, type Glyph, glyphsOf } from './glyphs.ts'
 
@@ -16,16 +16,6 @@ export type L = { runs: Run[]; x0: number; x1: number; base: number; size: numbe
 type Ink = [page: number, x0: number, y0: number, x1: number, y1: number, base: number]
 type El = [string, { kind: 'other' | 'display'; ink: Ink[]; copy?: string; keep?: 1 }]
 type Label = NonNullable<Placed['label']>
-/** the prototype's switches, a step each */
-export const FLOW = {
-  look: true,
-  label: true,
-  title: true,
-  join: true,
-  column: true,
-  room: true,
-  hyphen: true,
-}
 /** a block of the page: a unit of its own, asked of the host; or a name (a heading that is one of babel's names: set in the
  *  target's own word for it by the typesetter, as the final page sets it, and never asked). `of`: the kinds of the final page's
  *  units it may be, where the reader's settings leave one of them the original's (compose/classes.ts); none, prose. `math`:
@@ -87,10 +77,11 @@ export function legible(fill = 0): boolean {
 /** the lines of a block's own text, none held */
 export const textLines = (b: readonly L[]) => b.filter((l) => !l.held)
 /** how a run is set: its face's kind, weight and slant, and its colour */
-const lookOf = (r: Run) => (FLOW.look ? `${r.fam} ${r.bold} ${r.italic} ${r.fill}` : '')
+const lookOf = (r: Run) => `${r.fam} ${r.bold} ${r.italic} ${r.fill}`
 const median = (v: number[], d: number) =>
   v.length ? (v.sort((a, b) => a - b)[Math.floor(v.length / 2)] as number) : d
-const textOf = (b: L[]) => b.map((l) => l.runs.map((r) => r.s).join('')).join(' ')
+const join = (rs: Run[]) => rs.map((r) => r.s).join('')
+const textOf = (b: L[]) => b.map((l) => join(l.runs)).join(' ')
 
 /** things in groups: a thing begins one, or goes on with the group before it */
 const cut = <T>(all: T[], goesOn: (group: T[], x: T, i: number) => boolean) =>
@@ -157,8 +148,7 @@ function linesOf(glyphs: Glyph[]): L[] {
   const runs = cut(glyphs, (b, g) => {
     const p = b[b.length - 1] as Glyph
     const gap = (g.x0 - p.x1) / p.size
-    const face =
-      g.font === p.font && (!FLOW.look || g.fill === p.fill) && g.math === p.math && Math.abs(g.size - p.size) < 0.01
+    const face = g.font === p.font && g.fill === p.fill && g.math === p.math && Math.abs(g.size - p.size) < 0.01
     return face && !g.apart && Math.abs(g.base - p.base) < 0.25 * p.size && gap > -0.2 && gap <= 0.102
   }).map((b) => ({
     ...(b[0] as Glyph),
@@ -269,7 +259,6 @@ const SIGN = /[^\P{Sm}+<=>|~]|[\u0370-\u03ff\u{1d400}-\u{1d7ff}¯˙\p{Co}]/u
  *  is a formula's */
 const ACCENTED = /^([´`¨ˇ˝¸˛˘˚]|[ˆ˜¯˙]\p{L})\p{L}/u
 
-const join = (rs: Run[]) => rs.map((r) => r.s).join('')
 /** a text's brackets that have no other of their pair, the closing ones before the opening ones */
 function lone(t: string): string {
   const less = t.replace(/[^()[\]{}]|[([{][)\]}]/g, '')
@@ -315,10 +304,14 @@ function formulaAt({ runs, size }: L, i: number): [from: number, to: number] {
     else return [from, to]
   }
 }
+const formulas = new WeakMap<L, Map<number, number>>()
 /** the formulas of a line, each by its first run and its last (one that has taken one before it, or a part of one, for its
  *  bracket's pair, stands for both) */
 function formulasOf(l: L): Map<number, number> {
+  const had = formulas.get(l)
+  if (had) return had
   const at = new Map<number, number>()
+  formulas.set(l, at)
   let [begin, end] = [0, -1]
   l.runs.forEach((r, i) => {
     if (!r.math || i <= end) return
@@ -461,7 +454,7 @@ const styleOf = (r: Run, size: number): Placed['style'] => {
 }
 /** a name with its number, a float's or a statement's, told by its shape and no word of it: a capital's word and a number, with
  *  a stop, a colon or a bar after them, or before what opens a sentence; an item's number or its mark */
-const NAMED = /^(\p{Lu}\p{L}+\.?)(\s*)([A-Z]?\.?\d[\d.]*?|[IVXL]+|[A-Z])(\s?[.:|](?=\s)|(?=\s+[^\p{Ll}\s]))/u
+const NAMED = /^(\p{Lu}\p{L}+(?:\.|(?=\s)))(\s*)([A-Z]?\.?\d[\d.]*?|[IVXL]+)(\s?[.:|](?=\s)|(?=\s+[^\p{Ll}\s]))/u
 const ITEM = /^([^\p{L}\p{N}\s]+|[([]?(\d[\d.]*|\p{L}|[ivx]+)[\].):]+|(\p{Lu}|\d+)\.\d[\d.]*)$/u
 const LETTER = /^\p{Lu}(\.\d[\d.]*)?$/u
 /** the label of these runs, which hold nothing else: its name, its number and its stop, each with its ink, or the number or
@@ -509,11 +502,17 @@ const goesOn = (a: string, b: string) => {
  *  - a label is no part of the text it stands before: a name and its number, a heading's number, an item's (no word, and the
  *    widest blank of its line after it);
  *  - a title set in its paragraph's first line, in a face of its own, after which a sentence opens, is a heading of its own;
- *  - a paragraph goes on past what stands between its lines, a display or a column's end: its next lines are those next set as
- *    it is, where its sentence goes on into them and the lines before are full, or a display ended them.
- *  What the page sets apart, by a face or a blank of its own, begins something whatever stands before it; a name and a number
- *  set as the text is are a label only where no sentence goes on into them ("is shown in | Table 1. The ...") */
-function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages: Passage[]; lines: L[] } {
+ *  - a paragraph goes on past what stands between its lines, a display or a column's end (`turns`): its next lines are those
+ *    next set as it is, where its sentence goes on into them and the page draws nothing else between.
+ *  What the page sets apart, by a face, a blank or a colon of its own, begins something whatever stands before it; a name and a
+ *  number set as the text is, with a stop, are a label only where no sentence goes on into them ("shown in | Table 1. The ...") */
+function passagesOf(
+  blocks: L[][],
+  lines: L[],
+  page: number,
+  c: Ctx,
+  shapes: readonly Box[] | null,
+): { passages: Passage[]; lines: L[] } {
   const cutUp = new Map<L, L[]>()
   const cutAt = (l: L, k: number): [L | undefined, L | undefined] => {
     const [a, b] = [lineWith(l, l.runs.slice(0, k)), lineWith(l, l.runs.slice(k))]
@@ -544,7 +543,7 @@ function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages
     let apart = false
     const head = p.lines[0] as L
     const blank = head.runs.findIndex((r) => !inked(r))
-    if (FLOW.label && blank > 0) {
+    if (blank > 0) {
       const named = heading ? null : NAMED.exec(join(head.runs))
       const mark = join(head.runs.slice(0, blank))
       // (set apart by its face, or by the widest blank of its line: as wide as the page sets it, between the two beside it)
@@ -560,15 +559,15 @@ function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages
         : ITEM.test(mark) && item()
       let k = number ? blank : 0
       if (named) for (let n = 0; n < named[0].length; k++) n += (head.runs[k] as Run).s.length
-      apart = number || (k > 0 && faced(k))
-      const [at, rest] = k && (apart || named?.[4]) ? cutAt(head, k) : []
+      apart = number || (k > 0 && (faced(k) || named?.[4]?.trim() === ':'))
+      const [at, rest] = k && (apart || named?.[4] === '.') ? cutAt(head, k) : []
       if (at && rest) {
         own.label = { line: at, is: labelOf(page, at, heading, named) }
         own.lines = [rest, ...p.lines.slice(1)]
       }
     }
-    if (!FLOW.title || heading || !prose(p.lines)) return { ps: [own], apart }
-    const runs = own.lines.flatMap((l) => l.runs.filter((r) => /[\p{L}\p{N}]/u.test(r.s) && !r.math))
+    if (heading || !prose(p.lines)) return { ps: [own], apart }
+    const runs = own.lines.flatMap((l) => l.runs.filter((r) => isLetterOrDigit(r.s) && !r.math))
     const base = most(runs, lookOf)
     const look = runs[0] && lookOf(runs[0])
     const past = runs.find((r) => lookOf(r) !== look)
@@ -594,28 +593,68 @@ function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages
       b.flatMap((l) => l.runs).filter((r) => !r.math),
       lookOf,
     )}`
+  const all = blocks.map(read)
+  /** whether passage o ends a column of the page's text and p begins the one beside it: o's last line is the last there and p's
+   *  first the first, but for what stands past a line or a shape across both; the two are as wide, and none is between them */
+  const turns = (o: Passage, p: Passage): boolean => {
+    const [last, first] = [o.lines.at(-1) as L, p.lines[0] as L]
+    const end = Math.max(...o.lines.filter((l) => over(l, [last])).map((l) => l.x1))
+    const start = Math.min(...p.lines.map((l) => l.x0))
+    if (!shapes || !prose(o.lines) || first.base <= last.base || start <= end) return false
+    const across = [...lines.map((l): Box => [l.x0, l.base, l.x1, l.base]), ...shapes].filter(
+      (b) => b[0] < end - last.size && b[2] > start + last.size,
+    )
+    const parted = (low: L, high: L) => across.some((b) => b[1] > low.base && b[3] < high.base)
+    // (the text of o's kind tells the columns, and what else is of the text stands in them: a heading, a formula's line)
+    const like = all.filter((q) => prose(q.lines) && keyOf(q) === keyOf(o)).flatMap((q) => q.lines)
+    const beside = [...new Set([...like, ...p.lines])]
+    const left = like.filter((l) => l.x1 < start && over(l, [last]))
+    const right = beside.filter((l) => l.x0 > end && over(l, p.lines))
+    const wide = (ls: L[]) => Math.max(...ls.map((l) => l.x1)) - Math.min(...ls.map((l) => l.x0))
+    const others = all.filter((q) => q.heading || (q.display && q.lines.some((l) => l.runs.some((r) => r.math))))
+    const text = [...like, ...others.flatMap((q) => q.lines.filter((l) => l.size > 0.93 * c.body))]
+    return (
+      // (a line alone tells no column)
+      left.length > 1 &&
+      right.length > 1 &&
+      !parted(last, first) &&
+      Math.abs(wide(left) - wide(right)) < last.size &&
+      !like.some((l) => l.x0 > end && l.x1 < start) &&
+      !text.some((l) => l.x1 < start && l.base < last.base && over(l, [last]) && !parted(l, last)) &&
+      !text.some((l) => l.x0 > end && l.base > first.base && over(l, p.lines) && !parted(first, l))
+    )
+  }
   /** whether passage o goes on into p: with what is held between them */
   const joined = (o: Passage, p: Passage): boolean => {
     const first = p.lines[0] as L
     const last = o.lines.at(-1) as L
     const both = [...o.lines, ...p.lines]
     const stands = (l: L) => l.base < last.base && l.base > first.base && over(l, both)
-    const between = gone.filter((q) => q !== o && q.lines.some(stands))
-    const alone = between.every((q) => q.display) ? between.flatMap((q) => q.lines.filter(stands)) : []
+    const amid = gone.filter((q) => q !== o && q.lines.some(stands))
+    const alone = amid.every((q) => q.display) ? amid.flatMap((q) => q.lines.filter(stands)) : []
     const held = alone.some((l) => l.runs.some((r) => r.math)) ? alone : []
-    const right = Math.max(...o.lines.filter((l) => over(l, [last])).map((l) => l.x1))
-    const full = prose(o.lines) && o.lines.length > 1 && right - last.x1 < 0.2 * last.size
+    const ink = round(held.map((l) => l.ink))
+    // (a rule or a picture between the two is of neither, but for a bar at the formula's letters or at a line's own)
+    const inks = [ink, last.ink, first.ink]
+    const [x0, x1] = [Math.max(last.x0, first.x0), Math.min(last.x1, first.x1)]
+    const clear = shapes?.every(
+      (b) =>
+        b[0] > x1 ||
+        b[2] < x0 ||
+        b[1] < first.base ||
+        b[3] > last.base ||
+        inks.some((i) => between(b, i)[1] < 0.3 * last.size),
+    )
     // (a paragraph's first line is set in, one gone on with is on its edge)
     const edge = first.x0 - Math.min(...(held.length ? both : p.lines).map((l) => l.x0))
     if (
-      !(held.length ? FLOW.join : FLOW.column && full && first.base > last.base) ||
       cell(both, c) ||
       edge >= 0.3 * first.size ||
+      !(held.length ? clear : turns(o, p)) ||
       // (a display that ends in a stop ends the sentence it stands in)
       !goesOn(textOf(textLines(o.lines)) + (ENDED.exec(textOf(held).trimEnd())?.[1] ?? ''), textOf(p.lines))
     )
       return false
-    const ink = round(held.map((l) => l.ink))
     const [at] = held
     const runs = held.flatMap((l) => l.runs)
     o.parts = [...(o.parts ?? [{ ...o }]), p]
@@ -626,14 +665,13 @@ function passagesOf(blocks: L[][], lines: L[], page: number, c: Ctx): { passages
     ]
     return true
   }
-  for (const b of blocks) {
-    const p = read(b)
+  for (const p of all) {
     const { ps, apart } = p.still || p.display ? { ps: [p], apart: false } : opened(p)
     if (p.heading) open.clear()
     const o = p.display || apart ? undefined : open.get(keyOf(p))
     if (o && joined(o, p)) {
       gone.push(p)
-      for (const l of b) cutUp.delete(l)
+      for (const l of p.lines) cutUp.delete(l)
       continue
     }
     gone.push(...ps)
@@ -725,7 +763,7 @@ export function blocksOfPage(
   blocks: Block[]
   lines: L[]
   gone: ReadonlySet<number>
-  rules?: Box[]
+  shapes?: Box[] | null
   lacks?: 'list' | 'face'
 } {
   const drawn = glyphsOf(page, ops, layers)
@@ -734,7 +772,9 @@ export function blocksOfPage(
   const read = linesOf(drawn.glyphs)
   const cuts = blocksOf(read)
   const c = contextOf(cuts, n)
-  const { passages, lines } = passagesOf(cuts, read, n, c)
+  const shapes = drawn.shapes ? [...drawn.shapes] : null
+  const boxes = shapes?.map(([, b]) => b) ?? null
+  const { passages, lines } = passagesOf(cuts, read, n, c, boxes)
   const written = textOf(lines)
   const bases = lines.map((l) => l.base)
   const out: Block[] = []
@@ -748,7 +788,6 @@ export function blocksOfPage(
     const based = plain.filter((r) => lookOf(r) === look)
     const font = most(based, (r) => r.font)
     const base = { ...(based.find((r) => r.font === font) ?? (all[0] as Run)) }
-    if (!FLOW.look) base.fill = most(all.filter(inked), (r) => r.fill) ?? base.fill
     const name = heading ? nameOf(b, text) : undefined
     const had = { lines: b, label, title, base }
     if (name) return { ...had, name, els: [], spans: [], math: [], of: [] }
@@ -802,15 +841,17 @@ export function blocksOfPage(
       const next = b[li + 1]
       if (!next) return
       const text = bits[bits.length - 1]?.p
-      const [, start = '', before = ''] = /(\S*?)(\p{L}+)[-‐]$/u.exec(words) ?? []
+      // (the last word alone is read: the text before it grows with every line)
+      const end = /[-‐]/.test(words.at(-1) ?? '') ? words.slice(words.lastIndexOf(' ') + 1) : ''
+      const [, start = '', before = ''] = /^(\S*?)(\p{L}+)[-‐]$/u.exec(end) ?? []
       if (!before || text?.t !== 'text') {
         put(' ')
         return
       }
       const [, word = '', rest = ''] = /^(\p{L}*)(\S*)/u.exec(join(next.runs)) ?? []
-      const first = !/[\p{L}\p{N}]/u.test(start)
+      const first = !isLetterOrDigit(start)
       const whole = { before, after: word, first, own: /[-‐]/.test(rest), source: written }
-      if (!FLOW.hyphen || wordBreak(whole) === 'drop') text.s = text.s.slice(0, -1)
+      if (wordBreak(whole) === 'drop') text.s = text.s.slice(0, -1)
     })
     const white = all.filter((r) => inked(r) && r.fill === '#ffffff')
     if (
@@ -833,7 +874,7 @@ export function blocksOfPage(
     if (cell(b, c) && !heading && !caption) of.push('cell', 'figure')
     // (a title too long for a heading's line, by its size)
     const kind = heading || (size > 1.15 * c.body && b.length <= 3) ? 'heading' : 'para'
-    const { content, spans } = spanned(bits, look, base, plain, els.length)
+    const { content, spans } = spanned(bits, look, base, plain, els.length, boxes)
     return { ...had, unit: { id: unitId(kind, content), kind, content }, els, spans, math, of }
   }
   for (const p of passages) {
@@ -847,19 +888,30 @@ export function blocksOfPage(
   listed(out).forEach((is, i) => {
     if (is) out[i]?.of.push('reference')
   })
-  const rules = [...drawn.bars].flatMap(([k, b]) => (drawn.texts.has(k) ? [] : [b]))
-  return { blocks: out, lines, gone: drawn.texts, rules }
+  const stay = shapes?.flatMap(([k, b]) => (drawn.texts.has(k) ? [] : [b])) ?? null
+  return { blocks: out, lines, gone: drawn.texts, shapes: stay }
 }
 /** a unit's pieces, what is set otherwise than its base (`look`, the run `base`) in a span: a stretch with a letter or a digit,
- *  a blank and a formula in it where they stand between two parts of it (`runs`: the unit's; ids go on from its `last`) */
+ *  a blank and a formula in it where they stand between two parts of it (`runs`: the unit's; ids go on from its `last`;
+ *  `shapes`: the page's, null where they are not known) */
 function spanned(
   bits: { p: Piece; look?: string | undefined }[],
   look: string | undefined,
   base: Run,
   runs: Run[],
   last: number,
+  shapes: readonly Box[] | null,
 ): { content: Piece[]; spans: Block['spans'] } {
   const spans: Block['spans'] = []
+  const under = (b: Box, { ink }: Run) =>
+    2 * b[0] < ink[0] + ink[2] && 2 * b[2] > ink[0] + ink[2] && 2 * b[1] < ink[1] + ink[3] && 2 * b[3] > ink[1] + ink[3]
+  // (a colour white does not show, on a ground the text round it does not stand on: the translated word leaves that ground, and
+  // is set in the text's own colour, if that one can be read. On the page's own white it is as the page has it)
+  const unread = (r: Run) => inked(r) && !legible(styleOf(r, 0).fill)
+  const grounded = (r: Run) => !shapes || shapes.some((b) => under(b, r) && !under(b, base))
+  const left = new Set(unread(base) ? [] : runs.filter((r) => unread(r) && grounded(r)).map(lookOf))
+  const first = new Map<string | undefined, Run>()
+  for (const r of runs) if (!first.has(lookOf(r))) first.set(lookOf(r), r)
   const near = (i: number, by: 1 | -1) => {
     while (bits[i] && bits[i]?.look === undefined) i += by
     return bits[i]?.look
@@ -867,13 +919,15 @@ function spanned(
   const set = bits.map(({ p, look: own }, i) => ({ p, look: own ?? (near(i, -1) === near(i, 1) ? near(i, 1) : look) }))
   const content = cut(set, (b, x) => b[0]?.look === x.look).flatMap((stretch): Piece[] => {
     const ps = stretch.map((x) => x.p)
-    const r = runs.find((r) => lookOf(r) === stretch[0]?.look)
-    if (!r || lookOf(r) === look || !ps.some((p) => p.t === 'text' && /[\p{L}\p{N}]/u.test(p.s))) return ps
-    const id = String(last + spans.length + 1)
+    const r = first.get(stretch[0]?.look)
+    if (!r || lookOf(r) === look || !ps.some((p) => p.t === 'text' && isLetterOrDigit(p.s))) return ps
     const turned = r.fam !== base.fam || r.bold !== base.bold || r.italic !== base.italic
-    const { role, bold, slant, fill = 0 } = styleOf(r, base.size)
-    const style = { role, size: base.size, ...(bold ? { bold } : {}), ...(slant ? { slant } : {}) }
-    spans.push([id, { ...(turned ? { style } : {}), ...(r.fill !== base.fill ? { colour: fill } : {}) }])
+    const { design: _, fill = 0, ...style } = styleOf(r, base.size)
+    const colour = r.fill !== base.fill && !left.has(lookOf(r)) ? { colour: fill } : {}
+    if (!turned && !('colour' in colour)) return ps
+    const id = String(last + spans.length + 1)
+    spans.push([id, { ...(turned ? { style } : {}), ...colour }])
+    const { bold, slant } = style
     const as = !turned ? 'colour' : bold && !base.bold ? 'bold' : slant && !base.italic ? 'italic' : 'other'
     return [{ t: 'span', id, style: r.fam === 'mono' ? 'mono' : as, content: ps }]
   })
@@ -890,7 +944,7 @@ function spanned(
 }
 
 /** the blocks as a part: each a member of its own flow, its style read off its runs, no room but its own lines' */
-export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = []): Part {
+export function partOf(page: number, blocks: Block[], all: L[], shapes: readonly Box[] | null = []): Part {
   const fonts = new Map<string, number>()
   for (const l of all) for (const r of l.runs) if (r.font) fonts.set(r.font, (fonts.get(r.font) ?? 0) + count([r]))
   // (the middle of the page's text: a line alone is centred where it stands about it)
@@ -898,40 +952,38 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
   /** the room under a paragraph: from its last line down to the next line of the page under it, a baseline's distance; a
    *  cell states none, nor does a line alone, which does not tell its column's width */
   const foot = Math.min(...blocks.filter((b) => !b.of.includes('inkheads')).flatMap((b) => b.lines.map((l) => l.base)))
-  // (by its baseline, or by its top where it is taller than its letters)
-  const marks = [
-    ...all.map((m) => ({
-      of: m,
-      ink: m.ink,
-      base: m.base,
-      size: m.size,
-      at: Math.max(m.base, m.ink[3] - 0.8 * m.size),
-    })),
-    ...rules.flatMap((ink) => [ink[3], ink[1]].map((y) => ({ of: undefined, ink, base: y, size: 0, at: y }))),
-  ]
   const roomOf = (lines: L[], sideOf: (l: L) => [number, number], sep: number): Partial<Placed['room']> => {
-    // (what stands next under a line across its column: a line of text, or a rule or a box's edge under the line's own
-    // letters)
+    if (!shapes) return {}
+    /** what stands next under a line across its column: where it begins, a line of text at its baseline, or at its top where it
+     *  is taller than its letters, a shape at its top; its size; and where the line's room ends (`stop`): there, or at the foot of
+     *  a shape the line stands on, or at once where one stands beside it */
     const under = (l: L) => {
       const [x0, x1] = sideOf(l)
-      const next = marks.filter(
-        (m) =>
-          m.base < l.base - (m.of ? 0.5 : 0.22) * l.size &&
-          !lines.includes(m.of as L) &&
-          m.ink[0] < x1 &&
-          m.ink[2] > x0,
-      )
-      return next.sort((m, n) => n.at - m.at)[0]
+      const deep = l.base - 0.22 * l.size
+      let [next, size, stop] = [-Infinity, 0, -Infinity]
+      for (const m of all) {
+        if (m.base >= l.base - 0.5 * l.size || m.x0 >= x1 || m.x1 <= x0 || lines.includes(m)) continue
+        const at = Math.max(m.base, m.ink[3] - 0.8 * m.size)
+        if (at > next) [next, size] = [at, m.size]
+      }
+      for (const [a, low, b, high] of shapes) {
+        if (a >= x1 || b <= x0 || low >= deep) continue
+        if (high >= deep) stop = Math.max(stop, a <= l.x0 && b >= l.x1 ? low : deep)
+        else if (high > next) [next, size] = [high, 0]
+      }
+      return { next: l.base - next, size, stop: l.base - Math.max(stop, next) }
     }
-    const ends = lines.flatMap((l, i) => {
-      const next = lines[i + 1]
-      const m = !l.held && (!next || next.held || next.base > l.base) ? under(l) : undefined
+    let next: number | undefined
+    const runs = lines.flatMap((l, i): [number, number, number][] => {
+      const after = lines[i + 1]
+      if (l.held || (after && !after.held && after.base <= l.base)) return []
+      const at = under(l)
       // (never nearer a larger line than its own pitch)
-      if (m) sep = Math.max(sep, 1.2 * m.size)
-      return m ? [[i, l.base - m.at, Math.max(0, l.base - foot)] as [number, number, number]] : []
+      sep = Math.max(sep, 1.2 * at.size)
+      if (!after && at.next < Infinity) next = at.next
+      return at.stop < Infinity ? [[i, at.stop, Math.max(0, l.base - foot)]] : []
     })
-    const last = ends.find(([i]) => i === lines.length - 1)
-    return { ...(last ? { next: last[1] } : {}), ...(ends.length ? { runs: ends, sep } : {}) }
+    return { ...(next !== undefined ? { next } : {}), ...(runs.length ? { runs, sep } : {}) }
   }
   const members = blocks.map((b, ord): Placed => {
     const { lines, els, spans, label } = b
@@ -980,7 +1032,7 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
     // (the row the one before ends in is this one's first: its title's, or a row the page sets both in, this one's next line
     // under them both)
     const row = before?.lines.at(-1)
-    const shared = before?.title || (FLOW.room && (lines[1]?.x0 ?? first.x0) < first.x0 - first.size)
+    const shared = before?.title || (lines[1]?.x0 ?? first.x0) < first.x0 - first.size
     const end = row && row.base === first.base && row.x1 < first.x0 && shared ? row : undefined
     const colOf = (l: L) => columns.findIndex((ls) => ls.includes(l))
     const sideOf = (l: L) => sides[colOf(l)] as [number, number]
@@ -1018,7 +1070,7 @@ export function partOf(page: number, blocks: Block[], all: L[], rules: Box[] = [
       room: {
         below: 0,
         ...(sides.length === 1 ? { side: [c0, c1] } : {}),
-        ...(FLOW.room && text.length > 1 && !b.of.includes('cell') ? roomOf(lines, sideOf, lead) : {}),
+        ...(text.length > 1 && !b.of.includes('cell') ? roomOf(lines, sideOf, lead) : {}),
       },
       read: ['style', 'lead', 'measure', 'align'],
     }

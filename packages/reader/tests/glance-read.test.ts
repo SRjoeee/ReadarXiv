@@ -102,8 +102,8 @@ const PROSE = 'We study the problem of reading a paper in a language that is not
 const TITLE: Item = ['Reading a Paper in a Language of One’s Own', 110, 700, 17, 'CMBX12']
 /** the blocks of a page and its part's members: the first page's under its title (the title's aside), or a later page's */
 async function read(items: Item[], n = 1, bars: Box[] = []) {
-  const { blocks, lines } = blocksOfPage(page(n === 1 ? [TITLE, ...items] : items, n, bars), OPS, ALL)
-  const members = partOf(n, blocks, lines).flows.map((f) => f[0] as Placed)
+  const { blocks, lines, shapes } = blocksOfPage(page(n === 1 ? [TITLE, ...items] : items, n, bars), OPS, ALL)
+  const members = partOf(n, blocks, lines, shapes).flows.map((f) => f[0] as Placed)
   return n === 1 ? { blocks: blocks.slice(1), members: members.slice(1) } : { blocks, members }
 }
 const isName = (b: object) => 'name' in b
@@ -1031,6 +1031,107 @@ describe('a block’s unit', () => {
 })
 
 // What a block may be of the final page's (read.ts `Block.of`), by which the reader's settings leave it the original's.
+// What else the page draws (glyphs.ts `shapes`) bounds a paragraph: how far under it it may go on, and what is one with it.
+describe('a paragraph among columns and pictures', () => {
+  const TOP = [
+    'We measured the two groups of adults with care',
+    'and wrote down every measurement for each group',
+  ] as const
+  const left: Item[] = TOP.map((s, i): Item => [s, 20, 90 - 12 * i, 10, 'CMR10', 250])
+  /** the first words of each block that is drawn */
+  const said = async (items: Item[], bars?: Box[]) =>
+    (await read(items, 2, bars)).blocks.map((b) => b.lines.map((l) => l.runs.map((r) => r.s).join('')))
+  const right = (base: number, ...lines: string[]) =>
+    lines.map((s, i): Item => [s, 310, base - 12 * i, 10, 'CMR10', Math.min(250, s.length * 5.4)])
+  const [ON, AFTER] = [
+    'at a fixed interval for each member of the study',
+    'and kept them all in one place for every reader.',
+  ]
+
+  it('goes on from the last line of its column to the first of the one beside it, as wide', async () => {
+    expect(await said([...left, ...right(222, ON, AFTER)])).toEqual([[...TOP, ON, AFTER]])
+    // (over a figure's words and a page's number, which are none of the text)
+    const beside: Item[] = [
+      ['0.2', 330, 250, 6],
+      ['47', 280, 20, 10],
+    ]
+    expect((await said([...left, ...beside, ...right(222, ON, AFTER)]))[0]).toEqual([...TOP, ON, AFTER])
+  })
+
+  it('does not go on into a note in the margin, an item with a dash, a text back over it in its own column, nor past a picture across both columns', async () => {
+    const apart = async (items: Item[], bars?: Box[]) =>
+      expect((await said([...left, ...items], bars))[0]).toEqual([...TOP])
+    await apart(right(125, 'an unrelated note in the margin'))
+    await apart(right(205, '- another item of the other measurements in the end'))
+    await apart([[ON, 20, 222, 10, 'CMR10', 250]])
+    await apart(right(222, ON, AFTER), [[20, 130, 560, 180]])
+    // (nor where a line of its column stands under it, or one of the next over that)
+    await apart([...right(222, ON, AFTER), ...right(300, 'The other column begins with this whole sentence.')])
+  })
+
+  it('goes on into a name and a number with a stop, set as the text is; with a colon, in a face of their own, or after a whole sentence they are a label', async () => {
+    const shown = 'and the layers of the whole network are shown in'
+    const next = async (last: string, ...first: Item[]) => {
+      const { blocks } = await read([[TOP[0], 20, 90, 10, 'CMR10', 250], [last, 20, 78, 10, 'CMR10', 250], ...first], 2)
+      const b = blocks.find((x) => x.lines.some((l) => l.base === 222))
+      return { lines: b?.lines.length, label: !!(b as { label?: object } | undefined)?.label }
+    }
+    const named = (name: string, face = 'CMR10'): Item[] => [
+      [`${name} `, 310, 222, 10, face, name.length * 5.4],
+      [
+        'The layers of it are as many as',
+        310 + (name.length + 1) * 5.4,
+        222,
+        10,
+        'CMR10',
+        250 - (name.length + 1) * 5.4,
+      ],
+      ['before, and each is as wide as the one under it.', 310, 210, 10, 'CMR10', 250],
+    ]
+    for (const name of ['Table 1.', 'Algorithm 2.', 'Tabelle 3.'])
+      expect(await next(shown, ...named(name)), name).toEqual({ lines: 4, label: false })
+    for (const name of ['Table 1:', 'Figure 4:', 'Listing 2:'])
+      expect(await next(shown, ...named(name)), name).toEqual({ lines: 2, label: true })
+    expect(await next(shown, ...named('Table 1.', 'CMBX10'))).toEqual({ lines: 2, label: true })
+    expect(await next('and the network has as many layers as before.', ...named('Table 1.'))).toEqual({
+      lines: 2,
+      label: true,
+    })
+  })
+
+  it('does not go on past a rule under a formula’s line; past the formula’s own bar it does', async () => {
+    const over: Item[] = [[TOP[0], 20, 214, 10, 'CMR10', 250]]
+    const formula: Item[] = [
+      ['a', 118, 190, 10, 'CMMI10'],
+      ['b', 118, 176, 10, 'CMMI10'],
+    ]
+    const next: Item[] = [['and this is a sentence that goes on with it', 20, 150, 10, 'CMR10', 240]]
+    expect(await said([...over, ...formula, ...next], [[116, 186, 126, 186.4]])).toHaveLength(1)
+    expect(await said([...over, ...formula, ...next], [[20, 166, 200, 166.4]])).toHaveLength(2)
+    // (a bar over a letter of the next line is that line's)
+    expect(await said([...over, ...formula, ...next], [[42, 158, 48, 158.4]])).toHaveLength(1)
+  })
+
+  it('has the room under it down to what the page draws next there: a picture’s top, the foot of the box it stands in, none beside a picture', async () => {
+    const text = TOP.map((s, i): Item => [s, 20, 215 - 12 * i, 10, 'CMR10', 250])
+    const next = async (...bars: Box[]) => {
+      const { members } = await read(
+        [...text, ['The last section of the page has the results of it all', 20, 106, 10, 'CMR10', 250]],
+        2,
+        bars,
+      )
+      const { next, runs } = members[0]?.room ?? {}
+      return [next, runs?.[0]?.[1]].map((v) => v && Math.round(v * 10) / 10)
+    }
+    expect(await next()).toEqual([97, 97])
+    expect(await next([20, 151, 264, 187])).toEqual([16, 16])
+    // (a frame's foot ends its room, and is nothing that stands next under it)
+    expect(await next([10, 160, 280, 230])).toEqual([97, 43])
+    expect(await next([200, 160, 280, 230])).toEqual([97, 2.2])
+    expect(await next([300, 160, 380, 230])).toEqual([97, 97])
+  })
+})
+
 describe('a block on a colour', () => {
   const coloured = (text: string, x: number, base: number, fill: string): Item => [
     text,
@@ -1049,6 +1150,22 @@ describe('a block on a colour', () => {
     expect((await read(white)).members.map((m) => m.style.fill)).toEqual([0xffffff])
     const some = para(PROSE, 600).map((x, i): Item => (i === 1 ? coloured(PROSE, 72, 588, '#0a64c8') : x))
     expect((await read(some)).members.map((m) => m.style.fill)).toEqual([undefined])
+  })
+
+  it('has a word white does not show in the colour of its text where it stands on a ground of its own, which the translation leaves; its weight kept', async () => {
+    const spans = async (fill: string, ...bars: Box[]) => {
+      const word: Item = ['not', 162, 600, 10, 'CMBX10', undefined, undefined, 0, fill]
+      const rest: Item = ['as given, and write no more of it here and there', 182, 600, 10, 'CMR10', 275]
+      return (await read([['We take the value', 72, 600, 10], word, rest, ...para(PROSE, 588)], 1, bars)).blocks[0]
+        ?.spans
+    }
+    const style = { role: 'serif', size: 10, bold: 1 }
+    const ground: Box = [161, 596, 179, 610]
+    expect(await spans('#c80000', ground)).toEqual([['1', { style, colour: 0xc80000 }]])
+    expect(await spans('#fefefe', ground)).toEqual([['1', { style }]])
+    // (on the page's own white, or in the box its paragraph stands in, a pale link is as the page has it)
+    expect(await spans('#76b900')).toEqual([['1', { style, colour: 0x76b900 }]])
+    expect(await spans('#76b900', [60, 500, 500, 620])).toEqual([['1', { style, colour: 0x76b900 }]])
   })
 
   it('is said to be read on white from 3 to 1, by the colour most of its words have', async () => {

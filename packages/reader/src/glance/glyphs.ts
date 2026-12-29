@@ -147,6 +147,18 @@ const told = (s: string) => (!s.trim() ? '\ue000' : /[\u00b5\u2126\ufb00-\ufb06]
 /** the most of a page that is walked, its list's steps that move text and its glyphs together: 10 ms of the main thread at a
  *  quarter of its speed. Four of 1,302 pages of papers have more (figures of 40,000 marks and up, each with its transform) */
 const WALKED = 25_000
+/** the steps that draw a shape or a picture */
+const DRAWS = [
+  'constructPath',
+  'paintImageXObject',
+  'paintInlineImageXObject',
+  'paintImageMaskXObject',
+  'paintImageXObjectRepeat',
+  'paintInlineImageXObjectGroup',
+  'paintImageMaskXObjectGroup',
+  'paintImageMaskXObjectRepeat',
+  'shadingFill',
+] as const
 
 /** the list PDF.js drew the page from on the screen, whole; none where it is still coming, or was let go with the page or with
  *  a drawing cancelled. The one place that reads a field of PDF.js's own (`_intentStates`: the page's lists by what they are
@@ -205,6 +217,8 @@ const level = ([fn, , box]: Path, ops: typeof OPS) => {
   const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = box ?? []
   return fn !== ops.endPath && y1 - y0 < 0.1 * (x1 - x0)
 }
+/** a picture's place: one of the space it is drawn in */
+const UNIT: Box = [0, 0, 1, 1]
 
 /** the upright glyphs of a page that is drawn, in the order they were, its blanks aside, and its level lines (`bars`), by their
  *  steps in the list; `texts`, the steps the glyphs are of. A glyph is one the page paints for a reader to see (modes 0 to
@@ -213,17 +227,22 @@ const level = ([fn, , box]: Path, ops: typeof OPS) => {
  *  and stays in the page as it is. A turned, a
  *  mirrored or a vertical one is left out, one of a layer the document hides (`layers`), and what comes after the WALKED steps:
  *  always all a step shows, so that none is wiped from the page with another. Else what is not there: the `list`, or
- *  a `face` of it (let go with the page, as the list is, or not in yet) */
+ *  a `face` of it (let go with the page, as the list is, or not in yet).
+ *
+ *  `shapes`: the boxes of all else the page draws, by their steps: its lines, its fills, its pictures, and the text that is left
+ *  out, each cut to what is shown of it (a clip's box and a form's), and one whose own box is not told all that is shown there.
+ *  None where the page draws more of them than are walked: what stands where is not known then */
 export function glyphsOf(
   page: PDFPageProxy,
   ops: typeof OPS,
   layers: Pick<OptionalContentConfig, 'isVisible'>,
-): { glyphs: Glyph[]; bars: Map<number, Box>; texts: Set<number> } | 'list' | 'face' {
+): { glyphs: Glyph[]; bars: Map<number, Box>; shapes: Map<number, Box> | null; texts: Set<number> } | 'list' | 'face' {
   const list = drawnList(page)
   if (!list) return 'list'
   let faces = true
   const out: Glyph[] = []
   const bars = new Map<number, Box>()
+  const shapes = new Map<number, Box>()
   const texts = new Set<number>()
   let s = { ...START }
   let apart = false
@@ -265,6 +284,23 @@ export function glyphsOf(
   const bar = (box: Box, i: number) => {
     if (!s.at[1] && !s.at[2] && !shown.includes(false)) bars.set(i, boxOf(s.at, box))
   }
+  /** what step i draws in this box of the page, with what it drew before */
+  const shape = ([x0, y0, x1, y1]: Box, i: number) => {
+    const [left, low, right, high] = s.shown
+    const [a, b, c, d] = shapes.get(i) ?? [Infinity, Infinity, -Infinity, -Infinity]
+    if (!shown.includes(false) && x1 >= left && x0 <= right && y1 >= low && y0 <= high)
+      shapes.set(i, [
+        Math.min(a, Math.max(left, x0)),
+        Math.min(b, Math.max(low, y0)),
+        Math.max(c, Math.min(right, x1)),
+        Math.max(d, Math.min(high, y1)),
+      ])
+  }
+  const picture = (_: unknown, i: number) => shape(boxOf(s.at, UNIT), i)
+  const somewhere = (_: unknown, i: number) => shape(s.shown, i)
+  /** (the path a clip is told by is the next one, which may be painted too) */
+  let clips = false
+  const clip = () => (clips = true)
   const on: Record<number, Step> = {
     [ops.save]: save,
     [ops.restore]: restore,
@@ -280,9 +316,28 @@ export function glyphsOf(
       if (m) s.at = by(s.at, m)
     },
     [ops.paintFormXObjectEnd]: restore,
-    [ops.constructPath]: ([, , box]: [number, unknown, Box], i) => bar(box, i),
+    [ops.clip]: clip,
+    [ops.eoClip]: clip,
+    [ops.constructPath]: (path: Path, i) => {
+      const [fn, , box] = path
+      if (box && fn !== ops.endPath) shape(boxOf(s.at, box), i)
+      if (box && level(path, ops)) bar(box, i)
+      if (clips) within(null, box)
+      clips = false
+    },
     // (a rule of dvips's: a picture of one dot, stretched)
-    [ops.paintSolidColorImageMask]: (_, i) => bar([0, 0, 1, 1], i),
+    [ops.paintSolidColorImageMask]: (_, i) => {
+      picture(_, i)
+      bar(UNIT, i)
+    },
+    [ops.paintImageXObject]: picture,
+    [ops.paintInlineImageXObject]: picture,
+    [ops.paintImageMaskXObject]: picture,
+    [ops.paintImageXObjectRepeat]: somewhere,
+    [ops.paintInlineImageXObjectGroup]: somewhere,
+    [ops.paintImageMaskXObjectGroup]: somewhere,
+    [ops.paintImageMaskXObjectRepeat]: somewhere,
+    [ops.shadingFill]: somewhere,
     [ops.beginText]: () => line(ONE),
     [ops.setTextMatrix]: ([m]: [Matrix]) => line(m),
     [ops.moveText]: ([x, y]: [number, number]) => move(x, y),
@@ -329,13 +384,16 @@ export function glyphsOf(
       for (const g of glyphs) {
         if (typeof g === 'number') go((-g / 1000) * s.size)
         else {
-          const ink = upright && painted ? inkOf(s.of, g, ops) : null
+          const ink = painted ? inkOf(s.of, g, ops) : null
           const from = here()
-          const box = ink && boxOf(from, ink)
+          // (one of a vertical text hangs from the pen by its middle)
+          const [, half = g.width / 2, up = 880] = g.vmetric ?? []
+          const box = ink && boxOf(vertical ? by(from, [1, 0, 0, 1, -half * em, -up * em]) : from, ink)
           const [left, bottom, right, top] = s.shown
           const inked = !!box && box[2] > left && box[3] > bottom && box[0] < right && box[1] < top
           go(((vertical ? (g.vmetric?.[0] ?? 0) : g.width) * em + (isType3Font ? off : 0)) * s.size)
-          if (inked) {
+          if (inked && !upright) shape(box, i)
+          else if (inked) {
             texts.add(i)
             out.push({
               s: told(g.unicode),
@@ -350,7 +408,7 @@ export function glyphsOf(
               math: outline || s.face.math,
             })
           }
-          apart = !inked
+          apart = !inked || !upright
           go((s.char + (g.isSpace ? s.word : 0)) * (isType3Font ? turn : 1))
         }
       }
@@ -359,9 +417,10 @@ export function glyphsOf(
   // (a step waits for a text to need it, and is dropped with the state it was in: a figure keeps its state, moves, draws a line
   // and takes the state back, a hundred thousand times over)
   const { fnArray, argsArray } = list
+  const draws = new Set<number>(DRAWS.map((name) => ops[name]))
   const wait: number[] = []
   const saves: number[] = []
-  let [walked, held, saved] = [0, 0, 0]
+  let [walked, drawn, held, saved] = [0, 0, 0, 0]
   for (let i = 0; i < fnArray.length && walked + out.length < WALKED; i++) {
     const op = fnArray[i] ?? -1
     if (op === ops.endMarkedContent) shown.pop()
@@ -369,21 +428,32 @@ export function glyphsOf(
       const [tag, layer] = argsArray[i] as [string, unknown]
       shown.push(tag !== 'OC' || layers.isVisible(layer))
     }
-    if (!on[op] || (op === ops.constructPath && !level(argsArray[i] as Path, ops))) continue
+    if (!on[op]) continue
+    const text = op === ops.showText || op === ops.paintSolidColorImageMask
+    const line = op === ops.constructPath && level(argsArray[i] as Path, ops)
+    const other = !text && !line && draws.has(op) && (argsArray[i] as Path | null)?.[0] !== ops.endPath
+    // (a shape has a walk of its own, no longer than the text's, and is passed over past it, but for one a clip is told by)
+    if (other && drawn >= WALKED) {
+      drawn = Infinity
+      const before = fnArray[wait[held - 1] ?? -1]
+      if (before !== ops.clip && before !== ops.eoClip) continue
+    }
     if (op === ops.restore && saved) {
       held = saves[--saved] ?? 0
       continue
     }
     if (op === ops.save) saves[saved++] = held
     wait[held++] = i
-    if (op !== ops.showText && op !== ops.constructPath && op !== ops.paintSolidColorImageMask) continue
+    if (!text && !line && !other) continue
     for (let k = 0; k < held; k++) {
       const j = wait[k] ?? 0
       on[fnArray[j] ?? -1]?.(argsArray[j], j)
       // (a figure's lines have a colour each, and none moves text)
-      if (fnArray[j] !== ops.setStrokeRGBColor && fnArray[j] !== ops.setStrokeTransparent) walked++
+      if (other) drawn++
+      else if (fnArray[j] !== ops.setStrokeRGBColor && fnArray[j] !== ops.setStrokeTransparent) walked++
     }
     held = saved = 0
   }
-  return faces ? { glyphs: out, bars, texts } : 'face'
+  const all = drawn < Infinity && walked + out.length < WALKED
+  return faces ? { glyphs: out, bars, shapes: all ? shapes : null, texts } : 'face'
 }

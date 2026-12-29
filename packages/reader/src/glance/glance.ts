@@ -74,7 +74,7 @@
 // `.draw.failed`; `.ground` (the page without its text in its covers, at each drawing), or `.noground` (it could not be, or its
 // cover went first); `.final` (a page of
 // the layer shown in its slot, glanced or not).
-import type { Row, Unit } from '@readarxiv/format'
+import type { OutPiece, Row, Unit } from '@readarxiv/format'
 import type { OPS, PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { kindShown, sameClasses } from '../compose/classes.ts'
 import { type Ink, type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
@@ -484,7 +484,7 @@ async function layPage(
   note: (step: string) => void,
 ): Promise<Omit<Laid1, 'by'> | null> {
   const [original, layers] = await Promise.all([doc.getPage(n), doc.getOptionalContentConfig()])
-  const { blocks: all, lines, gone, rules, lacks } = blocksOfPage(original, d.ops, layers)
+  const { blocks: all, lines, gone, shapes, lacks } = blocksOfPage(original, d.ops, layers)
   // (the page went as it was begun, and its list or its faces with it: no page with nothing to draw, but one to be begun again
   // once drawn)
   if (lacks) {
@@ -497,7 +497,7 @@ async function layPage(
     note('read.none')
     return null
   }
-  const part = partOf(n, blocks, lines, rules)
+  const part = partOf(n, blocks, lines, shapes)
   // (each unit asked once: two blocks of the same content share its answer; a page of names alone asks nothing. A refusal is
   // the page's, taken where it is awaited)
   const units = [...new Map(blocks.flatMap((b) => ('unit' in b ? [[b.unit.id, b.unit] as const] : []))).values()]
@@ -518,7 +518,14 @@ async function layPage(
   const own = units.map((u) => [u.id, { id: u.id, ok: true, content: u.content, by: '' } as Row] as const)
   void faces(new Map(own))
   void decidedFor(d.root, d.served.faces)
-  const rows = await got
+  const rows = new Map(await got)
+  // (a formula on lines of its own stays where the page has it: a translation that has two of them the other way about says
+  // of each what the other is)
+  for (const b of blocks) {
+    const kept = b.els.flatMap(([id, e]) => (e.keep ? [id] : []))
+    const row = 'unit' in b ? rows.get(b.unit.id) : null
+    if (row?.ok && `${elsIn(row.content).filter((id) => kept.includes(id))}` !== `${kept}`) rows.set(row.id, null)
+  }
   note('faces')
   await faces(rows)
   if (!live()) {
@@ -527,14 +534,15 @@ async function layPage(
   }
   const page = lay(part, from(rows))
   const laid = page.members.filter((m) => m.state === 'laid')
-  const members = page.wait.faces.length ? [] : standing(laid, blocks, lines)
+  const stands = page.wait.faces.length ? [] : standing(laid, blocks, lines)
+  const members = stands.map((b) => b.m)
   note(
     page.wait.faces.length
       ? `nolay.faces${page.wait.faces.length}`
       : `${members.length ? `laid.m${members.length}` : 'nolay.none'}.x${laid.length - members.length}`,
   )
   if (!members.length) return null
-  const taken = new Map(members.map((m) => [m, ownOf(m, blocks)]))
+  const taken = new Map(stands.map((b) => [b.m, b.own]))
   const stay = inkBeside(lines, [...taken.values()])
   // (every letter that is no formula's, whatever its line or its face: none is cut along with one, paint.ts cropsOf)
   const math = new Set(blocks.flatMap((b) => b.math))
@@ -735,6 +743,9 @@ function underOf(covers: Box[], vp: PageViewport): HTMLCanvasElement {
   return under
 }
 
+/** the elements of a translation, in its order */
+const elsIn = (all: readonly OutPiece[]): string[] =>
+  all.flatMap((p) => (p.t === 'span' ? elsIn(p.content) : p.t === 'el' ? [p.id] : []))
 /** the lines a laid block takes from the page, in the order they stand one under another, and its formulas: its text's, and its
  *  label's where the typesetter has moved it or named it anew (Laid.off, its label's group) */
 type Own = { lines: L[]; els: Block['els'] }
@@ -768,7 +779,7 @@ const falls = (lines: Box[], others: Box[]) =>
 /** the blocks that may be drawn, by the laid page alone: none whose cover would stand over the ink of a line that stays the
  *  original's, none with a line that would stand over that ink, or over another block's (the one of fewer characters goes). A
  *  block that goes uncovers its original, so the blocks that stay are read again until none goes */
-function standing(laid: Laid[], blocks: Block[], lines: L[]): Laid[] {
+function standing(laid: Laid[], blocks: Block[], lines: L[]): { m: Laid; own: Own }[] {
   let kept = laid.map((m) => {
     const size = m.fit?.size ?? 10
     return {
@@ -793,5 +804,5 @@ function standing(laid: Laid[], blocks: Block[], lines: L[]): Laid[] {
         !all.some((o) => (o.n > b.n || (o.n === b.n && o.m.ord < b.m.ord)) && falls(b.lines, o.lines)),
     )
   }
-  return kept.map((b) => b.m)
+  return kept
 }
