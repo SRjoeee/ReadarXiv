@@ -6715,7 +6715,7 @@ await check(
 )
 
 await check(
-  'port: another target in place: the page laid kept until its commit, muted meanwhile, the left untouched; rows that will not come put it back to the original (B-313-B-316, B-320, B-295, A-286, A-287)',
+  'port: another target in place: the page laid kept until its commit, muted meanwhile, the left untouched; rows that will not come leave it as it is (B-313-B-316, B-320, B-295, A-286, A-287)',
   async () => {
     const { page, context, errors } = await newPage()
     await page.evaluate((u) => window.__h.open(u), S1)
@@ -6755,8 +6755,9 @@ await check(
     await page.evaluate(() => window.__h.retargetLater('yy', 's1-columns'))
     await page.waitForTimeout(200)
     await page.evaluate(() => window.__h.rows.end())
-    await waitFor(page, () => !String(window.__h.panes.right.showing(1)).startsWith('laid:'))
-    const back = await shownKey(page, 1)
+    // (past the time a page waits for its rows, 2 s, composer.ts HOLD_MS, and a fade)
+    await page.waitForTimeout(2500)
+    const stays = await shownKey(page, 1)
     const left1 = await page.evaluate(() => ({
       draws: window.__h.marks.filter((m) => m.what === 'drawn' && m.side === 'left').length,
       top: document.querySelector('.axt-pane.left').scrollTop,
@@ -6765,12 +6766,12 @@ await check(
     assert(!errors.length, errors.join('; '))
     assert(kept.key === key1 && kept.muted && kept.hit === null, `kept: ${JSON.stringify(kept)}`)
     assert(key2 !== key1 && !muted2, `the new target's commit: ${key2}, muted ${muted2}`)
-    assert(back === 'original', `rows that will not come: ${back}`)
+    assert(stays === key2, `rows that will not come: ${stays}, not ${key2}`)
     assert(
       left1.draws === left0.draws && left1.top === left0.top,
       `the left touched: ${JSON.stringify([left0, left1])}`,
     )
-    return { kept: kept.key, next: key2, back }
+    return { kept: kept.key, next: key2, stays }
   },
 )
 
