@@ -1272,31 +1272,31 @@ const bibInput = (files: ReadonlyMap<string, Uint8Array>): string =>
     .join('\n')
 /**
  * The bibliography step of a paper that ships no `<job>.bbl`, by what its first pass wrote, as arXiv's converter decides it
- * (github.com/arXiv/submission-tools, tex_to_pdf_converters.py): biblatex's requests in `<job>.run.xml`, each its own job
- * (`aux-jobs` where there is more than the main one: latexmk's, which runs them all); else BibTeX once, on the main job, where
- * its own aux names a style and a .bib that is not REVTeX's list of controls alone (`main`), or no BibTeX (`none`). A \bibdata in
- * another aux (multibib, bibunits, chapterbib, an \include) is no job of arXiv's, and is one of latexmk's. Null where the two
- * do the same: no aux names a \bibdata, or the main one alone and as arXiv's asks it
+ * (github.com/arXiv/submission-tools, tex_to_pdf_converters.py): biblatex's jobs (`aux-jobs` where another aux names a \bibdata:
+ * latexmk's, which runs them all); else BibTeX once, on the main job, where its own aux names a style and a .bib that is not
+ * REVTeX's list of controls alone (`main`), or no BibTeX (`none`). A \bibdata in another aux (multibib, bibunits, chapterbib, an
+ * \include) is no job of arXiv's, and is one of latexmk's. Null where the two do the same: no aux names a \bibdata, or the main
+ * one alone and as arXiv's asks it
  */
 const bibStepOf = (files: ReadonlyMap<string, Uint8Array>, main: string): 'aux-jobs' | 'main' | 'none' | null => {
   const job = jobName(main),
-    text = (p: string) => latin1(files.get(p) ?? new Uint8Array())
-  // (the last \bibstyle and \bibdata of the main job's aux, as arXiv's reads them)
+    auxes = new Map<string, string>()
+  for (const [p, b] of files) if (p.endsWith('.aux')) auxes.set(p, latin1(b))
+  // (the auxes that name a bibliography, by the line's start: BibTeX's reading)
+  const jobs = [...auxes].filter(([, aux]) => /^\\bibdata\{/m.test(aux)),
+    others = jobs.some(([p]) => p !== `${job}.aux`)
+  if (!jobs.length) return null
+  // (the last \bibstyle and \bibdata of the main job's aux, each alone on its line, as arXiv's reads them)
   const own: Record<string, string> = {}
-  for (const [, command, named] of text(`${job}.aux`).matchAll(/^\\(bibstyle|bibdata)\{(.*)\}\s*$/gm))
+  for (const [, command, named] of (auxes.get(`${job}.aux`) ?? '').matchAll(/^\\(bibstyle|bibdata)\{(.*)\}\s*$/gm))
     own[command!] = named!.trim()
-  const others = [...files].some(
-    ([p, b]) => p.endsWith('.aux') && p !== `${job}.aux` && /^\\bibdata\{/m.test(latin1(b)),
-  )
-  if (own.bibdata === undefined && !others) return null
-  if (BIBLATEX_REQUEST.test(text(`${job}.run.xml`).replace(/<!--[\s\S]*?-->/g, ''))) return others ? 'aux-jobs' : null
-  const notes = text(`${job}Notes.bib`).trimEnd()
+  // (biblatex's two back ends: BibTeX's names its style in the main aux, biber's writes a .bcf)
+  if (own.bibstyle === 'biblatex' || files.has(`${job}.bcf`)) return others ? 'aux-jobs' : null
+  const notes = latin1(files.get(`${job}Notes.bib`) ?? new Uint8Array()).trimEnd()
   if (!own.bibstyle || !own.bibdata || (own.bibdata === `${job}Notes` && notes && !/^(?!@CONTROL)/m.test(notes)))
     return 'none'
   return others ? 'main' : null
 }
-/** a request of biblatex's in `<job>.run.xml`: an <external> whose `package` attribute is biblatex, in either of XML's quotes */
-const BIBLATEX_REQUEST = /<external(?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*?\s+package\s*=\s*(["'])biblatex\1/
 /** whether a bibliography the pass names has no .bib file in the project nor among the files the pass wrote (a \bibdata name in
  *  the job's aux, a datasource of a .bcf): the bibliography step's tool would run, but latexmk -norc (bibtex_use 1) skips BibTeX
  *  and biber when any .bib is missing, and BibTeX writes an empty thebibliography none of L's passes has. A .bib the pass writes itself is

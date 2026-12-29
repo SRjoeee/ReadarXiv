@@ -149,7 +149,7 @@ describe('madeBibliography: the job\'s .bbl BibTeX makes in the prepare\'s first
       [[{ 'main.aux': AUX, 'main.bbl': BBL }, { end: false }], 'compile'],
       [[{ 'main.aux': AUX, 'main.bbl': BBL }, { returned: false }], 'no-files'],
       // (a job of biblatex's beside the main one's, which a one-pass request never runs BibTeX on)
-      [[{ 'main.aux': AUX, 'main1-blx.aux': '\\bibdata{refs}\n', 'main.run.xml': '<external package="biblatex" priority="5">', 'main.bbl': BBL }], 'aux-jobs'],
+      [[{ 'main.aux': AUX.replace('plain', 'biblatex'), 'main1-blx.aux': '\\bibstyle{biblatex}\n\\bibdata{refs}\n', 'main.bbl': BBL }], 'aux-jobs'],
       // (chapterbib's: the main job's own aux names no .bib, so arXiv runs no BibTeX, whatever ours wrote)
       [[{ 'main.aux': '\\relax\n\\@input{chap1.aux}\n', 'chap1.aux': '\\bibstyle{plain}\n\\bibdata{refs}\n', 'main.bbl': BBL }], 'no-bbl'],
       // (an aux naming a .bib the package lacks: latexmk -norc runs no BibTeX then)

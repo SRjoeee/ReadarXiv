@@ -377,9 +377,8 @@ describe("Q1's fallbacks: today's request and its final pass, judged as today's"
       "a job of biblatex's beside the main one's (refsections under BibTeX)",
       [
         draftOf({
-          'main.aux': AUX,
+          'main.aux': '\\relax \n\\bibstyle{biblatex}\n\\bibdata{refs}\n',
           'main1-blx.aux': '\\relax \n\\bibstyle{biblatex}\n\\bibdata{refs}\n',
-          'main.run.xml': '<requests version="1.0">\n  <external package="biblatex" priority="5" active="0">\n',
         }),
       ],
       'aux-jobs',
