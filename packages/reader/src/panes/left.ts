@@ -9,6 +9,7 @@
 // viewer draws the pages its compositor transform shows (panes.ts `lend`); nothing else.
 
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
+import type { PDFViewer } from 'pdfjs-dist/web/pdf_viewer.mjs'
 
 /** what PDF.js writes to the root's inline style that the reader never reads */
 const UNREAD = new Set(['--viewer-container-height'])
@@ -52,6 +53,19 @@ export async function readPages(
     if (!on()) return
     set(pages)
   }
+}
+/** every page view of the viewer's document handed its page through `take` from now on, PDF.js's own reading of a page it is to
+ *  draw with it; each view's own way to take it (PDF.js's setPdfPage), by page less one */
+export function takePages(
+  viewer: PDFViewer,
+  take: (n: number, page: PDFPageProxy) => void,
+): ((page: PDFPageProxy) => void)[] {
+  return Array.from({ length: viewer.pagesCount }, (_, i) => {
+    const view = viewer.getPageView(i) as { setPdfPage(page: PDFPageProxy): void }
+    const set = view.setPdfPage.bind(view)
+    view.setPdfPage = (page) => take(i + 1, page)
+    return set
+  })
 }
 interface QueueLike {
   getHighestPriority(

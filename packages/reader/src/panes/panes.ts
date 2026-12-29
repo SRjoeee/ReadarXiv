@@ -28,7 +28,7 @@ import {
 import { createFollower, type Follower, type FollowPane } from '../stack/sync.ts'
 import { followTouches, readDoubleTap, readTouchZoom } from '../zoom-gesture.ts'
 import { blockAt, FIT_PADDING, FIT_PADDING_Y, fitOf, type Measures, tapScale, viewFit } from './fit.ts'
-import { type AheadHold, aheadHeld, letAheadGo, quietRoot, readPages } from './left.ts'
+import { type AheadHold, aheadHeld, letAheadGo, quietRoot, readPages, takePages } from './left.ts'
 
 export type Side = 'left' | 'right'
 export type Display = 'original' | 'bilingual' | 'translation'
@@ -952,7 +952,7 @@ export function createPanes(o: PanesOptions): Panes {
     const mine = opening
     // (another document: its pages ahead wait for its layer's first page, or the bound, again)
     holdAhead()
-    ownPages()
+    sets = takePages(viewer, (n, page) => setUp([[n, page]]))
     right.layout(mine.doc, viewer.currentScale)
     laid = true
     if (!shown(L) && shown(R) && typeof zoomChosen === 'string') fitShown(zoomChosen)
@@ -1306,16 +1306,6 @@ export function createPanes(o: PanesOptions): Panes {
   let sets: ((page: PDFPageProxy) => void)[] = []
   /** the original whose other pages are still to be read (readRest) */
   let unread: PDFDocumentProxy | null = null
-  /** every page view of the document given its page through `setUp` from now on, PDF.js's own reading of a page it is to draw
-   *  with it */
-  function ownPages() {
-    sets = Array.from({ length: viewer.pagesCount }, (_, i) => {
-      const view = viewer.getPageView(i) as { setPdfPage(page: PDFPageProxy): void }
-      const set = view.setPdfPage.bind(view)
-      view.setPdfPage = (page) => setUp([[i + 1, page]])
-      return set
-    })
-  }
   /** every other page of the original read and set up, once a page of it is drawn on either pane (no read beside the first
    *  drawing), or at once where PDF.js is to draw none (its pagesPromise) */
   function readRest() {
