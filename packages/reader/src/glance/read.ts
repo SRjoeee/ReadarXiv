@@ -548,10 +548,12 @@ function passagesOf(
       const mark = join(head.runs.slice(0, blank))
       // (set apart by its face, or by the widest blank of its line: as wide as the page sets it, between the two beside it)
       const wide = (i: number) => (head.runs[i + 1]?.x0 ?? 0) - (head.runs[i - 1]?.x1 ?? 0)
-      const faced = (k: number) => {
+      const faced = (k: number, asked = inked) => {
         const next = head.runs.slice(k).find((r) => inked(r) && !r.math)
-        return !!next && head.runs.slice(0, k).every((r) => !inked(r) || lookOf(r) !== lookOf(next))
+        return !!next && head.runs.slice(0, k).every((r) => !asked(r) || lookOf(r) !== lookOf(next))
       }
+      // (a name and its number tell their face: the stop after them may be set as the text is)
+      const lettered = (r: Run) => isLetterOrDigit(r.s)
       const item = () =>
         faced(blank) || head.runs.every((r, i) => inked(r) || i === blank || wide(i) < 0.9 * wide(blank))
       const number = heading
@@ -559,7 +561,7 @@ function passagesOf(
         : ITEM.test(mark) && item()
       let k = number ? blank : 0
       if (named) for (let n = 0; n < named[0].length; k++) n += (head.runs[k] as Run).s.length
-      apart = number || (k > 0 && (faced(k) || named?.[4]?.trim() === ':'))
+      apart = number || (k > 0 && (faced(k, lettered) || named?.[4]?.trim() === ':'))
       const [at, rest] = k && (apart || named?.[4] === '.') ? cutAt(head, k) : []
       if (at && rest) {
         own.label = { line: at, is: labelOf(page, at, heading, named) }

@@ -1093,6 +1093,13 @@ describe('a paragraph among columns and pictures', () => {
     for (const name of ['Table 1:', 'Figure 4:', 'Listing 2:'])
       expect(await next(shown, ...named(name)), name).toEqual({ lines: 2, label: true })
     expect(await next(shown, ...named('Table 1.', 'CMBX10'))).toEqual({ lines: 2, label: true })
+    // (the stop set as the text is: 2610.20967, page 3)
+    const [, ...text] = named('Table 3.')
+    const [name, stop]: Item[] = [
+      ['Table 3', 310, 222, 10, 'CMBX10', 7 * 5.4],
+      ['. ', 310 + 7 * 5.4, 222, 10, 'CMR10', 5.4],
+    ]
+    expect(await next(shown, name as Item, stop as Item, ...text)).toEqual({ lines: 2, label: true })
     expect(await next('and the network has as many layers as before.', ...named('Table 1.'))).toEqual({
       lines: 2,
       label: true,
