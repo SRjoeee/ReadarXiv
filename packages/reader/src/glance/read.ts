@@ -4,34 +4,11 @@
 // typesetter lays it. No TeX, no layer: what a cold open can show before its prepare ends. Each rule is measured on the third
 // sample's 57 pages against their final pages; a block the rules doubt stays the original's.
 import { type Part, type Piece, type Placed, type Unit, unitId } from '@readarxiv/format'
-import {
-  isLetterOrDigit,
-  NAME_ENGLISH,
-  type NameKey,
-  opensAfter,
-  sentenceCuts,
-  tokenKind,
-  wordBreak,
-} from '@readarxiv/text'
+import { isLetterOrDigit, NAME_ENGLISH, type NameKey, sentenceCuts, tokenKind, wordBreak } from '@readarxiv/text'
 import type { OPS, PDFPageProxy } from 'pdfjs-dist'
-import { type Box, type Glyph, glyphsOf, legible, type Shape } from './glyphs.ts'
-import { type Cell, cellsIn, cut, heightsOf, round } from './table.ts'
+import { type Box, type Glyph, glyphsOf, legible, round, type Shape } from './glyphs.ts'
+import { cellsIn, cut, heightsOf, type L, type Run } from './table.ts'
 
-/** a run: a word, a number, a sign or a blank, in one face and size on one baseline, `at` the glyph of each of its characters (a
- *  blank's none). A script, set smaller than its line, is of mathematics too */
-export type Run = Glyph & { at: Glyph[] }
-/** a line. `cell`: the cell of a table it is of, where it is one's (table.ts). `held`: what stands between two parts of one
- *  paragraph and stays the page's, a display's rows as one line (Line's KEPT) */
-export type L = {
-  runs: Run[]
-  x0: number
-  x1: number
-  base: number
-  size: number
-  ink: Box
-  cell?: Cell
-  held?: true
-}
 type Ink = [page: number, x0: number, y0: number, x1: number, y1: number, base: number]
 type El = [string, { kind: 'other' | 'display'; ink: Ink[]; copy?: string; keep?: 1 }]
 type Label = NonNullable<Placed['label']>
@@ -41,7 +18,7 @@ type Label = NonNullable<Placed['label']>
  *  the runs its formulas are of. `lines`: in the text's order, in as many columns as it runs through, what is held between them
  *  among them. `base`: a run in the face and colour the most of it is set in, what is set otherwise a span of its unit
  *  (`spans`, as a part states them). `label`: what stands before its text and is no part of it, its number or its mark, with
- *  its place. `title`: it is set in the line its paragraph, the next block, begins on */
+ *  its place */
 export type Block = {
   lines: L[]
   els: El[]
@@ -50,7 +27,6 @@ export type Block = {
   math: Run[]
   of: string[]
   label?: { line: L; is: Label } | undefined
-  title?: boolean | undefined
 } & ({ unit: Unit } | { name: NameKey })
 
 /** how far apart two boxes stand, across and up; under 0, how far one is in the other */
@@ -169,23 +145,7 @@ function linesOf(glyphs: Glyph[], bars: Box[], walls: Box[]): L[] {
     const at = `${(rs[0] as Run).x0.toFixed(1)} ${(rs[0] as Run).base.toFixed(1)} ${rs.map((r) => r.s).join(' ')}`
     return !seen.has(at) && seen.add(at)
   })
-  // (a line of prose is drawn out to both its edges, those of the whole line over it or under it, and a blank in it may be as wide as a
-  // column's, past a stop first: one line, and as whole for the next)
-  const [left, end] = [(rs: Run[]) => (rs[0] as Run).x0, (rs: Run[]) => (rs.at(-1) as Run).x1]
-  const rows = cut(once, (row, rs) => {
-    const [first, last, { base, size }] = [row[0]?.[0] as Run, row.at(-1) as Run[], rs[0] as Run]
-    return Math.abs(first.base - base) < 0.05 * size && left(rs) > end(last) && left(rs) - end(last) < 3 * size
-  })
-  const whole = rows.map((row) => row.length < 2)
-  for (const i of [...rows.keys(), ...[...rows.keys()].reverse()]) {
-    const [runs, { size }] = [rows[i]?.flat() as Run[], rows[i]?.[0]?.[0] as Run]
-    whole[i] ||= [i - 1, i + 1].some((k) => {
-      const at = (edge: typeof left) => Math.abs(edge(rows[k]?.flat() as Run[]) - edge(runs)) < 0.1 * size
-      return whole[k] && at(left) && at(end) && end(runs) - left(runs) >= 20 * size
-    })
-  }
-  const drawn = rows.flatMap((row, i) => (whole[i] ? [row.flat()] : row))
-  return cellsIn(drawn, bars, walls, lineOf)
+  return cellsIn(once, bars, walls, lineOf)
 }
 
 /** whether a line has a word of prose: a display's has none, nor a piece of one (a sum, a level of a fraction) */
@@ -210,6 +170,33 @@ function apartOf(lines: L[]): number {
       : []
   })
   return Math.max(1.55, 1.15 * (full.sort((a, b) => a - b)[Math.floor(full.length * 0.35)] ?? 1))
+}
+/** the lines, those of a paragraph whole: TeX draws one out to both its edges, and a blank in it may be as wide as a column's, past
+ *  a stop first. What stands on one baseline, no cell's, is one line where the line over it or under it in its paragraph is one, from
+ *  edge to edge as it is */
+function whole(lines: L[]): L[] {
+  const apart = apartOf(lines)
+  const rows = cut(lines, (row, l) => {
+    const last = row.at(-1) as L
+    const gap = l.x0 - last.x1
+    return !l.cell && !last.cell && Math.abs(last.base - l.base) < 0.05 * l.size && gap > 0 && gap < 3 * l.size
+  })
+  const out: L[] = []
+  for (const [i, row] of rows.entries()) {
+    const [first, last, under] = [row[0] as L, row.at(-1) as L, rows[i + 1] ?? []]
+    const like = (l?: L) =>
+      l &&
+      !l.cell &&
+      Math.abs(l.base - first.base) < apart * first.size &&
+      Math.max(Math.abs(l.x0 - first.x0), Math.abs(l.x1 - last.x1)) < 0.1 * first.size
+    const one = like(out.at(-1)) || (under.length === 1 && like(under[0]))
+    if (row.length < 2 || !one || last.x1 - first.x0 < 20 * first.size) out.push(...row)
+    else {
+      const runs = row.flatMap((l) => [{ ...(l.runs[0] as Run), s: ' ', math: false, at: [], x1: l.x0 }, ...l.runs])
+      out.push({ ...first, runs: runs.slice(1), x1: last.x1, ink: round(row.map((l) => l.ink)) })
+    }
+  }
+  return out
 }
 /** blocks: a paragraph's lines each. Lines that follow one another on the page, one under the other at the page's own pitch
  *  and of one size, are a stretch, whose right edge is its longest line's; in it a paragraph begins where the line before had
@@ -476,23 +463,23 @@ function kept(at: L, t: string, c: Ctx): boolean {
 const loose = (b: readonly L[], c: Ctx) =>
   b.some((l) => l.cell) || (b.length < 5 && ((b[0] as L).size < 0.93 * c.body || !prose(b)))
 
-/** a paragraph or a part of one as the page's lines give it: a heading; what stays the original's (`still`); a formula's
- *  line, its number, its limits (`display`); what is read by itself, a table's cell or a few letters (`alone`); `parts`: what it
+/** a paragraph or a part of one as the page's lines give it: a heading; what stays the original's (`still`), or
+ *  does by itself, of too few words (`few`), and may be a paragraph's last line; a formula's line, its number, its limits (`display`); what is read by itself, a table's cell or a few letters (`alone`); `parts`: what it
  *  was joined of, each read by itself where the whole cannot be */
-type Passage = Pick<Block, 'lines' | 'label' | 'title'> & {
+type Passage = Pick<Block, 'lines' | 'label'> & {
   heading: boolean
-  still: boolean
+  still: boolean | 'few'
   display: boolean
   alone: boolean
-  /** what has a name of its own and ends its sentence stands outside the text, which goes on past it */
-  aside?: boolean | undefined
+  /** a float's caption stands outside the text, which goes on past it */
+  aside: boolean
   /** how the most of it is set: a paragraph goes on in the same */
   key: string
   parts?: Passage[]
 }
 /** a thing the page draws, one of its lines (`of`: the passage it was read in) or a shape (`step`: glyphs.ts), and its place: a
  *  line's from its baseline up, to its top where that is over its letters. `columns`: those of the page's text it stands in */
-export type Thing = { box: Box; columns: number[]; line?: L; of?: Passage; step?: number; pale?: boolean }
+export type Thing = { box: Box; columns: number[]; line?: L; of?: Passage; step?: number }
 /** all a page draws, from the top down by where each thing ends, and its text's columns, from the left: as wide as the
  *  paragraphs that stand side by side, one across two of them in none of its own */
 function thingsOf(
@@ -515,7 +502,7 @@ function thingsOf(
   columns = columns.filter((_, i) => held.indexOf(i) < held.lastIndexOf(i)).sort((a, b) => a[0] - b[0])
   const things: Omit<Thing, 'columns'>[] = [
     ...all.flatMap((of) => of.lines.map((line) => ({ box: placed(line), line, of }))),
-    ...[...shapes].map(([step, { box, pale }]) => ({ box, step, pale })),
+    ...[...shapes].map(([step, { box }]) => ({ box, step })),
   ]
   things.sort((a, b) => b.box[1] - a.box[1])
   return { things: things.map((t) => ({ ...t, columns: within(t.box) })), columns }
@@ -540,44 +527,14 @@ const styleOf = (r: Run, size: number): Placed['style'] => {
     ...(fill ? { fill } : {}),
   }
 }
-/** a name with its number, a float's or a statement's, told by its shape and no word of it: a capital's word and a number, with
- *  a stop, a colon or a bar after them, or before what opens a sentence; an item's number or its mark */
-const NAMED = /^(\p{Lu}\p{L}+(?:\.|(?=\s)))(\s*)([A-Z]?\.?\d[\d.]*?|[IVXL]+)(\s?[.:|](?=\s)|(?=\s+[^\p{Ll}\s]))/u
+/** an item's number or its mark */
 const ITEM = /^([^\p{L}\p{N}\s]+|[([]?(\d[\d.]*|\p{L}|[ivx]+)[\].):]+|(\p{Lu}|\d+)\.\d[\d.]*)$/u
 const LETTER = /^\p{Lu}(\.\d[\d.]*)?$/u
-/** the label of these runs, which hold nothing else: its name, its number and its stop, each with its ink, or the number or
- *  the mark they are */
-function labelOf(page: number, l: L, heading: boolean, m: RegExpExecArray | null): Label {
-  const { runs } = l
-  const at = runs.flatMap((r) => (r.at.length ? r.at : [undefined]))
-  const inkOf = (from: number, to: number): Ink => [
-    page,
-    ...round(at.slice(from, to).flatMap((g) => (g ? [g.ink] : []))),
-    l.base,
-  ]
-  const text = join(runs)
-  let from = 0
-  const part = (s = ''): [string, Ink] | undefined => {
-    const x = s ? ([s, inkOf(from, from + s.length)] as [string, Ink]) : undefined
-    from += s.length
-    return x
-  }
-  const name = m ? part(m[1]) : undefined
-  if (m) part(m[2])
-  const num = part(m ? m[3] : text)
-  const punct = m ? part(m[4]) : undefined
-  // (babel's two floats, which the typesetter names in the target)
-  const float = (['figure', 'table'] as const).find((k) => m?.[1]?.toLowerCase() === NAME_ENGLISH[k].toLowerCase())
-  return {
-    kind: float ? 'float' : m || heading ? 'head' : 'number',
-    ink: inkOf(0, text.length),
-    style: styleOf(runs.find(inked) as Run, l.size),
-    ...(name ? { name } : {}),
-    ...(num ? { num } : {}),
-    ...(punct ? { punct } : {}),
-    line: 0,
-    ...(float ? { float } : {}),
-  }
+/** the label of these runs, which hold nothing else: the number or the mark they are, with its ink */
+function labelOf(page: number, l: L, heading: boolean): Label {
+  const ink: Ink = [page, ...round(l.runs.flatMap((r) => r.at.map((g) => g.ink))), l.base]
+  const style = styleOf(l.runs.find(inked) as Run, l.size)
+  return { kind: heading ? 'head' : 'number', ink, style, num: [join(l.runs), ink], line: 0 }
 }
 /** the stop a display ends in, before its number */
 const ENDED = /([.!?])\s*(?:\([\w.]+\))?$/
@@ -586,14 +543,11 @@ const goesOn = (a: string, b: string) => {
   const before = a.slice(-400).trimEnd()
   return !sentenceCuts(`${before} ${b.slice(0, 200)}`).includes(before.length + 1)
 }
-/** the page's blocks as passages, a line that holds the end of one and the start of another cut in two (`lines` too):
- *  - a label is no part of the text it stands before: a name and its number, a heading's number, an item's (no word, and the
- *    widest blank of its line after it);
- *  - a title set in its paragraph's first line, in a face of its own, after which a sentence opens, is a heading of its own;
+/** the page's blocks as passages (`lines`: the page's, one cut where a label ends):
+ *  - a label is no part of the text it stands before: a heading's number, an item's or its mark;
  *  - a paragraph goes on past what stands between its lines, a display or a column's end (`turns`): its next lines are those
- *    next set as it is, where its sentence goes on into them and the page draws nothing else between.
- *  What the page sets apart, by a face, a blank, a colon or a bar of its own, begins something whatever stands before it; a name and a
- *  number set as the text is, with a stop, are a label only where no sentence goes on into them ("shown in | Table 1. The ...") */
+ *    next set as it is, where its sentence goes on into them and the page draws nothing else between. A label begins something
+ *    whatever stands before it, and so does a float's caption */
 function passagesOf(
   blocks: L[][],
   lines: L[],
@@ -602,14 +556,6 @@ function passagesOf(
   shapes: ReadonlyMap<number, Shape> | null,
 ): { passages: Passage[]; lines: L[]; things: Thing[] | null } {
   const cutUp = new Map<L, L[]>()
-  const cutAt = (l: L, k: number): [L | undefined, L | undefined] => {
-    const [a, b] = [lineWith(l, l.runs.slice(0, k)), lineWith(l, l.runs.slice(k))]
-    const root = [...cutUp].find(([, parts]) => parts.includes(l))
-    const parts = [a, b].filter((x) => x !== undefined)
-    if (root) root[1].splice(root[1].indexOf(l), 1, ...parts)
-    else cutUp.set(l, parts)
-    return [a, b]
-  }
   const keyOf = (b: L[]) => {
     const look = most(
       b.flatMap((l) => l.runs).filter((r) => !r.math),
@@ -622,68 +568,35 @@ function passagesOf(
     const { cell } = b[0] as L
     const heading = !cell && headingOf(b, text, c)
     const all = b.flatMap((l) => l.runs)
+    const few = letters(text) < fewest(b, heading, c) || count(all.filter((r) => r.math)) > 0.45 * text.length
     const still =
       kept(b[0] as L, text, c) ||
       // (a listing, set in a typewriter face: the final page's stays the original's)
       count(all.filter((r) => r.fam === 'mono')) > 0.5 * count(all) ||
       b.some((l) => l.cell?.drawnOut) ||
-      letters(text) < fewest(b, heading, c) ||
       FROM_RIGHT.test(text) ||
-      count(all.filter((r) => r.math)) > 0.45 * text.length
+      (few && 'few')
     const display = !heading && !cell && (!b.some(worded) || (all.some((r) => r.math) && letters(wordsBeside(b)) < 12))
     const alone = !heading && (!!cell || letters(text) < 12)
-    return { lines: b, heading, still, display, alone, key: cell ? '' : keyOf(b) }
+    return { lines: b, heading, still, display, alone, aside: CAPTION.test(text), key: cell ? '' : keyOf(b) }
   }
-  /** what passage p begins with cut from it, its label and its title; `apart`: the page sets it apart */
-  const opened = (p: Passage): { ps: Passage[]; apart: boolean } => {
-    const { heading } = p
-    const own = { ...p }
-    let apart = false
+  /** passage p, its label cut from its first line where the page sets it apart */
+  const opened = (p: Passage): Passage => {
     const head = p.lines[0] as L
-    const blank = head.runs.findIndex((r) => !inked(r))
-    if (blank > 0) {
-      const named = heading ? null : NAMED.exec(join(head.runs))
-      const mark = join(head.runs.slice(0, blank))
-      // (set apart by its face, or by the widest blank of its line: as wide as the page sets it, between the two beside it)
-      const wide = (i: number) => (head.runs[i + 1]?.x0 ?? 0) - (head.runs[i - 1]?.x1 ?? 0)
-      const faced = (k: number, asked = inked) => {
-        const next = head.runs.slice(k).find((r) => inked(r) && !r.math)
-        return !!next && head.runs.slice(0, k).every((r) => !asked(r) || lookOf(r) !== lookOf(next))
-      }
-      // (a name and its number tell their face: the stop after them may be set as the text is)
-      const lettered = (r: Run) => isLetterOrDigit(r.s)
-      const item = () =>
-        faced(blank) || head.runs.every((r, i) => inked(r) || i === blank || wide(i) < 0.9 * wide(blank))
-      const number = heading
-        ? HEAD_NUM.test(textOf(p.lines)) || (LETTER.test(mark) && item())
-        : ITEM.test(mark) && item()
-      let k = number ? blank : 0
-      if (named) for (let n = 0; n < named[0].length; k++) n += (head.runs[k] as Run).s.length
-      apart = number || (k > 0 && (faced(k, lettered) || /[:|]/.test(named?.[4] ?? '')))
-      const [at, rest] = k && (apart || named?.[4] === '.') ? cutAt(head, k) : []
-      if (at && rest) {
-        own.label = { line: at, is: labelOf(page, at, heading, named) }
-        own.lines = [rest, ...p.lines.slice(1)]
-      }
-    }
-    if (heading || !prose(p.lines)) return { ps: [own], apart }
-    const runs = own.lines.flatMap((l) => l.runs.filter((r) => isLetterOrDigit(r.s) && !r.math))
-    const base = most(runs, lookOf)
-    const look = runs[0] && lookOf(runs[0])
-    const past = runs.find((r) => lookOf(r) !== look)
-    if (look === base || !past) return { ps: [own], apart }
-    const i = own.lines.findIndex((l) => l.runs.includes(past))
-    const l = own.lines[i] as L
-    // (what the face of its own ends with goes with it: a stop, not the bracket after it)
-    const k = l.runs.slice(0, l.runs.indexOf(past)).findLastIndex((r) => inked(r) && lookOf(r) === look) + 1
-    const t = textOf([...own.lines.slice(0, i), ...(k ? [{ ...l, runs: l.runs.slice(0, k) }] : [])]).trimEnd()
-    const next = textOf([{ ...l, runs: l.runs.slice(k) }])
-    if (letters(t) < 3 || opensAfter(`${t} ${next}`, t.length) === null) return { ps: [own], apart }
-    const [end, rest] = k ? cutAt(l, k) : [undefined, l]
-    const title = [...own.lines.slice(0, i), ...(end ? [end] : [])]
-    const lines = [rest as L, ...own.lines.slice(i + 1)]
-    const body = { ...own, lines, label: undefined, key: keyOf(lines) }
-    return { ps: [{ ...own, lines: title, heading: true, title: true }, body], apart: true }
+    const { runs } = head
+    const blank = runs.findIndex((r) => !inked(r))
+    if (blank < 1) return p
+    const mark = join(runs.slice(0, blank))
+    // (set apart by its face, or by the widest blank of its line: as wide as the page sets it, between the two beside it)
+    const wide = (i: number) => (runs[i + 1]?.x0 ?? 0) - (runs[i - 1]?.x1 ?? 0)
+    const next = runs.slice(blank).find((r) => inked(r) && !r.math)
+    const faced = !!next && runs.slice(0, blank).every((r) => lookOf(r) !== lookOf(next))
+    const item = () => faced || runs.every((r, i) => inked(r) || i === blank || wide(i) < 0.9 * wide(blank))
+    const told = p.heading ? HEAD_NUM.test(textOf(p.lines)) || (LETTER.test(mark) && item()) : ITEM.test(mark) && item()
+    const [at, rest] = told ? [lineWith(head, runs.slice(0, blank)), lineWith(head, runs.slice(blank))] : []
+    if (!at || !rest) return p
+    cutUp.set(head, [at, rest])
+    return { ...p, label: { line: at, is: labelOf(page, at, p.heading) }, lines: [rest, ...p.lines.slice(1)] }
   }
   const open = new Map<string, Passage>()
   const passages: Passage[] = []
@@ -758,17 +671,12 @@ function passagesOf(
     return true
   }
   for (const p of all) {
-    const { ps, apart } = p.still || p.display || p.alone ? { ps: [p], apart: false } : opened(p)
+    const own = p.still || p.display || p.alone ? p : opened(p)
     if (p.heading) open.clear()
-    const o = p.display || apart ? undefined : open.get(p.key)
-    if (o && joined(o, p)) {
-      for (const l of p.lines) cutUp.delete(l)
-      continue
-    }
-    passages.push(...ps)
-    const last = ps.at(-1) as Passage
-    p.aside = !!last.label?.is.name && ENDED.test(textOf(last.lines).trimEnd())
-    if (!last.still && !last.display && !last.alone && !p.aside) open.set(last.key, last)
+    const o = p.display || p.aside || own.label || p.still === true ? undefined : open.get(p.key)
+    if (o && joined(o, p)) continue
+    passages.push(own)
+    if (!p.still && !p.display && !p.alone && !p.aside) open.set(p.key, own)
   }
   return { passages, lines: lines.flatMap((l) => cutUp.get(l) ?? [l]), things }
 }
@@ -806,15 +714,13 @@ const CITED =
  *  and no fewer than two; a piece, where an entry is on both its sides. A heading parts one side from the other, and the page's
  *  head and foot are no block of either, nor is a table's cell */
 function listed(blocks: Block[]): boolean[] {
-  // (a title in its paragraph's line is that one's)
-  const titled = (i: number) => (blocks[i - 1]?.title ? (blocks[i - 1] as Block).lines : [])
-  const entry = blocks.map(({ lines }, i) => {
-    const t = textOf([...titled(i), ...lines]).replace(CITED, '')
+  const entry = blocks.map(({ lines }) => {
+    const t = textOf(lines).replace(CITED, '')
     return /\b(1[89]|20)\d\d/.test(t) && (t.match(/[.,:;\d]/g)?.length ?? 0) > 0.06 * t.length
   })
   const parts: { named: boolean; at: number[] }[] = [{ named: false, at: [] }]
   blocks.forEach((b, i) => {
-    if (b.of.includes('inkheads') || b.title || b.lines[0]?.cell) return
+    if (b.of.includes('inkheads') || b.lines[0]?.cell) return
     // (a short entry has a heading's number)
     if ('name' in b) parts.push({ named: b.name === 'ref' || b.name === 'bib', at: [] })
     else if (b.unit.kind === 'heading' && !entry[i]) parts.push({ named: false, at: [] })
@@ -833,7 +739,7 @@ function listed(blocks: Block[]): boolean[] {
         const among = entry[i] || [over, below].every((side) => !side.length || like(side))
         if (among && n > Math.max(1, 0.4 * (over.length + 1 + below.length))) is.add(i)
       })
-  return blocks.map((b, i) => is.has(b.title ? i + 1 : i))
+  return blocks.map((_, i) => is.has(i))
 }
 /** the page's blocks as units: each block's text, its formula runs (with what stands between two of them) its elements,
  *  numbered within the block (a unit's id is of its kind and content: two blocks of the same words share an answer, and its
@@ -857,7 +763,7 @@ export function blocksOfPage(
   const drawn = glyphsOf(page, ops, layers)
   if (typeof drawn === 'string') return { blocks: [], lines: [], gone: new Set(), lacks: drawn }
   const n = page.pageNumber
-  const read = linesOf(drawn.glyphs, [...(drawn.bars?.values() ?? [])], drawn.walls)
+  const read = whole(linesOf(drawn.glyphs, [...(drawn.bars?.values() ?? [])], drawn.walls))
   const cuts = blocksOf(read)
   const c = contextOf(cuts, n)
   const { passages, lines, things } = passagesOf(cuts, read, n, c, drawn.shapes)
@@ -865,10 +771,21 @@ export function blocksOfPage(
   const [top, foot] = [Math.max(...lines.map((l) => l.base)), Math.min(...lines.map((l) => l.base))]
   const near = heightsOf(lines, (l) => [Math.min(l.base, l.ink[1]), Math.max(l.base, l.ink[3])])
   const tall = Math.max(...lines.map((l) => l.size))
+  const drawnAt = heightsOf([...(drawn.shapes ?? [])], ([, { box }]) => [box[1], box[3]])
+  /** what a run is written on: the last fill or picture under its middle, as high as it is; else the page's own white, and so is
+   *  one as light, that no text could be read in on white */
+  const groundOf = ({ ink: [x0, y0, x1, y1] }: Run) => {
+    const [x, y] = [(x0 + x1) / 2, (y0 + y1) / 2]
+    const on = drawnAt(y, y).filter(
+      ([, { box, ground }]) => ground && box[0] < x && box[2] > x && box[3] - box[1] > y1 - y0,
+    )
+    const ground = on.sort(([a], [b]) => a - b).at(-1)?.[1].ground ?? '#ffffff'
+    return /^#\w{6}$/.test(ground) && !legible(Number.parseInt(ground.slice(1), 16)) ? '#ffffff' : ground
+  }
   const out: Block[] = []
   /** a passage as a block, `before` and `after`: those it stands between */
   const blockOf = (p: Passage, before?: Passage, after?: Passage): Block | undefined => {
-    const { lines: b, label, title, heading, still } = p
+    const { lines: b, label, heading, still } = p
     if (still) return undefined
     const { cell } = b[0] as L
     const own = textLines(b)
@@ -880,7 +797,7 @@ export function blocksOfPage(
     const font = most(based, (r) => r.font)
     const base = { ...(based.find((r) => r.font === font) ?? (all[0] as Run)) }
     const name = heading ? nameOf(b, text) : undefined
-    const had = { lines: b, label, title, base }
+    const had = { lines: b, label, base }
     if (name) return { ...had, name, els: [], spans: [], math: [], of: [] }
     /** the unit's pieces, each text with how it is set (a blank and a formula: as what stands on both sides of it) */
     const bits: { p: Piece; look?: string | undefined }[] = []
@@ -962,26 +879,22 @@ export function blocksOfPage(
         i = last
       }
     }
-    // (among words of another colour one that white does not show, at anything the page draws that is not as pale)
-    const grounded = (r: Run) =>
-      inked(r) &&
-      r.fill !== base.fill &&
-      !legible(styleOf(r, 0).fill) &&
-      (!things || things.some((t) => !t.line && !t.pale && Math.max(...between(t.box, r.ink)) < 0))
+    // (its words move, and the grounds under them stay: all on one ground, and none lost on it that the others show on)
+    const grounds = new Set(all.filter(inked).map((r) => `${groundOf(r)} ${groundOf(r) === r.fill}`))
     if (
       !whole ||
-      letters(words) < (label?.is.name ? 3 : fewest(b, heading, c)) ||
-      ((cell || (!heading && !label?.is.name && letters(words) < 12)) && !saysWord(words)) ||
+      letters(words) < fewest(b, heading, c) ||
+      ((cell || (!heading && letters(words) < 12)) && !saysWord(words)) ||
       own.some((l) => near(l.base - tall, l.base + tall).some((m) => levels(l, m) || (!b.includes(m) && lost(l, m)))) ||
       // (a white formula is lost, a crop of the page darkening what it is put on: the final page leaves its block the original's too)
       (base.fill === '#ffffff' && els.length > 0) ||
-      all.some(grounded)
+      grounds.size > 1
     )
       return undefined
     // (a line alone at the page's head or foot; the first page's notes; a small text or a narrow one, a table's or a figure's)
     const { base: at, size } = b[0] as L
-    const end = b.length === 1 && !title && (at > top - 1 || at < foot + 1)
-    const caption = !!label?.is.name || CAPTION.test(text.trim())
+    const end = b.length === 1 && (at > top - 1 || at < foot + 1)
+    const caption = CAPTION.test(text.trim())
     const of = cell ? ['cell'] : end ? ['inkheads'] : []
     if (!cell && !heading && !caption) {
       if (n === 1 && size < 0.93 * c.body && at < 0.35 * top) of.push('author')
@@ -997,9 +910,6 @@ export function blocksOfPage(
     const one = blockOf(p, before, after)
     const parts = p.parts ?? []
     const made = one ? [one] : parts.flatMap((q, k) => blockOf(q, parts[k - 1] ?? before, parts[k + 1] ?? after) ?? [])
-    // (a title is translated with the paragraph it opens, or not)
-    const title = out.at(-1)?.title && out.at(-1)?.lines.at(-1)?.base === p.lines[0]?.base
-    if (title && made[0]?.lines[0] !== p.lines[0]) out.pop()
     out.push(...made)
   }
   listed(out).forEach((is, i) => {
@@ -1130,22 +1040,14 @@ export function partOf(page: number, blocks: Block[], all: L[], things: readonly
       c1 = Math.max(cell?.x1 ?? m1, ...under.map((l) => l.x1))
     const plain = textOf(text).trim()
     if (sides.length === 1) sides[0] = [c0, c1]
-    const [before, first] = [blocks[ord - 1], head]
-    // (the row the one before ends in is this one's first: its title's, or a row the page sets both in, this one's next line
-    // under them both)
-    const row = before?.lines.at(-1)
-    const shared = before?.title || (lines[1]?.x0 ?? first.x0) < first.x0 - first.size
-    const end = row && row.base === first.base && row.x1 < first.x0 && shared ? row : undefined
     const colOf = (l: L) => columns.findIndex((ls) => ls.includes(l))
     const sideOf = (l: L) => sides[colOf(l)] as [number, number]
     // (the page's rhythm is its body text's: what may be none has no say in it)
     const told = 'unit' in b ? b.unit.kind : 'heading'
-    const caption = label?.is.kind === 'float' || CAPTION.test(plain)
-    const statement = label?.is.kind === 'head' ? 'theorem' : 'para'
-    const kind = told !== 'para' ? told : b.of.length ? 'inkorphan' : caption ? 'caption' : statement
+    const caption = CAPTION.test(plain)
+    const kind = told !== 'para' ? told : b.of.length ? 'inkorphan' : caption ? 'caption' : 'para'
     return {
       ord,
-      ...(end ? { join: [first.x0 - end.x1] as [number] } : {}),
       ...('name' in b
         ? {
             kind: 'name' as const,
@@ -1183,11 +1085,10 @@ export function partOf(page: number, blocks: Block[], all: L[], things: readonly
       read: ['style', 'lead', 'measure', 'align'],
     }
   })
-  const flows = cut(members, (_, m) => !!m.join)
   return {
     format: 1,
     page,
     paper: { faces: { fonts: [...fonts].sort((a, b) => b[1] - a[1]) }, bases: 1 },
-    flows,
+    flows: members.map((m) => [m]),
   }
 }

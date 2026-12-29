@@ -1,19 +1,27 @@
 // A table of a page, told by its level rules: which of the page's lines are its cells, and what each cell takes from its rows and
 // its columns, worked out once a table: which lines are its own, how far it may be set, and how it stands.
-import type { Box } from './glyphs.ts'
-import type { L, Run } from './read.ts'
+import { type Box, type Glyph, round } from './glyphs.ts'
 
 type Place = { x0: number; x1: number }
 /** a cell: how far along its row it may be set, and what the lines of its column share: a left edge, a middle or a right one;
  *  `drawnOut`: it is of a line drawn out to both its edges, a word or a few of it, and stays the original's */
 export type Cell = Place & { align: 'l' | 'c' | 'r'; drawnOut?: true }
 
-/** the one box round these */
-export const round = (all: readonly Box[]) =>
-  all.reduce<Box>(
-    (b, c) => [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])],
-    [Infinity, Infinity, -Infinity, -Infinity],
-  )
+/** a run: a word, a number, a sign or a blank, in one face and size on one baseline, `at` the glyph of each of its characters (a
+ *  blank's none). A script, set smaller than its line, is of mathematics too */
+export type Run = Glyph & { at: Glyph[] }
+/** a line. `cell`: the cell of a table it is of, where it is one's (table.ts). `held`: what stands between two parts of one
+ *  paragraph and stays the page's, a display's rows as one line (Line's KEPT) */
+export type L = {
+  runs: Run[]
+  x0: number
+  x1: number
+  base: number
+  size: number
+  ink: Box
+  cell?: Cell
+  held?: true
+}
 /** things in groups: a thing begins one, or goes on with the group before it */
 export const cut = <T>(all: readonly T[], goesOn: (group: T[], x: T, i: number) => boolean) =>
   all.reduce<T[][]>((groups, x, i) => {
@@ -96,7 +104,6 @@ export function cellsIn(all: Run[][], bars: Box[], upright: Box[], lineOf: (rs: 
     upright.map(([x0, low, x1, high]) => ({ x0, x1, low, high })),
     (w) => [w.low, w.high],
   )
-  const barsAt = heightsOf(bars, (b) => [b[1], b[3]])
   const boxes = all.map((rs) => round(rs.map((r) => r.ink)))
   const wide = (b: Box) => (b[2] - b[0]) / 4
   const widths = new Map<number, number>()
@@ -136,14 +143,14 @@ export function cellsIn(all: Run[][], bars: Box[], upright: Box[], lineOf: (rs: 
       for (const [j, i] of of.entries()) parted.set(i, lines[j] as L[])
       tables.at(-1)?.push(texts)
     }
-    for (const rows of tables) celled({ x0: left, x1: right }, rows, barsAt, wallsAt)
+    for (const rows of tables) celled({ x0: left, x1: right }, rows, wallsAt)
   }
   return all.flatMap((rs, i) => parted.get(i) ?? [lineOf(rs)])
 }
 
 type At<T> = (low: number, high: number) => T[]
 /** the cells of a table (`rows`: its texts from one rule to the next, in the order they are drawn), told to its lines */
-function celled(table: Place, rows: L[][], barsAt: At<Box>, wallsAt: At<Place>) {
+function celled(table: Place, rows: L[][], wallsAt: At<Place>) {
   // (its columns, by its texts from the narrowest, each with how many it holds: a text over two of them is of neither)
   const columns: (Place & { of: number })[] = []
   const columnOf = (l: L) => {
@@ -159,45 +166,30 @@ function celled(table: Place, rows: L[][], barsAt: At<Box>, wallsAt: At<Place>) 
   const edges = (l: Place) => [l.x0, middle(l), l.x1]
   for (const c of all.map(columnOf)) if (c) c.of++
   const sorted = [0, 1, 2].map((i) => Float64Array.from(all, (l) => edges(l)[i] as number).sort())
-  /** how many texts have their left edge, their middle or their right one (0, 1, 2) at x */
-  const standing = (x: number, i: number, by: number) => {
-    const e = sorted[i] as Float64Array
-    return firstOf(e, (v) => v > x + by) - firstOf(e, (v) => v >= x - by)
-  }
+  /** how many texts have their left edge where p has its own, their middle and their right one, to a tenth of a size */
+  const shared = (p: Place, size: number) =>
+    edges(p).map((x, i) => {
+      const e = sorted[i] as Float64Array
+      return firstOf(e, (v) => v > x + 0.1 * size) - firstOf(e, (v) => v >= x - 0.1 * size)
+    })
   for (const texts of rows) {
     const near = heightsOf(texts, inkOf)
-    const beside = (l: L) => near(...inkOf(l)).filter((t) => !over(t, l))
-    const level = (l: L) => beside(l).filter((t) => Math.abs(t.base - l.base) < 0.1 * l.size)
-    /** whether line m, drawn after l and under it, is of the next row: a rule parts them, only the next has others beside it, both
-     *  have a number of one column beside them, or l had room for m's first word */
-    const parted = (l: L, m: L, c: Place) => {
-      const [has, next] = [level(l), level(m)]
-      const text = textOf(m).trim()
-      const word = ((m.x1 - m.x0) * text.search(/\s|$/)) / text.length
-      return (
-        barsAt(m.base, l.base).some(([x0, , x1]) => over(l, { x0, x1 }) && over(m, { x0, x1 })) ||
-        (next.length > 0 && !beside(l).length) ||
-        has.some((t) => isNumber(t) && next.some((u) => isNumber(u) && over(t, u))) ||
-        c.x1 - c.x0 - (l.x1 - l.x0) > word + 0.25 * l.size
-      )
-    }
     const cells: L[][] = []
     for (const l of texts) {
       const [last, c] = [cells.at(-1)?.at(-1), columnOf(l)]
-      if (last && c && columnOf(last) === c && over(last, l) && last.base > l.base && !parted(last, l, c))
-        cells.at(-1)?.push(l)
+      if (last && c && columnOf(last) === c && over(last, l) && last.base > l.base) cells.at(-1)?.push(l)
       else cells.push([l])
     }
     const placed = cells.map((lines) => {
       const { size } = lines[0] as L
       const c = columnOf(lines[0] as L)
       const own = { x0: Math.min(...lines.map((l) => l.x0)), x1: Math.max(...lines.map((l) => l.x1)) }
-      const shared = edges(own).map((x, i) => standing(x, i, 0.1 * size))
+      const by = shared(own, size)
       // (a text over two columns stands in the middle of them, unless others of the table say where: one line drawn out to both
       // margins has parted a column that the others hold whole)
-      const most = Math.max(...shared)
+      const most = Math.max(...by)
       const told = c ? c.of > lines.length : most > 1
-      const align = c || told ? (['l', 'c', 'r'] as const)[shared.indexOf(most)] : 'c'
+      const align = c || told ? (['l', 'c', 'r'] as const)[by.indexOf(most)] : 'c'
       const cell: Cell = { ...own, align: align ?? 'l' }
       for (const l of lines) l.cell = cell
       return { lines, cell, told, gap: COLUMN * size }
@@ -229,18 +221,17 @@ function celled(table: Place, rows: L[][], barsAt: At<Box>, wallsAt: At<Place>) 
       return align === 'l' ? { x0: cell.x0, x1: to } : { x0: from, x1: cell.x1 }
     })
     for (const [i, { cell }] of placed.entries()) Object.assign(cell, rooms[i])
-    // (TeX draws a line out by all its blanks alike: texts a like blank apart, two such blanks or more, from an edge others of the
-    // table have to another, are the words of one, but where each of them between stands with another row's, a column's)
+    // (TeX draws a line out by all its blanks alike: of texts a like blank apart, two such blanks or more, one between two others
+    // that shares no edge and no middle with another of the table says that they are the words of a line, and the original keeps it)
     const gaps = texts.map((l, i) => (texts[i - 1]?.base === l.base ? l.x0 - (texts[i - 1] as L).x1 : 0))
     for (const at of cut([...texts.keys()], ([i], k) =>
       like(gaps[i as number] as number, gaps[k] as number, texts[k]),
     )) {
       const [from, blank] = [at[0] as number, gaps[at[0] as number] as number]
       const of = texts.slice(Math.max(0, from - 1), from + at.length)
-      const [first, last, apart] = [of[0] as L, of.at(-1) as L, of.flatMap(blanks)]
-      const stands = (l: L, ...by: number[]) => by.some((i) => standing(edges(l)[i] as number, i, 0.2) > 1)
-      if (blank <= 0 || apart.length + at.length < 2 || !apart.every((b) => like(b, blank, first))) continue
-      if (stands(first, 0) && stands(last, 2) && !of.slice(1, -1).every((l) => stands(l, 0, 1, 2)))
+      const apart = of.flatMap(blanks)
+      if (blank <= 0 || apart.length + at.length < 2 || !apart.every((b) => like(b, blank, of[0]))) continue
+      if (of.slice(1, -1).some((l) => Math.max(...shared(l, l.size)) < 2))
         for (const l of of) (l.cell as Cell).drawnOut = true
     }
   }

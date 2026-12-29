@@ -316,22 +316,19 @@ describe('a page’s glyphs, off the list it was drawn from', () => {
     expect(await of(`${marks(20, 13)}${marks(8000, 1)}`)).toEqual([1, undefined, 20])
   })
 
-  it('stand among shapes as far as their lines are wide, and none that is white', async () => {
+  it('stand among shapes, each with the ground it lays under what is written there: a fill its colour, one let through none a text has, a stroke none; and none that is white', async () => {
     const shapes = async (path: string) => {
       const page = await pageOf(path)
       await draw(page).promise
-      return [
-        ...(glyphsOf(page, OPS, ALL) as { shapes: Map<number, { box: number[]; pale: boolean }> }).shapes.values(),
-      ]
+      return [...((glyphsOf(page, OPS, ALL) as Exclude<ReturnType<typeof glyphsOf>, string>).shapes?.values() ?? [])]
     }
-    expect(await shapes('q 2 0 0 2 0 0 cm 13 w 10 50 m 30 50 l S Q')).toEqual([{ box: [7, 87, 73, 113], pale: false }])
-    expect(await shapes('13 w 10 50 20 1 re f')).toEqual([{ box: [10, 50, 30, 51], pale: false }])
-    expect(await shapes('1 1 1 rg 10 50 20 1 re f')).toEqual([])
-    expect(await shapes('1 1 1 rg 2 w 10 50 20 1 re B')).toEqual([{ box: [9, 49, 31, 52], pale: false }])
-    // (what a pale word can stand on: a fill as pale, though a dark hairline frames it; a wide stroke is a ground too)
-    expect(await shapes('1 1 .8 rg 0 G 1 w 10 50 30 20 re B')).toEqual([{ box: [9.5, 49.5, 40.5, 70.5], pale: true }])
-    expect(await shapes('0 G 1 w 10 50 30 20 re S')).toEqual([{ box: [9.5, 49.5, 40.5, 70.5], pale: true }])
-    expect(await shapes('1 1 .8 rg 0 G 13 w 10 50 30 20 re B')).toEqual([{ box: [3.5, 43.5, 46.5, 76.5], pale: false }])
+    expect(await shapes('q 2 0 0 2 0 0 cm 13 w 10 50 m 30 50 l S Q')).toEqual([{ box: [20, 100, 60, 100] }])
+    expect(await shapes('1 0 0 rg 10 50 20 9 re f')).toEqual([{ box: [10, 50, 30, 59], ground: '#ff0000' }])
+    expect(await shapes('1 0 0 rg /Half gs 10 50 20 9 re f')).toEqual([
+      { box: [10, 50, 30, 59], ground: '#ff0000 0.5' },
+    ])
+    expect(await shapes('1 1 1 rg 10 50 20 9 re f')).toEqual([])
+    expect(await shapes('1 1 1 rg 0 G 10 50 20 9 re B')).toEqual([{ box: [10, 50, 30, 59], ground: '#ffffff' }])
   })
 
   it('are read no further than 25,000 steps and glyphs, counted as they are read', async () => {

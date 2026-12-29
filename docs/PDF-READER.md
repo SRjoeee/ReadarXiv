@@ -1473,8 +1473,9 @@ covers that wiped a colour or a line 642 and none; edges of the original's lette
 - **A glance that fails is no cover** (`glance.ts` `coverOf`): the stack draws it in its own task, and a device with no canvas left for its
   formulas threw there, the page's final layer never put in place. Whatever fails, the page stays arXiv's and the stack goes on.
 
-A translation takes its original's colour, the one most of its words have. A block stays arXiv's where a
-word of another colour, one white does not show, stands on what the page draws there and is not as pale: a number's disc. So does a white block that holds a formula, a citation or an
+A translation takes its original's colour, the one most of its words have. A block stays arXiv's where its words stand on
+more grounds than one, or one of them has the colour of its ground and is not seen (2026-12-29; `groundOf`): the words move, and
+the grounds under them stay. One ground under the whole block, a table's row or a dark legend, is no reason. So does a white block that holds a formula, a citation or an
 icon: these are cut from the page, and a crop darkens what it is laid on, so a white one shows on no ground. It is the final page's rule too,
 or a translation would come and turn English again (one block of 1,609 pages; the 85 white ones with nothing to cut are translated). Known: a rule of the page that crosses a cover shows under the
 translation (48 blocks of 37 pages by more than 3 square points: a table's column rules under a head set across them); an
@@ -1557,6 +1558,13 @@ marks and a display stays where it is. Against the final pages of 47 papers (1,2
 ends and the next begins): 160 not parted, where a pitch, a size and a weight alone left 2,700, and 192 parted in the middle
 of one, where they left 354.
 
+**A sentence left open at a column's foot, or by a displayed formula, is one with what goes on with it** (2026-12-29; `joined`): both
+parts are asked as one text and drawn each in its place. Neither end may be a text no word of is asked (one read from the right, a
+listing), and a float's caption is no part of a paragraph's sentence: without that a caption at the next column's head was
+drawn in the first (2610.17024v1, page 17). A list's or a heading's number is a label of its own; a name with its number (Theorem 5.1, Table 3:)
+is of its text, and so is a title in bold at a paragraph's start, whose face goes with its words. Each had been cut off and covered apart:
+on 2,151 pages letters laid as the final page has them rise by 2.9 points without the title's cut, and seven of nine texts that lay one over another are gone.
+
 **What a line and a block are measured by is the page's own, never a number.** A line's size is the one most of its words are
 set at, its scripts left out of the count: a display whose only words in the text's face are scripts (L_BCE + λL_CR) took their size, was no display
 then, and its scripts were asked for (72 characters of 24 blocks over 1,457 pages; one since, in a listing). How far apart a
@@ -1579,24 +1587,22 @@ heading, no reference and no name, and has no least length: what is asked is tol
 whether a short text holds a word (`@readarxiv/text` `tokenKind`), which keeps a number, a symbol and a method's name. Known: columns
 that stand closer than 0.6 with no line between them are one text still; a table without rules, or with one, is read as before.
 
-**A line drawn out to both its edges is told by them** (2026-12-29). TeX draws a line out by all its blanks alike, and one of few words has
-blanks as wide as a column's. In a paragraph such a line, cut at its blanks, is one again where a whole line over it or under it has its
-two edges. In a table it is not joined: of the rows of like blanks between two edges the table has, 28 were a line of a cell and more
-than 40 were columns (2,315 pages). Its cell stays the original's, where each of its words was asked by itself; a row each of whose
-texts between its first and its last stands, by an edge or its middle, with another row's is columns. No row of true columns on those
-pages is taken for a line by it, and 18 lines of words stay whole. Known: a line of three words is asked still where the middle one stands so
-by chance (two).
+**The blank between two words is judged once** (2026-12-29): in a table by the table, elsewhere by the paragraph. TeX draws a line out by
+all its blanks alike, and one of few words has blanks as wide as a column's. Joined before the tables were known, two cells of a row
+were one sentence where a line far below had their two edges, and two points aside they were four cells again. The tables are read
+first now, of blanks nobody has judged. Then a line of no table, cut at its blanks, is one again where the line over it or under it in
+its own paragraph has its two edges. In a table no line is joined: a row of like blanks one of whose texts, between its first and its
+last, shares no edge and no middle with another text of the table is the words of a line, and stays the original's, where each word
+was asked by itself. It is measured as a cell's place in its column is, to a tenth of a size. Known: a drawn-out line whose words
+stand so by chance is asked still, a word at a time.
 
 Its rows and its columns are worked out once a table, and each cell takes its place from them (`celled`). Each cell had guessed its
 own edges: two rows' names were asked as one and drawn on the first row, the second's numbers left with no name; a longer
 translation went on over the table's upright line.
 
-- **A row ends where the table says so.** Two lines drawn one after the other in one column are one cell's, unless a rule of any
-  length parts them, only the second has others beside it (the first is a group's name), both have a number of one column beside
-  them, or the first had room in its column for the second's first word. By the final pages of 47 papers, 2,243 pairs of such lines: a
-  rule tells 68 (21 two rows, most of the others a listing's lines), a group's name 120 (79), the room 113 (53), and of the 1,917
-  that none tells 1,650 are one cell's. The numbers tell 25, one of them two rows: a cell cut in two is a fragment translated, two
-  rows joined a number with no name, so they part all the same.
+- **Lines drawn one after the other in one column are one cell's**, but where a rule of the table is between them. More was asked of
+  them (a rule of any length, a group's name, numbers beside them, the room for a word), and it bought nothing: without it 87 of
+  2,151 pages change, and as many letters stand as the final page has them.
 - **A cell stands as the most lines of its column do with it**, by their left edges, their middles or their right ones. A text over
   two columns stands in their middle, unless other lines of the table stand at an edge of its own: one row of a justified column,
   drawn out to both margins, parts it in two for itself alone, and the rows that hold it whole are its lines still.

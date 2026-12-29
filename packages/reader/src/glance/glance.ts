@@ -94,7 +94,8 @@ import { decidedFor } from '../compose/text-rendering.ts'
 import { ownedClock } from '../stack/clock.ts'
 import type { Stack } from '../stack/stack.ts'
 import { BARE_SCALE, type Box, bareOf, legible, onto, redrawn } from './glyphs.ts'
-import { between, type Block, blocksOfPage, type L, partOf, widened } from './read.ts'
+import { between, type Block, blocksOfPage, partOf, widened } from './read.ts'
+import type { L } from './table.ts'
 
 /** an ask's answer is waited for this long (the server answers with what came after 8 s) */
 const ASK_MS = 20_000
@@ -554,7 +555,7 @@ async function layPage(
   })
   const now: Laid[] = []
   const late: Laid[] = []
-  for (const m of members) (legible(part.flows.flat()[m.ord]?.style.fill) ? now : late).push(m)
+  for (const m of members) (legible(part.flows[m.ord]?.[0]?.style.fill) ? now : late).push(m)
   return {
     page: { ...page, members, inks: words.map((r): Ink => [n, ...r.ink, 0]) },
     now: layer(now),

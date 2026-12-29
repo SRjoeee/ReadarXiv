@@ -1,8 +1,9 @@
 // Whether the hyphen a line ends in is TeX's own break of a word or the word's: one decision, read of an element's glyphs by the
 // prepare (engine locate/facts.ts lineEnd) and of a page's lines by the reader's glance (reader glance/read.ts).
 
-/** the fewest letters TeX leaves before its hyphen and after it: \lefthyphenmin, \righthyphenmin (LaTeX's, English's) */
+/** the fewest letters TeX leaves before its hyphen: \lefthyphenmin (LaTeX's, English's) */
 const LEFT_HYPHEN_MIN = 2
+/** and after it: \righthyphenmin (LaTeX's, English's) */
 const RIGHT_HYPHEN_MIN = 3
 const escapeRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** what a source says of the word a line's end breaks after `before` and before `after`: `hyphen` where it writes the word

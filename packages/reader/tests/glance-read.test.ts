@@ -1122,10 +1122,13 @@ describe('a paragraph among columns and pictures', () => {
     await apart([['a=b+c+d+e+f+g+h', 25, 50, 9, 'CMMI10', 230], ...right(222, ON, AFTER)])
   })
 
-  it('goes on into a name and a number with a stop, set as the text is; with a colon, in a face of their own, or after a whole sentence they are a label', async () => {
+  it('does not go on into a float’s caption at the head of the next column, whatever its face; its name and its number are of its text', async () => {
     const shown = 'and the layers of the whole network are shown in'
-    const next = async (last: string, ...first: Item[]) => {
-      const { blocks } = await read([[TOP[0], 20, 90, 10, 'CMR10', 250], [last, 20, 78, 10, 'CMR10', 250], ...first], 2)
+    const next = async (...first: Item[]) => {
+      const { blocks } = await read(
+        [[TOP[0], 20, 90, 10, 'CMR10', 250], [shown, 20, 78, 10, 'CMR10', 250], ...first],
+        2,
+      )
       const b = blocks.find((x) => x.lines.some((l) => l.base === 222))
       return { lines: b?.lines.length, label: !!(b as { label?: object } | undefined)?.label }
     }
@@ -1141,22 +1144,20 @@ describe('a paragraph among columns and pictures', () => {
       ],
       ['before, and each is as wide as the one under it.', 310, 210, 10, 'CMR10', 250],
     ]
-    for (const name of ['Table 1.', 'Algorithm 2.', 'Tabelle 3.'])
-      expect(await next(shown, ...named(name)), name).toEqual({ lines: 4, label: false })
-    for (const name of ['Table 1:', 'Figure 4:', 'Listing 2:', 'Table 5 |'])
-      expect(await next(shown, ...named(name)), name).toEqual({ lines: 2, label: true })
-    expect(await next(shown, ...named('Table 1.', 'CMBX10'))).toEqual({ lines: 2, label: true })
-    // (the stop set as the text is: 2610.20967, page 3)
-    const [, ...text] = named('Table 3.')
-    const [name, stop]: Item[] = [
-      ['Table 3', 310, 222, 10, 'CMBX10', 7 * 5.4],
-      ['. ', 310 + 7 * 5.4, 222, 10, 'CMR10', 5.4],
+    for (const name of ['Table 1.', 'Algorithm 2.', 'Table 1:', 'Figure 4:'])
+      for (const face of ['CMR10', 'CMBX10'])
+        expect(await next(...named(name, face)), name).toEqual({ lines: 2, label: false })
+    expect(await next(...named('layers,'))).toEqual({ lines: 4, label: false })
+  })
+
+  it('does not go on past a formula into what is read from the right, of which no word is asked', async () => {
+    const page = (next: string): Item[] => [
+      [TOP[0], 20, 214, 10, 'CMR10', 250],
+      ['a', 118, 190, 10, 'CMMI10'],
+      [next, 20, 166, 10, 'CMR10', 240],
     ]
-    expect(await next(shown, name as Item, stop as Item, ...text)).toEqual({ lines: 2, label: true })
-    expect(await next('and the network has as many layers as before.', ...named('Table 1.'))).toEqual({
-      lines: 2,
-      label: true,
-    })
+    expect(await said(page('and this is a sentence that goes on with it'))).toHaveLength(1)
+    expect(await said(page('רחא אשונ לע שדח קלח לש ותליחת'))).toEqual([[TOP[0]]])
   })
 
   it('does not go on past a rule under a formula’s line; past the formula’s own bar it does', async () => {
@@ -1185,9 +1186,9 @@ describe('a paragraph among columns and pictures', () => {
     }
     expect(await next()).toEqual([97, 97])
     // (a line of 1, half of it over the box)
-    expect(await next([20, 151, 264, 187])).toEqual([15.5, 15.5])
+    expect(await next([20, 151, 264, 187])).toEqual([16, 16])
     // (one that begins over its last line's foot leaves none, and is nothing that stands next under it)
-    for (const top of [200.5, 203, 230]) expect(await next([10, 160, 280, top]), `${top}`).toEqual([97, 2.2])
+    for (const top of [201, 203, 230]) expect(await next([10, 160, 280, top]), `${top}`).toEqual([97, 2.2])
     expect(await next([200, 160, 280, 230])).toEqual([97, 2.2])
     expect(await next([300, 160, 380, 230])).toEqual([97, 97])
   })
@@ -1213,24 +1214,32 @@ describe('a block on a colour', () => {
     expect((await read(some)).members.map((m) => m.style.fill)).toEqual([undefined])
   })
 
-  it('stays the original’s where a word white does not show stands on or at what is not as pale; on the page’s own white, or in a pale frame, it is as the page has it', async () => {
-    const spans = async (fill: string, bar?: Box, ground = '#101010') => {
-      const word: Item = ['not', 162, 600, 10, 'CMBX10', undefined, undefined, 0, fill]
-      const rest: Item = ['as given, and write no more of it here and there', 182, 600, 10, 'CMR10', 275]
-      const items: Item[] = [['We take the value', 72, 600, 10], word, rest, ...para(PROSE, 588)]
+  it('stays the original’s where its words stand on more grounds than one, or one of them is lost on it: the words move, and the grounds stay', async () => {
+    const spans = async (fill: string, bar?: Box, ground = '#101010', rest = '#000000') => {
+      const items = [
+        coloured('We take the value', 72, 600, rest),
+        ['not', 162, 600, 10, 'CMBX10', undefined, undefined, 0, fill] as Item,
+        ['as given, and write no more of it here and there', 182, 600, 10, 'CMR10', 275, undefined, 0, rest] as Item,
+        ...para(PROSE, 588).map(([said, x, base]) => coloured(said, x, base, rest)),
+      ]
       return blocksOfPage(page(items, 1, bar && [bar], ground), OPS, ALL).blocks[0]?.spans
     }
+    const [tile, all]: Box[] = [
+      [161, 596, 179, 610],
+      [60, 530, 500, 612],
+    ]
     const style = { role: 'serif', size: 10, bold: 1 }
-    const ground: Box = [161, 596, 179, 610]
-    expect(await spans('#c80000', ground)).toEqual([['1', { style, colour: 0xc80000 }]])
-    expect(await spans('#fefefe', ground)).toBeUndefined()
-    // (one box round it and a word of its paragraph far from it, as a path of two holds both)
-    expect(await spans('#fefefe', [60, 596, 179, 610])).toBeUndefined()
-    // (a frame as pale as white is behind the word wherever it goes in it)
-    expect(await spans('#f27100', [60, 540, 500, 610], '#e0f0ff')).toEqual([['1', { style, colour: 0xf27100 }]])
-    // (on the page's own white a pale link is as the page has it)
+    // (a word on a tile of its own, whatever its colour)
+    expect(await spans('#fefefe', tile)).toBeUndefined()
+    expect(await spans('#c80000', tile)).toBeUndefined()
+    // (no reader sees it: white on the page's own white; the others' ground in its own colour)
+    expect(await spans('#ffffff')).toBeUndefined()
+    expect(await spans('#000000', all, '#000000', '#ffffff')).toBeUndefined()
+    // (one ground under them all, the page's own among them, pale as the word may be on it)
+    expect(await spans('#f27100', all, '#e0f0ff')).toEqual([['1', { style, colour: 0xf27100 }]])
     expect(await spans('#76b900')).toEqual([['1', { style, colour: 0x76b900 }]])
-    expect(await spans('#76b900', [60, 500, 500, 520])).toEqual([['1', { style, colour: 0x76b900 }]])
+    // (a rule under a word is no ground of it)
+    expect(await spans('#c80000', [161, 598, 179, 598.4])).toEqual([['1', { style, colour: 0xc80000 }]])
   })
 
   it('is said to be read on white from 3 to 1, by the colour most of its words have', async () => {
@@ -1244,17 +1253,6 @@ describe('a block on a colour', () => {
     for (const fill of ['#969696', '#ffe099', '#ffffff']) expect([fill, await all(fill)]).toEqual([fill, [false]])
     expect(await said('#000000', '#ffe099', '#000000', '#ffe099', '#000000')).toEqual([true])
     expect(await said('#ffe099', '#000000', '#ffe099', '#000000', '#ffe099')).toEqual([false])
-  })
-
-  it('stays the original’s where white letters stand among others: a number’s disc, dark under its digit alone', async () => {
-    const disc = (fill: string) =>
-      blocksOfPage(
-        page([coloured('2', 62, 600, fill), ...para(PROSE, 600)], 2, [[60, 597, 69, 609]], '#101010'),
-        OPS,
-        ALL,
-      ).blocks
-    expect(disc('#101010')).toHaveLength(1)
-    expect(disc('#ffffff')).toEqual([])
   })
 
   it('stays the original’s where it is white and holds a formula, as on the final page: cut from the page, a white one shows on no ground; a white text with none is translated, and one of any other colour with one', async () => {
@@ -1504,33 +1502,27 @@ describe('a table between its rules', () => {
     )
   }
 
-  it('gives no cell a line that a rule parts from it, a row’s own numbers do, or its column’s blank: each row has its name', async () => {
+  it('has a line go on with the one over it in its column, and with none a rule parts from it', async () => {
     const [names, numbers]: [Item[], Item[]] = [
       [
-        ['Profit', 80, 540, 10],
-        ['Losses', 80, 526, 10],
+        ['The size of', 80, 540, 10],
+        ['the sample', 80, 526, 10],
+        ['Losses', 80, 512, 10],
       ],
       [
         ['100', 200, 540, 10],
-        ['800', 200, 526, 10],
+        ['800', 200, 512, 10],
       ],
     ]
-    const two = [
-      ['Profit', ['cell']],
+    const [first, last] = [
+      ['The size of/the sample', ['cell']],
       ['Losses', ['cell']],
     ]
     // (drawn a column after another)
-    expect(await cells([...names, ...numbers], rule(552), rule(536), rule(520))).toEqual(two)
-    expect(await cells([...names, ...numbers], rule(552), rule(520))).toEqual(two)
-    expect(await cells([...names, ...numbers], rule(552), rule(536, 76, 140), rule(520))).toEqual(two)
-    // (a group's name, alone in its row; and a row with room for the next one's first word)
-    expect(await cells([...names, ...numbers.slice(1)], rule(552), rule(520))).toEqual(two)
-    const words: Item[] = [
-      ['small', 200, 540, 10],
-      ['large', 200, 526, 10],
-      ['the one we take for all', 80, 512, 10],
-    ]
-    expect((await cells([...names, ...words], rule(552), rule(506))).slice(0, 2)).toEqual(two)
+    expect(await cells([...names, ...numbers], rule(552), rule(522), rule(506))).toEqual([first, last])
+    expect(await cells([...names, ...numbers], rule(552), rule(506))).toEqual([
+      ['The size of/the sample/Losses', ['cell']],
+    ])
   })
 
   it('gives a cell no room over a line of the table’s, nor over a text that is turned', async () => {
@@ -1634,28 +1626,61 @@ describe('a table between its rules', () => {
     ])
   })
 
-  it('leaves the original’s a line of a cell drawn out to both its edges, a word a cell, and with it the cell it is of; not columns as far apart, each over another row’s, nor where no other line has its edges', async () => {
+  it('leaves the original’s a line of a cell drawn out to both its edges, a word a cell; not columns as far apart, each over another row’s', async () => {
     const drawn: Item[] = [
       ['Over-optimism', 80, 540, 10],
       ['about', 165, 540, 10],
       ['usefulness', 210, 540, 10],
       ['Developers forecast', 300, 540, 10],
-      ['familiarity with reposito-', 80, 526, 10, 'CMR10', 180],
+      ['familiarity with some reposito-', 80, 526, 10, 'CMR10', 180],
       ['Developers slowed', 300, 526, 10],
     ]
     const said = async (items: Item[]) =>
       (await read([...above, ...items], 2, [rule(552), rule(520)])).blocks
         .slice(1)
         .flatMap((b) => ('unit' in b && b.unit ? [b.lines.map(lineText).join('/')] : []))
-    expect(await said(drawn)).toEqual(['Developers forecast', 'Developers slowed'])
+    expect(await said(drawn)).toEqual(['Developers forecast', 'familiarity with some reposito-', 'Developers slowed'])
     const under: Item[] = [
       ['Trust', 80, 526, 10],
       ['of', 165, 526, 10],
       ['usefulness', 210, 526, 10],
     ]
     expect(await said([...drawn.filter((i) => i[2] === 540), ...under])).toContain('Over-optimism')
-    const alone = drawn.map((i): Item => (i[1] === 80 && i[2] === 526 ? [i[0], 80, 526, 10, 'CMR10', 150] : i))
-    expect(await said(alone)).toContain('Over-optimism')
+  })
+
+  it('is cut where its own rows are, whatever stands under it: two columns are two where a line far below has both their edges', async () => {
+    const four: Item[] = [
+      ['The baseline condition', 80, 540, 10],
+      ['Control treatments', 210, 540, 10, 'CMR10', 88],
+      ['Independent results', 80, 526, 10, 'CMR10', 108],
+      ['Different outcomes', 210, 526, 10, 'CMR10', 88],
+    ]
+    const said = async (x: number, ...bars: Box[]) =>
+      (await cells([...four, ['The experimental results of other participants', x, 440, 10, 'CMR10', 218]], ...bars))
+        .map(([s]) => s)
+        .filter((s) => !/^The exp/.test(s as string))
+    for (const bars of [[rule(552), rule(520)], []])
+      for (const x of [80, 82]) expect((await said(x, ...bars)).sort(), `${x}`).toEqual(four.map(([s]) => s).sort())
+  })
+
+  it('has the names of its columns asked, one as good as another: a number half a point off its column’s edge is that one’s still', async () => {
+    const names: Item[] = [
+      ['Group', 80, 540, 10, 'CMR10', 27.8],
+      ['Drug', 117.8, 540, 10, 'CMR10', 21.7],
+      ['Placebo', 149.5, 540, 10, 'CMR10', 36.1],
+    ]
+    for (const off of [0, 0.45]) {
+      const numbers = [526, 512].flatMap((y): Item[] => [
+        ['10', 80, y, 10],
+        ['11', 129.5 - off, y, 10],
+        ['44', 175.6, y, 10],
+      ])
+      expect((await cells([...names, ...numbers], rule(552, 75, 190), rule(506, 75, 190))).map(([s]) => s)).toEqual([
+        'Group',
+        'Drug',
+        'Placebo',
+      ])
+    }
   })
 
   it('is not a paragraph between two rules, nor two columns of text between the rules at a page’s head and foot', async () => {

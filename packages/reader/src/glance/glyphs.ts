@@ -7,7 +7,6 @@ import { bareFontName, readFontName } from '@readarxiv/text'
 import type { OPS, PageViewport, PDFPageProxy } from 'pdfjs-dist'
 import { dropCanvas } from '../compose/paint.ts'
 import type { OptionalContentConfig } from '../stack/stack.ts'
-import { round } from './table.ts'
 
 /** a glyph: the text it stands for, where it begins on its baseline and where the next would, and its size, in the page's units;
  *  `ink`, the box of its ink; `apart`, whether the page sets a blank before it; its face's name, whether that is bold, and
@@ -31,6 +30,12 @@ export type Glyph = {
 }
 type Matrix = readonly number[]
 export type Box = [x0: number, y0: number, x1: number, y1: number]
+/** the one box round these */
+export const round = (all: readonly Box[]) =>
+  all.reduce<Box>(
+    (b, c) => [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])],
+    [Infinity, Infinity, -Infinity, -Infinity],
+  )
 type Path = [fn: number, unknown, box: Box | null]
 type List = { fnArray: number[]; argsArray: unknown[]; lastChunk: boolean }
 /** a step of the list, by what stands beside it, which its name tells: a method's type, for its argument to be told so */
@@ -87,7 +92,6 @@ const START = {
   alpha: 1,
   fill: '#000000',
   stroke: '#000000',
-  thick: 1,
   shown: [-Infinity, -Infinity, Infinity, Infinity] as Box,
 }
 
@@ -212,8 +216,9 @@ export function legible(fill = 0): boolean {
     .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
   return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 3
 }
-/** what a page draws that is no text it reads: its place, and whether it is as pale all over as what white does not show */
-export type Shape = { box: Box; pale: boolean }
+/** what a page draws that is no text it reads: its place, and the ground it lays under what is written there, a fill's colour or
+ *  `picture`; a stroke alone lays none */
+export type Shape = { box: Box; ground?: string | undefined }
 /** whether a box is a line's: a level one's (a fraction's, a root's, a bar over a letter), or an upright one's (a table's) */
 const level = ([x0, y0, x1, y1]: Box) => y1 - y0 < 0.1 * (x1 - x0)
 const erect = ([x0, y0, x1, y1]: Box) => x1 - x0 < 0.1 * (y1 - y0)
@@ -302,15 +307,15 @@ export function glyphsOf(
     if (!erect(box)) bars.set(i, set)
   }
   /** what step i draws in this box of the page, with what it drew before */
-  const shape = ([x0, y0, x1, y1]: Box, i: number, pale = false) => {
+  const shape = ([x0, y0, x1, y1]: Box, i: number, ground?: string) => {
     const [left, low, right, high] = s.shown
     if (shown.includes(false) || x1 < left || x0 > right || y1 < low || y0 > high) return
     const had = shapes.get(i)
     const box: Box = [Math.max(left, x0), Math.max(low, y0), Math.min(right, x1), Math.min(high, y1)]
-    shapes.set(i, had ? { box: round([had.box, box]), pale: had.pale && pale } : { box, pale })
+    shapes.set(i, had ? { box: round([had.box, box]), ground } : { box, ground })
   }
-  const picture = (_: unknown, i: number) => shape(boxOf(s.at, UNIT), i)
-  const somewhere = (_: unknown, i: number) => shape(s.shown, i)
+  const picture = (_: unknown, i: number) => shape(boxOf(s.at, UNIT), i, 'picture')
+  const somewhere = (_: unknown, i: number) => shape(s.shown, i, 'picture')
   /** (the path a clip is told by is the next one, which may be painted too) */
   let clips = false
   const clip = () => (clips = true)
@@ -320,14 +325,10 @@ export function glyphsOf(
     [ops.constructPath]: (path: Path, i) => {
       const [fn, , box] = path
       const [line, only] = [lined.includes(fn), fn === ops.stroke || fn === ops.closeStroke]
-      const by = line ? s.thick / 2 : 0
-      const [x0, y0, x1, y1] = box ?? UNIT
       const inks = only ? [s.stroke] : line ? [s.fill, s.stroke] : [s.fill]
-      // (a stroke thin beside its box, a frame's, is no ground)
-      const ground = line && 2 * by < 0.1 * Math.min(x1 - x0, y1 - y0) ? inks.slice(0, -1) : inks
-      const pale = ground.every((c) => c && !legible(Number.parseInt(c.slice(1), 16)))
-      if (box && fn !== ops.endPath && !inks.every((c) => c === '#ffffff'))
-        shape(boxOf(s.at, [x0 - by, y0 - by, x1 + by, y1 + by]), i, pale)
+      // (a fill let through is of no colour a text has)
+      const ground = only ? undefined : s.fill && s.alpha === 1 ? s.fill : `${s.fill} ${s.alpha}`
+      if (box && fn !== ops.endPath && !inks.every((c) => c === '#ffffff')) shape(boxOf(s.at, box), i, ground)
       if (box && ruled(path, ops)) bar(box, i)
       if (clips) within(null, box)
       clips = false
@@ -378,7 +379,6 @@ export function glyphsOf(
       for (const [key, value] of states)
         if (key === 'Font') font(...(value as [string, number]))
         else if (key === 'ca') s.alpha = value as number
-        else if (key === 'LW') s.thick = value as number
     },
     [ops.setFillRGBColor]: ([hex]: [string]) => (s.fill = hex),
     [ops.setFillTransparent]: () => (s.fill = ''),
@@ -387,7 +387,6 @@ export function glyphsOf(
     [ops.setStrokeRGBColor]: ([hex]: [string]) => (s.stroke = hex),
     [ops.setStrokeTransparent]: () => (s.stroke = ''),
     [ops.setStrokeColorN]: () => (s.stroke = ''),
-    [ops.setLineWidth]: ([v]: [number]) => (s.thick = v),
     [ops.setCharSpacing]: ([v]: [number]) => (s.char = v),
     [ops.setWordSpacing]: ([v]: [number]) => (s.word = v),
     [ops.setHScale]: ([v]: [number]) => (s.wide = v / 100),
