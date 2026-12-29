@@ -1171,7 +1171,7 @@ const BOXES = { path: '/api/v2/o/arxiv/2600_00092v1.pdf', turns: [] }
   const sheets = [
     { box: letter },
     { box: letter, rotate: 90 },
-    { box: letter },
+    { box: [0, 0, 612, 1292] },
     { box: [0, 0, 1224, 792] },
     { box: letter, rotate: 270 },
     { box: letter, rotate: 180 },
@@ -1820,11 +1820,12 @@ const watchBoxes = (page, n) =>
         : null
     }
     const from = { left: at('left'), right: at('right') }
-    const w = { frames: 0, apart: null, moved: 0, on: true }
+    const w = { frames: 0, apart: null, out: null, moved: 0, on: true }
     const look = () => {
       w.frames++
+      w.out ??= h.outOfBox()
       for (const b of h.boxes())
-        if (w.apart === null && b.left && b.right && b.left.some((x, i) => Math.abs(x - b.right[i]) > 1))
+        if (w.apart === null && b.left?.[0] && b.right?.[0] && b.left.some((x, i) => Math.abs(x - b.right[i]) > 1))
           w.apart = { frame: w.frames, ...b }
       for (const side of ['left', 'right'])
         if (from[side] !== null) w.moved = Math.max(w.moved, Math.abs(at(side) - from[side]))
@@ -1848,6 +1849,7 @@ const watched = async (page, what) => {
   const w = await page.evaluate(() => window.__boxes.stop())
   assert(w.frames > 2, `${what}: ${w.frames} frames watched`)
   assert(!w.apart, `${what}: page ${w.apart?.n} apart: ${JSON.stringify(w.apart)}`)
+  assert(!w.out, `${what}: a picture of another size than its page's box: ${JSON.stringify(w.out)}`)
   assert(w.moved <= 1, `${what}: the page read moved ${w.moved} px`)
   return { frames: w.frames, moved: Math.round(w.moved * 100) / 100 }
 }
@@ -1932,6 +1934,8 @@ await check(
         await opened
       }, BOXES.path)
       await waitFor(page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.side === 'right' && m.page === 1))
+      const width = await page.evaluate(() => window.__h.panes.containerOf('right').clientWidth)
+      assert(width === (o.viewport?.width ?? 1400), `${name}: the pane is ${width} px wide`)
       await page.evaluate(() => window.__h.panes.goToPage('right', 9))
       await page.waitForTimeout(400)
       const from = await watchBoxes(page, 9)
@@ -1952,6 +1956,210 @@ await check(
       assert(!errors.length, errors.join('; '))
     }
     return out
+  },
+)
+
+/** the panes over BOXES in `display`, its pages after the first read as the check lets them; `read`: every one read */
+const openBoxes = async (display, { read = false } = {}) => {
+  const p = await newPage()
+  await p.page.evaluate(
+    async ({ u, display }) => {
+      const opened = window.__h.open(u, { borrow: true, late: true })
+      while (!window.__h.panes) await new Promise((f) => setTimeout(f, 1))
+      window.__h.panes.setNarrow(false, { display })
+      await opened
+    },
+    { u: BOXES.path, display },
+  )
+  await waitFor(p.page, () => window.__h.marks.some((m) => m.what === 'drawn' && m.page === 1))
+  if (read) {
+    await p.page.evaluate(() => window.__h.letPage())
+    await boxesRead(p.page)
+  }
+  return p
+}
+/** pages 2 to 11 read, the last held: one page of a paper that is slow to come keeps no other back */
+const letAllButLast = (page) =>
+  page.evaluate(() => {
+    for (let n = 2; n < 12; n++) window.__h.letPage(n)
+  })
+await check(
+  'boxes: a page read has its own box at once, whatever other page is still to come: its picture in its box, the next page below it, on one side and on both (a document of our own, one page of it held back)',
+  async () => {
+    const out = {}
+    for (const display of ['translation', 'original', 'bilingual']) {
+      const { page, context, errors } = await openBoxes(display)
+      const side = display === 'original' ? 'left' : 'right'
+      await page.evaluate((side) => window.__h.panes.goToPage(side, 3), side)
+      await letAllButLast(page)
+      await waitFor(
+        page,
+        (side) => window.__h.marks.some((m) => m.what === 'drawn' && m.side === side && m.page === 3),
+        side,
+      )
+      await watchBoxes(page, 3)
+      await page.waitForTimeout(300)
+      // (to its foot: the next page begins where its picture ends)
+      const at = await page.evaluate((side) => {
+        const { panes } = window.__h
+        const el = (n) => panes.pageElement(side, n).getBoundingClientRect()
+        const canvas = panes.pageElement(side, 3).querySelector('canvas').getBoundingClientRect()
+        return { tall: canvas.height / canvas.width, foot: canvas.bottom, next: el(4).top }
+      }, side)
+      assert(Math.abs(at.tall - 1292 / 612) < 0.01, `${display}: page 3's picture: ${JSON.stringify(at)}`)
+      assert(at.next >= at.foot - 1, `${display}: page 4 lies over page 3: ${JSON.stringify(at)}`)
+      out[display] = await watched(page, display)
+      await context.close()
+      assert(!errors.length, errors.join('; '))
+    }
+    return out
+  },
+)
+/** a jump of each kind to a place inside page `n` of BOXES, made on `side`; `tops`, where the page's top and its left stand then */
+const jumpInto = (page, side, kind, n = 3) =>
+  page.evaluate(
+    ({ side, kind, n }) => {
+      const { panes } = window.__h
+      if (kind === 'point') panes.goTo({ page: n, dest: [n - 1, { name: 'XYZ' }, 155, 590, null] }, { side, room: 72 })
+      if (kind === 'box') panes.goToRect([n, 155, 560, 175, 590])
+      if (kind === 'place') panes.goToPlace({ side, page: n, at: 0.64 })
+      if (kind === 'back') panes.putAt({ page: n, at: 0.64 })
+    },
+    { side, kind, n },
+  )
+const placeOf = async (page, side, n = 3) => {
+  await page.waitForTimeout(350)
+  return page.evaluate(
+    ({ side, n }) => {
+      const { panes } = window.__h
+      const a = panes.pageElement(side, n).getBoundingClientRect(),
+        b = panes.containerOf(side).getBoundingClientRect()
+      return [a.top - b.top, a.left - b.left]
+    },
+    { side, n },
+  )
+}
+const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) <= 1)
+await check(
+  'boxes: a place inside a page is gone to by its own box: a link, a rectangle and a place land where they do with every page read, on one side and on both, the page read already or read for the jump; a wheel, another jump or another paper meanwhile calls it off (a document of our own, one page of it held back)',
+  async () => {
+    const out = {}
+    for (const display of ['translation', 'original', 'bilingual']) {
+      const side = display === 'original' ? 'left' : 'right'
+      const all = await openBoxes(display, { read: true })
+      const late = await openBoxes(display)
+      await letAllButLast(late.page)
+      await late.page.waitForTimeout(300)
+      for (const kind of ['point', 'box', 'place'])
+        for (const n of [3, 9]) {
+          await jumpInto(all.page, side, kind, n)
+          await jumpInto(late.page, side, kind, n)
+          const [want, got] = [await placeOf(all.page, side, n), await placeOf(late.page, side, n)]
+          assert(near(want, got), `${display}, ${kind} on page ${n}: ${got} for ${want}`)
+          out[`${display} ${kind} ${n}`] = got.map(Math.round)
+        }
+      // (page 12 is held: a jump into it waits for it, and moves nothing until then)
+      const before = await placeOf(late.page, side)
+      await jumpInto(late.page, side, 'point', 12)
+      assert(near(await placeOf(late.page, side), before), `${display}: moved before the page is read`)
+      await jumpInto(all.page, side, 'point', 12)
+      await late.page.evaluate(() => window.__h.letPage())
+      await boxesRead(late.page)
+      const [want, got] = [await placeOf(all.page, side, 12), await placeOf(late.page, side, 12)]
+      assert(near(want, got), `${display}, a link to the page held: ${got} for ${want}`)
+      for (const p of [all, late]) {
+        await p.context.close()
+        assert(!p.errors.length, p.errors.join('; '))
+      }
+      // (called off: by a wheel, by another jump, by the paper let go)
+      const { page, context, errors } = await openBoxes(display)
+      await jumpInto(page, side, 'point', 5)
+      await page.mouse.move(side === 'left' ? 300 : 1100, 500)
+      await page.mouse.wheel(0, 60)
+      await page.waitForTimeout(300)
+      const wheeled = await placeOf(page, side, 1)
+      await page.evaluate(() => window.__h.letPage(5))
+      assert(near(await placeOf(page, side, 1), wheeled), `${display}: gone to though the reader had scrolled on`)
+      await jumpInto(page, side, 'point', 9)
+      await page.evaluate((side) => window.__h.panes.goToPage(side, 6), side)
+      const typed = await placeOf(page, side, 6)
+      await page.evaluate(() => window.__h.letPage(9))
+      assert(near(await placeOf(page, side, 6), typed), `${display}: gone to though the reader had gone elsewhere`)
+      // (the reader put back at a place, as another language does: at once, and by the page's own box once it is read)
+      await jumpInto(page, side, 'back', 3)
+      await page.evaluate(() => window.__h.letPage(3))
+      const put = await placeOf(page, side, 3)
+      await jumpInto(page, side, 'back', 3)
+      const again = await placeOf(page, side, 3)
+      assert(near(again, put), `${display}: put back at ${put} for ${again}`)
+      await context.close()
+      assert(!errors.length, errors.join('; '))
+    }
+    return out
+  },
+)
+await check(
+  "boxes: on a page turned in its file a link's point stands at the view's top and left on both sides, both its numbers read together (a document of our own)",
+  async () => {
+    const out = {}
+    for (const n of [2, 5, 6, 9]) {
+      const { page, context, errors } = await openBoxes('bilingual', { read: true })
+      for (const side of ['left', 'right']) {
+        await page.evaluate(
+          ({ side, n }) =>
+            window.__h.panes.goTo({ page: n, dest: [n - 1, { name: 'XYZ' }, 155, 590, 2] }, { side, room: 20 }),
+          { side, n },
+        )
+        await page.waitForTimeout(500)
+        const at = await page.evaluate(
+          ({ side, n }) => {
+            const { panes } = window.__h
+            const c = panes.containerOf(side).getBoundingClientRect(),
+              r = panes.pageElement(side, n).getBoundingClientRect(),
+              p = panes.boxOf(side, n, [155, 590, 155, 590])
+            return [r.left + p.left - c.left, r.top + p.top - c.top]
+          },
+          { side, n },
+        )
+        assert(Math.abs(at[0]) <= 12 && Math.abs(at[1] - 20) <= 12, `page ${n}, ${side}: its point at ${at}`)
+        out[`${n} ${side}`] = at.map(Math.round)
+      }
+      await context.close()
+      assert(!errors.length, errors.join('; '))
+    }
+    return out
+  },
+)
+await check(
+  'boxes: a page of a paper let go, read and drawn late, is told as no page of the paper that took its place, and holds none of it (two documents of our own)',
+  async () => {
+    const { page, context, errors } = await openBoxes('bilingual')
+    await page.evaluate(() => window.__h.panes.goToPage('left', 9))
+    await page.waitForTimeout(400)
+    await page.evaluate(async (u) => {
+      const h = window.__h
+      const doc = await h.kit.lib.getDocument({
+        ...h.kit.options('original'),
+        url: new URL(u, location.href).href,
+        verbosity: 0,
+      }).promise
+      const get = doc.getPage.bind(doc)
+      doc.getPage = (n) => (n === 1 ? get(1) : new Promise(() => {}))
+      window.__old = new WeakRef(h.panes.leftViewer.getPageView(8))
+      await h.panes.open(doc)
+      h.marks.length = 0
+      h.letPage(9)
+    }, BOXES.path)
+    await page.waitForTimeout(600)
+    const told = await page.evaluate(() =>
+      window.__h.marks.filter((m) => m.what === 'drawn').map((m) => [m.side, m.page]),
+    )
+    assert(!told.some(([, n]) => n === 9), `told drawn: ${JSON.stringify(told)}`)
+    const turn = await page.evaluate(() => window.__h.panes.frameOf('left', 9).turn)
+    assert(turn === 0, `the page not read stands turned by ${turn}`)
+    await context.close()
+    assert(!errors.length, errors.join('; '))
+    return { told }
   },
 )
 

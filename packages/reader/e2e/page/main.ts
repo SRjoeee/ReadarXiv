@@ -1870,6 +1870,21 @@ const h = {
     }
     return out
   },
+  /** the first page whose picture on a pane (its page view, its canvas, the copy of the left's) is not of its page box's size; null: none */
+  outOfBox() {
+    for (const side of ['left', 'right'] as const)
+      for (let n = 1; n <= (h.panes?.right.pages ?? 0); n++) {
+        const el = h.panes?.pageElement(side, n)
+        const box = el?.getBoundingClientRect()
+        if (!el || !box?.width) continue
+        for (const pic of el.querySelectorAll('.page, .canvasWrapper > canvas:first-child, .axt-slot-copy')) {
+          const r = pic.getBoundingClientRect()
+          if (r.width && (Math.abs(r.width - box.width) > 1.5 || Math.abs(r.height - box.height) > 1.5))
+            return { side, n, box: [box.width, box.height], picture: [r.width, r.height] }
+        }
+      }
+    return null
+  },
   probe: () => h.panes?.probe() ?? null,
   /** the readiness watch of the right's page n, laid (`ready`, `readyCheck`), begun by `readyWatch` */
   watch: null as ReadyWatch | null,

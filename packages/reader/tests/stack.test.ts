@@ -73,6 +73,59 @@ describe("the stack: a page's box is its owner's to say", () => {
   })
 })
 
+describe("the stack: a page's picture waits for the page's own box", () => {
+  /** one page in view, its box to be known by its owner when `known` is called */
+  const held = async () => {
+    PageView.all = []
+    Observer.all = []
+    vi.stubGlobal('IntersectionObserver', Observer)
+    let known = () => {}
+    const boxed: number[] = []
+    const stack = createStack({
+      scroller: document.createElement('div'),
+      kit,
+      scheduler: createScheduler(),
+      clock: handClock(),
+      name: (n) => `page ${n}`,
+      frame: () => viewportAt(1) as never,
+      boxed: (n) => {
+        boxed.push(n)
+        return new Promise((done) => {
+          known = () => done(true)
+        })
+      },
+      links: null,
+      keepPixels: 0,
+    })
+    stack.contentOf = () => view('original')
+    stack.layout({ numPages: 1 }, 1)
+    Observer.all[0]?.cb([{ target: stack.page(1) as HTMLElement, isIntersecting: true }])
+    await settle()
+    return { stack, boxed, known: () => known(), drawn: () => PageView.all.filter((v) => v.task || v.painted) }
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('nothing of it is drawn before', async () => {
+    const t = await held()
+    expect(t.boxed).toEqual([1])
+    expect(t.drawn()).toEqual([])
+    t.known()
+    await settle()
+    expect(t.drawn()).toHaveLength(1)
+    t.stack.dispose()
+  })
+
+  it('and nothing at all where the document was let go meanwhile', async () => {
+    const t = await held()
+    t.stack.contentOf = () => ({ kind: 'skeleton', key: 'skeleton' })
+    t.stack.blank()
+    t.known()
+    await settle()
+    expect(t.drawn()).toEqual([])
+    t.stack.dispose()
+  })
+})
+
 describe('the stack: a page view reset by a new scale while it draws (staging, 2026-11-14)', () => {
   let stack: Stack, clock: ReturnType<typeof handClock>
   /** what each page shows: the original's page views, then its laid pages */
