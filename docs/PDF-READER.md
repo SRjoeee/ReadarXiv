@@ -14032,7 +14032,8 @@ The rule, one for every package:
   (`tests/marks/own-names.test.ts`) holds that none is called by its public name.
 - **A point is a `\special`** in each engine: `pdf:direct:` under pdfTeX and LuaTeX, the bytes and the node of `\pdfliteral
   direct`; `pdf:code` under xdvipdfmx. `\special` takes one argument in every package's version of it, and stays public: a package
-  that must wrap a vertical list's whatsits (varwidth) replaces it with one that does.
+  that must wrap a vertical list's whatsits (varwidth) replaces it with one that does. An ask's listing (§18.80) reads it as ours,
+  no ink of the macro asked about (`OWN_NODE`).
 - **`\/` and `\@@italiccorr`** are changed as the document begins. Before a package loads, the marks change one public name,
   `\protected@write` (§18.111).
 
