@@ -1835,7 +1835,12 @@ const watchBoxes = (page, n) =>
       requestAnimationFrame(step)
     }
     requestAnimationFrame(step)
-    window.__boxes = { from, stop: () => ((w.on = false), w) }
+    window.__boxes = {
+      stop() {
+        w.on = false
+        return w
+      },
+    }
     return from
   }, n)
 const watched = async (page, what) => {

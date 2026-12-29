@@ -26,7 +26,10 @@ describe('readPages', () => {
     await readPages(
       doc,
       () => true,
-      (pages) => sets.push(pages.map(([n, page]) => (expect(page).toBe(n), n)).sort((a, b) => a - b)),
+      (pages) => {
+        for (const [n, page] of pages) expect(page).toBe(n)
+        sets.push(pages.map(([n]) => n).sort((a, b) => a - b))
+      },
     )
     expect(sets.map((s) => s.length)).toEqual([250, 250, 99])
     expect(sets.flat()).toEqual(from2(600))
