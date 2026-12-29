@@ -533,6 +533,19 @@ describe('when it is told', () => {
       ['first', 1250],
       ['rest', 2000],
     ])
+    // (so soon after words told or gone too: the press is answered in 0.25 s)
+    for (const before of [REST, null])
+      expect(
+        told([
+          [DE, 1],
+          [before, 0.1],
+          [FR, 2],
+        ]).stages,
+      ).toEqual([
+        ['first', 1000],
+        [before?.stage ?? null, 350],
+        ['first', 1750],
+      ])
   })
 
   it('one asked for as the whole is told: the whole stands to its end, or until the other is said to load', () => {

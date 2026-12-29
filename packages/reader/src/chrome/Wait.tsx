@@ -55,7 +55,7 @@ export function waiting(
   let told: Wait | null | undefined,
     of = '',
     so: string | undefined
-  /** until when what is told stands, whatever comes; and since when that stage has been so, in one language or another */
+  /** until when what is told stands; and since when that stage has been so, in one language or another */
   let till = 0,
     from = 0
   return (state, now) => {
@@ -79,7 +79,7 @@ export function waiting(
     const drawn = told?.stage === 'first' && !!work && 'got' in work && work.total > 0 && work.got === work.total
     const lasts = is?.stage === 'first' && to !== of ? LASTS : !told || sum || drawn ? STANDS : 0
     const once = told === undefined || is?.stage === told?.stage || (is && !('progress' in is))
-    const due = once ? now : Math.max(till, from + lasts)
+    const due = once ? now : lasts ? from + lasts : till
     if (due > now) return [told ?? null, due - now]
     if (is?.stage !== told?.stage) till = now + STANDS
     ;[told, of] = [is, to]
