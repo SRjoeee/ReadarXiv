@@ -51,18 +51,19 @@ export function waiting(
   still = () => false,
 ): (state: Pick<ReaderState, 'wait'>, now: number) => readonly [told: Wait | null, next: number | null] {
   const measure = measured()
-  /** what is told, the language it is of, the last one asked for, and what is waited for: a stage, of that language or of another */
+  /** what is told, the language it is of, the last one asked for, and what is waited for: a stage, or `another` language, from the
+   *  first one pressed until there is something to read, in whichever */
   let told: Wait | null | undefined,
     of = '',
     to = '',
-    so: string | null | undefined
+    so: string | undefined
   /** until when what is told stands; and since when that has been waited for, or nothing has */
   let till = 0,
     from = 0
   return (state, now) => {
     const is = measure(state, now)
     const { target, work } = state.wait && 'target' in state.wait ? state.wait : { target: to, work: null }
-    const what = is && `${is.stage} ${target !== of}`
+    const what = is?.stage === 'first' && (target !== of || so === 'another') ? 'another' : is?.stage
     ;[to, so, from] = [target, what, so === what ? from : now]
     const more = is?.stage === 'rest' ? is.progress : 0,
       sum = told?.stage === 'rest' ? told.progress : 0
@@ -79,7 +80,7 @@ export function waiting(
     }
     // (of a paper whose passages are all translated a page is only to be drawn, and most often comes in a moment)
     const drawn = told?.stage === 'first' && !!work && 'got' in work && work.total > 0 && work.got === work.total
-    const lasts = is?.stage === 'first' && to !== of ? LASTS : !told || sum || drawn ? STANDS : 0
+    const lasts = what === 'another' ? LASTS : !told || sum || drawn ? STANDS : 0
     const once = told === undefined || is?.stage === told?.stage || (is && !('progress' in is))
     const due = once ? now : lasts ? from + lasts : till
     if (due > now) return [told ?? null, due - now]

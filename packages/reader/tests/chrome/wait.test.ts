@@ -565,6 +565,30 @@ describe('when it is told', () => {
     ])
   })
 
+  it('one left for the language before it, over a page with nothing in either, is one wait from the first press', () => {
+    const PART = { ...REST, work: { got: 10, total: 15 } } as const
+    /** a page with nothing of it scrolled to, and 0.1 s later the languages pressed, 0.185 s apart: when it is said to load */
+    const said = (before: readonly (readonly [ReaderState['wait'], number])[], presses: string) => {
+      const { stages } = told([
+        ...before,
+        [DE, 0.1],
+        ...[...presses].map((l) => [l === 'f' ? FR : DE, 0.185] as const),
+        [DE, 2],
+      ])
+      expect(stages.at(-1)?.[0]).toBe('first')
+      return stages.slice(0, -1).reduce((ms, [, stood]) => ms + stood, 0)
+    }
+    const quiet = [
+      [DE, 1],
+      [null, 1],
+    ] as const
+    for (const before of [[[PART, 2]], quiet] as const) {
+      for (const presses of ['fd', 'fdfdfdfdf']) expect(said(before, presses)).toBe(2350)
+      // (a page scrolled to, and no language pressed)
+      expect(said(before, '')).toBe(2600)
+    }
+  })
+
   it('one that does not is said to load, and what follows is said as its first page comes, never sooner than 0.6 s after', () => {
     const took = (seconds: number, before: ReaderState['wait'] = REST) =>
       told([
