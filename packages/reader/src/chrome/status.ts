@@ -4,6 +4,7 @@
 // language's own name drawn in that language. Every sentence is the catalogue's, or the host's for its state where it gives
 // one (parts.tsx StateWords: the website's own)
 import { O, type ProviderErrorKind, R, S } from '@readarxiv/ui'
+import { GLANCE } from '../glance/built.ts'
 import {
   type Display,
   type ExportForm,
@@ -137,7 +138,7 @@ export const nothingShown = (state: ReaderState): boolean =>
 /** the translated displays are to be had: the bilingual version, or, for a host that words the wait, the quick translation of a paper
  *  whose making failed in this visit, or of one it was read on */
 export const readable = (state: ReaderState, words?: StateWords): boolean =>
-  state.available || (!!words?.wait && (state.made || !!state.glance))
+  state.available || (!!words?.wait && (state.made || (GLANCE && !!state.glance)))
 /** the paper's first making: its layer being made (no layer to show yet, the first time anyone opens it), or made this visit and
  *  the count of its translation not known yet (the layer's units not read): one wait, the translation's, from the open until the
  *  count shows (PDF-READER §6.6, "One word for the wait") */
