@@ -29,6 +29,8 @@ const host = (files: Record<string, string>, { ok = true, end = true, returned =
   return { asked, compile }
 }
 const AUX = '\\relax\n\\citation{ba2016}\n\\bibstyle{plain}\n\\bibdata{refs}\n'
+/** what biblatex writes of each of its jobs under BibTeX: one control file, named by all */
+const BLX = '\\relax\n\\bibstyle{biblatex}\n\\bibdata{main-blx,refs}\n\\citation{biblatex-control}\n'
 const kinds = (p: ReturnType<typeof paperOf>) => (p.units as unknown as { kind: string }[]).map(u => u.kind)
 
 describe('\\bibliography inside the group of a command the role table does not know: read where TeX reads it', () => {
@@ -148,8 +150,10 @@ describe('madeBibliography: the job\'s .bbl BibTeX makes in the prepare\'s first
       [[{ 'main.aux': AUX, 'main.bbl': BBL }, { ok: false }], 'compile'],
       [[{ 'main.aux': AUX, 'main.bbl': BBL }, { end: false }], 'compile'],
       [[{ 'main.aux': AUX, 'main.bbl': BBL }, { returned: false }], 'no-files'],
-      // (chapterbib's or bibunits' job beside the main one's, which a one-pass request never runs BibTeX on)
-      [[{ 'main.aux': AUX, 'chap1.aux': '\\bibdata{refs}\n', 'main.bbl': BBL }], 'aux-jobs'],
+      // (a job of biblatex's beside the main one's, which a one-pass request never runs BibTeX on)
+      [[{ 'main-blx.bib': '@Comment{$ biblatex control file $}\n@Control{biblatex-control,\n}\n', 'main.aux': BLX, 'main1-blx.aux': `${BLX}\\citation{ba2016}\n`, 'main.bbl': '% $ biblatex auxiliary file $\n' }], 'aux-jobs'],
+      // (chapterbib's: the main job's own aux names no .bib, so arXiv runs no BibTeX, whatever ours wrote)
+      [[{ 'main.aux': '\\relax\n\\@input{chap1.aux}\n', 'chap1.aux': '\\bibstyle{plain}\n\\bibdata{refs}\n', 'main.bbl': BBL }], 'no-bbl'],
       // (an aux naming a .bib the package lacks: latexmk -norc runs no BibTeX then)
       [[{ 'main.aux': '\\citation{ba2016}\n\\bibdata{refs,other}\n', 'main.bbl': BBL }], 'bib-missing'],
       [[{ 'main.aux': AUX, 'main.bcf': '<bcf:controlfile/>', 'main.bbl': BBL }], 'biber'],

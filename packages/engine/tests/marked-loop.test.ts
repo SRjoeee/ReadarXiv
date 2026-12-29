@@ -374,8 +374,15 @@ describe("Q1's fallbacks: today's request and its final pass, judged as today's"
     ['pass 1 short of AXT-END', [draftOf({ 'main.aux': AUX }, `${TEX}the log of a halted pass\n`)], 'draft-failed'],
     ['pass 1 returned no files', [{ ok: true, pdf: null, log: logOf() }], 'no-files'],
     [
-      "a bibliography job beside the main one's (chapterbib, multibib)",
-      [draftOf({ 'main.aux': AUX, 'chap.aux': '\\relax \n\\bibstyle{plain}\n\\bibdata{refs}\n' })],
+      "a job of biblatex's beside the main one's (refsections under BibTeX)",
+      [
+        draftOf({
+          'main-blx.bib': '@Comment{$ biblatex control file $}\n@Control{biblatex-control,\n}\n',
+          'main.aux': '\\relax \n\\bibstyle{biblatex}\n\\bibdata{main-blx,refs}\n\\citation{biblatex-control}\n',
+          'main1-blx.aux':
+            '\\relax \n\\bibstyle{biblatex}\n\\bibdata{main-blx,refs}\n\\citation{biblatex-control}\n\\citation{a}\n',
+        }),
+      ],
       'aux-jobs',
     ],
     ['a .bib the project lacks', [draftOf({ 'main.aux': `${AUX}\\bibdata{refs,more}\n` })], 'bib-missing'],
@@ -513,10 +520,11 @@ describe("the probe's raw log, returned beside the answers read from it", () => 
  *  probe's request taken again where its word follower answers the skipped space apart (4, marks.ts punctuationSection), and
  *  every request again where the gated marks became robust and their gates' TeX moved (marks.ts GATED_MARKS, PDF-READER §18.111),
  *  and again where a box's first piece and a pended opening mark moved LAYOUT_TEX (\\axt@pmb, \\axt@pmv, PDF-READER §18.123):
- *  every result as it was */
+ *  and again where the primitives the marks call took names of ours (marks.ts OWN, PDF-READER §18.134), and
+ *  where `\\/` and `\\@@italiccorr` are put in only where they are TeX's still (the same): every result as it was */
 const GOLDEN_AT_BASE: Record<string, unknown> = {
   'a paper: the probe, every pass, the final pass': {
-    asked: ['f0a641c4b0c4713f', '606a954c5d6ee9fe', '8691397f1c4e8443'],
+    asked: ['83bf32fa9ef90241', '4fed74eafb9b3918', '97224f1533543f1a'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'ee997e55c8c8064b',
@@ -531,7 +539,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'its bibliography shipped': {
-    asked: ['f0a641c4b0c4713f', 'c21451d3f179f57e', '8691397f1c4e8443'],
+    asked: ['83bf32fa9ef90241', '93edfd5a6898319a', '97224f1533543f1a'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'ee997e55c8c8064b',
@@ -546,7 +554,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'a mark printed: the guard compiles it again, the final pass over the second': {
-    asked: ['f0a641c4b0c4713f', '606a954c5d6ee9fe', '908ab6f0b7efcae2', '5ed1162956b6f7f7'],
+    asked: ['83bf32fa9ef90241', '4fed74eafb9b3918', 'c154c8a4fe7bd22f', 'bd3c2cb71e4725a7'],
     made: {
       pdf: 'bca44c74041aebf9',
       log: 'ee997e55c8c8064b',
@@ -566,7 +574,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'under latex: the driver output read': {
-    asked: ['0d0a41a2f982c1e4', '65c849d94459b6da', 'be26e2d9fda48f2a'],
+    asked: ['3361ae1f90b69fb6', '6743c2c929405a14', '337e8caf975bb4ac'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'ee997e55c8c8064b',
@@ -581,7 +589,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'no final pass asked': {
-    asked: ['f0a641c4b0c4713f', 'c0eb15341c998c78'],
+    asked: ['83bf32fa9ef90241', '87489012fdec3623'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'ee997e55c8c8064b',
