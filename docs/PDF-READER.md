@@ -1851,9 +1851,10 @@ reader today: no host is built with it on.
   view: its glance 2.9 s after it came, 1.9 s with its top at the view's).
 - **Each block keeps its own state** (2026-12-30), by the language and by all it is: its kind, its words, what of them is set apart and how,
   its formulas, each in its order (`read.ts`, the unit's id, a hash of just that). There are three: the host's row for it; none to come;
-  or when it may be asked again. One never asked has none. All else is read off these, and nothing is kept of an ask or of a page but
-  how many answers it was last laid of:
-  - *what is asked*: what the pages in view have with neither an answer nor a time to wait for;
+  or when it may be asked again. One never asked has none. The first two are the visit's, whatever page asked; the third is the page's
+  that asked, and no other's: a host keeps what it holds by the page, and says of one page nothing of the next. All else is read off these,
+  and nothing is kept of an ask or of a page but how many answers it was last laid of:
+  - *what is asked*: what the pages in view have with neither an answer nor a time of their own to wait for;
   - *what is drawn*: a page once each of its blocks was told something and one of them has a row, again as more are answered, and never
     of names alone where it has more (`due`);
   - *what is said* (`has`, below), of the language asked for alone.
@@ -1861,7 +1862,8 @@ reader today: no host is built with it on.
   A page had kept one time for all its blocks, and one list of what it lacked: a page of 109 blocks whose first hundred were told to
   wait until the next day never asked for the last nine, which the server held. And the id had been the final version's
   (`unitId`), which tells a mark by its source's letters: a page has none, so the same words in bold and in red were one block, and
-  the second page's was drawn as the first's.
+  the second page's was drawn as the first's. The time told was the visit's for a day: a line on two pages, told on the first to wait until
+  the next day, was not asked for on the second, where the server held it.
 - **What an ask comes to is said block by block** (`GlanceCame`): one with a row is translated; one the host says is `left` is asked
   again, `afterMs` from now, its own; one it says nothing of gets no translation, is not asked again in the visit, and
   stays arXiv's. A host takes as much of an ask as it holds and says the rest is left at once (0): so a page is asked until it is done, an
@@ -1893,7 +1895,7 @@ reader today: no host is built with it on.
 - **The original opened again** (its file proved another and our copy opened; a retry after a failure): the glance is of
   one opening of the original. Its pages are read anew from the document open now, and nothing read from one document is
   put over another, whatever PDF.js's fingerprint says of the two. A block whose words are the same is not asked again (an
-  answer, and a time told, are kept by their block's content). Known: where no layer is in yet and the page has something to draw, the same
+  answer is kept by its block's content, a time told by its page and that). Known: where no layer is in yet and the page has something to draw, the same
   file opened again fades its pages in once more. Known: an ask of the opening before, on its way at that moment, keeps
   the one place until it is answered or its 20 s are over, and a page of the new opening with blocks to ask waits behind
   it (and has what it brings of the same blocks); where the page's final layout comes first, the page has no glance.

@@ -2800,8 +2800,8 @@ describe('a glance’s asks of the host', () => {
       await turn()
       p.show(2, 'left')
       await turn()
-      expect(asked().slice(2)).toEqual([['P2']])
-      h.all[2]?.answer()
+      expect(asked().slice(2)).toEqual([['P2', 'R']])
+      h.all[2]?.answer([], { R: 7_200_000 })
       await turn()
       expect([text(1), text(2)]).toEqual([undefined, 'P2'])
       await vi.advanceTimersByTimeAsync(3_599_999)
@@ -2816,6 +2816,27 @@ describe('a glance’s asks of the host', () => {
       h.all[4]?.answer()
       await turn()
       expect([text(1), text(2), asked().length]).toEqual(['P1 R', 'P2 R', 5])
+    }, 2))
+
+  it('tells a block’s wait to the page that asked for it alone: a host may hold the same words of another page, which asks for them once as it is first read, and what comes of it is both pages’', () =>
+    settings(async ({ p, h, set, asked, text }) => {
+      set(true)
+      p.show(1, 'left')
+      await turn()
+      h.all[0]?.answer([], { P1: 86_400_000, R: 86_400_000 })
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(asked()).toEqual([['P1', 'R']])
+      p.show(2, 'left')
+      await turn()
+      expect(asked().slice(1)).toEqual([['P2', 'R']])
+      h.all[1]?.answer([], { P2: 86_400_000 })
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect([text(1), text(2), asked().length]).toEqual(['R', 'R', 2])
+      // (far and back: its time is the page’s still)
+      p.gone(2)
+      p.show(2, 'left')
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(asked()).toHaveLength(2)
     }, 2))
 
   it('keeps each page its own time: of two refused for a while each is asked again at its own, the reader’s first where both are due', async () => {
