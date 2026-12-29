@@ -14003,6 +14003,39 @@ disc without its tick (2611.33915v1 p5).
   among the 574 papers' crops the lightest ink after white has its least channel at 153. Drawing white ink by another blend was
   weighed the same day and left (77 lines for 17 places).
 
+### 18.134 The marks call TeX's list primitives by names of their own (the coordinator's ruling of 2026-12-29)
+
+The marks' TeX stands before `\documentclass`, and its names are every package's. A mark that calls a primitive by its public name
+calls whatever the package loaded after it made of the name; a public name the marks change is changed for every package that
+reads it as it loads. Both broke papers' marked compiles:
+
+- **What we called.** varwidth replaces `\pdfliteral` inside its box with a macro of one argument, and our point's `\pdfliteral
+  direct{…}` handed it the `d`: the rest was set as text, and the box's lines were lost.
+- **What we changed.** calc keeps `\@@italiccorr`, a primitive, as its `\maxof` as it loads. The marks had made it a macro by
+  then, which TeX expands where it reads a length: "Missing number".
+
+The rule, one for every package:
+
+- **The primitives that set, read or take off a list's nodes** (`marks/marks.ts` `OWN`) are kept as LAYOUT_TEX begins, as
+  `\axt@@<name>`, and every constant of the marks' TeX is read through `own`, which writes them so. The unit test
+  (`tests/marks/own-names.test.ts`) holds that none is called by its public name.
+- **A point is a `\special`** in each engine: `pdf:direct:` under pdfTeX and LuaTeX, the bytes and the node of `\pdfliteral
+  direct`; `pdf:code` under xdvipdfmx. `\special` takes one argument in every package's version of it, and stays public: a package
+  that must wrap a vertical list's whatsits (varwidth) replaces it with one that does.
+- **`\/` and `\@@italiccorr`** are changed as the document begins. Before a package loads, the marks change one public name,
+  `\protected@write` (§18.111).
+
+What stays public, each on purpose: `\write` and `\message` (tabularx sets a table more than once and turns `\write` off in its
+trials: ours is to be off with it); the unit's own marks (`source/latex-front.ts` MARK_DEF), which every translated draft carries
+too: each start follows a `\leavevmode`, so no destination of theirs stands on a vertical list of varwidth's. `\raise`, `\lower`,
+`\unhbox` and `\unhcopy` the carrier wraps and gives back (CARRY_TEX, §18.106): a package that had replaced one of them itself
+would find the primitive back after a carrier (latex-lab's minipage alone, one paper of 732).
+
+Every package loaded by the 732 papers whose logs are kept was read for the names above (TeX Live 2023 and 2025): `\hskip` ulem,
+colortbl, bm, nicematrix, tabu, sectsty, kotexutf; `\penalty` ulem; `\vskip` listings; `\vadjust` lineno, breqn; `\unskip` acmart;
+`\lastnodetype` kotexutf; `\parshape` wrapfig; `\special` and `\pdfliteral` varwidth. The native cases:
+`lab/pdf/spikes/layout-marks-cases.mjs`, `ONLY=shared`.
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server
