@@ -372,14 +372,14 @@ function originalSourceOf(
   return { source: proven, url: (list[0] as Origin).url, proven }
 }
 
-/** the view's `reads` of the translation in `to`: each page in view by its slot's picture, whose key says where it comes from and its
- *  language; `stays`: nothing more comes for page n, whose slot has the picture `key` */
-function readsOf(right: Panes['right'], to: string, stays: (n: number, key: string) => boolean) {
-  const seen = Array.from({ length: right.pages }, (_, i) => i + 1).filter((n) => right.inView(n))
-  const key = (n: number) => right.covering(n) ?? right.showing(n) ?? ''
-  const laid = (n: number) => key(n).startsWith(`laid:${to}:`)
-  if (seen.length && seen.every((n) => laid(n) || stays(n, key(n)))) return 'all'
-  return seen.some((n) => laid(n) || key(n).startsWith(`glance:${to}:`)) ? 'some' : 'none'
+/** the view's `reads` of the translation in `to`, by the key of each picture in view: a translation's says where it comes from, then its
+ *  language, and the original's neither. `stays`: nothing more comes for page n, which shows `lang` */
+function readsOf(right: Panes['right'], to: string, stays: (n: number, lang?: string) => boolean) {
+  const seen = Array.from({ length: right.pages }, (_, i) => i + 1)
+    .filter((n) => right.inView(n))
+    .map((n) => [n, ...(right.covering(n) ?? right.showing(n) ?? '').split(':')] as const)
+  if (seen.length && seen.every(([n, from, lang]) => (from === 'laid' && lang === to) || stays(n, lang))) return 'all'
+  return seen.some(([, , lang]) => lang === to) ? 'some' : 'none'
 }
 
 /** each origin's counts summed over a visit's proven sources (a host's counters of where its original came from):
@@ -1865,10 +1865,8 @@ export function openReader(
     const p = panes as Panes | null
     const to = targetOf(s)
     // (a page the layer has no part for, one that came to nothing, or one with no translation yet that waits for its own turn alone)
-    const stays = (n: number, key: string) =>
-      layerHead()?.parts[n - 1] === null ||
-      !!composer?.settled(n) ||
-      (rowsTarget === to && !!composer?.over() && !/^(glance|laid):/.test(key))
+    const stays = (n: number, lang?: string) =>
+      layerHead()?.parts[n - 1] === null || !!composer?.settled(n) || (!lang && rowsTarget === to && !!composer?.over())
     const look = lookSaid(s)
     const again = againOf(s)
     const self = (on: boolean) => (on ? { self: true as const } : {})
