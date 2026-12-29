@@ -1475,7 +1475,9 @@ covers that wiped a colour or a line 642 and none; edges of the original's lette
 
 A translation takes its original's colour, the one most of its words have. A block stays arXiv's where its words stand on
 more grounds than one, or one of them has the colour of its ground and is not seen (2026-12-29; `groundOf`): the words move, and
-the grounds under them stay. One ground under the whole block, a table's row or a dark legend, is no reason. So does a white block that holds a formula, a citation or an
+the grounds under them stay. One ground under the whole block, a table's row or a dark legend, is no reason; nor is one as light as
+paper whose words are read on it in the colour they have there (3 to 1, `legible`), a highlight: with every highlight a ground of its own
+0.7 points of 2,151 pages' letters stayed English, half of them one paper's (2608.03272v1), and 0.1 do so. So does a white block that holds a formula, a citation or an
 icon: these are cut from the page, and a crop darkens what it is laid on, so a white one shows on no ground. It is the final page's rule too,
 or a translation would come and turn English again (one block of 1,609 pages; the 85 white ones with nothing to cut are translated). Known: a rule of the page that crosses a cover shows under the
 translation (48 blocks of 37 pages by more than 3 square points: a table's column rules under a head set across them); an

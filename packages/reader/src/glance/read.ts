@@ -516,8 +516,9 @@ function lineWith(l: L, runs: Run[]): L | undefined {
   const size = most(words, (r) => r.size) ?? l.size
   return { ...l, runs: own, x0: first.x0, x1: last.x1, size, ink: round(own.filter(inked).map((r) => r.ink)) }
 }
+const rgb = (hex: string) => Number.parseInt(hex.slice(1), 16)
 const styleOf = (r: Run, size: number): Placed['style'] => {
-  const fill = Number.parseInt(r.fill.slice(1), 16)
+  const fill = rgb(r.fill)
   return {
     role: r.fam === 'math' ? 'serif' : r.fam,
     size,
@@ -772,15 +773,13 @@ export function blocksOfPage(
   const near = heightsOf(lines, (l) => [Math.min(l.base, l.ink[1]), Math.max(l.base, l.ink[3])])
   const tall = Math.max(...lines.map((l) => l.size))
   const drawnAt = heightsOf([...(drawn.shapes ?? [])], ([, { box }]) => [box[1], box[3]])
-  /** what a run is written on: the last fill or picture under its middle, as high as it is; else the page's own white, and so is
-   *  one as light, that no text could be read in on white */
+  /** what a run is written on: the last fill or picture under its middle, as high as it is; else the page's own white */
   const groundOf = ({ ink: [x0, y0, x1, y1] }: Run) => {
     const [x, y] = [(x0 + x1) / 2, (y0 + y1) / 2]
     const on = drawnAt(y, y).filter(
       ([, { box, ground }]) => ground && box[0] < x && box[2] > x && box[3] - box[1] > y1 - y0,
     )
-    const ground = on.sort(([a], [b]) => a - b).at(-1)?.[1].ground ?? '#ffffff'
-    return /^#\w{6}$/.test(ground) && !legible(Number.parseInt(ground.slice(1), 16)) ? '#ffffff' : ground
+    return on.sort(([a], [b]) => a - b).at(-1)?.[1].ground ?? '#ffffff'
   }
   const out: Block[] = []
   /** a passage as a block, `before` and `after`: those it stands between */
@@ -879,8 +878,12 @@ export function blocksOfPage(
         i = last
       }
     }
-    // (its words move, and the grounds under them stay: all on one ground, and none lost on it that the others show on)
-    const grounds = new Set(all.filter(inked).map((r) => `${groundOf(r)} ${groundOf(r) === r.fill}`))
+    // (its words move, and the grounds under them stay: all on one ground, and none lost on it that the others show on. One as light as
+    // paper, whose words are read on it in their own colour, is paper: a highlight's)
+    const seen = all.filter(inked).map((r) => ({ fill: r.fill, on: groundOf(r) }))
+    const light = (fill: string, on: string) => /^#\w{6}$/.test(on) && !legible(rgb(on)) && legible(rgb(fill), rgb(on))
+    const apart = (paper: typeof light) =>
+      new Set(seen.map(({ fill, on }) => `${paper(fill, on) ? '#ffffff' : on} ${fill === on}`)).size > 1
     if (
       !whole ||
       letters(words) < fewest(b, heading, c) ||
@@ -888,7 +891,7 @@ export function blocksOfPage(
       own.some((l) => near(l.base - tall, l.base + tall).some((m) => levels(l, m) || (!b.includes(m) && lost(l, m)))) ||
       // (a white formula is lost, a crop of the page darkening what it is put on: the final page leaves its block the original's too)
       (base.fill === '#ffffff' && els.length > 0) ||
-      grounds.size > 1
+      (apart(() => false) && apart(light))
     )
       return undefined
     // (a line alone at the page's head or foot; the first page's notes; a small text or a narrow one, a table's or a figure's)

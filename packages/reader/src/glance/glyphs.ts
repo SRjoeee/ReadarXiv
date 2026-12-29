@@ -207,14 +207,19 @@ export async function bareOf(
   }
 }
 
-/** whether a colour (0xRRGGBB, none black: a block's as it is laid) can be read on white: at 3 to 1 or more, the least contrast
- *  WCAG 2.2 has for any text (1.4.3, the large text's; relative luminance as it defines it). Under it a colour was chosen for a
- *  ground of its own */
-export function legible(fill = 0): boolean {
-  const [r = 0, g = 0, b = 0] = [16, 8, 0]
-    .map((at) => ((fill >> at) & 255) / 255)
-    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 3
+/** whether a colour (0xRRGGBB, none black: a block's as it is laid) can be read on another, white where none is said: at 3 to 1 or
+ *  more, the least contrast WCAG 2.2 has for any text (1.4.3, the large text's; relative luminance as it defines it). One that
+ *  white does not show was chosen for a ground of its own */
+export function legible(fill = 0, ground = 0xffffff): boolean {
+  const [low = 0, high = 0] = [fill, ground]
+    .map((colour) => {
+      const [r = 0, g = 0, b = 0] = [16, 8, 0]
+        .map((at) => ((colour >> at) & 255) / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
+    })
+    .sort((a, b) => a - b)
+  return high / low >= 3
 }
 /** what a page draws that is no text it reads: its place, and the ground it lays under what is written there, a fill's colour or
  *  `picture`; a stroke alone lays none */

@@ -1238,6 +1238,12 @@ describe('a block on a colour', () => {
     // (one ground under them all, the page's own among them, pale as the word may be on it)
     expect(await spans('#f27100', all, '#e0f0ff')).toEqual([['1', { style, colour: 0xf27100 }]])
     expect(await spans('#76b900')).toEqual([['1', { style, colour: 0x76b900 }]])
+    // (a highlight as light as paper is paper, where its word is read on it in its own colour; a pale word on a pale tile is on a
+    // ground of its own, and one pale ground under them all is one)
+    expect(await spans('#0055aa', tile, '#dcecff')).toEqual([['1', { style, colour: 0x0055aa }]])
+    for (const pale of ['#c0c0c0', '#ffe099', '#ffffff'])
+      expect([pale, await spans(pale, tile, '#dcecff')]).toEqual([pale, undefined])
+    expect(await spans('#c0c0c0', all, '#dcecff')).toEqual([['1', { style, colour: 0xc0c0c0 }]])
     // (a rule under a word is no ground of it)
     expect(await spans('#c80000', [161, 598, 179, 598.4])).toEqual([['1', { style, colour: 0xc80000 }]])
   })
