@@ -11,8 +11,11 @@
 //   with, whether PDF.js's own text and annotation layers are on it, and what is laid over it), the left's own drawing of the
 //   page (`left`: a copy of the left pane's canvas while the page waits for its layer, docs/PDF-READER.md §11.7, no second
 //   render), or the skeleton of a page of text (no original to draw). A page view is drawn beside the shown one and swapped in,
-//   in one task, once it has drawn: the slot's size and the pane's scroll never change, and nothing blank shows. The picture
-//   before goes out over a translation, one at a time and never under the reader's hand (`put`, `leave`). Drawn is
+//   in one task, once it has drawn: the slot's size and the pane's scroll never change, and nothing blank shows. An original's
+//   page may have a translation to lie over it (`cover`), made of the pixels the slot holds: with the page under it as it is, that
+//   alone is drawn and changed. Whichever it is, a slot has the picture its reader sees, the one that comes next, seen by nobody
+//   until the slot has taken it, and the one on its way out, over what took its place: one at a time, and never under the reader's
+//   hand (`put`, `leave`). Drawn is
 //   finished at the scale it stands at: PDF.js's draw resolves as well where it gave its drawing up (a page view reset by a new
 //   scale while it drew), and such a page view is drawn again at its turn (the reset's ask, which the scheduler keeps for a
 //   job asked while it runs), the slot showing what it showed meanwhile (on staging, the relayout's fit landing while a page
@@ -31,7 +34,7 @@
 //   redraw (the laid pages' text layers out of layout meanwhile, styles.ts); a laid page's own drawings (its crops) drawn again
 //   RECOPY_MS after the last change (`again`). `scale` is told once the layout stands at the new scale, `drawn` each time a page
 //   is drawn at it.
-// - **Focus.** A slot's content going (swapped) gives the focus back to the link of the same rank in what it shows now, else to
+// - **Focus.** A slot's content going (swapped) gives the focus back to the link of the same rank in what took its place, else to
 //   the slot (a stop of its own), so it never falls to <body>.
 // - **Detail.** At a high zoom PDF.js draws a page at a lower resolution and the part in view sharp (its detail view): the stack
 //   tells each page view in view its visible area after a scroll and a scale (`updateVisibleArea`, public), and draws its detail
@@ -42,7 +45,6 @@
 //   never a page the other pane still shows).
 import type { PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import type { PDFPageView } from 'pdfjs-dist/web/pdf_viewer.mjs'
-import { GLANCE } from '../glance/built.ts'
 import { onOf } from '../listeners.ts'
 import type { Kit } from '../pdfjs/kit.ts'
 import type { Clock } from './clock.ts'
@@ -71,8 +73,8 @@ const RECOPY_MS = 600
 const LEFT_WAIT_MS = 1500
 /** the pages of a laid page's document kept parsed (operator lists, decoded images) after their drawings go */
 const WARM_PAGES = 4
-/** a picture's fade over what took its place */
-const COVER_OUT_MS = 240
+/** a picture's fade, ms: out over what took its place, or in over the original it is laid on */
+const FADE_MS = 240
 /** how long the left's copy waits for a translation on its way, ms: with a paper's files cached, nine translations in ten stood
  *  209 ms after a jump, 281 on the page under the one jumped to (measured 2026-12-28, PDF-READER §11.8) */
 const SOON_MS = 250
@@ -169,18 +171,16 @@ export interface ViewContent {
   back?: ((over: HTMLElement, at: SlotAt | null) => boolean) | null
   /** what is laid over let go with its drawing (its text layer out of PDF.js's registry) */
   free?: ((over: HTMLElement) => void) | null
+  /** an original's page: a translation to lie over it as it is drawn */
+  cover?: CoverContent | null
 }
-/** what an owner lays over the original's page a slot shows (a glance) */
-export interface Cover {
-  /** which it is: a slot whose cover is of this already is drawn none */
-  of: unknown
-  /** drawn over the page's pixels, given up at `signal`. `put` is given it once there is something of it to read, all of it where
-   *  another cover stands (`over`): it is on the page from then, or from when the slot can take it, and `there` is called as it is.
-   *  Null: nothing of it to show */
-  draw(
-    at: { pixels: HTMLCanvasElement; viewport: PageViewport; signal: AbortSignal; over: boolean },
-    put: (el: HTMLElement | null, there?: () => void) => void,
-  ): void
+/** a translation of a page made of the original's own drawing in its slot, with nothing under it drawn again (a glance) */
+export interface CoverContent {
+  kind: 'cover'
+  key: string
+  /** drawn over the pixels the slot holds (`Stack.pixels`), given up at `signal`: what of it can be read, all of it where another
+   *  lies there (`over`). In the task it is asked in where it can be, so that a page comes back with it. Null: nothing to show */
+  over(at: { signal: AbortSignal; over: boolean }): Promise<HTMLElement | null>
 }
 /** the left pane's own drawing of the page, copied (no second render), while it waits for its layer; `fallback` drawn where the
  *  left's drawing of it fails */
@@ -190,6 +190,7 @@ interface LeftContent {
   fallback: ViewContent
   /** its translation waits for its turn alone: the copy waits for it, SOON_MS at most */
   soon?: boolean
+  cover?: CoverContent | null
 }
 /** a page of text in grey, while there is no original to draw */
 interface SkeletonContent {
@@ -242,13 +243,14 @@ export interface StackEvents {
    *  drawn then) */
   view: { n: number; on: boolean }
   /** what is in view of slot n, which has a cover, told anew as the stack reads it (a scroll, a zoom at rest, a drawing of it):
-   *  its box in the page view's viewport, and the canvas of the original the slot shows, null while that is drawn. Nothing while
-   *  a zoom goes on or the left's page is still to be drawn at its scale */
-  area: { n: number; seen: readonly [number, number, number, number]; pixels: HTMLCanvasElement | null }
+   *  its box in the page view's viewport. Nothing while a zoom goes on or the left's page is still to be drawn at its scale */
+  area: { n: number; seen: readonly [number, number, number, number] }
   /** every page's own size is known */
   sized: { pages: number }
-  /** a content swapped in */
+  /** a content swapped in, or what lies over it */
   shown: { n: number; key: string; swapMs: number; drawMs: number }
+  /** a page view drawn whole, to be put in its place: from here it waits for its reader's hand alone (`put`) */
+  ready: { n: number; key: string }
   /** a page view's drawing, or what is laid over it, failed: let go, the slot keeps what it shows */
   failed: { n: number; key: string }
 }
@@ -321,11 +323,13 @@ interface StackOptions {
 
 interface Drawing {
   key: string
-  content: PageContent
+  content: PageContent | CoverContent
   holder: HTMLElement
   /** its page view (a page view's content), else null */
   view: PDFPageView | null
   over: HTMLElement | null
+  /** an original's page: the translation that lies over it */
+  cover: Drawing | null
   /** the copy of the left's canvas it shows (a left content's; out of its holder while it waits for a translation), else null */
   copy: HTMLCanvasElement | null
   /** the scale its canvas (a left content's: the left's) was last drawn at; 0: not yet */
@@ -345,18 +349,19 @@ interface Drawing {
   mirror: MutationObserver | null
   /** a drawing of a page ahead (drawn while its slot is far, kept off the view): told whether it is kept */
   ahead: ((kept: boolean) => void) | null
-  /** made before the reader last had something put back to the original (Stack.asked): it stays for nothing */
-  past?: true
-  /** drawn, its overlay made: it takes its place as the slot can take it (`put`) */
+  /** whole, the left's page drawn: it takes its place as the slot can take it (`put`) */
   ready?: true
   /** the document's time as its pixels were first in its slot */
   since?: number
 }
+/** a page's picture: the drawing shown, the one that comes next (a page, or a cover for the page shown), and the end of the one
+ *  on its way out over what took its place (`leave`). There is no fourth, and `contentOf` alone says which is to come */
 interface Slot {
   n: number
   div: HTMLElement
   shown: Drawing | null
   next: Drawing | null
+  going?: (() => void) | null
   near: boolean
   inView: boolean
   /** a laid drawing kept off the view (its device pixels), else 0; when it was kept (an order) */
@@ -364,18 +369,6 @@ interface Slot {
   keptAt: number
   /** the reads of its drawing waiting for it to be whole (stack.read) */
   readers: Set<Reader>
-  /** the cover over its original's page, and the one being drawn to take its place (`cover`) */
-  cover?: Covering | null
-  coming?: Covering | null
-  /** the end of the one picture on its way out over what took its place (`leave`) */
-  going?: (() => void) | null
-}
-interface Covering {
-  of: unknown
-  /** null: nothing of it to read yet */
-  el: HTMLElement | null
-  there?: (() => void) | undefined
-  ac: AbortController
 }
 /** a read of a slot's drawing of content `key` waiting for it: served with the drawing whole, or null where it will not be */
 interface Reader {
@@ -402,28 +395,11 @@ export interface Stack {
   setScale(scale: number, drawingDelay?: number): void
   /** what slot n is to show (asked at each need); set by the owner */
   contentOf: (n: number) => PageContent | null
-  /**
-   * The cover of slot n's original's page, asked at each need (`drawn`: the page's pixels are in the slot; nothing of a page is
-   * read before); set by its owner, null for none. The one rule of what is laid over a page before its layer: a cover is made
-   * in the task the page's pixels are in the slot, and stands whatever draws the original under it (the left's copy, the
-   * page's own view, the same again at another scale); it gives way to another cover or a laid page once that is whole, as any
-   * picture of a slot does (`leave`); it goes at once with the slot's drawing (the page far, the document let go: made again
-   * when the page is back, over its pixels) and where its owner names none
-   */
-  coverOf: ((n: number, drawn: boolean) => Cover | null) | null
-  /** slot n's content and cover (every slot's without n) asked again: drawn where near and changed */
+  /** slot n's content (every slot's without n) asked again: drawn where near and changed */
   refresh(n?: number): void
-  /** the reader has something put back to the original: a translation drawn before gives way to whatever its slot is to show,
-   *  and those of far pages are let go */
-  asked(): void
-  /** whether slot n shows a translation that stays until another one is drawn */
-  stays(n: number): boolean
-  /** slot n's cover alone (every slot's without n) judged again by its owner's word now: the entry of the covers' owner.
-   *  Nothing of what the slot shows is asked again, so no drawing on its way is given up for it (a `refresh` of a near
-   *  slot chooses its content anew, and gives up a drawing on its way where the content named now is another than that
-   *  drawing's: the page's own view, on its way since the left's drawing of the page failed, where the left's copy is
-   *  named again; where the same content is named, the drawing goes on) */
-  covers(n?: number): void
+  /** slot n's translation holds what its reader has put back to the original: it gives way to what its slot is to show, the
+   *  original too, and a far page's is let go */
+  back(n: number): void
   /** the left's page n drawn (`ok` false where its drawing failed): a slot showing its drawing takes it again */
   leftDrawn(n: number, ok: boolean): void
   /** slot n's content drawn now though the slot is far (a page ahead), after the view's own drawings, and kept off the view
@@ -449,6 +425,10 @@ export interface Stack {
   viewport(n: number): PageViewport | null
   /** the content key slot n shows, or null */
   showing(n: number): string | null
+  /** the canvas of the original slot n shows, once it is there; null for any other content, or while it is drawn */
+  pixels(n: number): HTMLCanvasElement | null
+  /** the key of what lies over it, or null */
+  covering(n: number): string | null
   near(n: number): boolean
   inView(n: number): boolean
   /** the page in the middle of the view (its slots in view), or 0 */
@@ -590,7 +570,10 @@ export function createStack(o: StackOptions): Stack {
     }
     scheduler.want(d.job)
   }
-  const isView = (c: PageContent): c is ViewContent => c.kind === undefined || c.kind === 'view'
+  const isView = (c: PageContent | CoverContent): c is ViewContent => c.kind === undefined || c.kind === 'view'
+  /** whether `c` is arXiv's own page, whichever view draws it: what a cover may lie over */
+  const isOriginal = (c: PageContent | CoverContent): c is ViewContent | LeftContent =>
+    c.kind === 'left' || (isView(c) && c.own)
 
   // ---------------------------------------------------------------- near and in view
   let nearHeld: Map<Element, boolean> | null = null
@@ -634,18 +617,14 @@ export function createStack(o: StackOptions): Stack {
     for (const e of entries) {
       const s = slotOf(e.target)
       if (!s) continue
-      if (GLANCE && s.inView !== e.isIntersecting) turned.push(s)
+      if (s.inView !== e.isIntersecting) turned.push(s)
       s.inView = e.isIntersecting
       if (!s.inView) s.going?.()
       if (s.inView && waiting.delete(s))
         for (const d of [s.next, s.shown]) if (d?.view?.renderingState === INITIAL) ask(s, d)
     }
     areaSoon()
-    if (GLANCE)
-      for (const s of turned) {
-        cover(s)
-        tell('view', { n: s.n, on: s.inView })
-      }
+    for (const s of turned) tell('view', { n: s.n, on: s.inView })
   }
   const inView = new IntersectionObserver(inViewEntries, { root: scroller, rootMargin: '0px' })
 
@@ -710,19 +689,18 @@ export function createStack(o: StackOptions): Stack {
   /** whether slot s shows a translation its page's content is no longer: a picture, which the sheets scale and nothing draws
    *  again, near or far (what it was drawn from is gone with its document, or its groups are another's) */
   const picture = (s: Slot, d = s.shown) => !!d?.over && d.key !== contentOf(s.n)?.key
-  /** whether it is left there: once painted it gives way to another translation's drawing alone, but at the reader's own ask */
-  const stays = (s: Slot) => picture(s) && !s.shown?.past
   const holderOf = () => {
     const holder = document.createElement('div')
     holder.className = 'axt-slot-view'
     return holder
   }
-  const drawingBase = (key: string, content: PageContent, holder: HTMLElement): Drawing => ({
+  const drawingBase = (key: string, content: Drawing['content'], holder: HTMLElement): Drawing => ({
     key,
     content,
     holder,
     view: null,
     over: null,
+    cover: null,
     copy: null,
     drawnAt: 0,
     was: null,
@@ -799,14 +777,7 @@ export function createStack(o: StackOptions): Stack {
           // (a drawing that fails, not one cancelled: let go and told, the slot keeping what it shows)
           if (mine !== gen || disposed || /cancel/i.test(`${(e as Error)?.name} ${(e as Error)?.message}`)) return
           o.warn?.(`page ${s.n} drawn`, e)
-          if (s.next === d) {
-            release(d, s)
-            s.next = null
-            d.ahead?.(false)
-          }
-          unread(s, d.key)
-          tell('failed', { n: s.n, key: d.key })
-          return
+          return lost(s, d)
         }
         // (a drawing given up is no drawing: nothing is put in place or told, and the reset's own ask draws it at its turn, at
         // the scale it stands at)
@@ -822,14 +793,7 @@ export function createStack(o: StackOptions): Stack {
             // (an overlay that cannot be made: the drawing let go, the slot keeps what it shows; told)
             if (d.ac.signal.aborted) return
             o.warn?.(`page ${s.n}'s overlay`, e)
-            if (s.next === d) {
-              release(d, s)
-              s.next = null
-              d.ahead?.(false)
-            }
-            unread(s, d.key)
-            tell('failed', { n: s.n, key: d.key })
-            return
+            return lost(s, d)
           }
           if (mine !== gen || disposed || s.next !== d) return
           // (the left first, or in the same frame: a laid page ready while the left's page is being drawn waits for it, at
@@ -848,12 +812,25 @@ export function createStack(o: StackOptions): Stack {
         }
         // (reset again while its overlay was made or the left's page drew: drawn again at its turn, put in place then)
         if (!finishedAt(d.drawnAt)) return
+        if (s.next !== d) return drawnNow(s, d)
         d.ready = true
-        if (s.next === d) put(s)
-        else drawnNow(s, d)
+        tell('ready', { n: s.n, key: d.key })
+        put(s)
       }),
     }
     return d
+  }
+  /** slot s's drawing to come let go, but where it is one of these contents (`but`) */
+  function dropNext(s: Slot, ...but: (string | undefined)[]) {
+    if (!s.next || but.includes(s.next.key)) return
+    release(s.next, s)
+    s.next = null
+  }
+  /** drawing d of slot s cannot be made: let go, the slot keeping what it shows; told */
+  function lost(s: Slot, d: Drawing) {
+    if (s.next === d) dropNext(s)
+    unread(s, d.key)
+    tell('failed', { n: s.n, key: d.key })
   }
   /** the left's drawing of page n in a canvas of the slot's (one drawImage at its size: the same pixels, the slot's box the left
    *  page box's), the one before let go; the left's loading mark until it is drawn */
@@ -895,7 +872,8 @@ export function createStack(o: StackOptions): Stack {
     d.since ??= frameNow()
     counts.copies++
     tell('drawn', { n: s.n, scale, key: d.key, detail: false })
-    if (GLANCE) cover(s)
+    cover(s, true)
+    areaSoon()
   }
   /** whether slot s's translation, `c` its content, is on its way: laid, or waiting for its turn alone */
   const coming = (c: PageContent | null) => !!c && (c.kind === 'left' ? !!c.soon : isView(c) && !c.own)
@@ -935,7 +913,8 @@ export function createStack(o: StackOptions): Stack {
   /** a drawing's end: its canvas released, its holder out, its overlay's work aborted */
   function release(d: Drawing | null, s?: Slot) {
     if (!d) return
-    if (s?.shown === d) uncover(s)
+    if (s?.shown === d) s.going?.()
+    release(d.cover)
     d.ac.abort()
     if (d.ahead) {
       const told = d.ahead
@@ -1017,134 +996,131 @@ export function createStack(o: StackOptions): Stack {
       /* its document gone */
     }
   }
-  /** what slot s is to show, drawn (asked of the scheduler) where it is near and not shown or under way */
-  function want(s: Slot) {
+  /** what slot s is to show, drawn (asked of the scheduler) where it is near and not shown or under way. A translation it shows
+   *  gives way to another's drawing alone, or to the original where its reader has put it `back` (Stack.back) */
+  function want(s: Slot, back = false) {
     if (s.readers.size) drive(s)
     if (disposed || !s.near) return
     const c = contentOf(s.n)
     if (!c) return
     if (!coming(c)) showLeft(s)
-    if (s.next && s.next.key !== c.key) {
-      release(s.next, s)
-      s.next = null
-    }
+    // (over the page shown as it is to be: its cover, or its own page view where the left's drawing of it failed)
+    const stands = s.shown?.key === c.key
+    if (stands && isOriginal(c)) dropNext(s, c.cover?.key, c.kind === 'left' ? c.fallback.key : undefined)
+    else dropNext(s, c.key)
     if (picture(s)) {
       for (const j of [s.shown?.job, s.shown?.detailJob, s.shown?.againJob]) if (j) scheduler.forget(j)
       // (one kept off the view and back, waiting for its crops to be cut anew: back with those it was kept with)
       keep(s, 0)
-      if (stays(s) && !(isView(c) && c.over)) return
+      if (!back && !(isView(c) && c.over)) return
     }
-    if (s.shown?.key === c.key) {
+    if (stands) {
       // (shown at another scale, or let go by a reset: drawn again in place)
-      if (s.shown.view?.renderingState === INITIAL) ask(s, s.shown)
-      return
+      if (s.shown?.view?.renderingState === INITIAL) ask(s, s.shown)
+    } else {
+      if (!s.next) s.next = drawingOf(s, c)
+      // (the left's drawing and the skeleton are put in place at once: the left's loading mark shows meanwhile)
+      if (s.next?.view) ask(s, s.next)
+      else if (s.next) drawnNow(s, s.next)
     }
-    if (!s.next) s.next = drawingOf(s, c)
-    const d = s.next
-    if (!d) return
-    // (the left's drawing and the skeleton are put in place at once: the left's loading mark shows meanwhile)
-    if (!d.view) drawnNow(s, d)
-    else ask(s, d)
+    cover(s)
   }
   /** the canvas of an original's page drawing d shows, once drawn */
-  const pixelsShown = (d: Drawing | null) =>
-    (d?.copy ?? (d?.view?.renderingState === FINISHED ? d.view.canvas : null)) as HTMLCanvasElement | null
-  /** slot s's cover as what the slot shows and its owner's word make it (Stack.coverOf): the one asked for drawn, the one that
-   *  stands left until that is there to take its place (`put`) */
-  function cover(s: Slot) {
-    const d = s.shown
-    const c = d?.content
-    const base = !!c && (c.kind === 'left' || (isView(c) && c.own))
-    // (a copy that waits for its translation is not there yet)
-    const px = base && d?.since !== undefined ? pixelsShown(d) : null
-    const next = base ? stack.coverOf?.(s.n, !!px) : null
-    if (s.cover) areaSoon()
-    if (s.cover && !next) {
-      // (over the laid page that took its place it goes as any picture does; else at once)
-      if (d?.over && stack.coverOf) coverOut(s)
-      else drop(s.cover)
-      s.cover = null
-    }
-    if (s.coming && s.coming.of !== next?.of) {
-      drop(s.coming)
-      s.coming = null
-    }
-    if (!next || !px || (s.coming ?? s.cover)?.of === next.of) return
-    const it: Covering = { of: next.of, el: null, ac: new AbortController() }
-    s.coming = it
-    const at = { pixels: px, viewport: viewportAt(s.n) as PageViewport, signal: it.ac.signal, over: !!s.cover }
-    next.draw(at, (el, there) => {
-      if (s.coming !== it) return
-      Object.assign(it, { el, there })
-      if (el) return put(s)
-      drop(it)
-      s.coming = null
-    })
+  const pixelsShown = (d: Drawing) =>
+    (d.copy ?? (d.view?.renderingState === FINISHED ? d.view.canvas : null)) as HTMLCanvasElement | null
+  /** the canvas of the original slot s shows, once it is there (a copy that waits for its translation is not) */
+  const pixels = (s: Slot | undefined) => {
+    const d = s?.shown
+    return d?.since !== undefined && isOriginal(d.content) ? pixelsShown(d) : null
   }
-  /** what is ready to take slot s's place put there, the page drawn before a cover of the original's: one at a time, the picture
-   *  before it gone, and none under the reader's hand (pressed, or words of it selected). Asked again as either ends (`released`) */
-  function put(s: Slot) {
-    const held = ((GLANCE && s.cover) || s.shown?.view) && (s.div.matches(':active') || selecting(s.div))
-    if (disposed || s.going || held) return
-    const d = s.next
-    // (one a new scale has reset is drawn again first)
-    if (d?.ready && d.view?.renderingState === FINISHED && d.view.scale === d.drawnAt) return drawnNow(s, d)
-    const it = GLANCE && s.coming
-    if (!it || !it.el) return
-    coverOut(s)
-    s.div.prepend(it.el)
-    s.cover = it
-    s.coming = null
+  /** what is to lie over the original slot s shows, drawn once the page's pixels are there and the slot has no other drawing to
+   *  come; `anew`: they are others now, one begun over those before begun again. What lies there stands until that is whole, and
+   *  goes at once where there is to be none */
+  function cover(s: Slot, anew = false) {
+    const d = s.shown
+    const c = contentOf(s.n)
+    if (!d || !c || !isOriginal(d.content) || !isOriginal(c)) return
+    if (!c.cover) {
+      release(d.cover)
+      d.cover = null
+    }
+    if (s.next?.content.kind === 'cover' && (anew || s.next.key !== c.cover?.key)) dropNext(s)
+    if (!c.cover || s.next || d.cover?.key === c.cover.key || !s.near || !pixels(s)) return
+    const it = drawingBase(c.cover.key, c.cover, holderOf())
+    s.next = it
+    const drawn = (el: HTMLElement | null) => {
+      if (s.next !== it) return
+      if (!el) return dropNext(s)
+      it.over = el
+      it.ready = true
+      put(s)
+    }
+    c.cover.over({ signal: it.ac.signal, over: !!d.cover }).then(drawn, () => drawn(null))
+    // (one to take another's place is drawn as sharp as that stands)
     areaSoon()
-    it.there?.()
+  }
+  /** what comes next put in its place where it is whole: one at a time, the picture before it gone, and none under the reader's
+   *  hand (pressed, or words of it selected). Asked again as either ends (`released`) */
+  function put(s: Slot) {
+    const d = s.next
+    const held = (s.shown?.view || s.shown?.cover) && (s.div.matches(':active') || selecting(s.div))
+    if (disposed || s.going || held || !d?.ready) return
+    // (one a new scale has reset is drawn again first)
+    if (d.view && (d.view.renderingState !== FINISHED || d.view.scale !== d.drawnAt)) return
+    if (d.view) drawnNow(s, d)
+    else lay(s, d)
   }
   // (told of a press's end before the press is over: looked at a task later)
   const released = () => {
-    if (!disposed && slots.some((s) => s.next?.ready || (GLANCE && s.coming?.el)))
-      clock.later(() => slots.forEach(put), 0)
+    if (!disposed && slots.some((s) => s.next?.ready)) clock.later(() => slots.forEach(put), 0)
   }
   const RELEASES = ['selectionchange', 'pointerup', 'pointercancel'] as const
   for (const e of RELEASES) document.addEventListener(e, released, true)
+  /** el's fade, begun at this frame's time: the first picture shows it begun. Its end held until it is gone (WebKit showed it whole
+   *  again between the two), and its start before it begins */
+  const fade = (el: HTMLElement, how: KeyframeAnimationOptions) => {
+    const f = el.animate({ opacity: 0 }, { duration: FADE_MS, ...how })
+    f.startTime = frameNow()
+    return f
+  }
   /**
    * The one way a picture of slot s goes, whatever takes its place: that is whole under it and the reader's from the first frame;
-   * the picture, `el`, stands over it out of the reader's way, fades and is let go (`gone`), at once where nobody sees it. One
-   * goes at a time, and `Slot.going` ends it sooner, as often as it is called: its page out of view, let go, or at another scale
+   * the picture, drawing d, stands over it out of the reader's way, fades and is let go, at once where nobody sees it. One goes at a
+   * time, and `Slot.going` ends it sooner, as often as it is called: its page out of view, let go, or at another scale
    * (PDF-READER §11.8)
    */
-  function leave(s: Slot, el: HTMLElement, gone: () => void) {
+  function leave(s: Slot, d: Drawing) {
     s.going?.()
+    const el = d.content.kind === 'cover' ? (d.over as HTMLElement) : d.holder
     const end = () => {
       if (s.going !== end) return
       s.going = null
-      gone()
+      release(d, s)
       released()
     }
     s.going = end
     if (!s.inView || document.hidden || !s.div.checkVisibility({ checkVisibilityCSS: true })) return end()
     el.inert = true
-    // (over the links, under the highlight; begun under 1 and at this frame's time: the first picture shows what is under it.
-    // Its end held until it is gone: WebKit showed it whole again between the two)
+    // (over the links, under the highlight; begun under 1, so that the first picture shows what is under it)
     Object.assign(el.style, { zIndex: '2', opacity: '0.95' })
-    const out = el.animate({ opacity: 0 }, { duration: COVER_OUT_MS, fill: 'forwards' })
-    out.startTime = frameNow()
-    out.onfinish = end
+    fade(el, { fill: 'forwards' }).onfinish = end
   }
-  const drop = (it: Covering | null | undefined) => {
-    it?.ac.abort()
-    it?.el?.remove()
-  }
-  const coverOut = (s: Slot) => {
-    const it = s.cover
-    if (it?.el) leave(s, it.el, () => drop(it))
-  }
-  /** slot s's covers let go, and what is on its way out: the one end of them, whatever ends them */
-  function uncover(s: Slot) {
-    if (GLANCE) {
-      drop(s.cover)
-      drop(s.coming)
-      s.cover = s.coming = null
-    }
-    s.going?.()
+  /** whether a frame may have shown the page of drawing d to its reader */
+  const seen = (d: Drawing) => !!d.since && d.since < frameNow() && !!(d.over || pixelsShown(d))
+  /** cover d laid over the original slot s shows: over the one before it, which goes as any picture does, or, the original its
+   *  reader has seen being what it lies on, in by itself */
+  function lay(s: Slot, d: Drawing) {
+    const page = s.shown as Drawing
+    const was = page.cover
+    s.next = null
+    page.cover = d
+    s.div.prepend(d.over as HTMLElement)
+    if (was) leave(s, was)
+    else if (seen(page)) fade(d.over as HTMLElement, { fill: 'backwards', direction: 'reverse' })
+    tell('shown', { n: s.n, key: d.key, swapMs: 0, drawMs: 0 })
+    areaSoon()
+    // (what could be read first may be a part of what there is)
+    cover(s)
   }
   /** a drawing finished: a new content swapped in, in one task, its overlay made; told */
   function drawnNow(s: Slot, d: Drawing) {
@@ -1159,14 +1135,15 @@ export function createStack(o: StackOptions): Stack {
       s.next = null
       s.shown = d
       if (was) {
-        // (the original back: nothing goes out over it)
-        if (!d.over) s.going?.()
         was.holder.before(d.holder)
-        // (a picture its reader may have seen, there since an earlier frame, goes as one does where a translation takes its place;
-        // under a cover it was not seen, and the cover goes, below)
-        const seen = !!was.since && was.since < frameNow() && (was.over || pixelsShown(was))
-        if (d.over && seen && !(GLANCE && s.cover)) leave(s, was.holder, () => release(was, s))
-        else release(was, s)
+        // (what its reader has seen of the page goes as a translation takes its place: its cover, or itself. The original's comes
+        // at once, with the cover that lies over it)
+        const out = d.over ? (was.cover ?? (seen(was) ? was : null)) : null
+        if (isOriginal(d.content)) d.cover = was.cover
+        if (d.cover || out) was.cover = null
+        if (out) leave(s, out)
+        else s.going?.()
+        if (out !== was) release(was, s)
       } else s.div.append(d.holder)
       // (the left's mark mirrored where this is the left's drawing still to come, and gone for any other: a laid page put in
       // place in the task the left's page is told drawn in leaves none behind)
@@ -1177,9 +1154,8 @@ export function createStack(o: StackOptions): Stack {
       tell('shown', { n: s.n, key: d.key, swapMs: performance.now() - t0, drawMs: d.drawMs })
     }
     if (d.copy) return showFirst(s, d)
-    if (d.view) d.since ??= frameNow()
-    if (GLANCE) cover(s)
     if (!d.view) return
+    d.since ??= frameNow()
     rounding(s)
     tell('drawn', { n: s.n, scale: d.drawnAt, key: d.key, detail: false })
     // (the reads waiting for it served now, whole, before a far drawing is kept or let go)
@@ -1202,6 +1178,7 @@ export function createStack(o: StackOptions): Stack {
       sized = -1
       void readSizes(gen, doc)
     }
+    cover(s, true)
     areaSoon()
   }
 
@@ -1245,10 +1222,7 @@ export function createStack(o: StackOptions): Stack {
       if (s.shown.view?.renderingState === INITIAL && s.shown.job) scheduler.want(s.shown.job)
       return
     }
-    if (s.next && s.next.key !== c.key) {
-      release(s.next, s)
-      s.next = null
-    }
+    dropNext(s, c.key)
     s.next ??= viewDrawing(s, c)
     if (s.next?.job) scheduler.want(s.next.job)
     else unread(s, c.key)
@@ -1256,9 +1230,7 @@ export function createStack(o: StackOptions): Stack {
   /** a far slot's drawing made for reads that no read waits for now let go */
   function readsGone(s: Slot) {
     const d = s.next
-    if (!d || s.near || d.ahead || wanted(s, d.key)) return
-    release(d, s)
-    s.next = null
+    if (d && !s.near && !d.ahead && !wanted(s, d.key)) dropNext(s)
   }
 
   // ---------------------------------------------------------------- far: let go, kept, held for the focus
@@ -1272,10 +1244,7 @@ export function createStack(o: StackOptions): Stack {
   /** slot s gone far: a laid drawing kept off the view within the budget, any other let go; held where it holds the focus */
   function goFar(s: Slot) {
     // (a drawing on its way goes with the slot's nearness, but one a read waits for, drawn on as a far one)
-    if (s.next && !wanted(s, s.next.key)) {
-      release(s.next, s)
-      s.next = null
-    }
+    if (s.next && !wanted(s, s.next.key)) dropNext(s)
     if (holdsFocus(s)) {
       keptForFocus.add(s)
       return
@@ -1406,7 +1375,7 @@ export function createStack(o: StackOptions): Stack {
       for (const s of slots) {
         const d = s.shown
         const pv = d?.view
-        if (!d || !(pv || (GLANCE && s.cover)) || !s.inView || picture(s)) continue
+        if (!d || !(pv || d.cover) || !s.inView || picture(s)) continue
         const r = s.div.getBoundingClientRect()
         const k = r.width / Math.max(1, s.div.offsetWidth || r.width)
         const minX = Math.max(0, view.left - r.left) / k,
@@ -1416,8 +1385,8 @@ export function createStack(o: StackOptions): Stack {
         // (no part of it seen, its pane at no width or the page moved out of the view and not told yet: what is drawn stands)
         if (!(maxX > minX && maxY > minY)) continue
         // (its page at rest at this scale, the left's copy taken anew)
-        if (GLANCE && s.cover && !redrawTimer && !(d.copy && d.drawnAt !== scale))
-          tell('area', { n: s.n, seen: [minX, minY, maxX, maxY], pixels: pixelsShown(d) })
+        if (d.cover && !redrawTimer && !(d.copy && d.drawnAt !== scale))
+          tell('area', { n: s.n, seen: [minX, minY, maxX, maxY] })
         if (!pv) continue
         const whole = minX <= 0 && minY <= 0 && maxX >= r.width / k - 0.5 && maxY >= r.height / k - 0.5
         pv.updateVisibleArea(whole ? null : ({ minX, minY, maxX, maxY } as never))
@@ -1488,7 +1457,8 @@ export function createStack(o: StackOptions): Stack {
   }
   function keepFocus(s: Slot, focus: string | null) {
     if (focus === null || disposed) return
-    const to = focus !== '' ? s.div.querySelector<HTMLElement>(`a[data-axt-link="${focus}"]`) : null
+    // (in what it shows now: the picture before is there still, on its way out)
+    const to = focus !== '' ? s.shown?.holder.querySelector<HTMLElement>(`a[data-axt-link="${focus}"]`) : null
     if (to) {
       to.focus({ preventScroll: true })
       return
@@ -1535,14 +1505,14 @@ export function createStack(o: StackOptions): Stack {
   }
   function clear() {
     letAllGo()
-    const seen = GLANCE ? slots.filter((s) => s.inView) : []
+    const seen = slots.filter((s) => s.inView)
     for (const s of slots) {
       near.unobserve(s.div)
       inView.unobserve(s.div)
       s.div.remove()
     }
     slots = []
-    if (GLANCE) for (const s of seen) tell('view', { n: s.n, on: false })
+    for (const s of seen) tell('view', { n: s.n, on: false })
   }
 
   /** the height of slot s in the view now; under 0: how far out of it */
@@ -1551,26 +1521,6 @@ export function createStack(o: StackOptions): Stack {
     return Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top)
   }
   const stack: Stack = {
-    // (the covers' owner's, in a build with the glance alone: no one else asks them)
-    ...((GLANCE
-      ? {
-          coverOf: null,
-          covers(n) {
-            for (const s of n === undefined ? slots : slots.slice(n - 1, n)) cover(s)
-          },
-          main() {
-            let at = 0,
-              most = 0
-            for (const s of slots) {
-              const h = heightIn(s)
-              if (h > most) [at, most] = [s.n, h]
-            }
-            return at
-          },
-          // (edge to edge counts, as with the observer: it tells nothing more of a slot that comes further in from there)
-          stands: (n) => slots.slice(n - 1, n).some((s) => heightIn(s) >= 0),
-        }
-      : {}) as Pick<Stack, 'coverOf' | 'covers' | 'main' | 'stands'>),
     element,
     get pages() {
       return slots.length
@@ -1634,9 +1584,9 @@ export function createStack(o: StackOptions): Stack {
           sl.near = true
           sl.inView = true
           want(sl)
-          if (GLANCE) seen.push(sl)
+          seen.push(sl)
         }
-        if (GLANCE) for (const sl of seen) tell('view', { n: sl.n, on: true })
+        for (const sl of seen) tell('view', { n: sl.n, on: true })
       }
       // (a stack out of the display draws nothing, and its sizes are read at once)
       if (!scroller.clientWidth) {
@@ -1708,33 +1658,28 @@ export function createStack(o: StackOptions): Stack {
     refresh(n) {
       if (n === undefined) for (const s of slots) want(s)
       else if (slots[n - 1]) want(slots[n - 1] as Slot)
-      if (GLANCE) stack.covers(n)
     },
-    asked() {
-      const next = pending
-      for (const s of slots) {
-        for (const d of [s.shown, s.next]) if (d) d.past = true
-        if (!s.shown?.over || !(s.kept || keptForFocus.has(s))) continue
-        // (held in place for the focus: the page itself has it from now, a link of the drawing's too; not one that has just left)
-        if (!s.kept && holdsFocus(s)) focusSlot(s)
-        unkeep(s, true)
-      }
-      // (a focus on its way to another page goes there all the same)
-      pending = next
-      stack.refresh()
+    back(n) {
+      const s = slots[n - 1]
+      if (!s?.shown?.over) return
+      if (!(s.kept || keptForFocus.has(s))) return want(s, true)
+      // (held in place for the focus: the page itself has it from now, a link of the drawing's too; not one that has just left. A
+      // focus on its way to another page goes there all the same)
+      const to = pending
+      if (!s.kept && holdsFocus(s)) focusSlot(s)
+      unkeep(s, true)
+      pending = to
     },
-    stays: (n) => !!slots[n - 1] && stays(slots[n - 1] as Slot),
     leftDrawn(n, ok) {
       const s = slots[n - 1]
       const d = s?.shown
       if (!s || !d || d.content.kind !== 'left' || !s.near) return
       if (!ok) {
         // (the left's drawing failed: the page drawn by its own page view, the copy kept over it until that is drawn)
-        const fb = d.content.fallback
-        if (!s.next) {
-          s.next = viewDrawing(s, fb)
-          if (s.next?.job) scheduler.want(s.next.job)
-        }
+        if (s.next?.content.kind === 'cover') dropNext(s)
+        if (s.next) return
+        s.next = viewDrawing(s, d.content.fallback)
+        if (s.next?.job) scheduler.want(s.next.job)
         return
       }
       // (the copy taken in the next frame: the left's page is painted in the frame it was drawn for, nothing of the right's in its
@@ -1757,10 +1702,7 @@ export function createStack(o: StackOptions): Stack {
       const c = contentOf(n)
       if (!c || !isView(c) || !c.over) return Promise.resolve(false)
       if (s.shown?.key === c.key) return Promise.resolve(true)
-      if (s.next && s.next.key !== c.key) {
-        release(s.next, s)
-        s.next = null
-      }
+      dropNext(s, c.key)
       const d = s.next ?? viewDrawing(s, c)
       if (!d?.job) return Promise.resolve(false)
       s.next = d
@@ -1769,9 +1711,7 @@ export function createStack(o: StackOptions): Stack {
         signal.addEventListener(
           'abort',
           () => {
-            if (s.next !== d || s.near || wanted(s, d.key)) return
-            release(d, s)
-            s.next = null
+            if (s.next === d && !s.near && !wanted(s, d.key)) dropNext(s)
           },
           { once: true },
         )
@@ -1843,12 +1783,25 @@ export function createStack(o: StackOptions): Stack {
       const s = slots[n - 1]
       return s?.shown && !s.kept ? s.shown.key : null
     },
+    pixels: (n) => pixels(slots[n - 1]),
+    covering: (n) => slots[n - 1]?.shown?.cover?.key ?? null,
     near: (n) => !!slots[n - 1]?.near,
     inView: (n) => !!slots[n - 1]?.inView,
     centre() {
       const seen = slots.filter((s) => s.inView)
       return seen.length ? (seen[Math.floor((seen.length - 1) / 2)] as Slot).n : 0
     },
+    main() {
+      let at = 0,
+        most = 0
+      for (const s of slots) {
+        const h = heightIn(s)
+        if (h > most) [at, most] = [s.n, h]
+      }
+      return at
+    },
+    // (edge to edge counts, as with the observer: it tells nothing more of a slot that comes further in from there)
+    stands: (n) => slots.slice(n - 1, n).some((s) => heightIn(s) >= 0),
     drawing(n) {
       const s = slots[n - 1]
       const j = scheduler.running

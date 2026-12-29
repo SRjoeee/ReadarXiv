@@ -317,11 +317,14 @@ export function createServed(o: {
     const signal = own && typeof AbortSignal.any === 'function' ? AbortSignal.any([closed.signal, own]) : closed.signal
     const offline = () => globalThis.navigator?.onLine === false && !signal.aborted
     for (;;) {
-      if (offline())
+      if (offline()) {
+        const over = new AbortController()
         await new Promise<unknown>((back) => {
-          globalThis.addEventListener('online', back, { once: true, signal })
-          signal.addEventListener('abort', back, { once: true })
+          globalThis.addEventListener('online', back, { signal: over.signal })
+          signal.addEventListener('abort', back, { signal: over.signal })
         })
+        over.abort()
+      }
       const got = await request(
         { ...ask, signal },
         url,

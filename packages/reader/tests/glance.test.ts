@@ -1,9 +1,8 @@
-// The glance as its slot's cover (glance/glance.ts): what it offers the stack when asked, and what it asks of the host. When a
-// cover comes, stands and goes is the stack's one rule (stack.ts `coverOf`, held by stack.test.ts: it gives way, fading, to its
-// final page alone, comes back where that is taken back, goes with the page far); the pane here stands in for it at its
-// simplest: over arXiv's page with its pixels (the contents `left`, the left pane's copy, and `original`, the page's own view)
-// the cover its owner names is made once and kept, and it is taken off at once over anything else (`laid:<tick>`, a page of
-// the layer) or where its owner names none. The page's read is a block of one line, its lay a line of text.
+// The glance as its slot's cover (glance/glance.ts): what it names when asked, and what it asks of the host. When a cover comes,
+// stands, fades and goes is the stack's one rule (stack.ts `cover`, held by stack.test.ts and one-picture.test.ts); the pane here
+// stands in for it at its simplest: over arXiv's page with its pixels (the contents `left`, the left pane's copy, and `original`, the
+// page's own view) the cover named is made once and kept until another is whole, and it is taken off at once over anything else
+// (`laid:<tick>`, a page of the layer) or where none is named. The page's read is a block of one line, its lay a line of text.
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,7 +11,7 @@ import { createServed } from '../src/compose/served.ts'
 import { ATTRIBUTE, decidedFor } from '../src/compose/text-rendering.ts'
 import { type GlanceDeps, glance as glanceOf } from '../src/glance/glance.ts'
 import type { Prefs } from '../src/prefs.ts'
-import type { Stack } from '../src/stack/stack.ts'
+import type { Stack, ViewContent } from '../src/stack/stack.ts'
 import { READER_CSS as SHEET } from '../src/styles.ts'
 import { drawing } from './drawing.ts'
 
@@ -197,37 +196,43 @@ function pane(pages = 3) {
   const viewport = viewportAt(1)
   /** whether the pixels of the page a slot shows are in it (a test takes them out: the page being drawn again) */
   let pixels = true
-  function cover(n: number) {
-    const slot = slots[n - 1] as HTMLElement
-    const key = keys.get(n)
-    const next = key === 'left' || key === 'original' ? stack.coverOf?.(n, pixels) : null
-    if (!next) off(n)
-    const canvas = slot.querySelector<HTMLCanvasElement>('.axt-slot-view canvas')
-    if (!next || !pixels || !canvas || (coming.get(n) ?? has.get(n))?.of === next.of) return
-    coming.get(n)?.end()
+  /** page 1's canvas as the test has it drawn anew (`area`; null: on its way) */
+  let anew: HTMLCanvasElement | null | undefined
+  const canvasOf = (n: number) =>
+    n === 1 && anew !== undefined
+      ? anew
+      : (slots[n - 1]?.querySelector<HTMLCanvasElement>('.axt-slot-view canvas') ?? null)
+  const isOriginal = (n: number) => keys.get(n) === 'left' || keys.get(n) === 'original'
+  const cover = (n: number) => {
+    const next = isOriginal(n) ? (stack.contentOf(n) as ViewContent | null)?.cover : null
+    if (!next) return off(n)
+    if (coming.has(n) && coming.get(n)?.key !== next.key) coming.get(n)?.end()
+    if (!stack.pixels(n) || coming.has(n) || has.get(n)?.key === next.key) return
     const ac = new AbortController()
     let el: HTMLElement | null = null
     const it = {
-      of: next.of,
+      key: next.key,
       end: () => {
         el?.remove()
         ac.abort()
+        if (coming.get(n) === it) coming.delete(n)
       },
     }
     coming.set(n, it)
-    next.draw({ pixels: canvas, viewport: viewport as never, signal: ac.signal, over: has.has(n) }, (x, there) => {
+    void next.over({ signal: ac.signal, over: has.has(n) }).then((x) => {
       if (coming.get(n) !== it) return
       coming.delete(n)
       if (!x) return it.end()
       has.get(n)?.end()
       el = x
-      slot.prepend(x)
+      slots[n - 1]?.prepend(x)
       has.set(n, it)
-      there?.()
+      tell('shown', { n, key: it.key })
+      cover(n)
     })
   }
   /** each slot's cover, and the one being drawn to take its place */
-  const has = new Map<number, { of: unknown; end(): void }>()
+  const has = new Map<number, { key: string; end(): void }>()
   const coming: typeof has = new Map()
   const off = (n: number) => {
     for (const of of [has, coming]) {
@@ -246,6 +251,10 @@ function pane(pages = 3) {
     if (was) was.replaceWith(holder)
     else slot.append(holder)
     keys.set(n, key)
+    if (n === 1) anew = undefined
+    coming.get(n)?.end()
+    tell('shown', { n, key })
+    tell('drawn', { n, key })
     cover(n)
   }
   /** slot n's drawing let go (its page far), its cover with it: the stack's release */
@@ -260,30 +269,29 @@ function pane(pages = 3) {
   const inView = (n: number) => !view || view.includes(n)
   /** the page the reader is at where the pages in view are not told yet (a pane back on screen at another place) */
   let at: number | null = null
-  /** each asking of the covers alone (`covers`: the page, 0 for every page), and how often a slot's content was asked
-   *  again (`refresh`, which may give up a drawing on its way: no asking of the glance's) */
+  /** each asking of the slots' contents again (`refresh`: the page, 0 for every page) */
   const judged: number[] = []
-  let refreshed = 0
   /** who listens to the stack's events (the glance's record alone: none without it), told when the test says */
   const heard: [string, (e: object) => void][] = []
   const tell = (type: string, e: object) => {
     for (const [t, f] of [...heard]) if (t === type) f(e)
   }
-  const stack = {
+  const stack: Stack = {
     pages,
     inView,
     main: () => at ?? (view ? (view[0] ?? 0) : 1),
     stands: (n: number) => (at === null ? inView(n) : n === at),
     page: (n: number) => slots[n - 1] ?? null,
     viewport: () => viewport,
-    coverOf: null,
-    covers: (n?: number) => {
+    contentOf: () => null,
+    refresh: (n?: number) => {
       judged.push(n ?? 0)
       for (let m = 1; m <= pages; m++) if (!n || m === n) cover(m)
     },
+    pixels: (n: number) => (pixels && isOriginal(n) ? canvasOf(n) : null),
+    covering: (n: number) => has.get(n)?.key ?? null,
     showing: (n: number) => keys.get(n) ?? null,
     turn: async (_n: number, _key: string, _signal: AbortSignal, f: () => unknown) => f(),
-    refresh: () => void refreshed++,
     on: (type: string, f: (e: object) => void) => {
       const one: [string, (e: object) => void] = [type, f]
       heard.push(one)
@@ -298,7 +306,6 @@ function pane(pages = 3) {
     over,
     viewport,
     judged,
-    refreshed: () => refreshed,
     heard,
     tell,
     slot: (n: number) => slots[n - 1] as HTMLElement,
@@ -316,6 +323,11 @@ function pane(pages = 3) {
     pixels(on: boolean) {
       pixels = on
     },
+    /** page 1 drawn on `canvas` by now, `seen` of it in view: told as the stack tells it */
+    area(seen: readonly number[], canvas: HTMLCanvasElement | null) {
+      anew = canvas
+      tell('area', { n: 1, seen })
+    },
   }
 }
 
@@ -328,8 +340,6 @@ const fileOf = (id: string) => ({
   getPage: vi.fn(async (n: number) => drawnPage(n)),
 })
 const FILE = fileOf('a')
-/** the fades of the test, each ended when the test says */
-let fades: (() => void)[] = []
 const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDeps => ({
   root: document.createElement('div'),
   stack: p.stack,
@@ -348,11 +358,16 @@ const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDe
 /** a visit's glance, going on from its coming, as where its three conditions hold then (reader.ts `glanceMay`) */
 const glance = (d: GlanceDeps) => {
   const g = glanceOf(d)
+  d.stack.contentOf = (n) => ({ key: 'left', cover: g.cover(n) }) as never
   g.run(true)
   return g
 }
 /** every task queued so far run */
 const settled = () => new Promise((f) => setTimeout(f))
+/** the task run out, nothing of the next */
+const taskDone = async () => {
+  for (let i = 0; i < 12; i++) await null
+}
 
 let sees: ReturnType<typeof drawing>
 /** the canvas a glance covers its originals with, and the one its formulas are cut onto */
@@ -375,21 +390,15 @@ beforeEach(() => {
   read.more = []
   read.unit = 'u'
   FILE.getPage.mockClear()
-  fades = []
-  Element.prototype.animate = (() => ({ finished: new Promise<void>((f) => fades.push(f)) })) as never
 })
 
 describe('a page’s glance, its slot’s cover', () => {
-  it('comes over arXiv’s page once the pane has drawn it, in one fade, and is told a turn after the stack is given it: nothing of its own is asked from within the stack’s task', async () => {
+  it('comes over arXiv’s page once the pane has drawn it, and is told a turn after the stack is given it: nothing of its own is asked from within the stack’s task', async () => {
     const p = pane()
     const told: number[] = []
     /** what was told by the end of the task the stack put each cover in place */
     const within: number[][] = []
-    const covers = p.stack.covers
-    p.stack.covers = (n) => {
-      covers(n)
-      within.push([...told])
-    }
+    p.stack.on('shown', () => within.push([...told]))
     glance(deps(p, { told: (n) => told.push(n) }))
     await settled()
     expect(p.over(1)).toHaveLength(0)
@@ -400,7 +409,6 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(p.over(1)[0]?.textContent).toBe('texte')
     expect(told).toEqual([1])
     expect(within.every((t) => !t.length)).toBe(true)
-    expect(fades).toHaveLength(1)
     // (an overlay of its slot as the final page's is, over the page's own layers; its frame the slot's at any zoom: stated in
     // the slot's own scale, never in pixels)
     const el = p.over(1)[0] as HTMLElement
@@ -547,26 +555,23 @@ describe('a page’s glance, its slot’s cover', () => {
       expect([ask.mock.calls.length, FILE.getPage.mock.calls.length, ground.begun.length]).toEqual([1, 1, 1])
     })
 
-    it('leaves the original of a text white does not show until that page is painted: it comes then, on its ground, in the one fade, and with none on the page come back to; the other blocks are never kept waiting', async () => {
+    it('leaves the original of a text white does not show until that page is painted: the page whole takes its place then, on its ground; the other blocks are never kept waiting, at the page come back to either', async () => {
       read.colour = '#ffffff'
       ground.wait = true
-      ground.bands.push({ from: 380, to: 400, is: '#0a64c8' })
       const { p, el, steps } = await shown()
       expect([el.textContent, cover(el, 100, 90), cover(el, 100, 390)]).toEqual(['texte', WHITE, NONE])
-      const was = fades.length
       ground.painted[0]?.()
       await settled()
-      expect(el.textContent).toBe('textesuite')
-      // (its cover under every translation, as the first's)
-      const at = [...el.children].map((x) => x.tagName.toLowerCase())
-      expect(at).toEqual(['canvas', 'canvas', 'svg', 'svg'])
-      expect(sees.at(el.children[0] as HTMLCanvasElement, 200, 780)).toEqual(WHITE)
-      expect([fades.length - was, steps.at(-1)]).toEqual([2, 'p1.ground'])
+      const [whole] = p.over(1)
+      expect([whole?.textContent, cover(whole, 100, 90), cover(whole, 100, 390)]).toEqual(['textesuite', COLOUR, WHITE])
+      expect(steps.slice(-3)).toEqual(['p1.shown.b2', 'p1.ground', 'p1.shown.b2'])
       p.gone(1)
       p.show(1, 'left')
+      await taskDone()
+      expect(p.over(1)[0]?.textContent).toBe('texte')
       ground.painted[1]?.()
       await settled()
-      expect([p.over(1)[0]?.textContent, fades.length - was]).toEqual(['textesuite', 2])
+      expect([p.over(1).length, p.over(1)[0]?.textContent]).toEqual([1, 'textesuite'])
     })
 
     it.each(['the page', 'a canvas of it'])(
@@ -575,26 +580,25 @@ describe('a page’s glance, its slot’s cover', () => {
         read.colour = '#ffe099'
         ground.wait = true
         ground.fails = what === 'the page'
-        const { el, steps } = await shown()
-        if (!ground.fails)
-          vi.spyOn(sees.of(under(el)).getContext('2d') as CanvasRenderingContext2D, 'drawImage').mockImplementation(
-            () => {
-              throw new Error('no room')
-            },
-          )
+        const context = vi.mocked(HTMLCanvasElement.prototype.getContext)
+        const real = context.getMockImplementation() as () => CanvasRenderingContext2D
+        context.mockImplementation(function (this: HTMLCanvasElement) {
+          const cx = real.call(this)
+          const full = () => {
+            throw new Error('no room')
+          }
+          return this.style.mixBlendMode && !ground.fails ? Object.assign(cx, { drawImage: full }) : cx
+        } as never)
+        const { p, el, steps } = await shown()
         ground.painted[0]?.()
         await settled()
-        expect([el.textContent, el.children.length, cover(el, 100, 90), cover(el, 100, 390)]).toEqual([
-          'texte',
-          2,
-          WHITE,
-          NONE,
-        ])
+        expect(p.over(1)).toEqual([el])
+        expect([el.textContent, cover(el, 100, 90), cover(el, 100, 390)]).toEqual(['texte', WHITE, NONE])
         expect([steps.at(-1), ground.on.map((c) => c.width)]).toEqual(['p1.noground', [0]])
       },
     )
 
-    it('leaves nothing drawn behind where the page is gone: what is kept of it is where its words stand, and it is drawn from that as it comes back, with no fade', async () => {
+    it('leaves nothing drawn behind where the page is gone: what is kept of it is where its words stand, and it is drawn from that as it comes back', async () => {
       setFlagsFromString('--expose_gc')
       const gc = runInNewContext('gc') as () => void
       const p = pane()
@@ -602,7 +606,7 @@ describe('a page’s glance, its slot’s cover', () => {
       const drawn = () => p.over(1).flatMap((el) => [el, ...el.querySelectorAll('canvas')].map((x) => new WeakRef(x)))
       const { steps } = await shown({}, p)
       const had = drawn()
-      expect([had.length, fades.length]).toEqual([2, 1])
+      expect(had).toHaveLength(2)
       p.gone(1)
       // (what the stand-ins of this file hold of what they were called on)
       vi.clearAllMocks()
@@ -612,7 +616,7 @@ describe('a page’s glance, its slot’s cover', () => {
       expect(had.map((x) => x.deref())).toEqual([undefined, undefined])
       p.show(1, 'left')
       await settled()
-      expect([p.over(1)[0]?.textContent, drawn().length, fades.length]).toEqual(['textesuite', 2, 1])
+      expect([p.over(1)[0]?.textContent, drawn().length]).toEqual(['textesuite', 2])
       expect(steps.filter((x) => x.includes('ask') || x.includes('laid'))).toHaveLength(2)
     })
 
@@ -628,6 +632,7 @@ describe('a page’s glance, its slot’s cover', () => {
       // (gone far and back: its reader has had it)
       p.gone(1)
       p.show(1, 'left')
+      await settled()
       ground.painted[1]?.()
       await settled()
       expect([p.over(1)[0]?.textContent, told.mock.calls.length]).toEqual(['textesuite', 1])
@@ -692,6 +697,7 @@ describe('a page’s glance, its slot’s cover', () => {
       p.gone(1)
       expect(p.over(1)).toHaveLength(0)
       p.show(1, 'left')
+      await taskDone()
       const back = p.over(1)[0]
       expect(back).not.toBe(el)
       expect(back?.textContent).toBe('textesuite')
@@ -699,7 +705,6 @@ describe('a page’s glance, its slot’s cover', () => {
       ground.painted[0]?.()
       await settled()
       expect(cover(back, 100, 90)).toEqual(COLOUR)
-      expect(fades).toHaveLength(1)
       expect([ask.mock.calls.length, FILE.getPage.mock.calls.length, ground.begun]).toEqual([1, 1, [1, 1]])
     })
 
@@ -713,7 +718,7 @@ describe('a page’s glance, its slot’s cover', () => {
     })
   })
 
-  it('is not drawn over a page turned, nor over a canvas of no pixels: drawn whole, in its one fade, once the page’s pixels are there', async () => {
+  it('is not drawn over a page turned, nor over a canvas of no pixels: drawn whole once the page’s pixels are there', async () => {
     const p = pane(2)
     glance(deps(p))
     p.viewport.rotation = 90
@@ -721,7 +726,8 @@ describe('a page’s glance, its slot’s cover', () => {
     await settled()
     expect(p.over(1)).toHaveLength(0)
     p.viewport.rotation = 0
-    p.stack.covers(1)
+    p.stack.refresh(1)
+    await taskDone()
     expect(p.over(1)).toHaveLength(1)
     // (page 2's canvas let go under it while it is read)
     p.show(2, 'left')
@@ -730,9 +736,9 @@ describe('a page’s glance, its slot’s cover', () => {
     await settled()
     expect(p.over(2)).toHaveLength(0)
     canvas.width = 612
-    p.stack.covers(2)
+    p.stack.refresh(2)
+    await taskDone()
     expect(p.over(2)[0]?.textContent).toBe('texte')
-    expect(fades).toHaveLength(2)
   })
 
   it.each(['covers', 'formulas'])(
@@ -815,7 +821,7 @@ describe('a page’s glance, its slot’s cover', () => {
       cx.fillStyle = 'green'
       cx.fillRect(0, 81 * 4, 612 * 4, 4)
       p.stack.viewport = () => viewportAt(4) as never
-      p.tell('area', { n: 1, seen: [0, 0, 600, 800], pixels: page })
+      p.area([0, 0, 600, 800], page)
       await settled()
       // (the row over the formula, where the device pixel round it is; the formula's own first and last)
       expect([327, 328, 407].map((y) => sees.at(crops(el), 1220, y))).toEqual([NONE, RED, RED])
@@ -837,10 +843,10 @@ describe('a page’s glance, its slot’s cover', () => {
       const { p, el } = await moved()
       p.stack.viewport = () => viewportAt(2) as never
       const seen = [0, 0, 612, 792] as const
-      p.tell('area', { n: 1, seen, pixels: null })
+      p.area(seen, null)
       await settled()
       expect(crops(el).width).toBe(612)
-      p.tell('area', { n: 1, seen, pixels: drawnAt(2) })
+      p.area(seen, drawnAt(2))
       await settled()
       expect(el.querySelectorAll('svg ~ canvas')).toHaveLength(1)
       expect([crops(el).width, sees.at(crops(el), 200, 184), sees.at(crops(el), 630, 184)]).toEqual([1224, BLUE, RED])
@@ -852,7 +858,7 @@ describe('a page’s glance, its slot’s cover', () => {
       p.stack.viewport = () => viewportAt(4) as never
       // (four times the size, on a canvas of two: the top left of the page in view)
       const pixels = drawnAt(2)
-      p.tell('area', { n: 1, seen: [0, 0, 600, 800], pixels })
+      p.area([0, 0, 600, 800], pixels)
       await settled()
       const fine = () => el.querySelector('.axt-crops-detail') as HTMLCanvasElement
       // (the one formula in view, 40 points wide, at four pixels a point)
@@ -860,10 +866,10 @@ describe('a page’s glance, its slot’s cover', () => {
       // (the coarse ones not under it)
       expect(crops(el).style.clipPath).toContain('polygon')
       const first = fine()
-      p.tell('area', { n: 1, seen: [0, 100, 600, 900], pixels })
+      p.area([0, 100, 600, 900], pixels)
       await settled()
       expect(fine()).toBe(first)
-      p.tell('area', { n: 1, seen: [900, 0, 1500, 800], pixels })
+      p.area([900, 0, 1500, 800], pixels)
       await settled()
       expect(el.querySelectorAll('.axt-crops-detail')).toHaveLength(1)
       // (the other, 30 wide)
@@ -882,73 +888,55 @@ describe('a page’s glance, its slot’s cover', () => {
       const pixels = drawnAt(2)
       for (const k of [4, 5]) {
         p.stack.viewport = () => viewportAt(k) as never
-        p.tell('area', { n: 1, seen: [0, 0, 150 * k, 200 * k], pixels })
+        p.area([0, 0, 150 * k, 200 * k], pixels)
         await settled()
         expect([k, fineOf(el)?.dataset.axtScale, fineOf(el)?.width]).toEqual([k, String(k), 40 * k])
       }
       expect(crops(el).width).toBe(1224)
     })
 
-    /** the same page with a second block under it, in white: it waits for the page without its text, its line with these formulas */
-    const waiting = async (...formulas: [box: number[], x: number][]) => {
+    it('are as sharp from the start in what takes the place of a part of the page: a text that waited for its ground', async () => {
       read.second = true
       read.colour = '#ffffff'
       ground.wait = true
       const { p, el } = await moved((part, rows) => {
         const page = laying([B, 80])(part, rows)
-        const [m] = laying(...formulas)({ ...part, base: 400 } as never, rows).members
-        return { ...page, members: [...page.members, { ...m, ord: 1 } as never] }
+        const [m] = laying([A, 300])({ ...part, base: 400 } as never, rows).members
+        return { ...page, members: [page.members[0], { ...m, ord: 1 }] } as never
       })
+      const [ready] = ground.painted.splice(0)
+      ground.wait = false
       p.stack.viewport = () => viewportAt(4) as never
-      p.tell('area', { n: 1, seen: [0, 0, 1600, 2000], pixels: drawnAt(2) })
+      p.area([0, 0, 1600, 2000], drawnAt(2))
       await settled()
-      ground.painted[1]?.()
+      expect([fineOf(el)?.width, el.querySelectorAll('svg').length]).toEqual([160, 1])
+      ready?.()
       await settled()
-      expect(fineOf(el)?.width).toBe(160)
-      return { p, el, fine: fineOf(el), ground: ground.painted[0] as () => void }
-    }
-
-    it('stand as sharp as they are where a text that waited for its ground comes without one', async () => {
-      const { el, fine, ground: painted } = await waiting()
-      const was = crops(el)
-      painted()
-      await settled()
-      expect(el.querySelectorAll('svg')).toHaveLength(2)
-      expect([crops(el), fineOf(el)]).toEqual([was, fine])
-      expect([was.style.clipPath, ground.begun.length]).toEqual([expect.stringContaining('polygon'), 2])
-    })
-
-    it('are all as sharp, with no scroll, where such a text brings one', async () => {
-      const { el, ground: painted } = await waiting([A, 300])
-      painted()
-      await settled()
-      ground.painted[2]?.()
-      await settled()
+      const [whole] = p.over(1) as [HTMLElement]
       // (from the first's left edge, at 80, to the second's right, at 330)
-      expect(fineOf(el)?.width).toBe(1000)
-      expect(crops(el).style.clipPath).toContain('polygon')
+      expect([whole !== el, fineOf(whole)?.width]).toEqual([true, 1000])
+      expect(crops(whole).style.clipPath).toContain('polygon')
     })
 
-    it('are left as they stand once arXiv’s page is let go under them, whatever comes then: the cover fades as it was', async () => {
-      const { p, el, fine, ground: painted } = await waiting([A, 300])
-      const was = crops(el)
-      // (its final page put in place: the canvas they were cut from emptied, a text of theirs only now on its ground)
-      p.tell('area', { n: 1, seen: [0, 0, 1600, 2000], pixels: null })
+    it('are left as they stand once arXiv’s page is let go under them: the cover fades as it was', async () => {
+      const { p, el } = await moved()
+      p.stack.viewport = () => viewportAt(4) as never
+      p.area([0, 0, 600, 800], drawnAt(2))
       await settled()
-      for (const c of [p.slot(1).querySelector('.axt-slot-view canvas') as HTMLCanvasElement, last]) c.width = 0
+      const [was, fine] = [crops(el), fineOf(el)]
+      // (its final page put in place: the canvas they were cut from emptied)
+      p.area([0, 0, 600, 800], null)
+      last.width = 0
       el.inert = true
-      painted()
       await settled()
-      expect([crops(el), fineOf(el), was.width, el.parentNode]).toEqual([was, fine, 1224, p.slot(1)])
-      // (nor that text)
-      expect(el.querySelectorAll('svg')).toHaveLength(1)
+      expect([crops(el), fineOf(el), was.width, fine?.width]).toEqual([was, fine, 1224, 160])
     })
 
     it('are drawn once for a part told past the page’s edge: what is on the page of it', async () => {
       const { p, el } = await moved()
       p.stack.viewport = () => viewportAt(4) as never
       const begun = ground.begun.length
-      p.tell('area', { n: 1, seen: [-1, -1, 2449, 3169], pixels: drawnAt(2) })
+      p.area([-1, -1, 2449, 3169], drawnAt(2))
       await settled()
       expect([ground.begun.length - begun, fineOf(el)?.width]).toEqual([1, 1000])
     })
@@ -959,11 +947,11 @@ describe('a page’s glance, its slot’s cover', () => {
       const context = vi.mocked(HTMLCanvasElement.prototype.getContext)
       const real = context.getMockImplementation() as () => unknown
       context.mockImplementation((() => null) as never)
-      p.tell('area', { n: 1, seen: [0, 0, 600, 700], pixels })
+      p.area([0, 0, 600, 700], pixels)
       await settled()
       context.mockImplementation(real as never)
       expect([p.over(1).length, crops(el).width]).toEqual([1, 612])
-      p.tell('area', { n: 1, seen: [0, 0, 600, 700], pixels })
+      p.area([0, 0, 600, 700], pixels)
       await settled()
       expect([p.over(1).length, crops(el).width]).toEqual([1, 1224])
     })
@@ -980,10 +968,10 @@ describe('a page’s glance, its slot’s cover', () => {
         })
       }
       p.stack.viewport = () => viewportAt(4) as never
-      p.tell('area', { n: 1, seen: [0, 0, 600, 800], pixels })
+      p.area([0, 0, 600, 800], pixels)
       await settled()
       p.stack.viewport = () => viewportAt(5) as never
-      p.tell('area', { n: 1, seen: [0, 0, 750, 1000], pixels })
+      p.area([0, 0, 750, 1000], pixels)
       await settled()
       fail()
       await settled()
@@ -998,7 +986,7 @@ describe('a page’s glance, its slot’s cover', () => {
       const pixels = drawnAt(2)
       const begun = ground.begun.length
       for (let x = 0; x <= 25; x++) {
-        p.tell('area', { n: 1, seen: [x, 0, 600 + x, 800], pixels })
+        p.area([x, 0, 600 + x, 800], pixels)
         await settled()
       }
       expect([ground.begun.length - begun, fineOf(el)]).toEqual([1, undefined])
@@ -1016,7 +1004,7 @@ describe('a page’s glance, its slot’s cover', () => {
       p.stack.viewport = () => viewportAt(4) as never
       const [pixels, turn] = [drawnAt(2), p.stack.turn]
       p.stack.turn = async () => null
-      p.tell('area', { n: 1, seen: [0, 0, 600, 800], pixels })
+      p.area([0, 0, 600, 800], pixels)
       await settled()
       expect([crops(el).width, crops(el).style.clipPath, el.querySelector('.axt-crops-detail')]).toEqual([
         1224,
@@ -1024,7 +1012,7 @@ describe('a page’s glance, its slot’s cover', () => {
         null,
       ])
       p.stack.turn = turn
-      p.tell('area', { n: 1, seen: [0, 0, 600, 800], pixels })
+      p.area([0, 0, 600, 800], pixels)
       await settled()
       expect(el.querySelectorAll('.axt-crops-detail')).toHaveLength(1)
     })
@@ -1045,16 +1033,17 @@ describe('a page’s glance, its slot’s cover', () => {
     glance(deps(p, { ask }))
     await settled()
     expect(ask).not.toHaveBeenCalled()
-    expect(p.stack.coverOf?.(1, false)).toBeNull()
+    const named = () => (p.stack.contentOf(1) as { cover?: object | null }).cover
+    expect(named()).toBeNull()
     p.pixels(true)
     p.show(1, 'left')
-    expect(p.stack.coverOf?.(1, true)).toBeNull()
+    expect(named()).toBeNull()
     await settled()
     expect(ask).toHaveBeenCalledTimes(1)
     expect(p.over(1)).toHaveLength(1)
   })
 
-  it('names the same page at each asking after: drawn again as it was first drawn, with no fade and nothing told again; named still while its page is drawn again', async () => {
+  it('names the same page at each asking after: drawn again as it was first drawn, nothing told again', async () => {
     const p = pane()
     const told: number[] = []
     /** the pages asked of the host, the lays run */
@@ -1083,16 +1072,17 @@ describe('a page’s glance, its slot’s cover', () => {
     p.show(1, 'laid:7')
     expect(p.over(1)).toHaveLength(0)
     p.show(1, 'original')
+    await taskDone()
     expect(p.over(1)).toHaveLength(1)
     expect(p.over(1)[0]).not.toBe(first)
     expect(p.over(1)[0]?.textContent).toBe('texte')
-    expect([told, fades.length]).toEqual([[1], 1])
-    expect(p.stack.coverOf?.(1, false)).not.toBeNull()
+    expect(told).toEqual([1])
     // (and where its slot's drawing went with the page far, back with it: the page it laid, in the task the stack asks. Nothing
     // read of the file, asked of the host or laid again, at that asking or after it)
     p.gone(1)
     expect(p.over(1)).toHaveLength(0)
     p.show(1, 'left')
+    await taskDone()
     expect(p.over(1)[0]?.textContent).toBe('texte')
     await settled()
     expect([[...asks], lays, FILE.getPage.mock.calls.length]).toEqual(once)
@@ -1125,11 +1115,12 @@ describe('a page’s glance, its slot’s cover', () => {
       if (again) {
         p.show(1, 'laid:1')
         p.show(1, 'original')
+        await taskDone()
       }
       const el = p.over(1)[0]
       expect(el?.textContent).toBe('suite')
       expect([cover(el, 100, 90), cover(el, 100, 390)]).toEqual([NONE, WHITE])
-      expect([told, fades.length]).toEqual([[1], 1])
+      expect(told).toEqual([1])
     }
   })
 
@@ -1147,7 +1138,7 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(await drawn(692)).toBe(0)
   })
 
-  it('is no cover at all where its check takes every block out: nothing put over the page, no fade, no canvas made, nothing told of a translation to read; and none at any asking after', async () => {
+  it('is no cover at all where its check takes every block out: nothing put over the page, no canvas made, nothing told of a translation to read; and none at any asking after', async () => {
     read.beside = [600]
     const p = pane()
     const told: number[] = []
@@ -1155,14 +1146,14 @@ describe('a page’s glance, its slot’s cover', () => {
     glance(deps(p, { lay: async () => low, told: (n) => told.push(n) }))
     p.show(1, 'left')
     await settled()
-    p.stack.covers(1)
+    p.stack.refresh(1)
     p.show(1, 'original')
     await settled()
     expect(p.over(1)).toHaveLength(0)
     expect(p.slot(1).querySelector('.axt-over, .axt-crops')).toBeNull()
     // (nothing of a glance made at any asking: no overlay, no canvas of its covers or its crops)
     expect(made.mock.results.filter((r) => /axt-(over|crops)/.test((r.value as Element).className))).toEqual([])
-    expect([told, fades.length]).toEqual([[], 0])
+    expect(told).toEqual([])
     made.mockRestore()
   })
 
@@ -1208,7 +1199,7 @@ describe('a page’s glance, its slot’s cover', () => {
     await settled()
     expect([p.over(2).length, told]).toEqual([1, [2]])
     file = null
-    p.stack.covers(2)
+    p.stack.refresh(2)
     expect(p.over(2)).toHaveLength(0)
     p.show(2, 'left')
     await settled()
@@ -1229,7 +1220,7 @@ describe('a page’s glance, its slot’s cover', () => {
       const p = pane()
       let file: typeof FILE | null = FILE
       const told: unknown[] = []
-      glance(deps(p, { doc: () => file as never, told: (n) => told.push(n) }))
+      glance(deps(p, { doc: () => file as never, told: () => told.push(file) }))
       // (the page laid while its slot's page is turned: nothing drawn yet)
       p.viewport.rotation = 90
       p.show(1, 'left')
@@ -1238,10 +1229,14 @@ describe('a page’s glance, its slot’s cover', () => {
       p.viewport.rotation = 0
       // (drawn, and the original gone before the turn after)
       p.show(1, 'left')
-      expect(p.over(1)).toHaveLength(1)
-      file = next()
+      const off = p.stack.on('shown', () => {
+        off()
+        file = next()
+      })
       await settled()
-      expect(told).toEqual([])
+      // (another opening's page is told as its own)
+      expect(told).toEqual(file ? [file] : [])
+      expect(told).not.toContain(FILE)
     },
   )
 
@@ -1382,7 +1377,8 @@ describe('a page’s glance, its slot’s cover', () => {
     expect(el?.textContent).toBe('texte')
     late()
     await settled()
-    p.stack.covers(1)
+    p.stack.refresh(1)
+    await settled()
     expect(ask).toHaveBeenCalledTimes(1)
     expect(p.over(1)).toEqual([el])
   })
@@ -1447,7 +1443,6 @@ describe('a page’s glance, its slot’s cover', () => {
     expect([p.over(1).length, p.over(2).length]).toEqual([1, 0])
     g.dispose()
     expect([p.over(1).length, p.over(2).length]).toEqual([0, 0])
-    expect(p.stack.coverOf).toBeNull()
     await settled()
     p.show(1, 'left')
     p.show(2, 'left')
@@ -1487,7 +1482,6 @@ describe('a page’s glance, its slot’s cover', () => {
     for (const end of asks) end()
     await settled()
     expect([p.over(1).length, p.over(2).length]).toEqual([1, 0])
-    fades[0]?.()
     p.show(1, 'original')
     p.show(2, 'original')
     await settled()
@@ -1573,27 +1567,19 @@ describe('a page’s glance, its slot’s cover', () => {
     }
   })
 
-  it('asks the stack for its covers alone, never for what a slot shows: the pages in view not begun, a page laid, and at its going every page', async () => {
+  it('asks the stack for a page as it is laid, and for every page at its going', async () => {
     const p = pane(4)
-    p.view(2)
-    const g = glance(deps(p))
-    expect([...new Set(p.judged)]).toEqual([2])
-    // (a page drawn out of view is not the glance's yet: nothing asked of the stack for it until the reader has it in view)
-    p.show(1, 'left')
-    expect([...new Set(p.judged)]).toEqual([2])
     p.view(1)
-    expect([...new Set(p.judged)]).toEqual([2, 1])
-    await settled()
-    // (while it is ready and not begun, at each judging; once it is laid, no more)
-    expect([[...new Set(p.judged)], p.over(1).length]).toEqual([[2, 1], 1])
-    p.judged.length = 0
-    g.run(true)
+    const g = glance(deps(p))
+    p.show(2, 'left')
+    p.show(1, 'left')
     expect(p.judged).toEqual([])
+    await settled()
+    expect([p.judged, p.over(1).length, p.over(2).length]).toEqual([[1], 1, 0])
+    g.run(true)
+    expect(p.judged).toEqual([1])
     g.dispose()
-    expect([p.judged, p.over(1).length]).toEqual([[0], 0])
-    // (a `refresh` chooses the slot's content anew, and gives up the page's own view on its way where it names the left's
-    // copy again: stack.test.ts)
-    expect(p.refreshed()).toBe(0)
+    expect([p.judged, p.over(1).length]).toEqual([[1, 0], 0])
   })
 
   it('has no word for the stack of a page with nothing to draw: one whose ask is refused for good, one no block of is laid', async () => {
@@ -1611,7 +1597,6 @@ describe('a page’s glance, its slot’s cover', () => {
       expect([p.judged, p.over(1).length]).toEqual([[], 0])
       g.dispose()
     }
-    expect(p.refreshed()).toBe(0)
   })
 
   it('is drawn for whichever page of the paper the reader has in view, the fifty-seventh as the first; for no page out of view, and for none once it is stopped', async () => {
@@ -2513,7 +2498,7 @@ describe('a glance’s asks of the host', () => {
       asks[0]?.answer()
       await settled()
       const [first] = p.over(1)
-      expect([asks.map((a) => a.ids), !!first, fades.length]).toEqual([[['u2']], true, 1])
+      expect([asks.map((a) => a.ids), !!first]).toEqual([[['u2']], true])
       // (the bibliography translated too: its block alone is asked, the page before it before the reader meanwhile, gone far and
       // back too)
       set({ references: true })
@@ -2521,19 +2506,20 @@ describe('a glance’s asks of the host', () => {
       expect([asks.map((a) => a.ids), p.over(1)[0] === first]).toEqual([[['u2'], ['u1']], true])
       p.gone(1)
       p.show(1, 'left')
+      await taskDone()
       const [back] = p.over(1)
       expect([!!back, back !== first, asks.length]).toEqual([true, true, 2])
       // (changed back before the answer: what stands is all there is to it; the answer then writes nothing over it)
       set(null)
       await settled()
-      expect([p.over(1)[0] === back, asks.length, fades.length]).toEqual([true, 2, 1])
+      expect([p.over(1)[0] === back, asks.length]).toEqual([true, 2])
       asks[1]?.answer()
       await settled()
       expect(p.over(1)[0]).toBe(back)
       // (and again: both are held, and none is asked; a page the settings leave whole is arXiv's)
       set({ references: true })
       await settled()
-      expect([p.over(1).length, p.over(1)[0] !== back, asks.length, fades.length]).toEqual([1, true, 2, 1])
+      expect([p.over(1).length, p.over(1)[0] !== back, asks.length]).toEqual([1, true, 2])
       set({ tables: false })
       await settled()
       expect([p.over(1).length, asks.length]).toEqual([0, 2])
@@ -3393,7 +3379,7 @@ describe('the record of a page’s glance (note)', () => {
     g.run(true)
     p.show(3, 'left')
     await settled()
-    expect(r.steps).toEqual(['p2.skip.nodoc', 'p3.skip.nodoc'])
+    expect([...new Set(r.steps)]).toEqual(['p2.skip.nodoc', 'p3.skip.nodoc'])
     expect(FILE.getPage).not.toHaveBeenCalled()
     // (and nothing said of a page whose pixels are not in its slot yet)
     p.pixels(false)
@@ -3450,11 +3436,10 @@ describe('the record of a page’s glance (note)', () => {
         'p1.ask3.u1',
         'p1.ans3.ok0of1',
       ])
-      // (page 2: refused for good; page 3: the network's failure, every page let go for it and no ask of the page's, then a row
-      // that is no translation)
+      // (page 2: refused for good; page 3: the network's failure, every page let go for it, then a row that is no translation)
       expect(r.of(2).slice(-2)).toEqual(['p2.ask1.u1', 'p2.err1.s413.never'])
       const asked = r.of(3).filter((x) => /ask|err|ans/.test(x))
-      expect(asked).toEqual(['p3.ask1.u1', 'p3.err1.net.after1000', 'p3.ask1.u1', 'p3.ans1.ok0of1'])
+      expect(asked).toEqual(['p3.ask1.u1', 'p3.err1.net.after1000', 'p3.ask2.u1', 'p3.ans2.ok0of1'])
     } finally {
       vi.useRealTimers()
     }
@@ -3635,18 +3620,15 @@ describe('the record of a page’s glance (note)', () => {
     }
   })
 
-  it('keeps nothing where the reader gives no note: the pages shown listened to with a note alone; all let go with the glance', async () => {
-    const p = pane()
-    const g = glance(deps(p))
-    p.show(1, 'left')
-    await settled()
-    expect(p.heard.map(([t]) => t)).not.toContain('shown')
-    g.dispose()
-    expect(p.heard).toEqual([])
-    const r = record()
-    const noted = glance(deps(p, { note: r.note }))
-    expect(p.heard.map(([t]) => t)).toEqual(['shown', 'view'])
-    noted.dispose()
-    expect(p.heard).toEqual([])
+  it('lets go of all it listens to with its end, a note given or none', async () => {
+    for (const o of [{}, { note: record().note }]) {
+      const p = pane()
+      const g = glance(deps(p, o))
+      p.show(1, 'left')
+      await settled()
+      expect(p.heard).not.toEqual([])
+      g.dispose()
+      expect(p.heard).toEqual([])
+    }
   })
 })

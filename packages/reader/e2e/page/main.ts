@@ -265,7 +265,6 @@ const h = {
   /** the reading options turned, as the reader turns them: the typesetter's rules and the composer's toggles together */
   setClasses(c: Record<'figures' | 'tables' | 'heads' | 'references' | 'names', boolean>) {
     h.classes = c
-    h.panes?.right.asked()
     h.composer?.setClasses(c)
   },
   /** each member page `n` draws as committed: its ord, state and drawn text */
@@ -806,8 +805,6 @@ const h = {
       rowsCount: given.size,
     }
     h.rows = rows
-    // (as the reader says of its target changed)
-    ;(h.panes as Panes).right.asked()
     ;(h.composer as Composer).setLayer(
       { part: async (n) => h.parts.get(n) ?? null, pages: (h.head as Head).paper.pages },
       rows,
@@ -1254,8 +1251,6 @@ const h = {
       },
     }
     h.rows = rows
-    // (as the reader says of its target changed)
-    ;(h.panes as Panes).right.asked()
     ;(h.composer as Composer).setLayer(
       { part: async (n) => h.parts.get(n) ?? null, pages: (h.head as Head).paper.pages },
       rows,

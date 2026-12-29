@@ -62,8 +62,8 @@ type FakeStack = Omit<Stack, 'ahead'> & {
   ahead: ReturnType<typeof vi.fn<(n: number, signal: AbortSignal) => Promise<boolean>>>
   setNear(ns: number[]): void
   put(n: number): void
-  /** the slots whose drawing is left as it is (the stack's `stay`) */
-  left: Set<number>
+  /** the pages told to go back to what they are now, at once (the stack's `back`) */
+  backs: number[]
   refreshed: number[]
   /** each slot's drawing as the stack's read gives it (whole, in view or parked) */
   drawn: Map<number, Drawn>
@@ -80,7 +80,6 @@ function fakeStack(pages: number): FakeStack {
     return d
   })
   const near = new Set<number>()
-  const left = new Set<number>()
   const shown = new Map<number, string>()
   const listeners = new Map<string, Set<(e: unknown) => void>>()
   const tell = <K extends keyof StackEvents>(type: K, e: StackEvents[K]) => {
@@ -150,8 +149,8 @@ function fakeStack(pages: number): FakeStack {
           tell('near', { n, on: true })
         }
     },
-    left,
-    stays: (n: number) => left.has(n),
+    backs: [] as number[],
+    back: (n: number) => void st.backs.push(n),
     /** the slot's content put in place, as the stack's swap tells it */
     put(n: number) {
       const c = contentOf(n)
@@ -875,7 +874,7 @@ describe('the stall clock and failures', () => {
 })
 
 describe('another target, the toggles (a generation in place)', () => {
-  it("keeps a page laid until the new target's commit, muted meanwhile; the left untouched", async () => {
+  it("keeps a page laid until the new target's is in place, muted meanwhile; the left untouched", async () => {
     const w = world()
     w.stack.setNear([1])
     open(w, rowsOf('de', allIds(w)))
@@ -890,10 +889,12 @@ describe('another target, the toggles (a generation in place)', () => {
     expect(w.composer.laid(1)).not.toBeNull()
     expect(w.composer.muted(1)).toBe(true)
     expect(w.stack.contentOf(1)?.key).toBe(was)
-    // (its rows in: the new target's commit, not muted)
+    // (its rows in: the new target's page, muted until it is the one on screen)
     fr.give(allIds(w))
     await settle()
     expect(w.stack.contentOf(1)?.key).not.toBe(was)
+    expect(w.composer.muted(1)).toBe(true)
+    w.stack.put(1)
     expect(w.composer.muted(1)).toBe(false)
   })
   it("the document gone with a translation shown: counted and muted while the stack leaves it there, until the next document's commit", async () => {
@@ -903,7 +904,6 @@ describe('another target, the toggles (a generation in place)', () => {
     await settle()
     w.stack.put(1)
     w.composer.setDocuments({ original: {} as never, composed: null, groups: null })
-    w.stack.left.add(1)
     expect(w.composer.laid(1)).toBeNull()
     expect([w.composer.muted(1), w.composer.probe().laidPages]).toEqual([true, 1])
     w.composer.setDocuments({ original: {} as never, composed: {} as never, groups: groupsStub() })
@@ -911,7 +911,6 @@ describe('another target, the toggles (a generation in place)', () => {
     // (the next one's page committed, its drawing still to come: the page on screen is the one before)
     expect(w.composer.laid(1)).not.toBeNull()
     expect([w.composer.muted(1), w.composer.probe().laidPages]).toEqual([true, 1])
-    w.stack.left.clear()
     w.stack.put(1)
     expect([w.composer.muted(1), w.composer.probe().laidPages]).toEqual([false, 1])
   })
@@ -927,7 +926,7 @@ describe('another target, the toggles (a generation in place)', () => {
     w.composer.setShown(true)
     expect(w.stack.contentOf(1)?.key).toBe(was)
   })
-  it("a page the new target lays with nothing, or whose rows will not come, goes back to the original's", async () => {
+  it('a page the new target lays with nothing, or whose rows will not come, keeps the translation it has', async () => {
     const w = world()
     w.stack.setNear([1, 2])
     open(w, rowsOf('de', allIds(w)))
@@ -938,7 +937,8 @@ describe('another target, the toggles (a generation in place)', () => {
     await settle()
     expect(w.composer.laid(1)).not.toBeNull()
     expect(w.composer.laid(2)).not.toBeNull()
-    // (the new target's rows end with none: both pages the original's)
+    const was = [1, 2].map((n) => w.stack.contentOf(n)?.key)
+    // (the new target's rows end with none)
     const ja = rowsOf('ja', [])
     open(w, ja)
     await settle()
@@ -947,9 +947,8 @@ describe('another target, the toggles (a generation in place)', () => {
     await settle()
     w.clock.advance(HOLD_MS)
     await settle()
-    expect(w.composer.laid(1)).toBeNull()
-    expect(w.composer.laid(2)).toBeNull()
-    expect(w.stack.contentOf(1)?.key).toBe('own')
+    expect([1, 2].map((n) => w.stack.contentOf(n)?.key)).toEqual(was)
+    expect([w.composer.muted(1), w.composer.muted(2)]).toEqual([true, true])
   })
   it("a toggle shows or hides in place: nothing fetched again, a kind it hides the original's", async () => {
     const pages = new Map([[1, partOf(1, [member(10, 1, 0, 'para'), member(11, 1, 1, 'author')])]])
@@ -965,6 +964,7 @@ describe('another target, the toggles (a generation in place)', () => {
     await settle()
     expect(spy).not.toHaveBeenCalled()
     expect((w.composer.page(1) as Page).members.map((m) => m.state)).toEqual(['laid', 'refused'])
+    expect(w.stack.backs).toEqual([1])
     // (the same toggles again change nothing)
     const lays = w.lay.calls
     w.composer.setClasses({ figures: true, tables: true, heads: true, references: false, names: false })
@@ -1097,7 +1097,7 @@ describe('a row stated again otherwise (a run our server replaced mid-way)', () 
     return { gen: p.gen as number, lays: p.lays as number, commits: p.commits as number }
   }
 
-  it('a page laid with the row before is laid again, alone, its drawing kept until its new commit', async () => {
+  it('a page laid with the row before is laid again, alone, its drawing kept until the new one is in place', async () => {
     const pages = new Map([[1, partOf(1, [member(10, 1, 0), member(11, 1, 1)])]])
     const w = world({ pages, lay: sentenceLay() })
     w.stack.setNear([1])
@@ -1115,6 +1115,7 @@ describe('a row stated again otherwise (a run our server replaced mid-way)', () 
     rows.state([row('u10', { src: [3], tr: [3] })])
     await settle()
     expect(w.stack.contentOf(1)?.key).not.toBe(was)
+    w.stack.put(1)
     expect(w.composer.muted(1)).toBe(false)
     expect(entries(w, 1)).toEqual([2, 1])
   })

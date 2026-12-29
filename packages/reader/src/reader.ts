@@ -33,6 +33,7 @@ import { type Lay, layAhead, type Rows } from './compose/page.ts'
 import { membersOnPage } from './compose/turn.ts'
 import { CATALOGUE_WORDS, type Words } from './compose/words.ts'
 import { GLANCE } from './glance/built.ts'
+import type { Glance } from './glance/glance.ts'
 import { extentOf, type Measures, measuresOf } from './panes/fit.ts'
 import { createPanes, type Display, type Panes, type Side, type Zoom } from './panes/panes.ts'
 import { type Kit, loadKit, type PdfBuild } from './pdfjs/kit.ts'
@@ -554,7 +555,7 @@ export function openReader(
    *  final page never queues behind them) and the typesetter. It ends where the reader closes, and nowhere else: whatever else
    *  stops it is one thing, `glanceMay` false and `glanceRuns` with it */
   let glancing = false
-  let glance: { run(on: boolean): void; asked(): void; dispose(): void } | null = null
+  let glance: Glance | null = null
   let glanceRuns = false
   /** the one word of whether the glance goes on: the document in the foreground, the browser online and the translation shown; and of page n, whether
    *  it may be asked: no final page of it to come, the layer the session holds having no part for it (its head's word, whatever
@@ -646,6 +647,7 @@ export function openReader(
       openExternal: (url) => openExternal(url),
       jump: (j) => void oneJump.link(j),
       text,
+      ...(GLANCE ? { cover: (n: number) => glance?.cover(n) ?? null } : {}),
     })
     panes.on('drawn', (e) => {
       if (e.side === 'left' && e.page === 1) mark('leftDrawn')
@@ -1681,16 +1683,8 @@ export function openReader(
   }
   const tellLaid = () =>
     rt.input({ i: 'panes.laid', laid: Number(composer?.probe().laidPages ?? 0), total: head?.paper.pages ?? 0 })
-  let classesShown = rt.state.prefs.value.classes
   const onState = (s: State) => {
     warmSoon(s)
-    // (something put back to the original: that alone takes a translation drawn off the page)
-    const classes = s.prefs.value.classes
-    if (Object.entries(classesShown).some(([k, on]) => on && !classes[k as keyof typeof classes])) {
-      panes?.right.asked()
-      tellLaid()
-    }
-    classesShown = classes
     if (GLANCE) glanceSoon(s)
     // (the layer's units, once its head is read, those it names: the contents' headings, the view's count, and the rows made here
     // read them from the same objects)

@@ -10,14 +10,15 @@
 // The glance goes on or is stopped, and nothing else. It goes on while the document is in the foreground, the browser online and
 // the right pane shows the translation (reader.ts `glanceMay`, the one word this module is told: `run`), and asks only of a page
 // with no final page to come (`may`). What was drawn is no matter of either: it stands until its final page does. Stopped, no page
-// is begun, asked or asked again, none is told as read and no timer waits; an ask on its way ends by itself, its answer kept (it
+// is asked or asked again, none is told as read and no timer waits; an ask on its way ends by itself, its answer kept (it
 // is charged already), and what is drawn stands. Going on again, it starts from the page the reader is at then: that page at once,
 // any other in view once it has stayed there its time anew. It ends with the reader (`dispose`).
 //
-// Another language, or another choice of what to translate (`asked`), makes every page anew, from the answers held in that
-// language first; what is drawn of a page stands until that has something to read, and a block it has nothing for keeps the
-// translation it had, in the language it had. Only a kind of text put back to the original goes, at once. An ask on its way in the
-// language before goes on, its answer kept under that language: the reader may come back to it.
+// Another language, or another choice of what to translate (`asked`), makes every page anew. What is answered is used at once,
+// whatever stops the asks: a page read whose every unit is held is laid with none. A page changes whole: what it shows stands until
+// the page in that language is drawn, and for good where that language has nothing for it, or an answer is lacking. Only a kind of
+// text put back to the original goes, at once, and so does a page laid that nobody has seen yet. An ask on its way in the language
+// before goes on, its answer kept under that language: the reader may come back to it.
 //
 // Every time is kept as a moment, never as a timer alone: when a page has stayed long enough, when a page refused may be asked
 // again, when any page may be. One timer is set, at the next of them, and everything is judged anew then (`step`), as at each
@@ -29,9 +30,10 @@
 // page scrolled past is read and asked nothing). A page begun that leaves the view keeps an ask on its way and what comes
 // of it; one not asked yet is let go unasked, its task ended, and begun again when it has stayed in view again.
 //
-// A page's glance is its slot's cover (stack.ts `coverOf`), and the stack alone says when it comes, stands and goes: made in
-// the task arXiv's page's pixels are in the slot, it stands whatever draws the page under it, gives way to its final page or to
-// another glance of the page once that is whole, and comes back where the final page is taken back. This module reads each page
+// A page's glance is a cover of the original in its slot (stack.ts `CoverContent`), named here (`cover`) and put there, changed and
+// taken off by the stack alone, as any picture of the page: made in the task arXiv's page's pixels are in the slot, it stands
+// whatever draws the page under it, gives way to its final page or to another glance of the page once that is whole, and comes back
+// where the final page is taken back. What the slot has taken is the page's glance from then on (`At.laid`). This module reads each page
 // once an opening of the original (a page of the original opened again is read again from that opening's own text), lays it once a
 // language and choice, and draws it when the stack asks. A failure of any of it leaves what the page shows, told nothing.
 //
@@ -52,11 +54,12 @@
 // page waits out of the one place, which the ask of a page not asked yet takes meanwhile (a page asked before waits behind
 // the reader's own). What a page lacks is
 // read at its turn: a block another page was answered for meanwhile is not asked again, and a page that lacks nothing asks
-// nothing. A page is asked PAGE_ASKS times a visit at most, whatever the opening and however often the reader comes back to
-// it. One of the page for good leaves arXiv's page; one of every page (the visitor's allowance spent, no leave to ask) ends every page's wait and begins
-// none until its time, never where it names none; the pages drawn stand. An ask with no answer in ASK_MS is the page's, asked again
-// a second later. One the network failed, nothing said at all, is no word of the page and none of its asks: every page waits, twice
-// as long after each in a row, until one is answered or the glance goes on again. An answer that leaves units out is an
+// nothing. A page is asked PAGE_ASKS times a visit in a language at most, whatever the opening and however often the reader comes back to
+// it. One of the page for good leaves arXiv's page, in the language it was asked in; one of every page (the visitor's allowance spent, no leave to ask) ends every page's wait and begins
+// none until its time, the latest said, never where it names none; the pages drawn stand. An ask with no answer in ASK_MS is the
+// page's, asked again a second later. One the network failed, nothing said at all, is no word of the page: every page waits, twice as
+// long after each of its asks, until one is answered or the glance goes on again. It was sent, and counts; a browser that says it is
+// offline stops the glance, and takes no ask. An answer that leaves units out is an
 // answer: those units are not asked again in the visit, their blocks stay arXiv's, and a page may so have a few blocks of
 // its glance, or none.
 //
@@ -88,7 +91,6 @@ import { type Ink, type Lay, type Laid, layAhead, type Page } from '../compose/p
 import {
   cropGrid,
   cropsFor,
-  cropsOf,
   detailCropsFor,
   dropAll,
   dropCanvas,
@@ -99,7 +101,7 @@ import {
 import type { Served } from '../compose/served.ts'
 import { decidedFor } from '../compose/text-rendering.ts'
 import { ownedClock } from '../stack/clock.ts'
-import type { Stack } from '../stack/stack.ts'
+import type { CoverContent, Stack } from '../stack/stack.ts'
 import { BARE_SCALE, type Box, bareOf, onto, redrawn } from './glyphs.ts'
 import { between, type Block, blocksOfPage, type L, legible, partOf, widened } from './read.ts'
 
@@ -107,10 +109,9 @@ import { between, type Block, blocksOfPage, type L, legible, partOf, widened } f
 const ASK_MS = 20_000
 /** a page whose ask failed with nothing said is asked again this long after */
 const AGAIN_MS = 1_000
-/** and longer each time no answer at all comes, to AGAIN_MS times 2 to this */
-const LOST_MOST = 5
-/** the asks of one page in a visit and a language, at most (the network's failures aside). The longest wait a server of ours makes of itself is a slot of its engines'
- *  gate that no request gives back, its own again after 15 s, and it says when to come by doubling (the website's
+/** the asks of one page in a visit and a language, at most, one no answer came to among them. The longest wait a server of ours
+ *  makes of itself is a slot of its engines' gate that no request gives back, its own again after 15 s, and it says when to come by
+ *  doubling (the website's
  *  global-gate.ts: at 0, 1, 2, 4, 8 and 15 s): six asks see that wait out, an engine's cooldown takes two. An ask refused
  *  before an engine is sent the page is charged nothing; one an engine failed is, and is told to come 5 s later */
 const PAGE_ASKS = 6
@@ -164,38 +165,45 @@ export interface GlanceDeps {
 /** a page of an opening as it is read, once: the original, its blocks and all its lines, and the steps of its text (`gone`), which
  *  the ground of its covers is painted without */
 type Read1 = { original: PDFPageProxy; blocks: Block[]; lines: L[]; gone: ReadonlySet<number> }
-/** a block laid in a language, and whether it can be read on white, or waits for its ground (`late`) */
-type Set1 = { b: Block; m: Laid; lang: string; late: boolean }
-/** a page's glance: what is laid of it, by blocks, of the latest language each has a translation in; whether it has been in its
- *  slot (`drawn`) and is now (`on`), and its reader has had it before them (`told`). It is kept for the visit, and so holds no
- *  node and no canvas: those are a drawing's own, its slot's while it stands there and nobody's after */
-type Laid1 = { read: Read1; page: Page; blocks: Set1[]; drawn?: boolean; on?: boolean; told?: boolean }
+/** a block laid, and whether it can be read on white, or waits for its ground (`late`) */
+type Set1 = { b: Block; m: Laid; late: boolean }
+/** a page laid in a language, whole: `key` says which picture it is, two of the same being one; whether its reader has had it
+ *  before them (`told`). It is kept for the visit, and so holds no node and no canvas: those are a drawing's own, its slot's while it
+ *  stands there and nobody's after */
+type Laid1 = { read: Read1; page: Page; lang: string; blocks: Set1[]; key: string; told?: boolean }
+const laidOf = (l: Omit<Laid1, 'key'>): Laid1 => ({ ...l, key: `glance:${l.lang}:${l.blocks.map((x) => x.m.ord)};` })
 /** a page's work, its own (a page begun again is another's): its turn to ask waited for, what lets it go on or go unasked */
 type Task = { turn?: { go(by: AbortController): void; drop(why: symbol): void } }
-/** a page of an opening, as it is asked for now: the work on it (`task`: read, asked, laid), what is read and laid of it, and what
- *  came of that work: all there is to come, or what the host has answered so far (`lacks`; none: not done, or let go). One done of
- *  the rows held while it was not to be asked is done again when it may be, its glance standing meanwhile, whichever page's ask
+/** a page of an opening, as it is asked for now: the work on it (`task`: read, asked, laid), what is read of it, the lay its slot has
+ *  taken (`laid`, drawn again from where the page comes back) and the one that is to take its place (`next`, seen by nobody), and
+ *  what came of that work: all there is to come, or what the host has answered so far (`lacks`; none: not done, or let go). One done
+ *  of the rows held while it was not to be asked is done again when it may be, its glance standing meanwhile, whichever page's ask
  *  brings what it lacked */
-type At = { task?: Task; read?: Read1; laid?: Laid1; done?: 'all' | 'lacks' }
+type At = { task?: Task; read?: Read1; laid?: Laid1; next?: Laid1; done?: 'all' | 'lacks' }
 /** whether the reader's settings leave no kind of `b` the original's */
 const shown = (b: Block, d: GlanceDeps) => b.of.every((kind) => kindShown(kind, d.classes()))
-/** a glance by what a reader sees of it: two of the same are one picture */
-const said = (l: Laid1 | undefined) => JSON.stringify(l?.blocks.map(({ m, lang }) => [lang, m]))
 /** a page let go undone: its turn come to nothing, the glance stopped, its opening gone; no failure of it, the page to be begun
  *  again */
 const LET_GO = Symbol('let go')
-/** a translation comes over its original in this fade (its start held before it begins too: Chrome may name a start a frame
- *  ahead, and showed it whole in that one) */
-const FADE = [[{ opacity: 0 }, { opacity: 1 }], { duration: 240, fill: 'backwards' }] as const satisfies [
-  Keyframe[],
-  KeyframeAnimationOptions,
+/** the units of a page's blocks, but those the reader's settings leave the original's: each once, two blocks of the same content
+ *  sharing its answer */
+const unitsOf = (read: Read1, d: GlanceDeps) => [
+  ...new Map(
+    read.blocks.flatMap((b) => ('unit' in b && shown(b, d) ? [[b.unit.id, b.unit] as const] : [])),
+  ).values(),
 ]
-
 /** the glances of a visit, drawn for the pages the reader has in view. `run` is the one signal they go by, stopped until it is
  *  told: on, their work goes on from the page the reader is at then; off, none is begun, asked or told, no clock is left, and
- *  what is drawn stands (told again as it is, it judges anew: the reader is at another page). `asked`: the language or what to
- *  translate may be another. `dispose` ends them (the reader closed) */
-export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; dispose(): void } {
+ *  what is drawn stands (told again as it is, it judges anew: the reader is at another page). `cover`: what is to lie over page n's
+ *  original, for the content the stack is given. `asked`: the language or what to translate may be another. `dispose` ends them
+ *  (the reader closed) */
+export interface Glance {
+  run(on: boolean): void
+  cover(n: number): CoverContent | null
+  asked(): void
+  dispose(): void
+}
+export function glance(d: GlanceDeps): Glance {
   let running = false
   /** each page of one opening of the original (`of`, its document): the pages of another opening are read anew from its
    *  own text, and none read from one document is put over another. Nothing but the page read says two openings show the
@@ -206,12 +214,6 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
   /** what the pages are asked for in */
   let lang = d.lang()
   let by = d.classes()
-  /** whether page n was laid of what was asked for before, and not yet by what is now: it is laid of what the host has answered,
-   *  for a page not to be asked too */
-  const stale = (n: number) => {
-    const at = pages.get(n)
-    return !!at?.laid && !at.done
-  }
   /** what the visit holds in a language: the host's answer for each unit asked (null: it answered none; a unit's id is of its
    *  content, format's unitId, so a block read again from another opening is asked again only where its words are others), the
    *  asks sent of each page, whatever the opening, the ask on its way, given up with the glance or where no answer has come in
@@ -234,25 +236,44 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
   const stay = new Map<number, number>()
   /** the moment a page of this opening refused for a while may be asked again, kept once it is past */
   const notYet = new Map<number, number>()
-  /** the moment any page may be asked again, every page refused (Infinity: not in this visit) */
+  /** the moment any page may be asked again, every page refused (Infinity: not in this visit), and the one after an ask that no
+   *  answer at all came to, the network's */
   let notBefore = 0
-  /** the asks that failed in a row with no answer at all, the network's, and the moment another may go for it */
-  let lost = { n: 0, until: 0 }
+  let lost = 0
   /** the one timer of what waits, at the next of those moments (the ask on its way has its own, its ASK_MS) */
   let alarm = 0
   const clock = ownedClock()
   const note = (n: number, step: string) => d.note?.(`p${n}.${step}`)
-  /** whether page n may be begun now, or asked at its turn */
-  const ready = (n: number) =>
-    running && (d.may(n) ? Math.max(notBefore, lost.until, stay.get(n) ?? Infinity) <= clock.now() : stale(n))
-  /** whether page n is to be begun, or begun again: ready, with nobody at it, and not laid of all its answers */
+  /** whether page n may be asked of the host now */
+  const askable = (n: number) =>
+    running && d.may(n) && Math.max(notBefore, lost, stay.get(n) ?? Infinity) <= clock.now()
+  /** whether page n is laid with nothing asked: every unit of it answered in the language now, whatever refuses the others or stops
+   *  the glance; or, read in another choice and not to be asked in this one, of those that are */
+  const inHand = (n: number) => {
+    const { read, laid, done } = pages.get(n) ?? {}
+    if (!read || !(laid || (running && d.may(n)))) return false
+    return (!d.may(n) && !done) || unitsOf(read, d).every((u) => held(lang).rows.has(u.id))
+  }
+  /** whether page n, in view, is to be begun, or begun again: with nobody at it, and not laid of all its answers */
   const due = (n: number) => {
     const at = pages.get(n)
-    return ready(n) && !at?.task && at?.done !== 'all'
+    return stay.has(n) && !at?.task && at?.done !== 'all' && (askable(n) || inHand(n))
   }
   /** whether `at`'s work, of page n of the opening of `doc`, goes on: the page is still its own */
   const live = (n: number, at: At, doc: PDFDocumentProxy) =>
-    running && pages.get(n) === at && (d.may(n) || stale(n)) && d.doc() === doc
+    pages.get(n) === at && d.doc() === doc && (!!at.laid || (running && d.may(n)))
+  /** the original open now, the pages those of its opening. Of another, or of none, a page of the one before is no page: what was
+   *  still asked for them writes no page, tells nothing, and takes no turn of its own (those that waited are let go), and what
+   *  refused one of them for a while was said of that ask, no word of this opening's page */
+  const opened = () => {
+    const doc = d.doc()
+    if (doc === of) return doc
+    for (const [n, { task }] of pages) if (task?.turn) letGo(n, task, 'gone')
+    pages = new Map()
+    of = doc
+    notYet.clear()
+    return doc
+  }
   /** page n's turn given up, its task ended */
   const letGo = (n: number, task: Task, why: string) => {
     note(n, `ask.${why}`)
@@ -271,12 +292,16 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
   const step = () => {
     clock.clear(alarm)
     const now = clock.now()
-    const why = (n: number) =>
-      !running || !d.may(n) ? 'paused' : Math.max(notBefore, lost.until) > now ? 'stopped' : 'away'
-    for (const [n, { task }] of pages) if (task?.turn && !ready(n)) letGo(n, task, why(n))
+    const doc = opened()
+    const why = (n: number) => (!running || !d.may(n) ? 'paused' : Math.max(notBefore, lost) > now ? 'stopped' : 'away')
+    for (const [n, { task }] of pages) if (task?.turn && !askable(n)) letGo(n, task, why(n))
+    // (once arXiv's page is in its slot; one drawn, ready and not begun says why: no original)
+    for (const n of [...stay.keys()])
+      if (due(n) && d.stack.pixels(n)) {
+        note(n, doc ? 'px.view' : 'skip.nodoc')
+        if (doc) begin(n, doc)
+      }
     if (!running) return
-    // (its cover judged again, which begins it: a page drawn before it was ready has no drawing to be begun at)
-    for (const n of [...stay.keys()]) if (due(n)) d.stack.covers(n)
     const main = d.stack.main()
     const early = (n: number) => (notYet.get(n) ?? 0) > now
     const [next] = [...pages]
@@ -290,13 +315,12 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
       next.task.turn = undefined
     }
     const laid = pages.get(main)?.laid
-    const doc = of
-    if (laid?.on && !laid.told && d.doc() === doc) {
+    if (laid && !laid.told && d.stack.covering(main)?.startsWith(laid.key)) {
       laid.told = true
       // (a turn later: the stack may be putting it in place, and nothing of its own is to be asked from within that)
       queueMicrotask(() => d.doc() === doc && d.told?.(main))
     }
-    const ahead = Math.min(...[notBefore, lost.until, ...stay.values(), ...notYet.values()].filter((x) => x > now))
+    const ahead = Math.min(...[notBefore, lost, ...stay.values(), ...notYet.values()].filter((x) => x > now))
     if (ahead < Infinity) alarm = clock.later(step, Math.min(Math.ceil(ahead - now), 2 ** 31 - 1))
   }
   /** each page's comings into view, counted (the record's: the first three told with their goings) */
@@ -306,20 +330,34 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
     ins.set(n, i)
     if (i && i <= 3) note(n, `${on ? 'in' : 'out'}${i}`)
     if (!on) stay.delete(n)
-    else if (running && !stay.has(n)) stay.set(n, clock.now() + d.stayMs)
+    else if (!stay.has(n)) stay.set(n, clock.now() + d.stayMs)
     step()
   }
-  // (a page of the layer shown in a slot: the glance's end there, and the one moment a page with none has)
-  const unshown = d.note ? d.stack.on('shown', ({ n, key }) => key.startsWith('laid:') && note(n, 'final')) : null
+  const offs = [
+    // (a page's pixels come into its slot: it may be what it waited for, or the first word of another opening)
+    d.stack.on('drawn', ({ n }) => {
+      opened()
+      if (due(n)) step()
+    }),
+    d.stack.on('shown', ({ n, key }) => {
+      // (a page of the layer: the glance's end there, and the one moment a page with none has)
+      if (key.startsWith('laid:')) return note(n, 'final')
+      const at = pages.get(n)
+      if (!at || !key.startsWith('glance:')) return
+      // (its slot has taken it: it is the page's from now, the one before it no more)
+      if (at.next && key.startsWith(at.next.key)) [at.laid, at.next] = [at.next, undefined]
+      note(n, `shown.b${at.laid?.blocks.length}`)
+      queueMicrotask(step)
+    }),
+  ]
   /** what a refused ask of page n in `to` leaves to do, by the host's word of it (`e`, the throw), its moment
    *  kept (of a page still its own, `mine`): LET_GO where the page is to be asked again, now that it is told when; else the throw the page ends with */
   function refused(e: unknown, n: number, i: number, late: boolean, to: string, mine: boolean): unknown {
     const r = (e ?? {}) as Partial<GlanceRefusal>
-    // (nothing said at all: the network's failure, whatever it was asked for. It is none of the page's asks, and the next, any
-    // page's, is longer in coming each time, until one is answered or the glance goes on again)
+    // (nothing said at all: the network's failure, whatever it was asked for: every page waits, longer each time)
     const silent = r.afterMs === undefined && r.status === undefined && !late
     const after = silent
-      ? AGAIN_MS * 2 ** Math.min(lost.n, LOST_MOST)
+      ? AGAIN_MS * 2 ** (i - 1)
       : r.afterMs === undefined
         ? AGAIN_MS
         : typeof r.afterMs === 'number' && r.afterMs >= 0
@@ -329,16 +367,15 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
     const what = typeof r.status === 'number' ? `s${r.status}` : late ? 'timeout' : 'net'
     note(n, `err${i}.${what}.${after === null ? 'never' : `after${after}`}${all ? '.all' : ''}`)
     const until = after === null ? Infinity : clock.now() + after
-    if (silent) {
-      held(to).asks.set(n, i - 1)
-      lost = { n: lost.n + 1, until }
-      return LET_GO
-    }
-    // (every page's, the visitor's: those that wait are let go and none is begun until its moment, this page among them)
-    if (all) notBefore = until
-    else if (!mine) return LET_GO
-    else if (after === null || i >= PAGE_ASKS) return e
-    else notYet.set(n, until)
+    // (every page's, the visitor's: those that wait are let go and none is asked until its moment, this page among them. The latest
+    // said holds, whichever answer comes last)
+    if (all) notBefore = Math.max(notBefore, until)
+    else if (silent) lost = until
+    // (for good: for the visit, in the language it was asked in, whatever its reader asks for meanwhile)
+    else if (after === null) held(to).asks.set(n, PAGE_ASKS)
+    if (all || !mine) return LET_GO
+    if (after === null || i >= PAGE_ASKS) return e
+    if (!silent) notYet.set(n, until)
     return LET_GO
   }
   /** the host's rows in `to`, the language page n is asked for in, with its units in: those it has not answered asked of it at the
@@ -378,12 +415,12 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
         try {
           note(n, `ask${i}.u${asked.length}`)
           const got = await d.ask(asked, n, to, late.signal)
-          lost = { n: 0, until: 0 }
+          lost = 0
           for (const u of asked) rows.set(u.id, got.find((r) => r.id === u.id) ?? null)
           note(n, `ans${i}.ok${asked.filter((u) => rows.get(u.id)?.ok).length}of${asked.length}`)
         } catch (e) {
           const then = refused(e, n, i, late.signal.aborted, to, d.doc() === doc && pages.get(n) === at)
-          if (then !== LET_GO || !ready(n) || !live(n, at, doc)) throw then
+          if (then !== LET_GO || !askable(n) || !live(n, at, doc)) throw then
         } finally {
           clock.clear(timer)
         }
@@ -395,10 +432,9 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
     return { rows, lacks: todo().length > 0 }
   }
   /** page n of the opening of `doc` begun: read, asked and laid by a task of its own, which writes the page only while the
-   *  page is still its own. What is laid of it already stands meanwhile, and after where no other comes of it */
+   *  page is still its own. What its slot has stands meanwhile, and after where no other comes of it */
   function begin(n: number, doc: PDFDocumentProxy) {
-    const { read, laid } = pages.get(n) ?? {}
-    const at: At = { task: {}, read, laid }
+    const at: At = { ...pages.get(n), task: {} }
     const to = lang
     pages.set(n, at)
     let lacks = false
@@ -415,10 +451,12 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
     })
       .then((l) => {
         at.done = lacks ? 'lacks' : 'all'
-        // (one that comes out the same is the picture that stands)
-        if (pages.get(n) !== at || !l || said(l) === said(at.laid)) return
-        at.laid = l
-        d.stack.covers(n)
+        const has = at.next ?? at.laid
+        // (one that comes out the same is the picture that stands; and one that lacks an answer takes the place of none read in
+        // another language: a page changes whole)
+        if (pages.get(n) !== at || !l || l.key === has?.key || (lacks && has && has.lang !== to)) return
+        at.next = l
+        d.stack.refresh(n)
       })
       // (let go: to be read again; failed, or refused for good: nothing more is asked of it)
       .catch((e) => {
@@ -427,76 +465,36 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
       .finally(() => {
         at.task = undefined
         // (what it was laid without may be asked by now)
-        if (at.done === 'lacks' && pages.get(n) === at && due(n)) d.stack.covers(n)
+        if (at.done === 'lacks' && pages.get(n) === at) step()
       })
   }
-  /** page n's cover for the stack: the page read and laid once an opening of the original (the stack asked for its cover
-   *  again when it is, and for nothing else: `covers`, never `refresh`), then drawn at each asking, over the pixels the
-   *  slot holds then */
-  d.stack.coverOf = (n, drawn) => {
-    const doc = d.doc()
-    if (doc !== of) {
-      // (another opening, or none: the pages of the one before are no page of this one; what was still asked for them
-      // writes no page, tells nothing, and takes no turn of its own: those that waited are let go, and what refused one
-      // of them for a while was said of that ask, no word of this opening's page)
-      for (const [m, { task }] of pages) if (task?.turn) letGo(m, task, 'gone')
-      pages = new Map()
-      of = doc
-      notYet.clear()
-    }
-    if (drawn && due(n)) {
-      // (a page drawn, ready and not begun says why: no original)
-      if (!doc) note(n, 'skip.nodoc')
-      else {
-        note(n, 'px.view')
-        begin(n, doc)
-      }
-    }
-    const l = pages.get(n)?.laid
+  /** what is to lie over page n's original: over nothing, the lay its slot had, or what of it can be read before its ground is
+   *  painted; then the one that is to take its place */
+  const cover = (n: number): CoverContent | null => {
+    opened()
+    const { laid, next } = pages.get(n) ?? {}
+    const bare = !d.stack.covering(n)
+    const l = bare ? (laid ?? next) : (next ?? laid)
     if (!l) return null
+    const first = bare ? l.blocks.filter((x) => !x.late) : []
+    const some = first.length ? first : l.blocks
     return {
-      of: l,
-      draw({ pixels, viewport, signal, over }, put) {
-        const no = (why: string) => {
-          note(n, why)
-          put(null)
-        }
-        if (viewport.rotation % 360 || !pixels.width) return no('draw.turned')
-        // (its text and its formulas come in one fade the first time it stands over its original: once a lay of an opening)
-        const there = (el: HTMLElement) => {
-          note(n, `shown.b${l.blocks.length}`)
-          if (!l.drawn && !over) el.animate(...FADE)
-          l.drawn = l.on = true
-          queueMicrotask(step)
-        }
-        signal.addEventListener('abort', () => {
-          l.on = false
-        })
-        // (the stack's own task: whatever fails of a glance here, a device out of room for a canvas first, is no cover, and the
-        // stack goes on to the page's final one)
-        try {
-          draw(
-            l,
-            pixels,
-            viewport,
-            d,
-            (x) => note(n, x),
-            signal,
-            over,
-            (el) => put(el, () => el && there(el)),
-          )
-        } catch {
-          no('draw.failed')
-        }
-      },
+      kind: 'cover',
+      key: some.length < l.blocks.length ? `${l.key}first` : l.key,
+      // (whatever fails of a glance, a device out of room for a canvas first, is no cover, and what the slot has stands)
+      over: (at) =>
+        draw(l, some, d, (x) => note(n, x), at).catch(() => {
+          note(n, 'draw.failed')
+          return null
+        }),
     }
   }
   // (the pages in view as the glance's code comes, then each page as it comes into view and goes from it)
   for (let n = 1; n <= d.stack.pages; n++) if (d.stack.inView(n)) seen(n, true)
-  const unview = d.stack.on('view', ({ n, on }) => seen(n, on))
+  offs.push(d.stack.on('view', ({ n, on }) => seen(n, on)))
   /** the language or the settings may be others: every page anew by those now, the ones in view first. What is answered is held, by
-   *  its language, an ask on its way too; what is laid stands until its page has another to read, but the kinds put back to the
-   *  original, which go now */
+   *  its language, an ask on its way too; what its slot has taken stands until its page has another, but the kinds put back to the
+   *  original, which go now; one nobody has seen is let go */
   const asked = () => {
     if (lang === d.lang() && sameClasses(by, d.classes())) return
     lang = d.lang()
@@ -504,11 +502,10 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
     for (const [n, { task, read, laid }] of pages) {
       if (task?.turn) letGo(n, task, 'asked')
       const blocks = laid?.blocks.filter(({ b }) => shown(b, d)) ?? []
-      pages.set(n, { read, laid: laid && blocks.length < laid.blocks.length ? { ...laid, blocks } : laid })
-      if (!blocks.length) (pages.get(n) as At).laid = undefined
+      pages.set(n, { read, laid: laid && blocks.length ? laidOf({ ...laid, blocks }) : undefined })
     }
     step()
-    d.stack.covers()
+    d.stack.refresh()
   }
   const run = (on: boolean) => {
     if (on && !running) {
@@ -517,22 +514,23 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; asked(): void; 
       const now = clock.now()
       for (let n = 1; n <= d.stack.pages; n++) if (d.stack.inView(n)) stay.set(n, now + d.stayMs)
       if (d.stack.main()) stay.set(d.stack.main(), now)
-      lost = { n: 0, until: 0 }
+      lost = 0
     }
     running = on
     step()
   }
   return {
     run,
+    cover,
     asked,
     dispose() {
+      stay.clear()
       run(false)
       for (const { asking } of langs.values()) asking?.abort()
       clock.dispose()
-      unview()
-      unshown?.()
-      d.stack.coverOf = null
-      d.stack.covers()
+      for (const off of offs) off()
+      pages.clear()
+      d.stack.refresh()
     },
   }
 }
@@ -548,7 +546,7 @@ async function readPage(d: GlanceDeps, doc: PDFDocumentProxy, n: number, note: (
 }
 
 /** the page read (once an opening: `at.read`), its blocks asked of the host at the page's turn (`rowsOf`) and laid once their faces
- *  are in, what stands of it already kept where no other comes of a block; null where nothing of it is laid. Throws LET_GO where
+ *  are in; null where nothing of it is laid. Throws LET_GO where
  *  its work goes on no more (`live`): the page is begun again once it may be, and has the rows answered meanwhile */
 async function layPage(
   d: GlanceDeps,
@@ -575,9 +573,8 @@ async function layPage(
     return null
   }
   const part = partOf(n, blocks, lines)
-  // (each unit asked once: two blocks of the same content share its answer; a page of names alone asks nothing. A refusal is
-  // the page's, taken where it is awaited)
-  const units = [...new Map(blocks.flatMap((b) => ('unit' in b ? [[b.unit.id, b.unit] as const] : []))).values()]
+  // (a page of names alone asks nothing. A refusal is the page's, taken where it is awaited)
+  const units = unitsOf(read, d)
   note(`read.b${blocks.length}.u${units.length}`)
   const got = o.rowsOf(units)
   got.catch(() => {})
@@ -608,7 +605,7 @@ async function layPage(
     if (m.state !== 'laid' || !b) return []
     // (its place in the page as read, whatever is asked for)
     const ord = read.blocks.indexOf(b)
-    return [{ b, m: { ...m, ord }, lang: o.lang, late: !legible(part.flows[m.ord]?.[0]?.style.fill) }]
+    return [{ b, m: { ...m, ord }, late: !legible(part.flows[m.ord]?.[0]?.style.fill) }]
   })
   const mine = page.wait.faces.length ? [] : standing(laid, lines)
   note(
@@ -617,41 +614,30 @@ async function layPage(
       : `${mine.length ? `laid.m${mine.length}` : 'nolay.none'}.x${laid.length - mine.length}`,
   )
   if (!mine.length) return null
-  // (a block it has none for keeps the translation it had)
-  const was = (at.laid?.blocks ?? []).filter(({ b }) => !mine.some((x) => x.b === b))
   // (every letter that is no formula's, whatever its line or its face: none is cut along with one, paint.ts cropsOf)
   const math = new Set(blocks.flatMap((b) => b.math))
   const words = lines.flatMap((l) => l.runs.filter((r) => r.at.length && !math.has(r)))
-  return {
-    read,
-    page: { ...page, inks: words.map((r): Ink => [n, ...r.ink, 0]) },
-    blocks: was.length ? standing([...mine, ...was], lines) : mine,
-  }
+  return laidOf({ read, page: { ...page, inks: words.map((r): Ink => [n, ...r.ink, 0]) }, lang: o.lang, blocks: mine })
 }
 
-/** the glance of a page: its originals covered, their translations over it, and their formulas' crops on a canvas. The covers are
- *  white as it is drawn, and take the page without its text once that is painted: a translation never waits for what it
- *  stands on, but one in a colour white does not show, whose original stands until then. Where that could not be painted, the
- *  covers stay white and those originals stay. That page is this drawing's own, given up with it (`stop`). It is given to its
- *  slot (`put`) once a translation of it can be read; `over` another glance of the page, once all of it can, its ground and its
- *  formulas in: none (null) where it cannot, and the one before it stands.
- *
- *  Its formulas are arXiv's page's own pixels, cut by the final page's hand (paint.ts): from the canvas its slot shows, again as
- *  that is drawn at another scale, and where PDF.js's cap leaves it coarser than the screen, those in view and a quarter of it
- *  round them from the page drawn anew there at the screen's own, in the scheduler's turn */
-function draw(
+/** some blocks of a page's glance: their originals covered, their translations over that, and their formulas' crops on a canvas. The
+ *  covers are white as it is drawn, and take the page without its text once that is painted: a translation never waits for what it
+ *  stands on, but one in a colour white does not show, and one that takes the place of another (`over`). That page is this drawing's
+ *  own, given up with it. None (null) where it cannot be read as it should: turned, or in need of a ground that could not be painted
+ *  (elsewhere the covers stay white) */
+async function draw(
   l: Laid1,
-  canvas: HTMLCanvasElement,
-  vp: PageViewport,
+  blocks: Set1[],
   d: GlanceDeps,
   note: (step: string) => void,
-  stop: AbortSignal,
-  over: boolean,
-  put: (el: HTMLElement | null) => void,
-): void {
-  // (given up by the stack, or by itself where its formulas cannot be had)
-  const given = new AbortController()
-  const signal = AbortSignal.any([stop, given.signal])
+  { signal, over }: { signal: AbortSignal; over: boolean },
+): Promise<HTMLElement | null> {
+  const n = l.page.page
+  const vp = d.stack.viewport(n)
+  if (!vp || vp.rotation % 360 || !d.stack.pixels(n)?.width) {
+    note('draw.turned')
+    return null
+  }
   const el = document.createElement('div')
   el.className = 'axt-over'
   el.dataset.axtGlance = ''
@@ -662,48 +648,70 @@ function draw(
   // (its box the frame too, not the page's, floored: the formulas drawn anew lie in it by shares of the frame)
   el.style.width = 'var(--axt-frame-w)'
   el.style.height = 'var(--axt-frame-h)'
-  const { blocks } = l
+  signal.addEventListener('abort', () => dropAll(el))
   const { original, lines, gone } = l.read
+  const page: Page = { ...l.page, members: blocks.map((x) => x.m) }
   const stay = inkBeside(
     lines,
     blocks.map((x) => x.b),
   )
-  const pageWith = (some: Set1[]): Page => ({ ...l.page, members: some.map((x) => x.m) })
-  /** the covers of some of its blocks, and what is over them: a drawing a language */
-  const layerOf = (some: Set1[]) => {
-    if (!some.length) return null
-    const covers = some.flatMap((x) => coversOf(x.b, stay))
-    const words = [...new Set(some.map((x) => x.lang))].map((lang) =>
-      svgOf(pageWith(some.filter((x) => x.lang === lang)), vp, d.served.faces, lang),
-    )
-    return { under: underOf(covers, vp), words }
-  }
-  const after = over ? [] : blocks.filter((x) => x.late)
-  const first = blocks.filter((x) => !after.includes(x))
-  const now = layerOf(first)
-  const late = layerOf(after)
-  const fades = !l.drawn && !!now
+  const under = underOf(
+    blocks.flatMap((x) => coversOf(x.b, stay)),
+    vp,
+  )
+  el.append(under, svgOf(page, vp, d.served.faces, l.lang))
+  await formulas(el, page, original, d, note, signal)
+  // (a part of what there is: the rest comes next, on its ground)
+  if (blocks.length < l.blocks.length) return el
+  const painted = bareOf(original, gone, signal, (bare) => {
+    // (on its way out: it goes as it stands, its formulas too)
+    if (el.inert) return
+    // (in the covers' own pixels: where the page is white under its text, none of them changes)
+    const ctx = under.getContext('2d') as CanvasRenderingContext2D
+    ctx.globalCompositeOperation = 'source-atop'
+    ctx.drawImage(bare, 0, 0)
+  }).then(
+    () => {
+      note('ground')
+      return true
+    },
+    () => {
+      note('noground')
+      return false
+    },
+  )
+  const late = blocks.some((x) => x.late)
+  return (over || late) && !(await painted) && late ? null : el
+}
+
+/** the formulas of a page's glance, on `el`: arXiv's page's own pixels, cut by the final page's hand (paint.ts) from the canvas its
+ *  slot shows, again as that is drawn at another scale, and where PDF.js's cap leaves it coarser than the screen, those in view and a
+ *  quarter of it round them from the page drawn anew there at the screen's own, in the scheduler's turn. Resolves once they are cut,
+ *  in the task it is called in; a page that cannot have them has no glance */
+async function formulas(
+  el: HTMLElement,
+  page: Page,
+  original: PDFPageProxy,
+  d: GlanceDeps,
+  note: (step: string) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const n = page.page
   const pageOf = async () => ({ render: (how) => redrawn(original, how) }) as PDFPageProxy
-  /** what its formulas are to be cut for, as last told: the blocks that are hung, the canvas the slot shows and its place there,
-   *  and the part of it in view */
-  let want = { page: pageWith(first), from: canvas, vp, seen: null as Box | null }
-  /** what they are cut for: the whole page's (`base`) from that canvas, and those of a part of it drawn anew over them (`at`,
-   *  device pixels at `scale`) */
-  let had: typeof want | null = null
+  /** what they are to be cut for, as last told: the canvas the slot shows and its place there, and the part of it in view */
+  const now = () => ({ from: d.stack.pixels(n), vp: d.stack.viewport(n) as PageViewport })
+  let want = { ...now(), seen: null as Box | null }
+  /** what they are cut for: the whole page's (`base`) from that canvas (`had`), and those of a part of it drawn anew over them
+   *  (`at`, device pixels at `scale`) */
+  let had: HTMLCanvasElement | null = null
   let base: HTMLCanvasElement | null = null
   let fine: { scale: number; at: Box; el: HTMLCanvasElement } | null = null
   let busy = false
-  /** whether they have been cut, and its ground settled */
-  let cutOnce = false
-  let ground = false
-  const offer = () => {
-    if (over ? cutOnce && ground : el.firstChild) put(el)
-  }
   /** the part to be drawn anew now: none where the slot's canvas is as sharp as the screen, or `has` holds all that is in view */
   const lacks = (has: typeof fine) => {
     const { from, vp, seen } = want
     const dpr = devicePixelRatio
-    if (!base || !seen || from.width > 0.99 * vp.width * dpr) return null
+    if (!base || !from || !seen || from.width > 0.99 * vp.width * dpr) return null
     const [x0, y0, x1, y1] = seen.map((v) => Math.round(v * dpr)) as Box
     const scale = vp.scale * dpr
     if (has?.scale === scale && has.at[0] <= x0 && has.at[1] <= y0 && has.at[2] >= x1 && has.at[3] >= y1) return null
@@ -716,40 +724,37 @@ function draw(
    *  the next is by the latest told. None once the canvas they are cut from is let go (the final page in its place, the cover on
    *  its way out): they stand as they are */
   const fit = async (): Promise<void> => {
-    const { page, from, vp } = want
-    if (signal.aborted || !from.width) return
-    if (had?.page !== page || had.from !== from) {
-      const mine = want
-      had = mine
+    const { from, vp } = want
+    if (signal.aborted || !from?.width) return
+    if (had !== from) {
+      had = from
       const round = roundOf(from.closest<HTMLElement>('.page'))
       const [w, h] = cropGrid(vp, { sx: 1, sy: 1 }, round).css
       const scale = { sx: from.width / w, sy: from.height / h }
       const next = await cropsFor(page, pageOf, vp, null, scale, signal, round, from).catch((e) => {
         // (what stands is of those before: cut anew as they are next told)
-        if (had === mine) had = null
+        if (had === from) had = null
         throw e
       })
-      if (signal.aborted || had !== mine) return next ? dropCanvas(next) : undefined
+      if (signal.aborted || had !== from) return next ? dropCanvas(next) : undefined
       for (const was of [base, fine?.el]) if (was) dropCanvas(was)
       ;[base, fine] = [next, null]
       if (next) el.append(next)
-      cutOnce = true
-      offer()
     }
     if (busy || !lacks(fine)) return
     busy = true
     let asked = want
     const draw = async () => {
       asked = want
-      const [to, of, { page, vp }] = [lacks(fine), base, asked]
-      const el = to && (await detailCropsFor(page, pageOf, vp, null, to.area, signal))
-      return el && of && { ...to, el, of, hole: holeOf(to.area, vp) }
+      const [to, of] = [lacks(fine), base]
+      const el = to && (await detailCropsFor(page, pageOf, asked.vp, null, to.area, signal))
+      return el && of && { ...to, el, of, hole: holeOf(to.area, asked.vp) }
     }
-    const next = await d.stack.turn(page.page, d.stack.showing(page.page) ?? '', signal, draw).catch(() => null)
+    const next = await d.stack.turn(n, d.stack.showing(n) ?? '', signal, draw).catch(() => null)
     busy = false
     // (none drawn: asked for again where another part is to be meanwhile, else as the page is next looked at)
     if (!next) return want === asked ? undefined : fit()
-    if (signal.aborted || !want.from.width || next.of !== base || lacks(next)) {
+    if (signal.aborted || !want.from?.width || next.of !== base || lacks(next)) {
       dropCanvas(next.el)
       return fit()
     }
@@ -758,71 +763,15 @@ function draw(
     fine = next
     el.append(next.el)
   }
-  // (in the task it is drawn in; a page that cannot have its formulas stays arXiv's)
-  const told = (now: Partial<typeof want>) => {
-    want = { ...want, ...now }
-    fit().catch(() => {
-      note('draw.failed')
-      if (had || base) return
-      put(null)
-      el.remove()
-      given.abort()
-    })
-  }
-  const off = d.stack.on('area', ({ n, seen: [x0, y0, x1, y1], pixels }) => {
-    const vp = d.stack.viewport(n)
-    if (n !== l.page.page || !pixels || !vp) return
+  await fit()
+  const off = d.stack.on('area', ({ n: of, seen: [x0, y0, x1, y1] }) => {
+    if (of !== n || !d.stack.pixels(n)) return
+    const { from, vp } = now()
     // (what is on the page of it: no drawing reaches past the page's edge to hold more)
-    told({
-      from: pixels,
-      vp,
-      seen: [Math.max(0, x0), Math.max(0, y0), Math.min(vp.width, x1), Math.min(vp.height, y1)],
-    })
+    want = { from, vp, seen: [Math.max(0, x0), Math.max(0, y0), Math.min(vp.width, x1), Math.min(vp.height, y1)] }
+    fit().catch(() => note('draw.failed'))
   })
   signal.addEventListener('abort', off)
-  signal.addEventListener('abort', () => {
-    dropAll(el)
-    if (late) dropCanvas(late.under)
-  })
-  // (the covers of all under every translation)
-  const hang = (layer: typeof now) => {
-    if (!layer) return
-    el.prepend(layer.under)
-    el.append(...layer.words)
-  }
-  hang(now)
-  told({})
-  offer()
-  void bareOf(original, gone, signal, (bare) => {
-    // (on its way out: it goes as it stands, its formulas too)
-    if (el.inert) return
-    for (const under of [now?.under, late?.under]) {
-      // (in the covers' own pixels: where the page is white under its text, none of them changes)
-      const ctx = under?.getContext('2d')
-      if (!ctx) continue
-      ctx.globalCompositeOperation = 'source-atop'
-      ctx.drawImage(bare, 0, 0)
-    }
-    if (!late) return
-    hang(late)
-    if (cropsOf(pageWith(after), { x: 1, y: 1 }).length) told({ page: pageWith(blocks) })
-    // (as the rest did where that is there already)
-    if (fades) for (const x of [late.under, ...late.words]) x.animate(...FADE)
-  }).then(
-    () => {
-      note('ground')
-      ground = true
-      offer()
-    },
-    () => {
-      note('noground')
-      if (signal.aborted) return
-      ground = true
-      // (what cannot be read without it stays the original's, or as the glance before has it)
-      if (over ? blocks.some((x) => x.late) : !now) put(null)
-      else offer()
-    },
-  )
 }
 
 /** these covers in white, on a canvas of the page's place: where the crops lie and dimmed with the page as they are, but with no

@@ -46,7 +46,6 @@ const { seen } = vi.hoisted(() => ({
     /** the served faces made, each by how often it was let go */
     faces: [] as number[],
     /** how often the stack was told that something is put back to the original */
-    backs: 0,
     /** the displays the panes were given, and each going on and stopping of a glance, in the order they came */
     order: [] as string[],
   },
@@ -113,7 +112,6 @@ vi.mock('../src/panes/panes.ts', async (real) => {
           if (name === 'containerOf') return () => document.createElement('div')
           if (name === 'near') return () => false
           if (name === 'pages') return 0
-          if (name === 'asked') return () => void seen.backs++
           if (name === 'setDisplay')
             return (d: string) => {
               if (seen.order.at(-1) === d) return
@@ -199,7 +197,6 @@ let told: ReturnType<typeof server> | null = null
 beforeEach(() => {
   seen.glances.length = seen.on.length = seen.refused.length = asks.length = seen.order.length = seen.faces.length = 0
   seen.gate = null
-  seen.backs = 0
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] })
 })
 afterEach(async () => {
@@ -578,18 +575,6 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     })
     await pass()
     expect([(g?.settings ?? 0) > settings, g?.on, g?.disposed]).toEqual([true, true, 0])
-  })
-
-  it('a translation drawn is put back to the original for a kind of text no longer to be translated alone: not for one more, nor for another language', async () => {
-    const r = await opened()
-    const all = { figures: true, tables: true, heads: true, references: true, names: true }
-    r.do({ do: 'set', prefs: { classes: all } })
-    r.do({ do: 'set', prefs: { target: 'ja' } })
-    await pass()
-    expect(seen.backs).toBe(0)
-    r.do({ do: 'set', prefs: { classes: { ...all, references: false } } })
-    await pass()
-    expect(seen.backs).toBe(1)
   })
 
   it('is not begun while its reader looks at the original, and is once they come back', async () => {
