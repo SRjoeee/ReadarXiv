@@ -476,6 +476,8 @@ type Passage = Pick<Block, 'lines' | 'label' | 'title'> & {
   still: boolean
   display: boolean
   alone: boolean
+  /** what has a name of its own and ends its sentence stands outside the text, which goes on past it */
+  aside?: boolean | undefined
   /** how the most of it is set: a paragraph goes on in the same */
   key: string
   parts?: Passage[]
@@ -676,10 +678,10 @@ function passagesOf(
   const passages: Passage[] = []
   const all = blocks.map(read)
   const { things, columns } = shapes ? thingsOf(all, shapes, c.body) : { things: null, columns: [] }
-  /** whether line `last` ends a column of the text of p's kind and p begins the next, as wide: nothing across the two stands
-   *  between, and no more of the text under the one or over the other but past such a thing */
-  const turns = (last: L, p: Passage): boolean => {
-    const first = p.lines[0] as L
+  /** whether the last line of o ends a column of the text of p's kind and p begins the next, as wide and as far from its edge:
+   *  nothing across the two stands between, and no more of the text under the one or over the other but past such a thing */
+  const turns = (o: Passage, p: Passage): boolean => {
+    const [last, first] = [o.lines.at(-1), p.lines[0]] as [L, L]
     const alone = (l: L) => things?.find((t) => t.line === l && t.columns.length === 1)?.columns[0] ?? -1
     const [from, to] = [alone(last), alone(first)]
     const [a, b] = [columns[from], columns[to]]
@@ -690,13 +692,16 @@ function passagesOf(
     const text = ({ of, line }: Thing, least: number) =>
       of?.display
         ? line && line.size > least && line.runs.some((r) => r.math) && !worded(line)
-        : of?.heading || (of?.key === p.key && prose(of.lines))
+        : of?.heading || (of?.key === p.key && !of.aside && prose(of.lines))
     const free = (column: number, on: Thing[], least: number) => {
       const next = on.find((t) => across(t) || (t.columns.includes(column) && text(t, least)))
       return !next || across(next)
     }
     return (
       Math.abs(a[2] - a[0] - b[2] + b[0]) < last.size &&
+      // (from its left or its right: what hangs over a column's edge is in its box. A paragraph's one line may be set in)
+      (o.lines.length < 2 ||
+        [0, 2].some((i) => Math.abs(last.x0 - Number(a[i]) - first.x0 + Number(b[i])) < 0.3 * first.size)) &&
       !things.some((t) => across(t) && t.box[1] > last.base && t.box[3] < first.base) &&
       free(
         from,
@@ -729,7 +734,7 @@ function passagesOf(
     const edge = first.x0 - Math.min(...(held.length ? both : p.lines).map((l) => l.x0))
     // (a display that ends in a stop ends the sentence it stands in)
     const ended = !unended(ENDED.exec(textOf(held).trimEnd())?.[1])
-    if (edge >= 0.3 * first.size || ended || !(held.length ? clear : prose(o.lines) && turns(last, p))) return false
+    if (edge >= 0.3 * first.size || ended || !(held.length ? clear : prose(o.lines) && turns(o, p))) return false
     const [at] = held
     const runs = held.flatMap((l) => l.runs)
     for (const { of } of amid) if (of) of.still = true
@@ -751,9 +756,8 @@ function passagesOf(
     }
     passages.push(...ps)
     const last = ps.at(-1) as Passage
-    // (what has a name of its own stands outside the text, which goes on past it, unless its own sentence is open)
-    const aside = last.label?.is.name && ENDED.test(textOf(last.lines).trimEnd())
-    if (!last.still && !last.display && !last.alone && !aside) open.set(last.key, last)
+    p.aside = !!last.label?.is.name && ENDED.test(textOf(last.lines).trimEnd())
+    if (!last.still && !last.display && !last.alone && !p.aside) open.set(last.key, last)
   }
   return { passages, lines: lines.flatMap((l) => cutUp.get(l) ?? [l]), things }
 }
