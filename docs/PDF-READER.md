@@ -4998,7 +4998,9 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'145'`: a figure two pages paint, one form, is no page's figure units, and the
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'146'`: the entries of the main job's list are units beside another bibliography
+job's, §19.13, and a page whose form holds a source unit's text beside other ink is wrapped, its figures' text units, the figure
+units after it numbered on with them, §19.12; 145 a figure two pages paint, one form, is no page's figure units, and the
 figure units after it are numbered on without it, §19.12; 144 a call of soul's highlight, underline or strike whose argument soul sets
 itself is text of its unit, its ground or line stated on the group; an ask's text keeps its word spaces and a caption's macro is
 asked, §18.51, §18.80; 143 a paper's macro whose text TeX states and whose ink no reading found is
@@ -5480,6 +5482,19 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 146: one round of three (2026-12-29, on rebuild/v2 at a76cf7343), no field added; TRANSLATE_VERSION stays 11 (no unit is
+  serialised or a reply read otherwise), LAYOUT 53 stays (no source unit's cut moves). The marks digest moves: every marked request
+  is another (§18.134).
+  `fix/cannot-typeset`: a paper that ships no `.bbl` and whose first pass writes a second bibliography job (multibib, bibunits) has
+  the entries of its main list as units, the last of the source's: until 145 it had none (§19.13).
+  `fix/body-in-forms`: today's engine wraps its pages by the package's `wrapOf`, which now writes a unit's group in a form as a
+  figure's (§19.12, "Where a form is written"). A page refused for such a form (`a form partly owned`) is wrapped, so its figures' text is units and every figure
+  unit after it takes a later number: a page of the paper's text and "Initial accuracy" in one form, before one with "Final
+  accuracy", gave the first figure number to "Final accuracy" under 145 and gives it to "Initial accuracy" now, both a text to
+  translate. The other way too: a form a second way leads to on its own page (a pattern, a soft mask, a Type 3 glyph) is
+  written no more, and its figures' text no unit. The recorded cut holds the first (`unit-cut.test.ts`, `beside`). In the
+  seven papers of the lab replayed no number moves. The rebuilt engine's prepare reads no `PIPELINE_VERSION`.
+  `feat/units-by-page`: the units made on arXiv's page are told by the first page that holds them, an order alone.
 - 145: the engine fixes of 2026-12-27 (`fix/engine-2026-12-27`, on rebuild/v2 at acde935e5), no field added; TRANSLATE_VERSION
   stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays (no marked TeX moves, no source unit's cut moves).
   Today's engine wraps its pages by the package's `wrapOf` (`layout/wrap-final.mjs`), which writes a group no more in a form two
@@ -12900,7 +12915,8 @@ name a definition defines a macro the walk visits (`latex-front.ts` `deferredOut
 **B: a path the reading gives no box.** A logo cut by `\includegraphics[trim=…,clip]` is a form whose stream paints every path of
 its file; its clip shows a few. The page's reading (`ink.ts` `pageInk`) cuts each box to the clip in force and leaves out one
 wholly outside it, so those paths have no box and no unit can own them; the wrap counted them as ink no unit owns beside an
-owned path and refused the page, `a form partly owned`. Such a path paints nothing anyone sees: it is no one's ink and does not
+owned path and refused the page, `a form partly owned` (a refusal of its day: §19.12's rule of where a form may be written has
+the form's own stream written since 2026-12-28). Such a path paints nothing anyone sees: it is no one's ink and does not
 count toward a form's owners (`wrap.ts` `paintedOf`, WrapPlan's `painted`, the forms' groups in `wrapPage`). Visible ink no unit
 owns keeps the rule. Tests: `packages/engine/tests/wrap-clipped.test.ts`.
 
@@ -14233,6 +14249,42 @@ disc without its tick (2611.33915v1 p5).
   among the 574 papers' crops the lightest ink after white has its least channel at 153. Drawing white ink by another blend was
   weighed the same day and left (77 lines for 17 places).
 
+### 18.134 The marks call TeX's list primitives by names of their own (the coordinator's ruling of 2026-12-29)
+
+The marks' TeX stands before `\documentclass`, and its names are every package's. A mark that calls a primitive by its public name
+calls whatever the package loaded after it made of the name; a public name the marks change is changed for every package that
+reads it as it loads. Both broke papers' marked compiles:
+
+- **What we called.** varwidth replaces `\pdfliteral` inside its box with a macro of one argument, and our point's `\pdfliteral
+  direct{…}` handed it the `d`: the rest was set as text, and the box's lines were lost.
+- **What we changed.** calc keeps `\@@italiccorr`, a primitive, as its `\maxof` as it loads. The marks had made it a macro by
+  then, which TeX expands where it reads a length: "Missing number".
+
+The rule, one for every package:
+
+- **The primitives that set, read or take off a list's nodes** (`marks/marks.ts` `OWN`) are kept as LAYOUT_TEX begins, as
+  `\axt@@<name>`, and every constant of the marks' TeX is read through `own`, which writes them so. The unit test
+  (`packages/engine/tests/marks/own-names.test.ts`) holds that none is called by its public name.
+- **A point is a `\special`** in each engine: `pdf:direct:` under pdfTeX and LuaTeX, the bytes and the node of `\pdfliteral
+  direct`; `pdf:code` under xdvipdfmx. `\special` takes one argument in every package's version of it, and stays public: a package
+  that must wrap a vertical list's whatsits (varwidth) replaces it with one that does. An ask's listing (§18.80) reads it as ours,
+  no ink of the macro asked about (`OWN_NODE`).
+- **`\/` and `\@@italiccorr`** are changed as the document begins, each only where it is TeX's primitive still, asked apart: a
+  name the paper or a package has changed is theirs, and the marks leave it alone. A paper may make `\/` its own operator, and
+  taking it back set the paper's text without its signs, on fewer pages. Before a package loads, the marks change one public
+  name, `\protected@write` (§18.111).
+
+What stays public, each on purpose: `\write` and `\message` (tabularx sets a table more than once and turns `\write` off in its
+trials: ours is to be off with it); the unit's own marks (`source/latex-front.ts` MARK_DEF), which every translated draft carries
+too: each start follows a `\leavevmode`, so no destination of theirs stands on a vertical list of varwidth's. `\raise`, `\lower`,
+`\unhbox` and `\unhcopy` the carrier wraps and gives back (CARRY_TEX, §18.106): a package that had replaced one of them itself
+would find the primitive back after a carrier (latex-lab's minipage alone, one paper of 732).
+
+Every package loaded by the 732 papers whose logs are kept was read for the names above (TeX Live 2023 and 2025): `\hskip` ulem,
+colortbl, bm, nicematrix, tabu, sectsty, kotexutf; `\penalty` ulem; `\vskip` listings; `\vadjust` lineno, breqn; `\unskip` acmart;
+`\lastnodetype` kotexutf; `\parshape` wrapfig; `\special` and `\pdfliteral` varwidth. The native cases:
+`lab/pdf/spikes/layout-marks-cases.mjs`, `ONLY=shared`.
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server
@@ -15057,7 +15109,7 @@ the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12)
   but 2610.19282v1, net 291.5 s of 1,584.8 under a heavier load.) Which pass settles is not known before it runs, and a
   predictor from the paper's files would be a tuned number: none is used. Unsettled at five passes, the final pass is
   made over the fifth's files; where pass 1 does not run through, a pass returns no files or files past the host's bound,
-  pass 1 writes another bibliography job or names a missing .bib, or a full pass does not run through, today's compile is
+  pass 1 asks several jobs of biblatex's or names a missing .bib, or a full pass does not run through, today's compile is
   asked, judged by the guard as today's, then its final pass. A marked request that dies (it did not run through, TeX ran,
   no host's limit stopped it and its log states no error of TeX's: 2610.30769v1's pdfTeX at a shipout) is asked once more
   without the optional class of points (`marks.ts` `POINT_CLASSES`: the paragraph ends), every marked request after it so
@@ -16236,7 +16288,8 @@ staging). LAYOUT stays 16: the layout file does not change; the base PDF's bytes
   wrap's, the proof's of the new stream, the proof's of the unwrapped page — under these bounds of its own, in turn, so that a
   plot of millions of path operators is a refused page and never the process), fails its proof (below), or fails in any
   other way (anything thrown but a failed allocation is the page's, never the paper's),
-  its own `/Properties` already name a group of ours (the page's own entries are kept, never dropped), holds a form partly owned, an owned run in a clipping text mode (Tr 4 to 6: hiding
+  its own `/Properties` already name a group of ours (the page's own entries are kept, never dropped), holds a form partly a
+  unit's that no group may be written in (`a form partly owned`: §19.12, "Where a form is written"), an owned run in a clipping text mode (Tr 4 to 6: hiding
   the only clipping run lifts the clip; Tr 7 glyphs are never ink, so never owned), a split in a vertical font or a Type 3 font
   without widths, or PDF.js read it past its bounds. Past `GROUPS_PAGE` 512 groups or `SEQUENCES_PAGE` 2000 sequences the
   page's `.p` and `.l` groups are merged into the text's (a unit with a placeholder there `bounds`), and refused if still past;
@@ -17221,8 +17274,7 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   its stream's keys and `/Resources`, its resources its own with `/Properties` naming its groups (beside a form's own entries:
   Illustrator's layer `/MC0` kept). A figure's group is left out, its unit the original's, where its font gives no Unicode a reader
   can trust (`remove.mjs unicodeOf`: no `/ToUnicode`, and a `/Differences` naming codes, `g41`, or an Identity CMap: `unicode`),
-  where its form is painted twice on its page, is led to by another page, has no resources of its own or holds a unit's ink
-  (`shared`), and where its page passes the wrap's bounds with it (`bounds`: the page is then wrapped without its figures, so a
+  where its form may not be written (`shared`: "Where a form is written", below), and where its page passes the wrap's bounds with it (`bounds`: the page is then wrapped without its figures, so a
   figure never costs a page). The proof proves each form written as it proves a page (its BDCs balanced, its
   operators, ours taken out, the form's own) and the document's graph (`graphWhy`: each form's dict and resources ours but its
   stream and `/Properties`). `wrapFinal` returns `figures` { units (the drawn ones: page, group, text, font, size, fill, angle,
@@ -17306,16 +17358,32 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   its "What to translate" (`pdfReader.classes`, §9.1: Text in figures the figures' row) as the layer's `classes`, and follows it as it
   lands, from the reading options or the settings page; until configuration v21 it passed the image switch, which the HTML
   page's figure text shares, as `classes.figures`.
-- **A form two pages lead to** (a figure the paper prints twice: LaTeX embeds the file once) holds no group: its figures are
+- **Where a form is written.** A form whose ink is all one unit's is wrapped at its `Do`. In any other each run is wrapped where
+  it is shown, in the form's own stream, a unit's as a figure's: where every form it stands in, up to the page, is an object of
+  its own with resources of its own, painted once on its page and led to one way alone, and the form's own `/Properties` do not
+  name the group already. Where one is not, a figure's group is left out (`shared`) and a unit's page is refused (`a form partly
+  owned`): a unit's text over several pages is hidden whole or not at all. Until 2026-12-28 the units' text was held to the `Do` alone, as the first wrap wrote no form's stream and the figures'
+  text, which brought the writing, asked it for itself: a paper bound into another file (each page one form) was refused whole.
+- **A form led to more than one way** (a figure the paper prints twice: LaTeX embeds the file once) holds no group: its figures are
   `shared`, the original's, on every page. The reader turns a page's groups off in the whole document (`compose/groups.ts`), so
   a group in such a form, once the page it was written for is translated, hides the same text on the other page, where no
-  translation stands for it. Which objects two pages lead to is read before the first page is wrapped (`packages/engine/src/wrap.ts`
-  `onTwoPages`): every object the resources and the annotations' appearances of every page name, at any depth, a page with no
-  plan too, so that a form in another form, in a pattern or in an appearance counts as one a page paints. The first page used to
+  translation stands for it. Which objects one way alone leads to is read once, for the first page that asks to write in a form
+  (`packages/engine/src/wrap.ts` `ledToOnce`): every object the resources and the annotations' appearances of every page name, at
+  any depth, a page with no plan too, so that a form in another form, in a pattern, a soft mask, a Type 3 glyph or an appearance
+  counts as one a page paints. A second way on the same page counts as another page's does (since 2026-12-28; until then the pages
+  were counted, not the ways): a page that paints a form once and again as its pattern's cell lost the pattern's ink with the
+  form's text. The walk's own count (`uses`) stays beside it, as one name may be painted twice. A way is what the document names,
+  painted or not. Measured over 536 papers: of 131,044 forms 620, in 9 papers, are led to twice on one page alone, and of the
+  1,770 forms with groups, in 234 papers, none; the reading takes the time it took. The first page used to
   write its groups there, only later pages being kept out. Measured 2026-12-27 over 574 papers: 59 such forms in 16 papers, 8 of
   them, in 4 papers, with groups before (28 groups, over 6 pages they hid text on: 2608.01260v2 p17, 2608.27577v1 p23) and none
   now; what a reader loses is the translation of 12 labels on the first pages. The reading takes under 3 ms on most papers, 126 ms
   on the largest (2509.01799v2, 99,640 objects).
+  A gap known and left: a Type 3 font or a soft mask's group with no `/Resources`, or a pattern's cell with no `/XObject` in its
+  own, runs its caller's (PDF.js's reading), a way the document names nowhere. Where a page paints a form once and such a stream
+  paints it again, by the page's name for it, the form is written, and the second place's English goes with the first's text and
+  no translation stands there. Of 536 papers' streams with no `/XObject` of their own (2,168 such fonts, cells and masks, 117,083
+  forms) none runs a `Do` (2026-12-28).
 - **Measured** (2026-10-25, `lab/pdf/spikes/figure-gate.mjs`, record `lab/pdf/records/figure-gate.md`): on the gate pack's 7
   bases (the pack `09208b43`, LAYOUT 21: 1810.04805v2's pgfplots axis between its points), 846 of 1,030 figure units drawn, 184
   crowded, 60 forms written again; on 23 of the 25-paper set compiled again under LAYOUT 21
@@ -17431,8 +17499,8 @@ lines) follows it, the original's with it off, translated with it on (the author
   `.bib` the pass wrote itself is no lack, on the disk latexmk decides by: REVTeX 4.x's `<job>Notes.bib`, its notes as entries,
   named in `\bibdata` before the paper's own, read as missing until PIPELINE 32, so that every REVTeX paper that ships no `.bbl`
   had its bibliography no unit's, ink units cut a column long, 2610.20595v1 and 2610.21770v1);
-  nor is its `.bbl` taken where the pass does not run through or returns no files, writes another job's bibliography beside the
-  main one's (chapterbib, multibib, bibunits), writes a `.bcf` (biber's), or writes no `\bibitem`; nor where an entry of the paper opened again
+  nor is its `.bbl` taken where the pass does not run through or returns no files, asks several jobs of biblatex's, writes a
+  `.bcf` (biber's), or writes no `\bibitem`, nor where arXiv makes none ("Which bibliography is made", below); nor where an entry of the paper opened again
   runs over another `\bibitem` it wrote (one at each entry's first line, as every style writes it), or the entries outnumber
   them (`entries`: a URL's `%3F` in an entry's `\href`, a character to TeX and read as a comment by the front end until PIPELINE
   33, left that entry's group open over the 18 after it, 2610.21770v1, whose marked `.bbl` no longer defined their citations:
@@ -17446,6 +17514,34 @@ lines) follows it, the original's with it off, translated with it on (the author
   the source's, the entries, the paper's names; nothing is announced twice, and no contract between the host's children changes
   but the `.bbl` handed to the one that opens the paper again (the web's prepare: the hand-off's `bbl`). The host decides the
   paper's TeX Live tree before the pass, so that the entries are the `.bbl` of the tree that compiles it. Measured: below.
+- **Which bibliography is made** is arXiv's rule, not latexmk's (PIPELINE 146). arXiv's converter
+  (github.com/arXiv/submission-tools, `tex_to_pdf_converters.py`) makes none where the package ships the main job's `.bbl`; else,
+  after the first pass, it runs the programs biblatex asks in `<job>.run.xml`, or BibTeX once on the main job, where that job's own
+  aux names a style and a `.bib` (REVTeX's `<job>Notes.bib` of `@CONTROL` lines alone is none). latexmk runs BibTeX on every aux
+  with a `\bibdata`, and so did a paper with a second job until 145: 2612.40707v1's second list (multibib) made 26 pages of
+  arXiv's 23, which print its citations `[? ]`, and the paper was refused. `bibStepOf` (`compile/paper.ts`) reads the rule off what
+  the first pass wrote. Where it asks less than latexmk, the main job's `.bbl` of that pass, or none, is in every later request, the
+  guard's attempts and the unmarked original's among them, and none asks BibTeX. The first pass's own BibTeX cannot be spared: the
+  host runs it within the pass's request, before the engine has seen an aux; what arXiv does not make is dropped after it.
+  Several jobs of biblatex's stay latexmk's, which runs each. biblatex is told by the entry it cites BibTeX
+  in the main job's aux, `\citation{biblatex-control}`, or by the `<job>.bcf` it writes biber: names the package holds fixed,
+  where a style, a suffix (`\blxauxsuffix`) and a `.bib` are the paper's to name; of 4,371 first passes kept here the entry
+  and `<job>-blx.bib` say the same of each (2026-12-29).
+
+  **Once** holds for those papers alone: one whose other aux names a `\bibdata` too, its main aux a style and a `.bib` (the main
+  job's `.bbl` of pass 1 is the paper's), and one for which arXiv makes none. Elsewhere the requests are as they were, and four
+  roads still lead back to latexmk's rule, by design:
+  - the main job's `\bibdata` alone, or none anywhere: the loop asks BibTeX again where a later pass cites otherwise than the
+    one before (`bibInput`), which arXiv does not;
+  - a first pass that did not run through, or one that gave no files back (`draft-failed`, `no-files`): nothing is known of the
+    step, and the `rerun` request is latexmk's whole;
+  - a `.bib` the main job names and the project lacks (`bib-missing`): latexmk then runs no BibTeX. Not where the main job's own
+    BibTeX is kept beside another's: the loop goes on with pass 1's `.bbl`, while the bibliography made ahead
+    (`madeBibliography`) is given up there all the same, its entries then no units;
+  - biblatex's several jobs (`aux-jobs`).
+
+  The step is read once for the bibliography made ahead, off the unmarked draft, and, where that made none, once more off the
+  marked one; every request after it, the guard's attempts and the unmarked original among them, follows the second reading.
 - **A `\bibliography` inside a group is read where TeX reads it** (`source/latex-front.mjs` `bibliographiesIn`). The walk reads
   every group next to a command the role table does not know as that command's arguments, kept whole as one placeholder (some
   prose stays untranslated, nothing breaks), and never met a `\bibliography` inside one: 2608.06007v1's
@@ -17898,7 +17994,7 @@ byte for byte, case kept, lands on the one located member of the one unit holdin
 located, the point's rule below decides, and its evidence. No character is read otherwise than as itself, on either side,
 and a name that is a key with more after it is no key's: the entry its whole name keys may be one no unit holds. The suffixes
 of chapterbib and bibtopic are such names, and their bibliographies are other jobs' `.bbl` files, which the source reader does
-not read (the prepare's `aux-jobs`): over the regression corpus no citation is named so. The entry its key names lands whatever the edge reading (below) names: an identity the paper states, against a reading of
+not read, shipped or not (arXiv makes none where the package ships none, §19.13): over the regression corpus no citation is named so. The entry its key names lands whatever the edge reading (below) names: an identity the paper states, against a reading of
 positions (the lead's ruling of 2026-11-28, on the eye-read sheets: wherever the two disagreed, the edge had named the label of
 the entry above, at an anchor raised past it, or a label set apart from its entry, and the key the entry cited). It is refused
 (`key`, the lab's) where it begins on another page than the destination's point, the one contradiction. Where it lands, the box

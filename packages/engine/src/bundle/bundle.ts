@@ -469,7 +469,24 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
         : [],
     ),
   )
-  const written = units.flatMap((u) => {
+  // (told in the order a host asks for them in: the source's in reading order, then those locate made on arXiv's page by the first
+  // page whose part holds each, one no part holds last. They come by their maker, every running head and note of the paper before
+  // its first figure's text (ink.ts), page 1's last of them after the last page's first. An order alone, and stable)
+  const source = new Set(all.slice(0, ins.units.length).map((u) => u.id))
+  const firstHeld = new Map<string, number>()
+  const holds = (p: number, ords: readonly number[]) => {
+    for (const o of ords) {
+      const id = placed[o]!.text
+      if (typeof id === 'string') firstHeld.set(id, Math.min(p, firstHeld.get(id) ?? p))
+    }
+  }
+  takes.forEach((x, i) => {
+    for (const f of x.take) holds(i + 1, located.flows[f]!)
+  })
+  for (const f of located.frames ?? []) holds(f.page, f.flows.flat())
+  const turn = (u: Unit) => (source.has(u.id) ? 0 : (firstHeld.get(u.id) ?? paper.pages + 1))
+  const inTurn = [...units].sort((a, b) => turn(a) - turn(b))
+  const written = inTurn.flatMap((u) => {
     if (!asked.has(u.id)) return []
     const v = names.variants.get(u.id)
     return v ? [u, v] : [u]

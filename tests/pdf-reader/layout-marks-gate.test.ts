@@ -123,20 +123,20 @@ describe('pageBoxes and boxDiff: TeX\'s own page boxes, the marks taken out', ()
     expect(boxDiff(pageBoxes(logOf(space('\\glue(\\spaceskip) 3.0 plus 1.0'))), pageBoxes(logOf(space('\\glue 3.0 plus 1.0'))))).toEqual([])
   })
   it('the points are no difference: each engine\'s literal beside a destination, around a column\'s body; a literal of the paper\'s own is', () => {
-    const v1 = ['\\vbox(633.0+0.0)x407.0', '.\\pdfliteral direct{/axt-bs1 ri}', '.\\hbox(6.94+2.22)x407.0, glue set 0.5', '..\\pdfdest name{axt-p0.1a} fitr width 0.0 height 0.0 depth 0.0', '..\\pdfliteral direct{/axt-p0.1a ri}', ...LINE.slice(2, 4), '..\\special{pdf:code /axt-p0.1b ri}', ...LINE.slice(4), '.\\pdfliteral direct{/axt-be1 ri}']
+    const v1 = ['\\vbox(633.0+0.0)x407.0', '.\\special{pdf:direct:/axt-bs1 ri}', '.\\hbox(6.94+2.22)x407.0, glue set 0.5', '..\\pdfdest name{axt-p0.1a} fitr width 0.0 height 0.0 depth 0.0', '..\\special{pdf:direct:/axt-p0.1a ri}', ...LINE.slice(2, 4), '..\\special{pdf:code /axt-p0.1b ri}', ...LINE.slice(4), '.\\special{pdf:direct:/axt-be1 ri}']
     expect(boxDiff(pageBoxes(logOf(LINE)), pageBoxes(logOf(v1)))).toEqual([])
     expect(boxDiff(pageBoxes(logOf(LINE)), pageBoxes(logOf([...LINE.slice(0, 3), '..\\pdfliteral direct{0 g}', ...LINE.slice(3)])))).toHaveLength(1)
     // a column's body: the penalty after its opening point is the point's; the glue put back after its closing point has
     // lost its name, no more; any other penalty or name is a difference
     const body = (head: string[], tail: string[]) => ['\\vbox(633.0+0.0)x407.0', '.\\vbox(600.0+0.0)x407.0', ...head, '..\\glue(\\topskip) 3.0', '..\\hbox(6.94+2.22)x407.0', '...\\OT1/cmr/m/n/10 W', ...tail]
     const v0 = body([], ['..\\glue(\\belowdisplayskip) 6.0 plus 2.0', '..\\penalty 150', '..\\glue 0.0 plus 1.0fil'])
-    const v1b = body(['..\\pdfliteral direct{/axt-bs3 ri}', '..\\penalty 10000'], ['..\\pdfliteral direct{/axt-be3 ri}', '..\\glue 6.0 plus 2.0', '..\\penalty 150', '..\\glue 0.0 plus 1.0fil'])
+    const v1b = body(['..\\special{pdf:direct:/axt-bs3 ri}', '..\\penalty 10000'], ['..\\special{pdf:direct:/axt-be3 ri}', '..\\glue 6.0 plus 2.0', '..\\penalty 150', '..\\glue 0.0 plus 1.0fil'])
     expect(boxDiff(pageBoxes(logOf(v0)), pageBoxes(logOf(v1b)))).toEqual([])
-    expect(boxDiff(pageBoxes(logOf(v0)), pageBoxes(logOf(body(['..\\pdfliteral direct{/axt-p0.1a ri}', '..\\penalty 10000'], v0.slice(-3)))))).toHaveLength(1)
+    expect(boxDiff(pageBoxes(logOf(v0)), pageBoxes(logOf(body(['..\\special{pdf:direct:/axt-p0.1a ri}', '..\\penalty 10000'], v0.slice(-3)))))).toHaveLength(1)
     // the run put back after the closing point need not end the list: the footnotes come after it (2608.12333)
     const notes = ['..\\glue 9.0 plus 4.0 minus 2.0', '..\\kern -3.0', '..\\hbox(0.4+0.0)x50.0']
     const v0n = body([], ['..\\penalty 0', '..\\glue(\\belowdisplayskip) 11.0 plus 3.0 minus 6.0', ...notes])
-    const v1n = (put: string[]) => body(['..\\pdfliteral direct{/axt-bs4 ri}', '..\\penalty 10000'], ['..\\pdfliteral direct{/axt-be4 ri}', ...put, ...notes])
+    const v1n = (put: string[]) => body(['..\\special{pdf:direct:/axt-bs4 ri}', '..\\penalty 10000'], ['..\\special{pdf:direct:/axt-be4 ri}', ...put, ...notes])
     expect(boxDiff(pageBoxes(logOf(v0n)), pageBoxes(logOf(v1n(['..\\penalty 0', '..\\glue 11.0 plus 3.0 minus 6.0']))))).toEqual([])
     // put back otherwise, it is a difference
     expect(boxDiff(pageBoxes(logOf(v0n)), pageBoxes(logOf(v1n(['..\\penalty 0', '..\\glue 11.0 plus 3.0 minus 5.0']))))).toHaveLength(1)

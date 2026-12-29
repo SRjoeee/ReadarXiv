@@ -10,8 +10,9 @@ import { NAME_KEYS } from './names.mjs'
 
 export { LayoutRefusal } from './json.mjs'
 
-/** the maker's version: raised with any change to what the layout maker writes under this schema; it enters a bundle's
- *  key (bundle.mjs VTAG) and the file as `layout`, which a reader reads for its shape alone: a file is refused by its
+/** the maker's version: raised only where the layout files or the gate pack are to be made again, a change of what the layout
+ *  maker writes no reason by itself, as a bundle's key holds PIPELINE_VERSION beside it (bundle.mjs VTAG); it enters that key
+ *  and the file as `layout`, which a reader reads for its shape alone: a file is refused by its
  *  `schema`, never by the maker that wrote it (the rules-as-data plan, §9.3), so a change of the schema's fields,
  *  bounds or meaning raises `schema` (and BUNDLE, which holds the file), not this.
  *  2: placeholders found by their own ink in the content stream, and the page text of citations and references;

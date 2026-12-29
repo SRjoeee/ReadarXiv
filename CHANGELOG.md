@@ -4,6 +4,9 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 
 ## Unreleased
 
+- Fixed: in the PDF reader, a paper that keeps a second reference list, such as an appendix's, opens in translation where arXiv's PDF prints the main list alone; the reader had said that it could not be translated. In such a paper the main list's entries are translated too.
+- Fixed: in the PDF reader, more papers open in translation: those whose LaTeX packages change the commands our copy of the paper is read by had an extra page or an error of ours, and the reader said that they could not be translated.
+- Fixed: in the PDF reader, a paper whose pages are drawn as one embedded piece each is translated in place; those pages had stayed in the original language.
 - Fixed: in the PDF reader, the toolbar's switch shows the display you use from the first moment. It had shown the original as chosen for an instant at each open.
 - Changed: in the PDF reader, a message at the foot of the page with nothing to press in it no longer keeps you from a link or the text under it.
 - Changed: in the PDF reader, choosing another language keeps the translation you are reading on the page until the page in the new language is ready, near or far, and the one gives way to the other by a short fade; where the new language has nothing for a page, the translation you had stays. The pages had gone back to the original meanwhile, or changed all at once. Turning the translation of one kind of text off, such as tables, changes the pages that have it and no other. Nothing changes while you hold a page or have words of it selected. A font wanted while you are offline is read once you are back.

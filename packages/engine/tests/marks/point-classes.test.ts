@@ -59,10 +59,12 @@ const markedDigests = (paper: ReturnType<typeof openPaper>) =>
 
 /** the TeX and the marked sources at 7d8fad7c4 (this file's computation run there, before POINT_CLASSES); LAYOUT_TEX's and the
  *  marked sources' taken again where the gated marks became robust (marks.ts GATED_MARKS), and again where a box's first piece and
- *  a pended opening mark moved LAYOUT_TEX (\\axt@pmb, \\axt@pmv, PDF-READER §18.123): the points' and the DVI forms' as they were */
+ *  a pended opening mark moved LAYOUT_TEX (\\axt@pmb, \\axt@pmv, PDF-READER §18.123); the points' too where the primitives they
+ *  call took names of ours and a point became a \\special in every engine, and LAYOUT_TEX's alone where `\\/` is left to a
+ *  paper that changed it (PDF-READER §18.134). The DVI forms' as they were */
 const AT_BASE = {
-  tex: { points: 'bcedcfb561bf0e88', layout: 'd5488361f491d0ce', dvi: '651ee0348d79c9fc' },
-  sources: { pdflatex: ['main.tex 0ef0f7c67410ca33'], latex: ['main.tex be27d72bd5cb82b0'] },
+  tex: { points: 'b305420d718b7c0e', layout: 'f1adf9b7c1a56507', dvi: '651ee0348d79c9fc' },
+  sources: { pdflatex: ['main.tex 177e2f443a20a94c'], latex: ['main.tex 0244315640eec2b1'] },
 }
 
 describe("no byte of the marked TeX moves (held at 7d8fad7c4, before the points' table)", () => {

@@ -5,7 +5,7 @@ import type { LayoutMarks, MarkedOptions, UnitMarks } from './marks.mjs'
 /** the pass loop's record (`converge`, Q1: the package's compile/paper.ts convergeThenMark): its draft pass (pass 1), its full
  *  passes, whether one wrote back the files it was given (else the bound of five TeX passes was reached and the final pass made
  *  over the last), and why today's compile was asked instead, where it was: a host that returned no files, a pass 1 that did
- *  not run through (draft-failed), a bibliography job beside the main one's (aux-jobs), a .bib the project lacks (bib-missing),
+ *  not run through (draft-failed), several jobs of biblatex's (aux-jobs), a .bib the project lacks (bib-missing),
  *  files to carry past the host's bound (files-bound, treated like an absent `files`), a full pass that did not run through
  *  (pass-failed), a main file without graphicx's draft line (no-draft-line). Pass counts enter no key and no file */
 export interface ConvergeRecord { drafts: number; marked: number; settled: boolean; fallback?: 'no-files' | 'draft-failed' | 'aux-jobs' | 'bib-missing' | 'files-bound' | 'pass-failed' | 'no-draft-line' }

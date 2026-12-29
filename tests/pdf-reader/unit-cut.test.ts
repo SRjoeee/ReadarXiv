@@ -46,7 +46,8 @@ import { wrapped } from './helpers/ocg-wrapped'
 // here, each recorded whole (kind, echo, its pieces' text and sources), and the figure units of the figures fixture
 // (tests/fixtures/pdf/figures/, layout/figure-text.mjs), each by its text: an ink or a figure unit's cut moving under the same
 // version fails as a source unit's does (LAYOUT 23 and 25 moved the ink units under PIPELINE 30). The figure units of a figure
-// two pages paint too (`shared`, PIPELINE 145), which no source here held: the package's wrap moved them under 144 unseen
+// two pages paint too (`shared`, PIPELINE 145), which no source here held: the package's wrap moved them under 144 unseen;
+// and of a form that holds a source unit's text beside a figure's (`beside`, PIPELINE 146), whose page 145 left unwrapped whole
 
 const enc = (s: string) => new TextEncoder().encode(s)
 const SAMPLE = new URL('../fixtures/pdf/sample-1/', import.meta.url)
@@ -172,13 +173,27 @@ async function sharedFigure(): Promise<Uint8Array> {
   }
   return new Uint8Array(await doc.save({ useObjectStreams: false }))
 }
-/** the figure units of the figures fixture and of a figure two pages paint, wrapped with no source units, each by its text, in order */
+/** a page all one form, a line of the paper's in it beside a figure's text (2312.08613v2's, bound into another file), and a page
+ *  with a figure of its own */
+async function figureBeside(): Promise<Uint8Array> {
+  const doc = await PL.PDFDocument.create(), ctx = doc.context
+  const Font = ctx.obj({ F1: ctx.register(ctx.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica' })) })
+  const line = '/axt-0s ri BT /F1 12 Tf 10 60 Td (A line) Tj ET /axt-0e ri'
+  for (const [own, text] of [[line, 'Initial accuracy'], ['', 'Final accuracy']]) {
+    const { node } = doc.addPage([612, 792])
+    const X0 = ctx.register(ctx.stream(`${own} BT /F1 10 Tf 10 20 Td (${text}) Tj ET`, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 400, 110], Resources: { Font } } as never))
+    node.set(PL.PDFName.of('Resources'), ctx.obj({ Font, XObject: { X0 } } as never))
+    node.set(PL.PDFName.of('Contents'), ctx.register(ctx.stream(`${own ? '' : '/axt-1s ri BT /F1 12 Tf 72 700 Td (A line) Tj ET /axt-1e ri '}q 1 0 0 1 72 500 cm /X0 Do Q`)))
+  }
+  return new Uint8Array(await doc.save({ useObjectStreams: false }))
+}
+/** the figure units of the figures fixture, of a figure two pages paint and of one beside the paper's text, wrapped with no source units, each by its text, in order */
 async function figureCutOf(): Promise<Cut> {
   const cut = async (bytes: Uint8Array) => {
     const r = await (wrapped(bytes) as unknown as Promise<{ figures: { units: { text: string; why: string | null }[] } }>)
     return r.figures.units.map(u => `figure${u.why ? `(${u.why})` : ''}: ${u.text}`)
   }
-  return { figures: await cut(new Uint8Array(readFileSync(new URL('../fixtures/pdf/figures/figures.pdf', import.meta.url)))), shared: await cut(await sharedFigure()) }
+  return { figures: await cut(new Uint8Array(readFileSync(new URL('../fixtures/pdf/figures/figures.pdf', import.meta.url)))), shared: await cut(await sharedFigure()), beside: await cut(await figureBeside()) }
 }
 
 const GOLDEN = new URL('./golden/unit-cut.json', import.meta.url)

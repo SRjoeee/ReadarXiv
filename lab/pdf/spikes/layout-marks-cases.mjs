@@ -27,7 +27,8 @@
 //                                                                  display group and a display at a page's foot; ONLY=runin:
 //                                                                  the run-in leads' stream case, F; ONLY=dvi: the DVI
 //                                                                  cases alone, every document under latex; ONLY=soul:
-//                                                                  soul's groups alone, marked by the rebuilt engine)
+//                                                                  soul's groups alone, marked by the rebuilt engine;
+//                                                                  ONLY=shared: the names shared with the packages alone)
 // NATIVE_TEX=1 compiles with this machine's TeX Live in place of Docker's (lab/pdf/spikes/native-tex/: its NATIVE_TEX_BIN,
 // NATIVE_TEXMFLOCAL and NATIVE_TEXMFVAR), the jobs one after another as in the container; a compile so is not the image's
 // package versions byte for byte
@@ -68,6 +69,8 @@ const LOST_ONLY = process.env.ONLY === 'lost'
 const DVI_ONLY = process.env.ONLY === 'dvi'
 /** soul's groups alone (SOUL) */
 const SOUL_ONLY = process.env.ONLY === 'soul'
+/** the names shared with the packages alone (SHARED) */
+const SHARED_ONLY = process.env.ONLY === 'shared'
 /** this machine's TeX Live in place of Docker's */
 const NATIVE = process.env.NATIVE_TEX === '1'
 const dir = mkdtempSync(join(tmpdir(), 'layout-marks-cases-'))
@@ -290,6 +293,26 @@ const SOUL = {
     `${prose(4, () => '')} \\hl{the code at \\mbox{https://example.org/a-b/c-d} and $x$ ${prose(8, () => '')}} ${prose(4, () => '')}`,
   ].join('\n\n')),
 }
+/**
+ * The names our TeX shares with a paper's packages (docs/PDF-READER.md §18.134): one a package keeps or changes while our head
+ * stands before it. calc takes `\/` for the mark of its \maxof and \minof as it loads; varwidth's box puts macros of its own
+ * under \pdfliteral and \special and reads its lines back from the vertical list, which a bare whatsit ends; ulem's line has
+ * its own \hskip and \penalty, lineno its own \vadjust. And the italic correction's two names, each where the paper alone has
+ * made something else of it: `\/` a logician's or, two pages on narrow lines and one where its signs are lost. Compiled and
+ * judged as soul's groups are. ONLY=shared: these alone
+ */
+const varwidth = body => doc('\\usepackage{varwidth}', `${prose(6, () => '')}\n\n\\fbox{\\begin{varwidth}{8cm}${body}\\end{varwidth}}\n\n${prose(6, () => '')} $z$ ${prose(4, () => '')}.`)
+const ors = width => doc(`\\renewcommand{\\/}{\\vee}\\setlength{\\textwidth}{${width}}\\setlength{\\textheight}{100pt}`, Array(7).fill('The formula $p \\/ q \\/ r \\/ s \\/ t$ is satisfiable.').join('\n\n'))
+const SHARED = {
+  "shared: a paper's own \\/, on narrow lines": ors('158pt'),
+  "shared: a paper's own \\/, on wide lines": ors('180pt'),
+  "shared: a paper's own \\@@italiccorr": doc('\\makeatletter\\def\\@@italiccorr{\\kern3pt\\relax}\\makeatother', `${prose(6, i => (i % 2 ? '' : ` \\textit{of $x_{${i}}$ if}`))} \\textit{f}\\/ ${prose(6, () => '')}.`),
+  "shared: calc's \\maxof": doc('\\usepackage{calc}', `${prose(6, () => '')} \\textit{slanted} $x$ ${prose(6, () => '')}.\n\n\\newlength\\h\\newsavebox\\boxA\\newsavebox\\boxB\\sbox\\boxA{aaa}\\sbox\\boxB{bb}\\setlength{\\h}{\\maxof{\\wd\\boxA}{\\wd\\boxB}}\\noindent\\rule{\\h}{1cm} ${prose(6, () => '')}.`),
+  "shared: marks inside a paragraph of varwidth's box": varwidth('A short line with $x$ and words.'),
+  "shared: marks between the paragraphs of varwidth's box": varwidth('One short line.\n\nAnd a second one.\n\\begin{itemize}\\item one $a$\\item $b$ two\\end{itemize}\n\\[ c = d \\]\nAnd the last.'),
+  "shared: a formula and a citation on ulem's line": doc('\\usepackage[normalem]{ulem}', `${prose(4, () => '')} \\uline{${prose(12, i => (i % 3 ? '' : ` $x_{${i}}$\\hspace{3pt}~\\emph{one}`))}} ${prose(6, () => '')}\\cite{a}.\n\n${BIB}`),
+  'shared: numbered lines': doc('\\usepackage{lineno}\\linenumbers', `${prose(30, i => (i % 4 ? '' : ` \\emph{one} $x_{${i}}$`))}\\\\[2pt] \\textit{f}\\cite{a} ${prose(9, () => '')}\\pagebreak[1] $y$ ${prose(9, () => '')}.\n\n${BIB}`),
+}
 
 // ---------------------------------------------------------------- compiling
 /** each job in its own directory, all in one container: `passes` runs of `engine`, the terminal kept. XeLaTeX's own run
@@ -318,7 +341,7 @@ function queue(name, src, { engine = 'pdflatex', passes = 2, variants = ['v0', '
   if (engine === 'latex') files = { ...files, '00README.json': JSON.stringify({ sources: [{ usage: 'toplevel', filename: 'main.tex' }], process: { compiler: 'latex' } }) }
   const all = new Map([['main.tex', new TextEncoder().encode(src)], ...Object.entries(files).map(([f, t]) => [f, new TextEncoder().encode(t)])])
   const paper = rebuilt ? openRebuilt(all) : openPaper(all)
-  if ((SOUL_ONLY && !name.startsWith('soul-')) || (STREAM_ONLY && !name.startsWith('stream-')) || (RUNIN_ONLY && !name.startsWith('stream-F-')) || (NAMES_ONLY && !name.startsWith('names-')) || (UNMARK_ONLY && !name.startsWith('unmark-')) || (WRAPPERS_ONLY && !name.startsWith('wrappers-')) || (LOST_ONLY && !name.startsWith('stay-an-inline-formula-first-after-a-display') && !name.startsWith('stay-a-piece-first-after-a-display') && !name.startsWith('stay-a-paper-s-macro-first-after-a-display') && !/^stay-(?:a-display-of-the-paper-s-own-after-a-display|two-displays-in-a-row|a-macro-that-sets-nothing-after-a-display|an-environment-that-skips-the-spaces-after-it|a-display-inside-a-paragraph-and-one-ending-it)(?:-|$)/.test(name) && !name.startsWith('stay-a-superscript-or-a-box-glued-to-a-word') && !name.startsWith('stream-E-')) || (DVI_ONLY && !/-latex(?:-hyperref)?$/.test(name))) return paper
+  if ((SOUL_ONLY && !name.startsWith('soul-')) || (SHARED_ONLY && !name.startsWith('shared-')) || (STREAM_ONLY && !name.startsWith('stream-')) || (RUNIN_ONLY && !name.startsWith('stream-F-')) || (NAMES_ONLY && !name.startsWith('names-')) || (UNMARK_ONLY && !name.startsWith('unmark-')) || (WRAPPERS_ONLY && !name.startsWith('wrappers-')) || (LOST_ONLY && !name.startsWith('stay-an-inline-formula-first-after-a-display') && !name.startsWith('stay-a-piece-first-after-a-display') && !name.startsWith('stay-a-paper-s-macro-first-after-a-display') && !/^stay-(?:a-display-of-the-paper-s-own-after-a-display|two-displays-in-a-row|a-macro-that-sets-nothing-after-a-display|an-environment-that-skips-the-spaces-after-it|a-display-inside-a-paragraph-and-one-ending-it)(?:-|$)/.test(name) && !name.startsWith('stay-a-superscript-or-a-box-glued-to-a-word') && !name.startsWith('stream-E-')) || (DVI_ONLY && !/-latex(?:-hyperref)?$/.test(name))) return paper
   queued.push({ name, paper, engine, passes, variants, own, trace, files: all, rebuilt })
   return paper
 }
@@ -450,11 +473,12 @@ for (const [name, src, engine] of stays) {
   queue(stayKey(name, engine), src, { engine })
   queue(`${stayKey(name, engine)}-hyperref`, src.replace('\n\\begin{document}', '\n\\usepackage{hyperref}\n\\begin{document}'), { engine })
 }
-/** each document of SOUL under each engine (latex too), with hyperref and without, read and marked by the rebuilt engine */
-const souls = Object.keys(SOUL).flatMap(name => [...ENGINES3, 'latex'].flatMap(engine => [false, true].map(hyper => [name, engine, hyper])))
-const soulKey = (name, engine, hyper) => `soul-${Object.keys(SOUL).indexOf(name)}-${engine}${hyper ? '-hyperref' : ''}`
+/** each document of SOUL and SHARED under each engine (latex too), with hyperref and without, read and marked by the rebuilt engine */
+const REBUILT = { ...SOUL, ...SHARED }
+const souls = Object.keys(REBUILT).flatMap(name => [...ENGINES3, 'latex'].flatMap(engine => [false, true].map(hyper => [name, engine, hyper])))
+const soulKey = (name, engine, hyper) => `${name.split(':')[0]}-${Object.keys(REBUILT).indexOf(name)}-${engine}${hyper ? '-hyperref' : ''}`
 for (const [name, engine, hyper] of souls) {
-  const v = SOUL[name], src = typeof v === 'string' ? v : v.src
+  const v = REBUILT[name], src = typeof v === 'string' ? v : v.src
   queue(soulKey(name, engine, hyper), hyper ? src.replace('\n\\begin{document}', '\n\\usepackage{hyperref}\n\\begin{document}') : src, { engine, variants: ['plain', 'v0', 'v1'], rebuilt: true, files: typeof v === 'string' ? {} : v.files })
 }
 // a caption in the list of figures: the list alone on its page, the figure on the next
@@ -901,7 +925,7 @@ const bareSoulMarks = text => {
   }
   return out
 }
-for (const [name, engine, hyper] of SOUL_ONLY || !(STREAM_ONLY || NAMES_ONLY || UNMARK_ONLY || WRAPPERS_ONLY || LOST_ONLY || DVI_ONLY) ? souls : []) {
+for (const [name, engine, hyper] of SOUL_ONLY || SHARED_ONLY ? souls.filter(([n]) => n.startsWith(`${process.env.ONLY}:`)) : !(STREAM_ONLY || NAMES_ONLY || UNMARK_ONLY || WRAPPERS_ONLY || LOST_ONLY || DVI_ONLY) ? souls : []) {
   const key = soulKey(name, engine, hyper), label = `${name} (${engine}${hyper ? ', with hyperref' : ''})`
   const [p, a, b] = [await pdfOf(`${key}-plain`), await pdfOf(`${key}-v0`), await pdfOf(`${key}-v1`)]
   if (!p || !a || !b) { check(`${label}: a PDF of the paper, v0 and v1`, false, JSON.stringify({ plain: !!p, v0: !!a, v1: !!b })); continue }
@@ -923,6 +947,7 @@ for (const [name, engine, hyper] of SOUL_ONLY || !(STREAM_ONLY || NAMES_ONLY || 
   }
   const logA = readLog(`${key}-v0`), logB = readLog(`${key}-v1`)
   check(`${label}: the log the run reads and LaTeX's warnings unchanged`, JSON.stringify(logA) === JSON.stringify(logB), JSON.stringify(logB.filter(l => !logA.includes(l)).slice(0, 4)))
+  if (!(name in SOUL)) continue
   // (the marking engaged: formulas of soul's arguments boxed with their marks; each mark written there set as a point)
   const tex = read(`${key}-v1`, 'tex', 'latin1') ?? '', bare = bareSoulMarks(tex)
   const boxed = new Set([...tex.matchAll(/\\mbox\{\\axtpmm\{(p\d+\.\d+)a\}/g)].map(x => x[1]))
@@ -931,7 +956,7 @@ for (const [name, engine, hyper] of SOUL_ONLY || !(STREAM_ONLY || NAMES_ONLY || 
   check(`${label}: no mark of ours bare in a soul argument; every boxed formula's points set`, !bare.length && boxed.size > 0 && !unset.length, JSON.stringify({ bare: bare.slice(0, 2), boxed: boxed.size, written: written.length, unset: unset.slice(0, 6) }))
   console.log(`note ${label}: ${boxed.size} boxed formulas, ${written.length} of their points written, ${written.length - unset.length} set; ${[...b.dests.keys()].length} points in all`)
 }
-if (SOUL_ONLY) {
+if (SOUL_ONLY || SHARED_ONLY) {
   if (!process.env.KEEP) rmSync(dir, { recursive: true, force: true })
   console.log(failed ? `${failed} failed` : 'all ok')
   process.exit(failed ? 1 : 0)
