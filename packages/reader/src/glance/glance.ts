@@ -472,9 +472,6 @@ export function glance(d: GlanceDeps): { run(on: boolean): void; setClasses(): v
   }
 }
 
-/** the pages of an opening read so far that end in the bibliography: the next one begins in it (none is read to know it) */
-const REFS = new WeakMap<PDFDocumentProxy, Set<number>>()
-
 /** the page read, its blocks asked of the host at the page's turn (`rowsOf`) and laid once their faces are in; null where
  *  nothing of it is laid. Throws LET_GO where its work goes on no more (`live`): the page is begun again once it may be, and
  *  has the rows answered meanwhile */
@@ -487,9 +484,7 @@ async function layPage(
   note: (step: string) => void,
 ): Promise<Omit<Laid1, 'by'> | null> {
   const [original, layers] = await Promise.all([doc.getPage(n), doc.getOptionalContentConfig()])
-  const refs = REFS.get(doc) ?? new Set()
-  const { blocks: all, lines, gone, rules, lacks, ends } = blocksOfPage(original, d.ops, layers, refs.has(n - 1))
-  if (ends) REFS.set(doc, refs.add(n))
+  const { blocks: all, lines, gone, rules, lacks } = blocksOfPage(original, d.ops, layers)
   // (the page went as it was begun, and its list or its faces with it: no page with nothing to draw, but one to be begun again
   // once drawn)
   if (lacks) {
