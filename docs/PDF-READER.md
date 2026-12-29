@@ -1739,6 +1739,8 @@ The front matter, the names and addresses from the title
 to the abstract, stays the original's, whatever comes. The title is the largest text of the page's upper half, one no larger than the body
 where it is bold and stands over an abstract or prose (amsart, AASTeX), with all under it that is as large and as heavy, whatever it is cut in:
 the second line of six titles had stayed English. A subtitle set smaller is read as front matter still (2 of the 94).
+Known: where the first section is not called the introduction, with no abstract over it and only short paragraphs under it, those lines are read as
+front matter, and stay English with no final version to come (1 of 624 first pages).
 
 On the first pages of 94 papers, of the 271,420 letters the final page translates: while it may come, 5,506 stay English, and 40 in one paper (a
 project's address by the names) go back to English as it comes, where 4,248 in 25 did with the small print asked for from the
