@@ -30,6 +30,49 @@ const laid = (key: string): PageContent => ({
   over: () => Object.assign(document.createElement('div'), { className: 'axt-over' }),
 })
 
+describe("the stack: a page's box is its owner's to say", () => {
+  it('every slot sized by the frame its owner gives, asked anew at each scale and where it is told another has come', () => {
+    vi.stubGlobal('IntersectionObserver', Observer)
+    const sized: [n: number, w: number, h: number][] = []
+    const stack = createStack({
+      scroller: document.createElement('div'),
+      kit: {
+        ...kit,
+        lib: {
+          ...kit.lib,
+          setLayerDimensions: (div: HTMLElement, vp: { width: number; height: number }) =>
+            sized.push([Number(div.dataset.pageNumber), Math.round(vp.width), Math.round(vp.height)]),
+        },
+      } as never,
+      scheduler: createScheduler(),
+      clock: handClock(),
+      name: (n) => `page ${n}`,
+      // (as a page turned a quarter is seen once it is read)
+      frame: (n) =>
+        (known.has(n)
+          ? Object.assign(viewportAt(1), { clone: () => ({ width: 1056, height: 816 }) })
+          : viewportAt(1)) as never,
+      links: null,
+      keepPixels: 0,
+    })
+    const known = new Set<number>()
+    stack.layout({ numPages: 3 }, 1)
+    expect(sized.splice(0)).toEqual([1, 2, 3].map((n) => [n, 816, 1056]))
+    known.add(2)
+    expect(sized).toEqual([])
+    stack.framed(2)
+    expect(sized.splice(0)).toEqual([[2, 1056, 816]])
+    stack.setScale(1)
+    expect(sized.splice(0)).toEqual([
+      [1, 816, 1056],
+      [2, 1056, 816],
+      [3, 816, 1056],
+    ])
+    stack.dispose()
+    vi.unstubAllGlobals()
+  })
+})
+
 describe('the stack: a page view reset by a new scale while it draws (staging, 2026-11-14)', () => {
   let stack: Stack, clock: ReturnType<typeof handClock>
   /** what each page shows: the original's page views, then its laid pages */
@@ -62,6 +105,7 @@ describe('the stack: a page view reset by a new scale while it draws (staging, 2
       scheduler: createScheduler(),
       clock,
       name: (n) => `page ${n}`,
+      frame: () => viewportAt(1) as never,
       links: null,
       keepPixels: 0,
     })
@@ -205,6 +249,7 @@ describe("a kept page's pixels: its page view's, its detail canvas's past PDF.js
       scheduler: createScheduler(),
       clock: handClock(),
       name: (n) => `page ${n}`,
+      frame: () => viewportAt(1) as never,
       links: null,
       keepPixels: 1e9,
     })
@@ -271,6 +316,7 @@ describe("a crop-only detail cut dropped while its page was out of view is asked
       scheduler: createScheduler(),
       clock,
       name: (n) => `page ${n}`,
+      frame: () => viewportAt(1) as never,
       links: null,
       keepPixels: 1e9,
     })
@@ -342,6 +388,7 @@ describe("a drawing in the scheduler's turn for a slot's content (a link preview
       scheduler: createScheduler(),
       clock: handClock(),
       name: (n) => `page ${n}`,
+      frame: () => viewportAt(1) as never,
       links: null,
       keepPixels: 0,
     })
@@ -408,6 +455,7 @@ describe("a slot's coming into the view and going from it (the stack's `view`)",
       scheduler: createScheduler(),
       clock: handClock(),
       name: (n) => `page ${n}`,
+      frame: () => viewportAt(1) as never,
       links: null,
       keepPixels: 0,
     })
@@ -613,6 +661,7 @@ describe("a slot's cover (ViewContent.cover): what lies over the original's page
       scheduler: createScheduler(),
       clock,
       name: (n) => `page ${n}`,
+      frame: () => viewportAt(1) as never,
       links: null,
       keepPixels: 0,
       left: { canvas: (n) => left.get(n) ?? null, box: () => leftBox, drawing: () => null, holds: () => true },
@@ -1621,6 +1670,7 @@ describe('a translation painted stays until another one is drawn (docs/PDF-READE
       scheduler: createScheduler(),
       clock: handClock(),
       name: (n) => `page ${n}`,
+      frame: () => viewportAt(1) as never,
       links: null,
       keepPixels: 1e9,
     })
@@ -1841,6 +1891,7 @@ describe('a far page held for the focus, its drawing let go (docs/PDF-READER.md 
       scheduler: createScheduler(),
       clock,
       name: (n) => `page ${n}`,
+      frame: () => viewportAt(1) as never,
       links: null,
       keepPixels: 1e9,
     })

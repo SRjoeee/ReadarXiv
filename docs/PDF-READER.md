@@ -2648,6 +2648,21 @@ PDF.js is the host's kit, so every PDF.js type the view names is structural.
   2610.31506v1 in two panes (staging, 2026-10-30), the right's page 3 is near and holds eleven images, 5.5 MB to draw. Drawn
   at once, it read the original 56 times (3.6 MB) from the layer's open to page 1 drawn, on the line page 1's 3.7 MB of font
   slices were waiting on. The web holds PDF.js's own pages ahead on the left alike (its `holdAhead`).
+- **A page has one box, and one place says it** (the rebuilt reader, 2026-12-30): its size, how it is turned (/Rotate), where its
+  frame begins (/CropBox) and its unit (/UserUnit) are the left's page view's, and the right's slot, the glance, the laid page's
+  frame, a jump and the follower all read them there (panes.ts `viewportOf`, the stack's `frame`). PDF.js knows a page's box once
+  the page is read and lays it at page 1's until then, so the reader reads every other page's object (never its content) once a
+  page is drawn on either pane, no read beside the first drawing (left.ts `readPages`), and PDF.js reads for itself one it is
+  about to draw (a jump). Whoever read it, the page is set up by one hand (`setUp`), which gives both panes the box in one task
+  and keeps the page read as far below its top as it was, on each. The right kept a table of its own before, filled once it had
+  drawn page 1 by itself; side by side, its page 1 is a copy of the left's until the paper's layer comes (above), so a reader on
+  any other page had every page at page 1's size. On 2612.40554v1, whose page 13 alone is turned, page 14 and every page after it
+  stood 271 px lower on the right at 83 %; on 2608.03319v1, whose page 1 alone is of another size, the pages stood up to 440 px
+  apart, and the glance's text, set by page 1's frame, lay off its lines. No turn is needed for it: of 599 papers drawn at random
+  (13,627 pages), 9 have a page of another size than page 1's (45 pages, 12 of them turned). Now 0 px on every page at every
+  frame, and the page read 0 px moved, as the boxes come, as the final page takes the glance's place, in another language, in the
+  three displays, after a jump and a zoom, at 1400 × 900 and on a phone's 390 × 844, in Chromium and WebKit; held by the harness's
+  `boxes:` rows in the three engines, over a document of our own with each class.
 - **The layer's code waits for the reader's first sight** (the rebuilt reader's session gate, `session/machine.ts`): its chunk
   (composing, the highlight, the faces, the typesetter) is asked once the first page is drawn in a pane shown, whichever pane
   and page, or 1.5 s after the open where none is drawn by then, or at once where the original fails, so that it never

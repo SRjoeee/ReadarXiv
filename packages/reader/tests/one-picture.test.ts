@@ -153,6 +153,7 @@ function openStack(make = createStack, keepPixels = 1e9) {
     scheduler: createScheduler(),
     clock,
     name: (n) => `page ${n}`,
+    frame: () => viewportAt(1) as never,
     links: null,
     keepPixels,
   })

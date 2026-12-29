@@ -132,15 +132,16 @@ const laying =
     return page
   }
 
-/** a page's place on a drawing of `scale` pixels a point */
-const viewportAt = (scale: number) => ({
+/** a page's place on a drawing of `scale` pixels a point, each of the page's own units (`unit`, its UserUnit) that many points:
+ *  in its size and its places, never in its `scale`, as PDF.js has it */
+const viewportAt = (scale: number, unit = 1) => ({
   scale,
   viewBox: [0, 0, 612, 792],
   rotation: 0,
-  width: 612 * scale,
-  height: 792 * scale,
-  convertToViewportPoint: (x: number, y: number) => [x * scale, (792 - y) * scale],
-  clone: ({ scale }: { scale: number }) => viewportAt(scale),
+  width: 612 * scale * unit,
+  height: 792 * scale * unit,
+  convertToViewportPoint: (x: number, y: number) => [x * scale * unit, (792 - y) * scale * unit],
+  clone: ({ scale }: { scale: number }) => viewportAt(scale, unit),
 })
 type Viewport = ReturnType<typeof viewportAt>
 /** what the pages have under their text: a colour from one height to another, from the page's top, on white, as far to the left
@@ -195,10 +196,10 @@ const drawnPage = (pageNumber: number) => ({
   },
 })
 /** a pane of `pages` slots, each showing the content the test says, its cover the stack's rule at its simplest */
-function pane(pages = 3) {
+function pane(pages = 3, unit = 1) {
   const slots = Array.from({ length: pages }, () => document.createElement('div'))
   const keys = new Map<number, string>()
-  const viewport = viewportAt(1)
+  const viewport = viewportAt(1, unit)
   /** whether the pixels of the page a slot shows are in it (a test takes them out: the page being drawn again) */
   let pixels = true
   /** page 1's canvas as the test has it drawn anew (`area`; null: on its way) */
@@ -470,6 +471,20 @@ describe('a page’s glance, its slot’s cover', () => {
     expect([under(el).className, under(el).style.mixBlendMode]).toEqual(['axt-crops', 'normal'])
     expect(under(el).style.getPropertyValue('--axt-crops-w')).toBe('calc(var(--total-scale-factor) * 612px)')
     expect([under(el).width, under(el).height]).toEqual([1224, 1584])
+  })
+
+  it('covers them where they stand on a page whose own unit is no point (/UserUnit): the canvas as large as the page’s frame, which counts the unit already', async () => {
+    const p = pane(1, 1.5)
+    glance(deps(p))
+    p.show(1, 'left')
+    await settled()
+    const [el] = p.over(1)
+    expect(el?.style.getPropertyValue('--axt-frame-w')).toBe('calc(var(--total-scale-factor) * 612px)')
+    expect(under(el).style.getPropertyValue('--axt-crops-w')).toBe('calc(var(--total-scale-factor) * 612px)')
+    expect(under(el).style.getPropertyValue('--axt-crops-h')).toBe('calc(var(--total-scale-factor) * 792px)')
+    // (three pixels a unit of the page's: its first line's ink, 72..300 across at 699 up)
+    const at = (x: number) => sees.at(under(el), 3 * x, 3 * (792 - 702))
+    expect([at(60), at(100), at(290), at(320)]).toEqual([NONE, WHITE, WHITE, NONE])
   })
 
   it('covers no ink of a line that stays the original’s: wider half way to it at the most, and never less than its own ink', async () => {
