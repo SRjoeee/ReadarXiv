@@ -1044,23 +1044,23 @@ describe("the session: our server's pacing (today's run)", () => {
     m.feed({ i: 'env.visible', on: true })
     expect(m.has('link')).toBe(true)
   })
-  it('a prepare followed ten minutes with the tab shown is given up, the hidden time not counted; a retry asks again', () => {
+  it('a prepare followed ten minutes with the tab shown is given up, counted from the tab’s last showing; a retry asks again', () => {
     const m = machine()
     m.feed({ i: 'paper', t: m.live('link'), doc: preparing(1, UNITS) })
-    expect(m.s.prepare.since).toBe(0)
+    expect([...resources(m.s).values()]).toContainEqual({ slot: 'timer', at: PREPARE_DEADLINE_MS })
     m.at(200_000).feed({ i: 'env.visible', on: false })
-    expect(m.s.prepare).toEqual({ of: 1, spent: 200_000, since: null, timer: null })
+    expect([...resources(m.s).values()].filter((x) => x.slot === 'timer' && x.at >= PREPARE_DEADLINE_MS)).toEqual([])
     // (an hour hidden)
     m.at(3_800_000).feed({ i: 'env.visible', on: true })
     m.feed({ i: 'paper', t: m.live('link'), doc: preparing(2, UNITS) })
-    const due = 3_800_000 + PREPARE_DEADLINE_MS - 200_000
+    const due = 3_800_000 + PREPARE_DEADLINE_MS
     expect([...resources(m.s).values()]).toContainEqual({ slot: 'timer', at: due })
     m.feed({ i: 'time', t: m.timerAt(due), now: due })
     expect(m.s.link).toMatchObject({ s: 'stopped', why: 'unreachable', retryAt: null })
     expect(m.has('link')).toBe(false)
     m.feed({ i: 'cmd.retry' })
-    expect(m.s.prepare.spent).toBe(0)
     expect(m.has('link')).toBe(true)
+    expect([...resources(m.s).values()]).toContainEqual({ slot: 'timer', at: due + PREPARE_DEADLINE_MS })
   })
   it('rows made here need nothing more of our server once the layer is final: ready, of the build our server runs, no prepare running', () => {
     const m = composedNow({ here: true })

@@ -1,6 +1,6 @@
 // What the session does again, and what it says comes (machine.ts): of a host that gives a glance, a paper our server cannot make
 // is a paper with no layer, its original held for nothing, asked again when our server names a time; a period's end is asked at
-// however often it is answered so, and as the tab is shown again; each attempt of a prepare is followed for its own ten minutes;
+// however often it is answered so, and as the tab is shown again; each attempt of a prepare is followed for ten minutes of its own;
 // a document of the revision held that names another time to ask at is heard. And one word for whether the final pages come
 // (`comes`), which the chrome reads. The documents are written here.
 import type { FailureReason } from '@readarxiv/format'
@@ -240,7 +240,7 @@ describe('a prepare followed', () => {
     v.to(T0 + DAY + PREPARE_DEADLINE_MS)
     expect([v.s.link, comes(v.s)]).toEqual([expect.objectContaining({ s: 'stopped', why: 'unreachable' }), 'retry'])
   })
-  it('one attempt has ten minutes in all, the tab put aside not counted', () => {
+  it('is followed ten minutes from each time its tab is shown, and no more: one given up and come back to is there for what our server makes then', () => {
     const v = visit()
     v.hear(running(1))
     v.to(T0 + 400_000)
@@ -248,16 +248,37 @@ describe('a prepare followed', () => {
     v.to(T0 + 900_000)
     v.shown(true)
     v.hear(running(2))
-    v.to(T0 + 900_000 + 199_999)
-    expect(v.s.link.s).toBe('on')
-    v.to(T0 + 900_000 + 200_000)
-    expect(v.s.link.s).toBe('stopped')
+    let from = T0 + 900_000
+    for (let i = 0; i < 3; i++) {
+      v.to(from + PREPARE_DEADLINE_MS - 1)
+      expect([i, v.s.link.s]).toEqual([i, 'on'])
+      v.to(from + PREPARE_DEADLINE_MS)
+      // (given up: not asked again however long the tab stays)
+      v.to(from + 10 * PREPARE_DEADLINE_MS)
+      expect([i, v.s.link.s, comes(v.s)]).toEqual([i, 'stopped', 'retry'])
+      v.shown(false)
+      from += 11 * PREPARE_DEADLINE_MS
+      v.to(from)
+      v.shown(true)
+      expect([i, v.s.link.s]).toEqual([i, 'on'])
+    }
+    v.to(from + 1)
+    v.hear(made(3))
+    expect(v.s.layer.s).toBe('ready')
   })
   it('two attempts heard one after the other with nothing between are two', () => {
     const v = visit()
     v.hear(running(1, 1))
     v.to(T0 + 590_000)
     v.hear(running(2, 2))
+    v.to(T0 + 700_000)
+    expect(v.s.link.s).toBe('on')
+  })
+  it('an attempt of the same number under another build of the paper is another', () => {
+    const v = visit()
+    v.hear(running(1))
+    v.to(T0 + 590_000)
+    v.hear({ ...running(1), epoch: 'f' })
     v.to(T0 + 700_000)
     expect(v.s.link.s).toBe('on')
   })

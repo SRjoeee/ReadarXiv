@@ -23,8 +23,8 @@
 // (the one source of the time said, of the retry's and of the session's own next ask, which is never sooner than a second on
 // and backs off over a refusal answered again and again: refusedFor), and asks again, however often it is answered so. Our server
 // out of reach (an ask failed twice, the client's) stops the look until a retry; so does one attempt of a prepare followed for
-// PREPARE_DEADLINE_MS with the tab shown. A look stopped by either, or by the limit, looks again as the tab is shown again: another
-// may have had the paper made meanwhile. Nothing is asked of our server while the tab is hidden, and that time is not counted. A
+// PREPARE_DEADLINE_MS with the tab shown. A look stopped by either, or by the limit, looks again as the tab is shown again, for as
+// long again: another may have had the paper made meanwhile. Nothing is asked of our server while the tab is hidden. A
 // head that cannot draw ends the look before a unit goes to the service; a head over another original than the left shows puts our
 // copy of it on the left before the layer is used.
 //
@@ -241,9 +241,8 @@ export interface State {
   pacing: 'busy' | 'rate' | null
   /** the network's failures in a row, since a document was heard: the pace of asking again while the browser says it is online */
   netTries: number
-  /** how long the prepare's attempt `of` has been followed with the tab shown (its deadline's), since when it is now, and the
-   *  deadline's timer */
-  prepare: { of: number; spent: number; since: number | null; timer: Ticket | null }
+  /** the attempt of the prepare that is followed now (`of`, null: none is), since when, and its deadline's timer */
+  prepare: { of: string | null; since: number; timer: Ticket | null }
   layer: LayerRegion
   /** the layer's code, taken with the first layer ready and kept until the visit ends: the pages it drew stand on it (their faces,
    *  the highlight, the selection's paint) whatever becomes of the layer they were drawn from; `loaded` once it is in */
@@ -388,7 +387,7 @@ export function init(o: Init): State {
     paced: 0,
     pacing: null,
     netTries: 0,
-    prepare: { of: 0, spent: 0, since: null, timer: null },
+    prepare: { of: null, since: 0, timer: null },
     layer: { s: 'none' },
     code: { t: null, loaded: false },
     bound: null,
@@ -775,11 +774,9 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
         s.original = { ...s.original, retryAt: null, timer: null }
       else if (s.link.s === 'stopped' && x.t === s.link.timer) s.link = { s: 'off' }
       else if (x.t === s.open.timer) s.open = { ...s.open, at: null, timer: null }
-      else if (x.t === s.prepare.timer) {
-        // (the prepare followed past its deadline: given up for now, a retry asks again)
-        s.prepare = { ...s.prepare, spent: PREPARE_DEADLINE_MS, since: null, timer: null }
-        outOfReach(s)
-      } else if (s.layer.s === 'refused' && x.t === s.layer.timer) s.layer = { s: 'none' }
+      // (the prepare followed past its deadline: given up for now, a retry asks again)
+      else if (x.t === s.prepare.timer) outOfReach(s)
+      else if (s.layer.s === 'refused' && x.t === s.layer.timer) s.layer = { s: 'none' }
       else if (s.rows.s === 'failed' && x.t === s.rows.timer) s.rows = { s: 'none', target: s.rows.target }
       break
     case 'prefs.read':
@@ -1051,12 +1048,8 @@ function apply(s0: State, x: Input): { s: State; effects: Effect[] } {
       s.open = { ...s.open, asked: [] }
       if (s.rows.s === 'failed' && (s.rows.retryAt === null || s.rows.retryAt <= s.now))
         s.rows = { s: 'none', target: s.rows.target }
-      // (a 429's wait under way: the look asks again once it has passed, never sooner; a look stopped asks at once, the prepare's
-      // deadline counted anew)
-      if (s.link.s === 'stopped' && (s.link.retryAt === null || s.link.retryAt <= s.now)) {
-        s.link = { s: 'off' }
-        s.prepare = { ...s.prepare, spent: 0, since: null, timer: null }
-      }
+      // (a 429's wait under way: the look asks again once it has passed, never sooner; a look stopped asks at once)
+      if (s.link.s === 'stopped' && (s.link.retryAt === null || s.link.retryAt <= s.now)) s.link = { s: 'off' }
       break
     case 'cmd.hold':
       s.held = x.on
@@ -1146,19 +1139,9 @@ function settle(s0: State): State {
       else if (at !== s.open.at || !s.open.timer) s.open = { ...s.open, at, timer: take('timer') }
     }
   } else if (s.open.timer) s.open = { ...s.open, at: null, timer: null }
-  // (the prepare's deadline: the time an attempt of it is followed with the tab shown)
-  const timing = s.layer.s === 'preparing' && s.link.s === 'on'
-  const attempt = s.doc?.prepare.attempt ?? 0
-  if (timing && s.prepare.of !== attempt) s.prepare = { of: attempt, spent: 0, since: null, timer: null }
-  if (timing && s.prepare.since === null) s.prepare = { ...s.prepare, since: s.now }
-  if (!timing && s.prepare.since !== null)
-    s.prepare = {
-      ...s.prepare,
-      spent: s.prepare.spent + Math.max(0, s.now - s.prepare.since),
-      since: null,
-      timer: null,
-    }
-  if (timing && !s.prepare.timer) s.prepare = { ...s.prepare, timer: take('timer') }
+  // (the prepare's deadline: counted from when this attempt of it is followed, anew each time it is come back to)
+  const of = s.layer.s === 'preparing' && s.link.s === 'on' ? `${s.doc?.epoch}#${s.doc?.prepare.attempt}` : null
+  if (of !== s.prepare.of) s.prepare = { of, since: s.now, timer: of && take('timer') }
   // 4. the gate (opened by its inputs); 5. the code while ready and the gate open
   if (s.layer.s === 'ready') {
     const l = s.layer
@@ -1226,11 +1209,7 @@ export function resources(s: State): Map<Ticket, Spec> {
   if (s.prefs.timer) out.set(s.prefs.timer, { slot: 'timer', at: s.now + PREFS_MS })
   if (s.link.s === 'on') out.set(s.link.t, { slot: 'link', target: s.link.target })
   if (s.link.s === 'stopped' && s.link.timer) out.set(s.link.timer, { slot: 'timer', at: s.link.wake ?? s.now })
-  if (s.prepare.timer)
-    out.set(s.prepare.timer, {
-      slot: 'timer',
-      at: (s.prepare.since ?? s.now) + PREPARE_DEADLINE_MS - s.prepare.spent,
-    })
+  if (s.prepare.timer) out.set(s.prepare.timer, { slot: 'timer', at: s.prepare.since + PREPARE_DEADLINE_MS })
   if (s.open.t) out.set(s.open.t, { slot: 'open', target: s.open.target })
   if (s.open.timer) out.set(s.open.timer, { slot: 'timer', at: s.open.at ?? s.now })
   if (s.code.t) out.set(s.code.t, { slot: 'code' })

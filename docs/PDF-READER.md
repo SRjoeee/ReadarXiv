@@ -1328,8 +1328,9 @@ spent the page said "20:26 后可以重试" at 20:16 and "20:36" at 20:26, while
   at once, without end. **No count of refusals stops the session** (2026-12-29): the limit's fourth in a row had, and a paper left open
   past its hour had no final version until its reader pressed something. An ask at the time our server names is the one it bade.
 - **What a stopped look starts again by** (2026-12-29). A look stopped for a time, or until the reader's press, looks again as its tab
-  is shown again: another reader may have had the paper made meanwhile. A prepare is followed for ten minutes of the tab shown,
-  counted for each attempt of it (`prepare.of`), and not for the visit. The open is asked once for each need, and a need carries the
+  is shown again: another reader may have had the paper made meanwhile. A prepare is followed for ten minutes, counted for each
+  attempt of it and from each time its tab is shown (`prepare.of`, `since`): one come back to after its ten minutes was cut a
+  millisecond on, before our server could say it was made. The open is asked once for each need, and a need carries the
   time our server names (`needsOf`), so that a prepare it did not start is asked for at the next time; a document that names another
   such time is heard though its revision stands.
 - **A paper our server cannot make is refused by nothing, of a host with a glance** (`Init.quick`, 2026-12-29): with no source, one that
