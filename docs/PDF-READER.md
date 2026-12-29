@@ -825,8 +825,9 @@ above the page pills, clear of the header (the maintainer: 「放在文字切换
     asked again as they change (`Wait.tsx`). None given (the extension's, and the website's until it takes it up), everything
     is as above.
     - `stage`, by one thing (`status.ts` `waitOf`): `first` while nothing of the display and the language the reader is to have
-      can be read; `rest` once it can, until the final page is there. The original can be read as soon as it is drawn (it is
-      the display where they chose it, or where it is held while a paper is made), a translation once a page of that language
+      can be read; `rest` once it can, until every row of the translation is in (a page far on
+      may be drawn from them a moment later). The original can be read as soon as it is drawn (it is the display where they chose
+      it, or where it is held while a paper is made), a translation once a page of that language
       is in place near the reader (`view.reads`, §8.2), its glance's or its layer's. So another language is `first` again over
       the pages of the one before it, and so is a paper translated before, on a phone, until its translation is there: the
       switch stands on the original for it, which is not what is awaited. Within one wait it never goes back: a language or a
