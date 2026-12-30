@@ -761,7 +761,7 @@ describe('LAYOUT_TEX', () => {
     for (const env of ['abstract', 'keywords', 'IEEEkeywords'])
       expect(POINTS_TEX).toContain(`\\AddToHook{env/${env}/before}{\\axt@fmarm}`)
     expect(POINTS_TEX).toContain('\\def\\axt@fmarm{\\ifhmode\\axt@fmpt\\else\\global\\axt@fmwaittrue\\fi}')
-    expect(POINTS_TEX).toContain('\\AddToHook{cmd/maketitle/before}{\\global\\axt@fmwaitfalse}')
+    expect(POINTS_TEX).toContain('\\@ifundefined{maketitle}{}{\\let\\axt@fmmt\\maketitle\\def\\maketitle{\\global\\axt@fmwaitfalse\\axt@fmmt}}')
     expect(POINTS_TEX).toContain('\\AddToHook{para/begin}{\\ifaxt@fmwait\\global\\axt@fmwaitfalse\\axt@fmpt\\fi}')
     expect(POINTS_TEX).not.toContain('\\axt@point{fm\\axt@fm}\\axt@vback')
   })

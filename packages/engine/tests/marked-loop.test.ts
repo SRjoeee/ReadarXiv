@@ -529,7 +529,7 @@ describe("the probe's raw log, returned beside the answers read from it", () => 
  *  requests and the logs again where the line probes and the end mark went (PDF-READER §18.135) */
 const GOLDEN_AT_BASE: Record<string, unknown> = {
   'a paper: the probe, every pass, the final pass': {
-    asked: ['a4fae712e8f59db3', '96a320715113b70b', '2d0a17042832c573'],
+    asked: ['74a0533df8f8bc3d', '646379decc726b00', 'ec7340e509eab5fc'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'c80ab631f0c9c479',
@@ -544,7 +544,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'its bibliography shipped': {
-    asked: ['a4fae712e8f59db3', '9fc615e8aac91849', '2d0a17042832c573'],
+    asked: ['74a0533df8f8bc3d', 'f59dd9bd0bff62e3', 'ec7340e509eab5fc'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'c80ab631f0c9c479',
@@ -559,7 +559,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'a mark printed: the guard compiles it again, the final pass over the second': {
-    asked: ['a4fae712e8f59db3', '96a320715113b70b', '6da011dd7a924d81', 'bb03d9e35db3f4a4'],
+    asked: ['74a0533df8f8bc3d', '646379decc726b00', '2adf80d7950943ce', '03c037245e3e8752'],
     made: {
       pdf: 'bca44c74041aebf9',
       log: 'c80ab631f0c9c479',
@@ -579,7 +579,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'under latex: the driver output read': {
-    asked: ['175e08038a24b88d', 'e90138ec65ae7d95', 'd6d95adc0ae26c79'],
+    asked: ['cee23c32e6ae95b4', 'c5e4eedea22fa879', '8ed7423ed84000cd'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'c80ab631f0c9c479',
@@ -594,7 +594,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'no final pass asked': {
-    asked: ['a4fae712e8f59db3', '6510806f8ea25983'],
+    asked: ['74a0533df8f8bc3d', '5327923cac0e2061'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'c80ab631f0c9c479',

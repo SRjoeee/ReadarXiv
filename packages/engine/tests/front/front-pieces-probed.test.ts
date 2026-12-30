@@ -33,7 +33,8 @@ const markedOf = (code: string | null) => {
       complete: paper.project.complete,
     }).get('main.tex'),
   )
-  return tex.slice(tex.indexOf('\\author'), tex.indexOf('\\maketitle'))
+  const from = tex.indexOf('\\author{')
+  return tex.slice(from, tex.indexOf('\\maketitle', from))
 }
 const closingAfter = (tex: string, src: string) => /^\\protect\\axtpm\{p\d+\.\d+b\}/.test(tex.slice(tex.indexOf(src) + src.length))
 

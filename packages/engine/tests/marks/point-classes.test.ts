@@ -64,8 +64,8 @@ const markedDigests = (paper: ReturnType<typeof openPaper>) =>
  *  paper that changed it (PDF-READER §18.134), and where a paragraph's end states its skips and the line probes went (§18.135). The
  *  DVI forms' as they were */
 const AT_BASE = {
-  tex: { points: 'b305420d718b7c0e', layout: 'd96276927400f232', dvi: '651ee0348d79c9fc' },
-  sources: { pdflatex: ['main.tex 9a5e16d62284e52c'], latex: ['main.tex 43f812e358483836'] },
+  tex: { points: '7ebee888cf918686', layout: 'e084e4e138d58a9e', dvi: '651ee0348d79c9fc' },
+  sources: { pdflatex: ['main.tex ce8de791b543135a'], latex: ['main.tex b6043218f2bfc7e5'] },
 }
 
 describe("no byte of the marked TeX moves (held at 7d8fad7c4, before the points' table)", () => {

@@ -14377,6 +14377,9 @@ taken out where it stood; no compile is tried again for them, and none has a rul
 - **The last assignment of the column wrap.** It put `\@classz` back as it was before the preamble was built, and with it took
   back the step a table package had just set there (arydshln's), so such a table did not compile. The group the preamble is built
   in ends the wrap by itself.
+- **A generic hook on the paper's `\maketitle`.** LaTeX refuses one where the command is `\relax` as the document begins (a class
+  that has set its title by then) or cannot be read again, with an error in every compile, and the guard then asked whose it was.
+  The command is wrapped once instead, as a caption's maker is (`marks/marks.ts`, the `front` points).
 - **Braces round an optional argument that holds a `]`.** They kept a translation written back into the TeX from ending the
   argument. No translation is written back since the reader draws on arXiv's page, and the braces hid the argument from macros that
   look into it (`\twocolumn[…]`). The interface went with them: `patch` writes the paper's own text and the marks, no more.
