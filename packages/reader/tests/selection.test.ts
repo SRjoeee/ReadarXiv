@@ -7,7 +7,15 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Faces } from '../src/compose/faces.ts'
 import type { Item, Laid, Page } from '../src/compose/page.ts'
 import { BAND_OVER, BAND_UNDER, createSelection, rangeBands, unionOf } from '../src/compose/selection.ts'
-import { edgeAt, laidText, type TextContent, textLayerOf } from '../src/compose/text.ts'
+import {
+  edgeAt,
+  laidOver,
+  laidText,
+  type Piece,
+  type TextContent,
+  type TextItem,
+  textLayerOf,
+} from '../src/compose/text.ts'
 import { TextLayerBuilder } from './helpers/text-layer.ts'
 
 const faces = {
@@ -201,6 +209,54 @@ describe('a translated span as wide as its run is drawn (§11.11)', () => {
     expect(strs).toEqual(['Head', 'vor ', 'x', ' nach'])
     // (the page's own heading none; the runs and the crop's own copy text their places in "vor x nach")
     expect(r.owners).toEqual([null, [[0, 4, 1, 0, 4]], [[0, 1, 1, 4, 1]], [[0, 5, 1, 5, 5]]])
+  })
+})
+
+describe('the lines a translation takes the place of (laidOver)', () => {
+  it('are the same to it told one by one, as they stand among the page’s, or all at once, however many there are', () => {
+    const [LINES, LAID] = [120, 90]
+    // (a formula in every third line, each drawn again in a line of the translation)
+    const ink = (i: number): [number, number, number, number, number, number] => {
+      const y = 800 - 5 * i
+      return [1, 100, y - 1, 110, y + 4, y]
+    }
+    const runs = Array.from({ length: LINES }, (_, i) => {
+      const words = { ...item(`line ${i}`, 50, 800 - 5 * i, 40, 5), of: null }
+      return i % 3 ? [words] : [words, { ...item(`x${i}`, 100, 800 - 5 * i, 10, 5), of: ink(i) }]
+    }) as unknown as TextItem[][]
+    const lines = Array.from({ length: LAID }, (_, i) => [
+      800 - 6 * i,
+      50,
+      150,
+      [
+        { s: `Zeile ${i}`, x: 50, face: 'latin', size: 5 },
+        ...(3 * i < LINES ? [{ s: `x${3 * i}`, x: 100, src: ink(3 * i), k: 1, piece: String(i) }] : []),
+      ],
+    ]) as unknown as Laid['lines']
+    const page = pageOf(lines)
+    const told = (stream: Piece[]) => {
+      const { text, ...r } = laidOver(
+        contentOf([]),
+        [
+          { kind: 'kept', e: item('before', 50, 810, 30) as TextItem },
+          ...stream,
+          { kind: 'kept', e: item('after', 50, 90, 30) as TextItem },
+        ],
+        page,
+        new Map(page.members.map((m) => [m.ord, m as Laid])),
+        faces,
+        measure,
+      )
+      return { ...r, owners: text.owners }
+    }
+    const one = told(runs.map((items) => ({ kind: 'run', ord: 1, items })))
+    expect(one).toEqual(told([{ kind: 'run', ord: 1, items: runs.flat() }]))
+    // (every formula once, at its line's end)
+    const said = textsOf(one.content).map((t) => t.str)
+    expect(said.filter((t) => /^x/.test(t)).map((t) => t.trim())).toEqual(
+      Array.from({ length: LINES / 3 }, (_, i) => `x${3 * i}`),
+    )
+    expect([said[0], said.at(-1)]).toEqual(['before', 'after'])
   })
 })
 

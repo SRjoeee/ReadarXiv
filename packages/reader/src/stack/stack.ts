@@ -465,23 +465,19 @@ export const selecting = (el?: Node): boolean => {
   const at = document.getSelection()
   return !!at && !at.isCollapsed && (!el || at.getRangeAt(0).intersectsNode(el))
 }
-/** whether a near page is being drawn now, on the stack or on the pane beside it (`left`) */
-export const drawingNear = (stack: Stack, left?: (n: number) => boolean): boolean => {
-  for (let n = 1; n <= stack.pages; n++) if (stack.near(n) && (stack.drawing(n) || left?.(n))) return true
-  return false
-}
 /** how long the near pages stay where they are before what waits for the view's rest is begun, ms: a page of a steady scroll
  *  comes near every half second or so, a fling's every tenth, as the scroll probe of PDF-READER §11.8 measured them (1,500 px/s,
  *  a fling of 2,600 px, on 1706.03762v7) */
 export const SETTLE_MS = 150
-/** a turn at background priority once the view is at rest, for what is made before a reader needs it (the pages laid ahead, the
- *  words of a glance): its near pages the same for SETTLE_MS, and none of what is `busy` going on */
-export async function atRest(stack: Stack, clock: Clock, signal: AbortSignal, busy = () => false): Promise<void> {
-  const left = () => (busy() ? SETTLE_MS : stack.nearAt() + SETTLE_MS - clock.now())
+/** a turn at background priority once the view is at rest, its near pages the same for SETTLE_MS, for what no picture waits for: the
+ *  pages laid ahead, the words of a glance. Whether a page is being drawn is no part of it: one whose drawing is paused may stay so
+ *  for good, and a reader is not to be without the words of the page beside it as long */
+export async function atRest(stack: Stack, clock: Clock, signal: AbortSignal): Promise<void> {
+  const left = () => stack.nearAt() + SETTLE_MS - clock.now()
   do {
     for (let ms = left(); ms > 0; ms = left()) await pause(clock, ms, signal)
     await backgroundTurn(clock, signal)
-  } while (busy())
+  } while (left() > 0)
 }
 /** drawing d's canvas: its page view's (PDF.js's types say it never has one), else the one put back */
 const canvasOf = (d: Drawing | null | undefined) =>

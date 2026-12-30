@@ -85,7 +85,7 @@ import { targetsOf } from './preview/targets.ts'
 import { createRuntime, type Handlers, type Runtime } from './session/runtime.ts'
 import { ownedClock } from './stack/clock.ts'
 import { createScheduler } from './stack/scheduler.ts'
-import { drawingNear, selecting } from './stack/stack.ts'
+import { selecting } from './stack/stack.ts'
 import { bandPaint, DEFAULTS } from './prefs.ts'
 import { TYPESET_TARGETS } from './compose/targets.ts'
 import { addSheets } from './styles.ts'
@@ -638,7 +638,6 @@ export function openReader(
           ops: k.lib.OPS,
           kit: k,
           paints,
-          busy: () => composer?.busy() ?? drawingNear(p.right, p.leftDrawing),
           served: sv,
           lay: (to) => T.typesetLay({ served: sv, target: () => to, classes }),
           lang: () => targetOf(rt.state),

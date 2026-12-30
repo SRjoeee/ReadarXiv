@@ -144,8 +144,6 @@ export interface GlanceDeps {
   kit: Pick<Kit, 'viewer'>
   /** the paint of the reader's selection, for the words just laid (selection.ts, which they bring) */
   paints(make: typeof createSelection): void
-  /** whether the view's own pages hold the line or the thread, as the pages laid ahead wait for (composer.ts) */
-  busy(): boolean
   /** the served faces, and a language's typesetter over their measure, once its patterns are read */
   served: Served
   lay(lang: string): Promise<Lay>
@@ -709,16 +707,16 @@ async function draw(
   await formulas(el, page, original, d, note, signal)
   // (its page gone meanwhile, and all it is told of: nothing more of it is begun)
   if (signal.aborted) return null
-  // (its words to select, copy and find, once its reader has it before them and nothing else waits for the main thread: no picture
-  // waits for them, nor does the code of the first)
+  // (its words to select, copy and find, once its reader has it before them and the view is at rest: no picture waits for them, nor
+  // does the code of the first)
   const off = d.stack.on('area', ({ n: of }) => {
     if (of !== n || !el.parentNode) return
     off()
     const words = async () => {
       const { wordsOn } = await import('./words.ts')
-      await atRest(d.stack, clock, signal, d.busy)
-      // (none on a picture another has taken the place of meanwhile, on its way out)
-      if (el.inert) return
+      await atRest(d.stack, clock, signal)
+      // (none on a picture that is gone meanwhile, or on its way out, another in its place)
+      if (signal.aborted || el.inert) return
       await wordsOn(el, { ...l, page, blocks }, vp, d, signal)
       if (!signal.aborted) note('words')
     }

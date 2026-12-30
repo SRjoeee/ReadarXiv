@@ -1772,13 +1772,17 @@ reader meet one copy of each word, the one drawn. Before, what was selected ther
   cells), which has a blank. A formula is copied as the characters PDF.js reads in it, as on the final page; a sign that is no
   character of any face (TeX's large braces) is left out of the copy. What the walk does not read (text set along another
   direction, a page past the walk's bound) is not in it.
-- **What it knows is told, not found again.** The reading says of each run which formula's ink it is part of (`Block.math`), and of a row
-  held inside a paragraph which two lines it stands between; the layer is given both (§11.11, "Over a glance"). Found again from the
-  crop's box, a large sign that hangs from a baseline of its own was left out of its formula's copy, and a display narrower or
-  further to the side than the line after it came after the paragraph's end.
-- **When it is laid.** Once the page's glance is before its reader (the stack's `area`, told of a slot in view alone), when the
-  view has been still for `SETTLE_MS` and its own pages hold neither the line nor the thread, in a turn of the main thread at background
-  priority: the one wait of what is laid ahead (§11.8; `stack.ts` `atRest`). No picture waits for it, nor does the code of the
+- **What it knows is told, not found again.** Each line read goes into the layer's stream where it stands, with the block it is of. The
+  reading says of each run which formula's ink it is part of (`Block.math`), and of a row held inside a paragraph which two lines
+  it stands between; the layer is given both (§11.11, "Over a glance"). Found again from the crop's box, a large sign that hangs
+  from a baseline of its own was left out of its formula's copy, and a display narrower or further to the side than the line after
+  it came after the paragraph's end. A block told whole at its first line put there what stands at the head of the next column (a
+  figure's number, a formula) as well, past all the paragraph.
+- **When it is laid.** Once the page's glance is before its reader (the stack's `area`, told of a slot in view alone), when the pages
+  near the view have been the same for `SETTLE_MS`, in a turn of the main thread at background priority: the wait of what is laid
+  ahead (§11.8; `stack.ts` `atRest`), and no more. It does not wait for the pages beside it to be drawn, as a page laid ahead does:
+  PDF.js leaves a page scrolled past half drawn and takes it up again only as the reader turns back, so that a page's words might
+  have waited for good. The background's turn is what keeps it out of the way. No picture waits for it, nor does the code of the
   first (a chunk of its own). Not as the pointer comes to the page: a search, a keyboard, a screen reader and a finger held down ask
   for the words with no pointer before them. None is laid for a picture on its way out. It goes with its cover, by `releaseText`.
   Should it fail, the glance stands without it.
@@ -3920,7 +3924,7 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
   (`laidOver`); a glance has no group, and gives `laidOver` the lines its reading gave, each of a block it laid a run of that block's.
   A final page's text content says neither which formula an item is of nor which lines a kept item stands between, and `laidOver`
   reads both off their boxes; a glance's reading knows them, and says so on the item (`Dropped.of`, the ink of its formula) and on the
-  piece (`before`, the line it goes before), which are then taken as they are.
+  piece (`held`, whose it is and the line it goes before), which are then taken as they are.
   Its Page is in the space the reader sees, from 0 and upright, where the selection's paint is in the file's: the layer's text says
   where a box of it is there (`LayerText.onto`). A drawing on its way out (`inert`) has no part in the paint. The paint is the text layer's,
   not the highlight's: one a reader, made with the first layer of ours there is (`reader.ts` `paints`), so a paper that never has a

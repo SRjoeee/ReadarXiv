@@ -50,7 +50,6 @@ import {
   atRest,
   type DetailArea,
   type Drawn,
-  drawingNear,
   type PageContent,
   PDF_TO_CSS,
   type SlotAt,
@@ -264,8 +263,6 @@ export interface Composer {
   ): Promise<HTMLElement | null>
   /** whether page n stays the original's for now */
   settled(n: number): boolean
-  /** whether the view's own pages hold the line or the thread: what is made before it is needed waits (stack.ts `atRest`) */
-  busy(): boolean
   /** whether page n has no page of the layer yet for want of rows: some of its own not among those in now, whatever was in as it
    *  was laid */
   waits(n: number): boolean
@@ -1112,9 +1109,13 @@ export function createComposer(o: ComposerOptions): Composer {
       aheadSoon()
     })
   }
-  /** (`busy`) a page to lay or being put in place, or a near page drawn now on either pane */
+  /** whether the view's own pages hold the line or the thread: a page to lay or being put in place, or a near page drawn now on
+   *  either pane */
   function viewBusy(): boolean {
-    return queue.size > 0 || pumping || !!holding || wave.size > 0 || drawingNear(stack, o.leftDrawing)
+    if (queue.size || pumping || holding || wave.size) return true
+    const [lo, hi] = nearSpan()
+    for (let n = lo; n && n <= hi; n++) if (stack.drawing(n) || o.leftDrawing?.(n)) return true
+    return false
   }
   const aheadOk = () =>
     !disposed &&
@@ -1423,7 +1424,6 @@ export function createComposer(o: ComposerOptions): Composer {
       return (!!c && c.gen !== gen) || (!!key?.startsWith('laid:') && key !== (c && keyOf(c)))
     },
     settled: (n) => settledOriginal(n),
-    busy: viewBusy,
     waits: (n) => !commits.has(n) && !rows?.done && !!pages.get(n)?.wait.rows.some((id) => !rows?.get(id)),
     member: (ord) => members.get(ord) ?? null,
     generation: () => gen,

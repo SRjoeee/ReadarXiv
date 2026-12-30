@@ -235,7 +235,6 @@ async function visit(o: Partial<GlanceDeps> = {}) {
     ops: {} as never,
     kit: {} as never,
     paints: () => {},
-    busy: () => false,
     served: { faces: { ready: async () => {}, classOf: () => 'f' } } as never,
     lay: async (lang) => layOf(lang),
     ask: (units, page, lang) =>
@@ -798,28 +797,45 @@ describe('the words of a glance, its text layer', () => {
     expect([pictures(), laidWords()]).toEqual([['ja:one in 1', 'zh:one out 0'], ['p1.words']])
   })
 
-  it('wait while the view’s own pages hold the thread, and are not made at all where the final page comes meanwhile', async () => {
-    for (const comes of [false, true]) {
-      let busy = true
-      const v = await wording({ busy: () => busy })
+  it('are made in a turn of their own, and not at all where the final page comes before it is given, or the page goes as it is', async () => {
+    for (const [what, meanwhile, then, layers, noted] of [
+      ['nothing', () => {}, () => {}, 1, ['p1.words']],
+      [
+        'the final page',
+        () => {
+          stack.contentOf = () => laid('zh')
+          stack.refresh(1)
+        },
+        () => {},
+        0,
+        [],
+      ],
+      ['the end', () => {}, () => stack.dispose(), 0, []],
+    ] as const) {
+      const turns: (() => void)[] = []
+      vi.stubGlobal('scheduler', { postTask: (f: () => void) => new Promise<void>((ok) => turns.push(() => ok(f()))) })
+      let made = 0
+      class Counted extends TextLayerBuilder {
+        constructor(o: TextLayerBuilder['told']) {
+          super(o)
+          made++
+        }
+      }
+      const v = await wording({ kit: { viewer: { TextLayerBuilder: Counted } } as never })
       v.last.ok('one')
       await settle()
       clock.tick(0)
       await settle()
-      expect(pictures()).toEqual(['zh:one in 0'])
-      if (comes) {
-        stack.contentOf = () => laid('zh')
-        stack.refresh(1)
-        await settle()
-      }
-      busy = false
-      await new Promise((f) => setTimeout(f, SETTLE_MS + 20))
+      expect([what, pictures(), turns.length]).toEqual([what, ['zh:one in 0'], 1])
+      meanwhile()
       await settle()
-      expect([comes, going().map((x) => x.querySelectorAll('.textLayer').length), laidWords()]).toEqual(
-        comes ? [true, [0], []] : [false, [], ['p1.words']],
-      )
+      turns[0]?.()
+      // (in the task its turn is given in, before it is taken)
+      then()
+      await settle()
+      expect([what, made, laidWords()]).toEqual([what, layers, noted])
       v.g.dispose()
-      await fadesEnd()
+      if (what !== 'the end') await fadesEnd()
     }
   })
 })

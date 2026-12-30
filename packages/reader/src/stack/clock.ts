@@ -79,13 +79,13 @@ export const backgroundTurn = (clock: Clock, signal: AbortSignal) => {
 export const pause = (clock: Clock, ms: number, signal: AbortSignal) =>
   new Promise<void>((ok, no) => {
     if (signal.aborted) return no(signal.reason)
-    const t = clock.later(() => ok(), ms)
-    signal.addEventListener(
-      'abort',
-      () => {
-        clock.clear(t)
-        no(signal.reason)
-      },
-      { once: true },
-    )
+    const off = () => {
+      clock.clear(t)
+      no(signal.reason)
+    }
+    const t = clock.later(() => {
+      signal.removeEventListener('abort', off)
+      ok()
+    }, ms)
+    signal.addEventListener('abort', off)
   })

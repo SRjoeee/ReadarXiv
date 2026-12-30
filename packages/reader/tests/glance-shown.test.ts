@@ -130,7 +130,6 @@ async function opened(content: string, bare = true, way = LEVEL) {
     ops: OPS,
     kit: { viewer: { TextLayerBuilder } } as never,
     paints: () => {},
-    busy: () => false,
     served: {
       faces: { ready: async () => {}, classOf: () => 'f', familyOf: () => 'serif', fontOf: () => '100px serif' },
     } as never,

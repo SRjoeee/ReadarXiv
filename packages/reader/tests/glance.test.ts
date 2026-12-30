@@ -348,7 +348,6 @@ const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDe
   ops: {} as never,
   kit: {} as never,
   paints: () => {},
-  busy: () => false,
   served: { faces: { ready: async () => {}, classOf: () => 'f' } } as never,
   lay: async () => lay,
   ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),

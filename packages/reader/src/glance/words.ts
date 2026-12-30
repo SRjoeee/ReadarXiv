@@ -4,10 +4,11 @@ import type { PageViewport, PDFPageProxy } from 'pdfjs-dist'
 import type { Ink, Laid, Page } from '../compose/page.ts'
 import { createSelection } from '../compose/selection.ts'
 import type { Served } from '../compose/served.ts'
-import { canvasMeasure, laidOver, type Piece, releaseText, textLayerOf } from '../compose/text.ts'
+import { canvasMeasure, type Held, laidOver, type Piece, releaseText, textLayerOf } from '../compose/text.ts'
 import { renderingOf } from '../compose/text-rendering.ts'
 import type { Kit } from '../pdfjs/kit.ts'
 import { copyOf, onFile } from './glyphs.ts'
+import type { Block } from './read.ts'
 import { cut, type L, type Run } from './table.ts'
 
 const FAMILY = { serif: 'serif', math: 'serif', sans: 'sans-serif', mono: 'monospace' }
@@ -31,13 +32,12 @@ const itemsOf = (runs: Run[], inks: ReadonlyMap<Run, Ink>) =>
     return str ? [{ ...it, of: inks.get(a) ?? null }] : []
   })
 
-/** a page as it is drawn: its lines as they were read, and its laid blocks, each with the lines it takes, and the inks of its formulas and
- *  of its label */
-type Shown = { read: { original: PDFPageProxy; lines: L[] }; page: Page; lang: string; blocks: ShownBlock[] }
-type ShownBlock = {
-  b: { math: ReadonlyMap<Run, Ink>; label?: { line: L; is: { ink: Ink } } | undefined }
-  own: { lines: L[] }
-  m: Laid
+/** a page as it is drawn: its lines as they were read, and its laid blocks, each with the lines it takes */
+type Shown = {
+  read: { original: PDFPageProxy; lines: L[] }
+  page: Page
+  lang: string
+  blocks: { b: Pick<Block, 'math' | 'label'>; own: { lines: L[] }; m: Laid }[]
 }
 
 /** the text layer of a glance over its drawing `el`, gone with it (`signal`): each block's translation in the place of the
@@ -49,35 +49,27 @@ export async function wordsOn(
   d: { kit: Pick<Kit, 'viewer'>; root: HTMLElement; served: Served; paints(make: typeof createSelection): void },
   signal: AbortSignal,
 ): Promise<void> {
-  const taken = new Map(
-    blocks.flatMap((x) => x.own.lines.flatMap((l) => (l.held ?? [l]).map((of) => [of, x] as const))),
-  )
   const inks = new Map(blocks.flatMap(({ b }) => [...b.math]))
   for (const { b } of blocks) for (const r of b.label?.line.runs ?? []) inks.set(r, b.label?.is.ink as Ink)
-  /** lines that stay the page's, `next` after them. A line ends, but where the next stands beside it, a table's next cell or the words after a
-   *  number: a blank then, as wide as one */
-  const kept = (ls: L[], next?: L, before?: (l: { y: number; x0: number; x1: number }) => boolean) =>
-    ls.flatMap((l, i): Piece[] => {
-      const to = ls[i + 1] ?? next
-      const gap = to && Math.abs(to.base - l.base) < 0.5 * l.size ? to.x0 - l.x1 : 0
-      const blank = () => ({ ...(l.runs.at(-1) as Run), s: ' ', at: [], x1: l.x1 + Math.min(gap, l.size / 4) })
-      const items = itemsOf(gap > 0 ? [...l.runs, blank()] : l.runs, inks)
-      return items.map((e, k) => {
-        e.hasEOL = gap <= 0 && k === items.length - 1
-        return { kind: 'kept', e, before }
-      })
-    })
+  /** each line read that a block has: its member, whose translation takes the line's place; or, of a row held in one, where it stands there */
+  const taken = new Map<L, number | Held>()
+  for (const { own, m } of blocks)
+    for (const [k, l] of own.lines.entries()) {
+      const on = own.lines[k + 1]
+      const before: Held['before'] = ({ y, x0, x1 }) => y < l.base && !!on && x0 < on.x1 && x1 > on.x0
+      for (const of of l.held ?? [l]) taken.set(of, l.held ? { ord: m.ord, before } : m.ord)
+    }
   const stream = lines.flatMap((l, i): Piece[] => {
-    const x = taken.get(l)
-    if (!x) return kept([l], lines[i + 1])
-    const own = x.own.lines
-    // (a block is told whole where its first line stands: what it holds is before the lines laid under it where the block goes on)
-    if (l !== own[0]) return []
-    return own.flatMap((o, k): Piece[] => {
-      const on = own[k + 1]
-      if (!o.held || !on) return [{ kind: 'run', ord: x.m.ord, items: itemsOf(o.runs, inks) }]
-      return kept(o.held, undefined, ({ y, x0, x1 }) => y < o.base && x0 < on.x1 && x1 > on.x0)
-    })
+    const own = taken.get(l)
+    if (typeof own === 'number') return [{ kind: 'run', ord: own, items: itemsOf(l.runs, inks) }]
+    // (a line that stays the page's ends, but where the next stands beside it, a table's next cell or the words after a number: a blank
+    // then, as wide as one)
+    const next = lines[i + 1]
+    const gap = next && Math.abs(next.base - l.base) < 0.5 * l.size ? next.x0 - l.x1 : 0
+    const blank = { ...(l.runs.at(-1) as Run), s: ' ', at: [], x1: l.x1 + Math.min(gap, l.size / 4) }
+    const items = itemsOf(gap > 0 ? [...l.runs, blank] : l.runs, inks)
+    for (const e of items.slice(-1)) e.hasEOL = gap <= 0
+    return items.map((e) => ({ kind: 'kept', e, held: own }))
   })
   const laid = new Map(blocks.map(({ m }) => [m.ord, m]))
   const measure = canvasMeasure(() => renderingOf(d.root))

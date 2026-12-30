@@ -245,10 +245,9 @@ export type Owner = [at: number, n: number, ord: number, from: number, len: numb
  *  the part states it (null: none, a word), which a crop takes whole: one PDF.js tells is told by where it stands (isUnder) */
 type Dropped = TextItem & { of?: Ink | null }
 /** a page's text in its reading order: an entry that is kept, or the items of a run that member `ord`'s laid text takes the place of.
- *  `before`: which of that member's lines an entry held among its runs stands before, where its page's reader knows it */
-export type Piece =
-  | { kind: 'kept'; e: Entry; before?: ((l: { y: number; x0: number; x1: number }) => boolean) | undefined }
-  | { kind: 'run'; ord: number; items: Dropped[] }
+ *  `held`, where its page's reader knows an entry to be held inside a member's text: whose, and which of its lines it stands before */
+export type Held = { ord: number; before(l: { y: number; x0: number; x1: number }): boolean }
+export type Piece = { kind: 'kept'; e: Entry; held?: Held | undefined } | { kind: 'run'; ord: number; items: Dropped[] }
 
 /** the text content of a laid page: A's, its runs under a group that is off dropped, each member's laid items in their place
  *  (laidOver's) */
@@ -465,12 +464,12 @@ export function laidOver(
       b = lastAt.get(ord) as number
     for (let i = a + 1; i < b; i++) {
       const p = stream[i] as Piece
-      if (p.kind !== 'kept' || !isText(p.e) || moved.has(i)) continue
+      if (p.kind !== 'kept' || !isText(p.e) || moved.has(i) || (p.held && p.held.ord !== ord)) continue
       const it = p.e
       const [, , , , e, f] = it.transform as number[]
       const sz = sizeOf(it)
       const li = ls.findIndex(
-        p.before ??
+        p.held?.before ??
           ((l) =>
             (l.y < (f as number) - 0.5 * sz && (e as number) >= l.x0 - EPS && (e as number) <= l.x1 + EPS) ||
             (Math.abs(l.y - (f as number)) <= 0.5 * sz && l.x0 >= (e as number) - EPS)),

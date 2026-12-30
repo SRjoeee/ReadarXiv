@@ -1873,9 +1873,9 @@ describe('a table between its rules', () => {
 })
 
 describe('the words its reader copies, laid by the typesetter itself', () => {
-  /** all that is selected of a later page of these items once each of its blocks is translated: the words of `said` in the place of its texts, in
-   *  their order, its formulas where they stand among them */
-  const copied = async (items: Item[], said: string[], bars: Box[] = []) => {
+  /** a later page of these items, each of its blocks translated and laid: the words of `said` in the place of its texts, in their order, its
+   *  formulas where they stand among them */
+  const translated = (items: Item[], said: string[], bars: Box[] = []) => {
     const original = page(items, 2, bars)
     const { blocks, lines, things } = blocksOfPage(original, OPS, ALL)
     const part = partOf(2, blocks, lines, things)
@@ -1895,18 +1895,21 @@ describe('the words its reader copies, laid by the typesetter itself', () => {
       ink: (): [number, number, number] => [0.7, 0.2, 0],
     }
     const laid = layPage(part, { get: (id: string) => rows.get(id), done: true } as never, rulesFor('de'), metrics)
+    return { original, blocks, lines, part, laid: laid as unknown as Page }
+  }
+  /** all that is selected of it, its lines' ends as blanks */
+  const copied = async (items: Item[], said: string[], bars: Box[] = []) => {
+    const { original, blocks, lines, laid } = translated(items, said, bars)
     const el = document.createElement('div')
     await wordsOn(
       el,
       {
         read: { original, lines },
-        page: laid as unknown as Page,
+        page: laid,
         lang: 'de',
         blocks: laid.members.flatMap((m) => {
           const b = blocks[m.ord]
-          return b && m.state === 'laid'
-            ? [{ b, own: { lines: b.lines }, m: m as unknown as Page['members'][number] }]
-            : []
+          return b && m.state === 'laid' ? [{ b, own: { lines: b.lines }, m }] : []
         }),
       },
       viewportAt(1) as never,
@@ -1918,7 +1921,7 @@ describe('the words its reader copies, laid by the typesetter itself', () => {
       },
       new AbortController().signal,
     )
-    return el.textContent
+    return el.textContent.replace(/\s+/g, ' ').trim()
   }
 
   it('have every sign of a formula, one that hangs from its own baseline as well', async () => {
@@ -1929,7 +1932,7 @@ describe('the words its reader copies, laid by the typesetter itself', () => {
       [' as it is given to us here.', 162, 600, 10],
     ]
     // (no blank after a formula: the final page's copy has none there either)
-    expect(await copied(line, ['Vorher ', ' danach.'])).toMatch(/^Vorher ∑xdanach\.\s*$/)
+    expect(await copied(line, ['Vorher ', ' danach.'])).toBe('Vorher ∑xdanach.')
   })
 
   it('have what is held between two lines of a paragraph between those it stands between, wherever it is centred', async () => {
@@ -1940,10 +1943,89 @@ describe('the words its reader copies, laid by the typesetter itself', () => {
         ['natural language is used to ask a', 72, 574, 10, 'CMR10', 228],
         ['question of a table of a paper.', 72, 562, 10, 'CMR10', 200],
       ]
-      expect([x, (await copied(lines, ['Vorher ', ' Danach.']))?.replace(/\s+/g, ' ').trim()]).toEqual([
-        x,
-        'Vorher x = y Danach.',
-      ])
+      expect([x, await copied(lines, ['Vorher ', ' Danach.'])]).toEqual([x, 'Vorher x = y Danach.'])
     }
+  })
+
+  it('have what stays the original’s at the head of a column a paragraph goes on in before the paragraph’s lines there', async () => {
+    const left: Item[] = [
+      ['We measured the two groups of adults with care', 20, 90, 10, 'CMR10', 250],
+      ['and wrote down every measurement for each group', 20, 78, 10, 'CMR10', 250],
+    ]
+    const right: Item[] = [
+      ['at a fixed interval for each member of the study', 310, 222, 10, 'CMR10', 250],
+      ['and kept them all in one place for every reader.', 310, 210, 10, 'CMR10', 250],
+    ]
+    const said =
+      'Alpha beta gamma delta epsilon zeta eta theta kappa lambda omega sigma testing testing again testing again testing again '
+    for (const head of [
+      ['x = y', 330, 250, 9, 'CMMI10'],
+      ['x = y', 330, 250, 6, 'CMMI10'],
+      ['x = y', 430, 240, 9, 'CMMI10'],
+      ['0.2', 330, 250, 6],
+    ] as Item[])
+      expect([head, await copied([...left, head, ...right], [said])]).toEqual([
+        head,
+        expect.stringMatching(new RegExp(`sigma .*again ${head[0]} testing again.*again$`)),
+      ])
+  })
+
+  it('stand in crops that hold the ink of their formula or label whole, one crop each, as the layer finds them by', () => {
+    const held = (items: Item[], said: string[], bars: Box[] = []) => {
+      const { part, laid } = translated(items, said, bars)
+      const crops = laid.members.flatMap((m) =>
+        m.lines.flatMap((l) => l[3].flatMap((it) => ('src' in it ? [it.src] : []))),
+      )
+      const inks = (part.flows.flat() as Placed[]).flatMap((m) => [
+        ...(m.els ?? []).flatMap(([, el]) => el.ink),
+        ...(m.label ? [m.label.ink] : []),
+      ])
+      const has = ([, a, b, c, d]: readonly number[], [, x0, y0, x1, y1]: readonly number[]) =>
+        Number(a) <= Number(x0) && Number(b) <= Number(y0) && Number(c) >= Number(x1) && Number(d) >= Number(y1)
+      return { crops: crops.length, inks: inks.map((i) => crops.filter((c) => has(c, i)).length) }
+    }
+    const MATH = 'CMMI10'
+    // (a sum's sign that hangs from its own baseline; two formulas with a word between; one over a line's end; a heading's number, which goes
+    // with its shorter translation to the middle)
+    expect(
+      held(
+        [
+          ['We take the sum ', 72, 600, 10],
+          ['∑', 152, 607.5, 10, 'CMEX10'],
+          ['x', 157, 600, 10, MATH],
+          [' as it is given to us here.', 162, 600, 10],
+        ],
+        ['Vorher ', ' danach.'],
+      ),
+    ).toEqual({ crops: 1, inks: [1] })
+    expect(
+      held(
+        [
+          ['We take the value ', 72, 600, 10],
+          ['x', 162, 600, 10, MATH],
+          [' of ', 167, 600, 10],
+          ['y', 187, 600, 10, MATH],
+          [' as it is given to us here.', 192, 600, 10],
+        ],
+        ['Vorher ', ' von ', ' danach.'],
+      ),
+    ).toEqual({ crops: 2, inks: [1, 1] })
+    expect(
+      held(
+        [
+          ['We take the whole of the value ', 72, 600, 10],
+          ['x =', 227, 600, 10, MATH],
+          ['y+z', 72, 588, 10, MATH],
+          [' as it is given to us here.', 87, 588, 10],
+        ],
+        ['Vorher ', ' danach.'],
+      ),
+    ).toEqual({ crops: 2, inks: [1, 1] })
+    expect(
+      held(
+        [['2', 191, 600, 12, 'CMBX12'], ['The Reading of a Paper', 211, 600, 12, 'CMBX12'], ...para(PROSE, 580)],
+        ['Lesen'],
+      ),
+    ).toEqual({ crops: 1, inks: [1] })
   })
 })

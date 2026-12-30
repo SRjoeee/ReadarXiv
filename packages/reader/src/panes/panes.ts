@@ -2122,7 +2122,7 @@ export function createPanes(o: PanesOptions): Panes {
     letAheadGo: () => goAhead(),
     leftDrawing(n) {
       const st = leftView(n)?.renderingState
-      return shown(L) && (st === RUNNING || st === PAUSED)
+      return st === RUNNING || st === PAUSED
     },
     get aheadHeld() {
       return right.held
