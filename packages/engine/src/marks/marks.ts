@@ -2521,11 +2521,11 @@ const ROWS: readonly (readonly [PointClass | null, string])[] = [
   // vertical mode"). One the environment sets in a box it keeps (elsarticle's \\absbox) is set in that box, where its heading
   // is; one whose environment keeps its text for the title block (acmart's, REVTeX's abstract) is disarmed where \\maketitle
   // runs first, by a wrapper of ours: LaTeX hangs no generic hook on a \\maketitle that is \\relax once the document begins (a
-  // class that has set its title by then) nor on one it cannot read again, and says so in every compile. From \\begin{document}
-  // on, a count kept in a macro, while the gate is on)
+  // class that has set its title by then) nor on one it cannot read again, and says so in every compile; protected, as a class
+  // may store the command in an \\edef before it runs it. From \\begin{document} on, a count kept in a macro, while the gate is on)
   [
     'front',
-    '\\newif\\ifaxt@fmwait\\gdef\\axt@fm{0}\\def\\axt@fmpt{\\ifaxt@off\\else\\xdef\\axt@fm{\\the\\numexpr\\axt@fm+1\\relax}\\axt@point{fm\\axt@fm}\\fi}\\def\\axt@fmarm{\\ifhmode\\axt@fmpt\\else\\global\\axt@fmwaittrue\\fi}\\ifdefined\\AddToHook\\ifdefined\\IndentBox\\AddToHook{begindocument/end}{\\AddToHook{env/abstract/before}{\\axt@fmarm}\\AddToHook{env/keywords/before}{\\axt@fmarm}\\AddToHook{env/IEEEkeywords/before}{\\axt@fmarm}\\@ifundefined{maketitle}{}{\\let\\axt@fmmt\\maketitle\\def\\maketitle{\\global\\axt@fmwaitfalse\\axt@fmmt}}\\AddToHook{para/begin}{\\ifaxt@fmwait\\global\\axt@fmwaitfalse\\axt@fmpt\\fi}}\\fi\\fi',
+    '\\newif\\ifaxt@fmwait\\gdef\\axt@fm{0}\\def\\axt@fmpt{\\ifaxt@off\\else\\xdef\\axt@fm{\\the\\numexpr\\axt@fm+1\\relax}\\axt@point{fm\\axt@fm}\\fi}\\def\\axt@fmarm{\\ifhmode\\axt@fmpt\\else\\global\\axt@fmwaittrue\\fi}\\ifdefined\\AddToHook\\ifdefined\\IndentBox\\AddToHook{begindocument/end}{\\AddToHook{env/abstract/before}{\\axt@fmarm}\\AddToHook{env/keywords/before}{\\axt@fmarm}\\AddToHook{env/IEEEkeywords/before}{\\axt@fmarm}\\@ifundefined{maketitle}{}{\\let\\axt@fmmt\\maketitle\\protected\\def\\maketitle{\\global\\axt@fmwaitfalse\\axt@fmmt}}\\AddToHook{para/begin}{\\ifaxt@fmwait\\global\\axt@fmwaitfalse\\axt@fmpt\\fi}}\\fi\\fi',
   ],
   // (each biblatex entry's start, `bi<n>` where \\printbibliography sets it: biblatex's per-entry hook, run after the list's \\item,
   // the entry's paragraph begun there first, so that a numeric style's label, which the \\item sets, stands before the point, a count

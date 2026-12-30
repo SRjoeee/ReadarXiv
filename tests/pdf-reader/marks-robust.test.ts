@@ -191,6 +191,22 @@ Our own paragraph.
     expect(await itemsOf(r.pdf)).toEqual(await itemsOf(r.own))
   }, 300_000)
 
+  // (a template that stores the command before it runs it: the wrap of ours is protected as LaTeX's commands that must not
+  // expand there are)
+  const HEADING = '{\\noindent Our own heading.\\par}'
+  it.concurrent.each([
+    ['a protected title, stored by \\edef', `\\protected\\def\\maketitle${HEADING}`, '\\edef\\go{\\maketitle}\\go'],
+    ['the same in a command of the paper\'s', `\\protected\\def\\maketitle${HEADING}\\def\\emit{\\edef\\go{\\maketitle}\\go}`, '\\emit'],
+    ['a title LaTeX made a document command', `\\RenewDocumentCommand\\maketitle{}${HEADING}`, '\\edef\\go{\\maketitle}\\go'],
+    ['the same in a command of the paper\'s own', `\\RenewDocumentCommand\\maketitle{}${HEADING}\\def\\emit{\\edef\\go{\\maketitle}\\go}`, '\\emit'],
+    ["a protected title, stored by LaTeX's \\protected@edef", `\\protected\\def\\maketitle${HEADING}\\makeatletter\\def\\emit{\\protected@edef\\go{\\maketitle}\\go}\\makeatother`, '\\emit'],
+    ['a robust title, stored so', `\\DeclareRobustCommand\\maketitle${HEADING}\\makeatletter\\def\\emit{\\protected@edef\\go{\\maketitle}\\go}\\makeatother`, '\\emit'],
+  ])('%s: it is run as the paper runs it', async (_, preamble, title) => {
+    const r = await prepared(`\\documentclass{article}\n${preamble}\n\\begin{document}\n${title}\n\nOur own paragraph.\n\\end{document}\n`)
+    expect(r.log.match(/^! .*/gm) ?? []).toEqual([])
+    expect(await itemsOf(r.pdf)).toEqual(await itemsOf(r.own))
+  }, 300_000)
+
   it.concurrent('an abstract the class keeps for its title: no point where the title begins', async () => {
     const r = await prepared(`\\documentclass{article}
 \\title{\\leavevmode Our own title}\\author{Ann Author}\\date{}

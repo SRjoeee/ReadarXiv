@@ -14379,7 +14379,8 @@ taken out where it stood; no compile is tried again for them, and none has a rul
   in ends the wrap by itself.
 - **A generic hook on the paper's `\maketitle`.** LaTeX refuses one where the command is `\relax` as the document begins (a class
   that has set its title by then) or cannot be read again, with an error in every compile, and the guard then asked whose it was.
-  The command is wrapped once instead, as a caption's maker is (`marks/marks.ts`, the `front` points).
+  The command is wrapped once instead, as a caption's maker is (`marks/marks.ts`, the `front` points), and `\protected`: a
+  template that stores `\maketitle` in an `\edef` before it runs it finds a command that does not expand there, as the paper's was.
 - **Braces round an optional argument that holds a `]`.** They kept a translation written back into the TeX from ending the
   argument. No translation is written back since the reader draws on arXiv's page, and the braces hid the argument from macros that
   look into it (`\twocolumn[…]`). The interface went with them: `patch` writes the paper's own text and the marks, no more.
