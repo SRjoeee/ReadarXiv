@@ -83,7 +83,7 @@ describe('a definition that ends the paragraph in other forms', () => {
           ['main.tex', enc(main)],
         ]),
       )
-      return new TextDecoder('latin1').decode(originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+      return new TextDecoder('latin1').decode(originalFiles(paper, { layout: LAYOUT_CLASSES }).get('main.tex'))
     }
     expect(markedOf('\\@endauthor\\rm\\hss \\vskip \\interauthorskip \\@startauthor')).toEqual(
       markedOf('\\@endauthor\\rm\\hss \\@startauthor'),
@@ -156,7 +156,7 @@ describe('a definition that ends the paragraph: the review of round 2 into main 
       new Map([['main.tex', enc(`\\documentclass{article}\n${preamble}\n\\begin{document}\n${body}\n\\end{document}\n`)]]),
     )
     const out = new TextDecoder('latin1').decode(
-      originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'),
+      originalFiles(paper, { layout: LAYOUT_CLASSES }).get('main.tex'),
     )
     return out.slice(out.indexOf('\\begin{document}'), out.indexOf('\\end{document}'))
   }

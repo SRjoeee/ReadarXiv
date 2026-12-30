@@ -161,6 +161,7 @@
     "classOf",
     "commandOf",
     "compilerOfPdf",
+    "completeLog",
     "countValues",
     "creationEpochOf",
     "cutBundle",

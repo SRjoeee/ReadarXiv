@@ -397,12 +397,11 @@ type TexScan = {
   ifs?: ReadonlySet<string>
   ifValues?: ReadonlyMap<string, boolean> | null
 }
-/** what goes around a unit when it is written out (markUnits, frontMarks, the layout marks): its start and end marks, what acts on
- *  its paragraph before it (`before`), an author's call stated at `callAt` (CALLED_AT); null for none */
+/** what goes around a unit when it is written out (markUnits, frontMarks, the layout marks): its start and end marks, an author's
+ *  call stated at `callAt` (CALLED_AT); null for none */
 export type UnitMark = {
   start: string
   end: string
-  before?: string
   call?: string
   callAt?: number
 } | null
@@ -411,19 +410,17 @@ export type UnitMark = {
 export type UnitSpan = { file: string; unit: SourceUnit; from: number; to: number; post?: number; outer?: SourceUnit }
 /** a nested unit's range in the bytes its outer unit is written as (patch's render) */
 type Inner = { unit: SourceUnit; from: number; to: number; post: number }
-/** what patch reads of a project (loadProject's): its units and files, the files transcoded, the environments read by lines */
+/** what patch reads of a project (loadProject's): its units and files, the files transcoded */
 type PatchProject = {
   units: readonly SourceUnit[]
   files: ReadonlyMap<string, string>
   transcode?: ReadonlySet<string> | null
-  lineEnvs?: ReadonlySet<string> | null
 }
 /** patch's options (patch) */
 type PatchOptions = {
   mark?: (u: SourceUnit) => UnitMark
   spans?: UnitSpan[] | null
   asSource?: ReadonlySet<SourceUnit> | null
-  pastBegin?: boolean
 }
 type PercentScan = {
   ifs?: ReadonlySet<string>
@@ -1185,15 +1182,6 @@ const codeEnvsOf = (defs: ReadonlyMap<string, EnvDef>) => {
  *  (`\\DefineVerbatimEnvironment{Code*}`), or by the name its star is added to) */
 const isLineEnv = (env: string, lineEnvs: ReadonlySet<string> | null | undefined) =>
   LINE_ENVS.test(env) || !!lineEnvs?.has(env) || !!lineEnvs?.has(env.replace(/\*$/, ''))
-/** whether the line `at` stands on holds, before it, the \\begin or the \\end of an environment read by lines: nothing
- *  of ours goes there (LINE_ENVS) */
-const lineBound = (text: string, at: number, lineEnvs: ReadonlySet<string> | null | undefined) => {
-  const from = text.lastIndexOf('\n', at - 1) + 1,
-    comment = commentsIn(text)
-  for (const m of text.slice(from, at).matchAll(/\\(?:begin|end)\s*\{([^}]+)\}/g))
-    if (isLineEnv(m[1]!.trim(), lineEnvs) && comment(from + m.index) < 0) return true
-  return false
-}
 /** the text accents: ot1enc.def's and t1enc.def's \\DeclareTextAccent \\', \\`, \\", \\^, \\~, \\=, \\., \\u, \\v, \\H, \\r and
  *  \\DeclareTextCommand \\c, \\d, \\b, t1enc.def's \\k, latex.ltx's \\DeclareTextCommandDefault \\t */
 const ACCENTS = new Set(["'", '`', '"', '^', '~', '=', '.', 'u', 'v', 'H', 'c', 'd', 'b', 't', 'r', 'k'])
@@ -10734,7 +10722,7 @@ export function writtenSource(u: SourceUnit): string {
 }
 export function patch(
   project: PatchProject,
-  { mark, spans = null, asSource = null, pastBegin = false }: PatchOptions = {},
+  { mark, spans = null, asSource = null }: PatchOptions = {},
 ): Map<string, Uint8Array> {
   const out = new Map<string, Uint8Array>()
   const sourced = asSource?.size ? asSource : null
@@ -10769,45 +10757,10 @@ export function patch(
       const tail = endAt >= 0 ? around(endAt) : undefined
       if (tail) [endAt, endAfter] = [tail[1], true]
     }
-    // what acts on the unit's paragraph as a whole — its line probe — goes where the unit begins, outside
-    // every group: inside a run-in label's (\\textbf{Label.}, a paper's \\nosection{…}), where the mark goes, an
-    // assignment is undone when the label ends, and those paragraphs kept the paper's leading beside translated ones
-    // at 1.3 times it (2608.06007). Where the line the unit begins on holds, before it, the \\begin or \\end of an
-    // environment TeX reads by lines (lineBound, LINE_ENVS), it goes past that line's end and the spaces that open the
-    // next, before the unit's first word or command: TeX reads the line end's space and then ours, as it read the space
-    // before, and the line keeps nothing after the environment's \\begin or \\end. A unit whose own words share that
-    // line — the paper's choice — is marked where it begins, as before. Where asked (`pastBegin`: the marked original, our
-    // base page), it goes past the white space that opens the unit always, where the start mark goes: a space TeX skips —
-    // after a control word (`\\item Which`), or \\begin's or \\item's \\ignorespaces — would be set after ours, a real one
-    // after its `}` (IEEEtran's abstract run in after its dash: 2608.19431's a line longer; paralist's inline items: 2610.21098's
-    // paragraph re-broken from page 1), and one TeX sets is set as before, ahead of it. (piece `beforeAt`, at `beforeCut` in
-    // its text, or before it at -1)
-    let beforeAt = 0,
-      beforeCut = -1
-    const file = m?.before && !pastBegin ? (project.files?.get(u.file) ?? '') : '',
-      begun = pastBegin && !!m?.before
-    if (m?.before && (begun || lineBound(file, u.start, project.lineEnvs))) {
-      let k = 0,
-        crossed = false,
-        cut = -1
-      for (; k < pieces.length && pieces[k]!.t === 'text'; k++) {
-        const ws = /^[ \t\r\n]*/.exec(pieces[k]!.s!)![0]
-        crossed ||= ws.includes('\n')
-        if (ws.length < pieces[k]!.s!.length) {
-          cut = ws.length
-          break
-        }
-      }
-      if (crossed || begun) {
-        beforeAt = k
-        beforeCut = cut
-      }
-    }
     const parts: Uint8Array[] = [],
       nested: [number, SourceUnit, Inner[] | null][] | null = inner && []
     for (let k = 0; k < pieces.length; k++) {
       const p = pieces[k]!
-      if (m?.before && k === beforeAt && beforeCut === -1) parts.push(utf8Bytes(m.before))
       if (p.t === 'nested') {
         // (a nested unit written as the paper's own: its bytes between the outer unit's, no span of its own)
         if (sourced?.has(p.unit)) {
@@ -10823,13 +10776,11 @@ export function patch(
         continue
       }
       if (p.t === 'text') {
-        const beforeHere = !!m?.before && k === beforeAt && beforeCut >= 0
-        if (!m || (k !== startAt && k !== endAt && !beforeHere)) {
+        if (!m || (k !== startAt && k !== endAt)) {
           parts.push(bytesOf(p.s, srcEnc))
           continue
         }
-        // in the order they stand: `before` at the end of the leading space, where the start mark goes too, and after it
-        const cuts: [number, string][] = beforeHere ? [[beforeCut, m.before!]] : []
+        const cuts: [number, string][] = []
         if (k === startAt) cuts.push([startCut, m.start])
         if (k === endAt)
           cuts.push([Math.max(startAt === k ? startCut : 0, p.s.replace(/[ \t\r\n]*$/, '').length), m.end])
@@ -10847,7 +10798,6 @@ export function patch(
       const guard = controlWordGuard(p, pieces[k + 1])
       if (guard) parts.push(utf8Bytes(guard))
     }
-    if (m?.before && beforeAt === pieces.length && beforeCut === -1) parts.push(utf8Bytes(m.before))
     if (nested?.length) {
       let size = 0
       const starts = parts.map((b) => {
@@ -10967,27 +10917,6 @@ const FORCED_BREAK = /^\\(?:\\\*?(?:\s*\[[^\]]*\])?|newline|linebreak(?:\s*\[[^\
 // pieces that are always set on the line: inline formulas and references (latex.ltx's \ensuremath, \cite and \ref,
 // natbib.sty's \cite…, amsmath.sty's \eqref, hyperref.sty's \autoref, cleveref.sty's \cref and \Cref)
 const INLINE = /^(?:\$|\\\(|\\ensuremath|\\(?:cite[a-z]*|ref|eqref|autoref|[cC]ref)(?![A-Za-z]))/
-/**
- * The end of a unit's own paragraph, which the unit's leading, size and line probe act on (\axt@whenover{id}{at its
- * end}{at each level back}{at its level}). The unit began at a group level; its paragraph is the next to end at that
- * level, or one ending deeper whose groups close back to it in vertical mode — \begin{itemize} right after a heading's
- * paragraph ends it inside the list's group. Each group closed on the way back is followed (\aftergroup) and the
- * setting put back at its level too, so the list's own units start from the paper's. Only through ordinary groups (a
- * brace group, an environment's): a paragraph ending inside a box, a table's cell, a note or math is one inside the
- * unit, and the hook waits for the next — an \aftergroup there may close its group in an alignment, where the token
- * breaks the next \midrule or \end{align*} (2608.21180, 2608.09038: a hundred errors each). Told by the group's type,
- * not by \ifinner: framed.sty and tcolorbox set a whole box of text in a \vbox, where every paragraph is inner and the
- * setting was put back only at the list's level, never at the unit's — RT-1's model card, whose leading grew unit by
- * unit from 13 pt to 43 pt until the card ran off its page
- */
-export const PARA_END_TEX = String.raw`\makeatletter
-\def\axt@plain{\ifnum\ifnum\currentgrouptype=1 1\else\ifnum\currentgrouptype=14 1\else0\fi\fi=1 \expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi}
-\long\def\axt@whenover#1#2#3#4{\edef\axt@tmp{\noexpand\AddToHookNext{para/after}{\noexpand\axt@over{\the\currentgrouplevel}{#1}\unexpanded{{#2}{#3}{#4}}}}\axt@tmp}
-\long\def\axt@over#1#2#3#4#5{\ifnum\currentgrouplevel<#1 \else\ifnum\currentgrouplevel=#1 #3#5\else\axt@plain{#3\axt@ovafter{#1}{#2}{#3}{#4}{#5}}{\AddToHookNext{para/after}{\axt@over{#1}{#2}{#3}{#4}{#5}}}\fi\fi}
-\long\def\axt@ovafter#1#2#3#4#5{\expandafter\gdef\csname axt@ob@#2\endcsname{\axt@overback{#1}{#2}{#3}{#4}{#5}}\expandafter\aftergroup\csname axt@ob@#2\endcsname}
-\long\def\axt@overback#1#2#3#4#5{\ifnum\currentgrouplevel>#1 \axt@plain{#4\axt@ovafter{#1}{#2}{#3}{#4}{#5}}{\AddToHookNext{para/after}{\axt@over{#1}{#2}{#3}{#4}{#5}}}\else\ifnum\currentgrouplevel=#1 \ifhmode\AddToHookNext{para/after}{\axt@over{#1}{#2}{#3}{#4}{#5}}\else#5\fi\fi\fi}
-\makeatother
-`
 /** marks for the units whose place a reader shows: not headings (their text is also typeset in running heads and
  *  tables of contents), not the author block's names, places and notes (typeset again in running heads and the
  *  PDF's metadata, compared by the class, kept as they are for some languages), not table cells, not the texts of a TikZ picture (set through the picture's own transformation,

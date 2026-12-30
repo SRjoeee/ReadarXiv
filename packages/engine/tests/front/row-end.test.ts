@@ -16,7 +16,7 @@ const doc = (body: string, pre = '\\usepackage{booktabs,longtable,amsmath}') =>
 const opened = (body: string) => openPaper(new Map([['main.tex', enc(doc(body))]]))
 const marked = (body: string) => {
   const out = new TextDecoder().decode(
-    originalFiles(opened(body), { lines: true, layout: MARK_CLASSES }).get('main.tex')!,
+    originalFiles(opened(body), { layout: MARK_CLASSES }).get('main.tex')!,
   )
   return out.slice(out.indexOf('A first paragraph'), out.indexOf('\\end{document}'))
 }

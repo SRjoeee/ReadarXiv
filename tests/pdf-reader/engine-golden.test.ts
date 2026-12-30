@@ -183,9 +183,8 @@ const texts = (files: Map<string, Uint8Array>) => [...files].sort(([a], [b]) => 
 describe('the files of a compile', () => {
   for (const [name, files] of Object.entries(SOURCES)) {
     const paper = () => openPaper(files())
-    lock('compile-files', `${name}: the original with the layout compile's marks, lines, switches and inkless`, () => texts(originalFiles(paper(), { lines: true, layout: LAYOUT_CLASSES, switches: SWITCHES, inkless: INKLESS })))
-    lock('compile-files', `${name}: the original with lines`, () => texts(originalFiles(paper(), { lines: true })))
-    lock('compile-files', `${name}: the original as at 3cb5a733`, () => texts(originalFiles(paper())))
+    lock('compile-files', `${name}: the original with the layout compile's marks, switches and inkless`, () => texts(originalFiles(paper(), { layout: LAYOUT_CLASSES, switches: SWITCHES, inkless: INKLESS })))
+    lock('compile-files', `${name}: the original with the plain marks`, () => texts(originalFiles(paper())))
     lock('compile-files', `${name}: the probe`, () => texts(probeFiles(paper())))
     lock('compile-files', `${name}: what the probes read from a log`, () => {
       const p = paper()

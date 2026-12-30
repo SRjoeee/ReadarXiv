@@ -20,7 +20,7 @@ const open = (src: string): Piece => ({ t: 'open', src })
 const close = (src: string): Piece => ({ t: 'close', src })
 const unit = (pieces: Piece[]): SourceUnit => ({ kind: 'para', file: 'main.tex', start: 0, end: 0, pieces }) as SourceUnit
 /** the marks layoutMarking writes round each placeholder of a unit, by its source: 'ab' both, 'a' the opening alone, '' none */
-const marksOf = (u: SourceUnit, o: Parameters<typeof layoutMarking>[2]) => {
+const marksOf = (u: SourceUnit, o?: Parameters<typeof layoutMarking>[2]) => {
   const { units } = layoutMarking([u], MARK_CLASSES, o)
   const out: Record<string, string> = {}
   const pieces = (units[0]?.pieces ?? []) as Piece[]
@@ -66,7 +66,7 @@ describe('completeMacros: the paper\'s macros that read nothing past their own a
     // (and so a call of one gets no closing mark that TeX would read into its argument: \\foo{one}{two} {three})
     const p = loadProject(inMemory(new Map([['main.tex', new TextEncoder().encode('\\documentclass{article}\\def\\foo#1 #2{(#1,#2)}\\begin{document}\nA \\foo{one}{two} {three} here.\n\\end{document}\n')]])), 'main.tex')
     expect(p.complete).toEqual([])
-    const marked = marksOf(p.units[0] as SourceUnit, { lines: false, complete: completeCalled(p.units, p.complete), switches: all('\\foo') })
+    const marked = marksOf(p.units[0] as SourceUnit, { complete: completeCalled(p.units, p.complete), switches: all('\\foo') })
     expect(Object.entries(marked).filter(([src]) => src.startsWith('\\foo')).map(([, m]) => m)).toEqual(['a'])
   })
   it('none defined in another way too, nor twice with two arities, nor by a delimited \\def, nor in a comment', () => {
@@ -163,43 +163,43 @@ describe('layoutMarking with the complete macros: a call TeX answered for gets t
   // (2610.21098 u15: \HarnessLimitShare{} = 91.5, then a citation after it)
   const u = unit([text('The limit is '), ph('\\HarnessLimitShare{}'), text(' '), ph('\\cite{a}'), text(' of all, and '), ph('\\cls{word}'), text('. Then '), ph('\\ref{b}'), text('.')])
   it('without them: no closing mark on the macro, no mark on the piece after it', () => {
-    expect(marksOf(u, { lines: false })).toEqual({ '\\HarnessLimitShare{}': 'a', '\\cite{a}': '', '\\cls{word}': 'a', '\\ref{b}': 'ab' })
+    expect(marksOf(u)).toEqual({ '\\HarnessLimitShare{}': 'a', '\\cite{a}': '', '\\cls{word}': 'a', '\\ref{b}': 'ab' })
   })
   it('with them and TeX\'s answer for each: its closing mark, and the piece after it, past white space, its two', () => {
-    expect(marksOf(u, { lines: false, complete: { HarnessLimitShare: 0, cls: 1 }, switches: all('\\HarnessLimitShare', '\\cls', '\\cite', '\\ref') })).toEqual({ '\\HarnessLimitShare{}': 'ab', '\\cite{a}': 'ab', '\\cls{word}': 'ab', '\\ref{b}': 'ab' })
+    expect(marksOf(u, { complete: { HarnessLimitShare: 0, cls: 1 }, switches: all('\\HarnessLimitShare', '\\cls', '\\cite', '\\ref') })).toEqual({ '\\HarnessLimitShare{}': 'ab', '\\cite{a}': 'ab', '\\cls{word}': 'ab', '\\ref{b}': 'ab' })
   })
   it('as TeX answered: a closing mark it said moves what follows is none (cite\'s superscripts, a kern after the last letter), and a call it did not answer for looks ahead', () => {
     // (\cls: a mark before the full stop moves it, '1')
-    expect(marksOf(u, { lines: false, complete: { HarnessLimitShare: 0, cls: 1 }, switches: { ...all('\\HarnessLimitShare', '\\cite', '\\ref'), '\\cls': '10000000' } })).toEqual({ '\\HarnessLimitShare{}': 'ab', '\\cite{a}': 'ab', '\\cls{word}': 'a', '\\ref{b}': 'ab' })
+    expect(marksOf(u, { complete: { HarnessLimitShare: 0, cls: 1 }, switches: { ...all('\\HarnessLimitShare', '\\cite', '\\ref'), '\\cls': '10000000' } })).toEqual({ '\\HarnessLimitShare{}': 'ab', '\\cite{a}': 'ab', '\\cls{word}': 'a', '\\ref{b}': 'ab' })
     // (\cls answered '1' before a word too: the piece after it past white space keeps none of its marks)
     const v = unit([text('A '), ph('\\cls{x}'), text(' '), ph('\\cite{a}'), text('.')])
-    expect(marksOf(v, { lines: false, complete: { cls: 1 }, switches: { ...all('\\cite'), '\\cls': '00000010' } })).toEqual({ '\\cls{x}': 'a', '\\cite{a}': '' })
+    expect(marksOf(v, { complete: { cls: 1 }, switches: { ...all('\\cite'), '\\cls': '00000010' } })).toEqual({ '\\cls{x}': 'a', '\\cite{a}': '' })
     // (\cls answered '2', no mark, before a word — a call ending in a control word is, TeX skipping the space after it — keeps
     // its opening mark as any macro of the paper's, and the piece after it none)
-    expect(marksOf(v, { lines: false, complete: { cls: 1 }, switches: { ...all('\\cite'), '\\cls': '00000020' } })).toEqual({ '\\cls{x}': 'a', '\\cite{a}': '' })
+    expect(marksOf(v, { complete: { cls: 1 }, switches: { ...all('\\cite'), '\\cls': '00000020' } })).toEqual({ '\\cls{x}': 'a', '\\cite{a}': '' })
     // (\cls not answered for: as any macro, its opening mark alone, and none on the piece after it)
-    expect(marksOf(v, { lines: false, complete: { cls: 1 }, switches: all('\\cite') })).toEqual({ '\\cls{x}': 'a', '\\cite{a}': '' })
+    expect(marksOf(v, { complete: { cls: 1 }, switches: all('\\cite') })).toEqual({ '\\cls{x}': 'a', '\\cite{a}': '' })
     // (no probe at all: as before)
-    expect(marksOf(v, { lines: false, complete: { cls: 1 } })).toEqual({ '\\cls{x}': 'a', '\\cite{a}': '' })
+    expect(marksOf(v, { complete: { cls: 1 } })).toEqual({ '\\cls{x}': 'a', '\\cite{a}': '' })
   })
   it('no closing mark before a letter or a digit (\\tf{}s: the word\'s hyphenation) or right against the next piece, which keeps none', () => {
     const v = unit([text('Our '), ph('\\tf{}'), text('s and '), ph('\\tf{}'), ph('\\cite{a}'), text(' more '), ph('\\tf{}'), text('2.')])
-    expect(marksOf(v, { lines: false, complete: { tf: 0 }, switches: all('\\tf', '\\cite') })).toEqual({ '\\tf{}': 'a', '\\cite{a}': '' })
+    expect(marksOf(v, { complete: { tf: 0 }, switches: all('\\tf', '\\cite') })).toEqual({ '\\tf{}': 'a', '\\cite{a}': '' })
   })
   it('a call short of its arguments looks ahead still; a call ending in a control word gets no closing mark, nor the piece past its white space any (TeX skips the spaces after it)', () => {
     const v = unit([text('A '), ph('\\cls'), ph('\\cite{a}'), text(' B '), ph('\\dprime'), text(' '), ph('\\ref{b}'), text('.')])
-    expect(marksOf(v, { lines: false, complete: { cls: 1, dprime: 0 }, switches: all('\\cls', '\\dprime', '\\cite', '\\ref') })).toEqual({ '\\cls': 'a', '\\cite{a}': '', '\\dprime': 'a', '\\ref{b}': '' })
+    expect(marksOf(v, { complete: { cls: 1, dprime: 0 }, switches: all('\\cls', '\\dprime', '\\cite', '\\ref') })).toEqual({ '\\cls': 'a', '\\cite{a}': '', '\\dprime': 'a', '\\ref{b}': '' })
   })
   it('TeX\'s answer is its probed call\'s: a call with other arguments, or one short of them, has its opening mark alone', () => {
     // (\\fmt{x}{x}. probed; \\fmt{x}{V}. ends in another glyph, which mathptmx kerns with the full stop)
     const v = unit([text('A '), ph('\\fmt{x}{x}'), text('. B '), ph('\\fmt{x}{V}'), text('. C '), ph('\\fmt{x}{x}'), text('.')])
-    expect(marksOf(v, { lines: false, complete: { fmt: 2 }, switches: all('\\fmt') })).toEqual({ '\\fmt{x}{x}': 'ab', '\\fmt{x}{V}': 'a' })
+    expect(marksOf(v, { complete: { fmt: 2 }, switches: all('\\fmt') })).toEqual({ '\\fmt{x}{x}': 'ab', '\\fmt{x}{V}': 'a' })
     // (a call of no arguments is its probed call whatever braces it has: \\dprime and \\dprime{} set the same)
     const z = unit([text('A '), ph('\\dprime'), text(' and '), ph('\\dprime{}'), text('.')])
-    expect(marksOf(z, { lines: false, complete: { dprime: 0 }, switches: all('\\dprime') })).toEqual({ '\\dprime': 'a', '\\dprime{}': 'ab' })
+    expect(marksOf(z, { complete: { dprime: 0 }, switches: all('\\dprime') })).toEqual({ '\\dprime': 'a', '\\dprime{}': 'ab' })
     // (a call short of its arguments keeps its opening mark though the probed call was answered '2', no mark)
     const w = unit([text('A '), ph('\\foo{x}'), text(' and '), ph('\\foo'), text('.')])
-    expect(marksOf(w, { lines: false, complete: { foo: 1 }, switches: { '\\foo': '22222222' } })).toEqual({ '\\foo{x}': 'a', '\\foo': 'a' })
+    expect(marksOf(w, { complete: { foo: 1 }, switches: { '\\foo': '22222222' } })).toEqual({ '\\foo{x}': 'a', '\\foo': 'a' })
   })
   it('completeCalled: the complete macros the units call, by name', () => {
     expect(completeCalled([u], [['HarnessLimitShare', 0], ['cls', 1], ['unused', 2]])).toEqual({ HarnessLimitShare: 0, cls: 1 })
@@ -212,11 +212,11 @@ describe('the glue rule: a macro glued to the word before is part of it, unless 
   // LAYOUT_TEX's opening mark boxes itself as before a formula: \axt@boxy)
   const u = unit([text('a gap of 0.58'), ph('\\pp'), text(' then '), ph('$x$'), text(' by Zhou'), ph('\\textsuperscript{1}'), text(' and Giessenbachstra'), ph('\\foo'), text('e.')])
   it('without TeX\'s answer: no mark on \\pp nor \\foo; the superscript its opening mark, boxed as before a formula', () => {
-    expect(marksOf(u, { lines: false })).toMatchObject({ '\\pp': '', '\\textsuperscript{1}': 'a', '\\foo': '' })
+    expect(marksOf(u)).toMatchObject({ '\\pp': '', '\\textsuperscript{1}': 'a', '\\foo': '' })
   })
   it('with it: the one whose box begins with a kern is marked; one that begins with a character stays the word\'s', () => {
     // (its opening mark: no macro of the paper's that reads nothing past its arguments, so no closing one)
-    expect(marksOf(u, { lines: false, apart: ['\\pp'] })).toMatchObject({ '\\pp': 'a', '\\textsuperscript{1}': 'a', '\\foo': '' })
+    expect(marksOf(u, { apart: ['\\pp'] })).toMatchObject({ '\\pp': 'a', '\\textsuperscript{1}': 'a', '\\foo': '' })
   })
   it('readInkApart: the samples whose box TeX listed in full and began with glue, a kern, a penalty or a whatsit', () => {
     const row = (tag: string, i: number) => `LAYOUT-PROBE 1 ${tag} ${i}`
@@ -264,7 +264,7 @@ describe('a complete macro glued to the placeholder after it (2610.21098\'s \\Ha
   })
   it('layoutMarking: a call glued to that follower gets its closing mark where TeX answered 0 for it; else, and against another placeholder, its opening mark alone', () => {
     const switches = { '\\share': '00000000', '\\cite': '00000000' }
-    const marked = (codes: string) => ((layoutMarking([u], MARK_CLASSES, { lines: false, complete: { share: 0 }, switches: { ...switches, '\\share': codes } }).units[0]?.pieces ?? []) as Piece[]).map(p => p.src ?? p.s).join('')
+    const marked = (codes: string) => ((layoutMarking([u], MARK_CLASSES, { complete: { share: 0 }, switches: { ...switches, '\\share': codes } }).units[0]?.pieces ?? []) as Piece[]).map(p => p.src ?? p.s).join('')
     expect(marked('00000000')).toContain('\\axtpma{p0.1a}\\share{}\\axtpm{p0.1b}\\%')
     expect(marked('00000000')).toContain('\\axtpma{p0.4a}\\share{}\\axtpm{p0.4b}\\%')
     // (before \\cite{a}, a follower the probe did not ask about: no closing mark)
@@ -289,14 +289,14 @@ describe('a command that sets the punctuation mark after it before its own ink (
     for (const box of ['m', 'p']) expect(readMarkProbe(`LAYOUT-PROBE 1 punct-at 0 0 ${box}\n! Undefined control sequence.\nLAYOUT-PROBE 1 punct 0 33330000\n`, samples)['\\cite']).toBe('23330000')
   })
   it('layoutMarking: on 3, the opening mark before the command and the closing one after the mark it moves, inside the text after it', () => {
-    const marked = (switches: Record<string, string>) => ((layoutMarking([u], MARK_CLASSES, { lines: false, switches }).units[0]?.pieces ?? []) as Piece[]).map(p => p.src ?? p.s).join('')
+    const marked = (switches: Record<string, string>) => ((layoutMarking([u], MARK_CLASSES, { switches }).units[0]?.pieces ?? []) as Piece[]).map(p => p.src ?? p.s).join('')
     const got = marked({ '\\cite': '33330000', '\\ref': '00000000' })
     expect(got).toContain('in the air \\axtpma{p0.1a}\\cite{a}.\\axtpm{p0.1b} Next words, \\axtpma{p0.3a}\\cite{b},\\axtpm{p0.3b} more \\axtpma{p0.5a}\\ref{c}\\axtpm{p0.5b}; and \\axtpma{p0.7a}\\cite{d}\\axtpm{p0.7b} x.')
     // (2: no mark, as before)
     expect(marked({ '\\cite': '22220000', '\\ref': '00000000' })).toContain('in the air \\cite{a}. Next words, \\cite{b}, more')
     // (a text piece whose source is the text's at its head, an accent's letter joined after it: cut there all the same)
     const v = unit([text('the air '), ph('\\cite{a}'), { t: 'text', s: '.é', src: '.\\\'e' } as Piece])
-    expect(((layoutMarking([v], MARK_CLASSES, { lines: false, switches: { '\\cite': '33330000' } }).units[0]?.pieces ?? []) as Piece[]).map(p => p.src ?? p.s).join('')).toContain('\\axtpma{p0.1a}\\cite{a}.\\axtpm{p0.1b}\\\'e')
+    expect(((layoutMarking([v], MARK_CLASSES, { switches: { '\\cite': '33330000' } }).units[0]?.pieces ?? []) as Piece[]).map(p => p.src ?? p.s).join('')).toContain('\\axtpma{p0.1a}\\cite{a}.\\axtpm{p0.1b}\\\'e')
   })
   it('followsOf: the mark that opens the text after a piece of an asked class, which its closed ink holds first', () => {
     const f = followsOf([u], new Set(['p0.1a', 'p0.1b', 'p0.3a', 'p0.3b', 'p0.5a', 'p0.5b', 'p0.7a', 'p0.7b']))
@@ -381,34 +381,34 @@ describe('a paper\'s macro that looks ahead, before a placeholder (2609.20976\'s
     const footnote = '\\footnote{\\url{https://x.org}}'
     const sw = (codes: string[]) => ({ ...all('\\cite', '\\footnote'), ...Object.fromEntries(aheadSamples([u]).map((s, i) => [s.key, codes[i] as string])) })
     // (no answer, as before: the macro its opening mark alone, the placeholder after it none — it was LOST, its unit the original's)
-    expect(marksOf(u, { lines: false, switches: all('\\cite', '\\footnote') })).toEqual({ '\\snr': 'a', '$\\geq 50$': '', '\\lgnrm': 'a', [footnote]: '', '\\name{x}': 'a', '\\cite{a}': '' })
+    expect(marksOf(u, { switches: all('\\cite', '\\footnote') })).toEqual({ '\\snr': 'a', '$\\geq 50$': '', '\\lgnrm': 'a', [footnote]: '', '\\name{x}': 'a', '\\cite{a}': '' })
     // (TeX's answers for 2609.20976: \\snr 1 (its closing mark before the space would set a second one), \\lgnrm before the
     // footnote 2 (\\xspace sets no space before \\footnote, and would before a mark); a macro of an argument before a citation 0)
-    expect(marksOf(u, { lines: false, switches: sw(['1', '2', '0']) })).toEqual({ '\\snr': 'a', '$\\geq 50$': 'ab', '\\lgnrm': 'a', [footnote]: '', '\\name{x}': 'ab', '\\cite{a}': 'ab' })
+    expect(marksOf(u, { switches: sw(['1', '2', '0']) })).toEqual({ '\\snr': 'a', '$\\geq 50$': 'ab', '\\lgnrm': 'a', [footnote]: '', '\\name{x}': 'ab', '\\cite{a}': 'ab' })
     // (the formula after the second \\snr, past a line's end, is the same pair as the first's: one space to TeX)
-    const second = (layoutMarking([u], MARK_CLASSES, { lines: false, switches: sw(['1', '2', '0']) }).units[0]?.pieces ?? []) as Piece[]
+    const second = (layoutMarking([u], MARK_CLASSES, { switches: sw(['1', '2', '0']) }).units[0]?.pieces ?? []) as Piece[]
     expect(second.map(p => p.src ?? p.s).join('')).toContain('\\axtpma{p0.12a}\\snr\n\\axtpmm{p0.14a}$\\geq 50$\\axtpm{p0.14b}')
     // (every answer 0: the macro ending in a control word closed too, as the probe's box set it)
-    expect(marksOf(u, { lines: false, switches: sw(['0', '0', '0']) })).toEqual({ '\\snr': 'ab', '$\\geq 50$': 'ab', '\\lgnrm': 'ab', [footnote]: 'ab', '\\name{x}': 'ab', '\\cite{a}': 'ab' })
+    expect(marksOf(u, { switches: sw(['0', '0', '0']) })).toEqual({ '\\snr': 'ab', '$\\geq 50$': 'ab', '\\lgnrm': 'ab', [footnote]: 'ab', '\\name{x}': 'ab', '\\cite{a}': 'ab' })
     // (2 and no answer: none, as before)
-    expect(marksOf(u, { lines: false, switches: sw(['2', 'x', '2']) })).toEqual({ '\\snr': 'a', '$\\geq 50$': '', '\\lgnrm': 'a', [footnote]: '', '\\name{x}': 'a', '\\cite{a}': '' })
+    expect(marksOf(u, { switches: sw(['2', 'x', '2']) })).toEqual({ '\\snr': 'a', '$\\geq 50$': '', '\\lgnrm': 'a', [footnote]: '', '\\name{x}': 'a', '\\cite{a}': '' })
   })
   it('layoutMarking: none for a pair TeX was not asked about, after a macro with no opening mark of its own, or in a front unit', () => {
     const sw = { ...all('\\cite'), '\\snr# #$\\geq 50$': '0', '\\snr# #\\cite{a}': '0' }
     // (another formula after \\snr, the same formula after another macro, \\snr right against it)
     const v = unit([text('A '), ph('\\snr'), text(' '), ph('$\\geq 10$'), text(' B '), ph('\\snrx'), text(' '), ph('$\\geq 50$'), text(' C '), ph('\\snr'), ph('$\\geq 50$'), text('.')])
-    expect(marksOf(v, { lines: false, switches: sw })).toEqual({ '\\snr': 'a', '$\\geq 10$': '', '\\snrx': 'a', '$\\geq 50$': '' })
+    expect(marksOf(v, { switches: sw })).toEqual({ '\\snr': 'a', '$\\geq 10$': '', '\\snrx': 'a', '$\\geq 50$': '' })
     // (a complete call TeX answered for: its closing mark its own answer's, the citation right against it as TeX answered for the
     // pair — 2 where the call ends in a letter or a digit, the word TeX would hyphenate with a whatsit after it)
     const z = unit([text('A '), ph('\\share{}'), ph('\\cite{a}'), text('.')])
-    const share = (code: string) => marksOf(z, { lines: false, complete: { share: 0 }, switches: { ...all('\\cite'), '\\share': '00000022', '\\share{}##\\cite{a}': code } })
+    const share = (code: string) => marksOf(z, { complete: { share: 0 }, switches: { ...all('\\cite'), '\\share': '00000022', '\\share{}##\\cite{a}': code } })
     expect([share('2'), share('1'), share('0')]).toEqual([{ '\\share{}': 'a', '\\cite{a}': '' }, { '\\share{}': 'a', '\\cite{a}': 'ab' }, { '\\share{}': 'a', '\\cite{a}': 'ab' }])
     // (a macro glued to the word before, part of it, has no mark, and the citation after it none)
     const w = unit([text('word'), ph('\\snr'), text(' '), ph('\\cite{a}'), text('.')])
-    expect(marksOf(w, { lines: false, switches: sw })).toEqual({ '\\snr': '', '\\cite{a}': '' })
+    expect(marksOf(w, { switches: sw })).toEqual({ '\\snr': '', '\\cite{a}': '' })
     // (an author block's unit: its marks robust, `\\protect\\axtpma`, which the probe's box did not set)
     const a = { ...unit([text('Ada, with '), ph('\\snr'), text(' '), ph('$\\geq 50$'), text('.')]), kind: 'author' } as SourceUnit
-    expect(layoutMarking([a], MARK_CLASSES, { lines: false, switches: sw }).units[0]?.pieces.map(p => (p as Piece).src ?? (p as Piece).s).join('')).toBe('Ada, with \\protect\\axtpma{p0.1a}\\snr $\\geq 50$.')
+    expect(layoutMarking([a], MARK_CLASSES, { switches: sw }).units[0]?.pieces.map(p => (p as Piece).src ?? (p as Piece).s).join('')).toBe('Ada, with \\protect\\axtpma{p0.1a}\\snr $\\geq 50$.')
   })
 })
 
@@ -638,14 +638,14 @@ describe('frontMarks: the front matter\'s units, marked in the layout compile as
   })
   it('layoutMarking gives them those marks, and their placeholders theirs', () => {
     const a = { ...unit([text('Ada Lovelace, '), ph('\\texttt{ada@x.org}'), text(' and more')]), kind: 'author' } as SourceUnit
-    const { units, mark } = layoutMarking([a], MARK_CLASSES, { lines: true })
+    const { units, mark } = layoutMarking([a], MARK_CLASSES)
     expect(mark(a)).toEqual({ start: '\\leavevmode\\axtmark{0s}', end: '\\axtend{0e}' })
     // (robust: a class may store a front unit's text with \\protected@xdef, \\thanks's, where \\axtpma alone takes itself off)
     expect(((units[0]?.pieces ?? []) as Piece[]).map(p => p.src ?? p.s).join('')).toContain('\\protect\\axtpma{p0.1a}\\texttt{ada@x.org}\\protect\\axtpm{p0.1b}')
   })
   it('a \\thanks\'s placeholders keep their marks through its \\protected@xdef: \\texttt, \\href\'s text and \\protect\\url (2610.20484, 2610.11256, 2610.21880)', () => {
     const note = { ...unit([text('Corresponding author: '), ph('\\texttt{a@b.org}'), text(' or '), ph('\\protect'), ph('\\url{c@d.org}'), text('. Email: '), { t: 'open', id: 1, src: '\\href{mailto:e@f.org}{' } as Piece, ph('e@f.org'), { t: 'close', id: 1, src: '}' } as Piece, text('.')]), kind: 'footnote', front: true } as SourceUnit
-    const { units, mark } = layoutMarking([note], MARK_CLASSES, { lines: true })
+    const { units, mark } = layoutMarking([note], MARK_CLASSES)
     expect(mark(note)).toEqual({ start: '\\leavevmode\\axtmark{0s}', end: '\\axtend{0e}' })
     const out = ((units[0]?.pieces ?? []) as Piece[]).map(p => p.src ?? p.s).join('')
     expect(out).toContain('\\protect\\axtpma{p0.1a}\\texttt{a@b.org}\\protect\\axtpm{p0.1b}')
@@ -653,7 +653,7 @@ describe('frontMarks: the front matter\'s units, marked in the layout compile as
     expect(out).toContain('\\href{mailto:e@f.org}{\\protect\\axtpma{p0.7a}e@f.org')
     // (a body unit's marks are as they were: no \\protect before them)
     const body = unit([text('see '), ph('\\texttt{a@b.org}'), text(' now')])
-    const plain = ((layoutMarking([body], MARK_CLASSES, { lines: true }).units[0]?.pieces ?? []) as Piece[]).map(p => p.src ?? p.s).join('')
+    const plain = ((layoutMarking([body], MARK_CLASSES).units[0]?.pieces ?? []) as Piece[]).map(p => p.src ?? p.s).join('')
     expect(plain).toContain('see \\axtpma{p0.1a}\\texttt{a@b.org}\\axtpm{p0.1b}')
   })
 })

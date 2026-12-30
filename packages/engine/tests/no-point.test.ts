@@ -26,8 +26,7 @@ const enc = (s: string) => new TextEncoder().encode(s)
 const dec = (b: Uint8Array | undefined) => new TextDecoder('latin1').decode(b)
 const paperOf = (tex: string) => openPaper(new Map([['main.tex', enc(tex)]]))
 /** the marked original's main file, as the prepare's marked compile writes it (the layout marks of every class) */
-const markedOf = (tex: string) =>
-  dec(originalFiles(paperOf(tex), { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+const markedOf = (tex: string) => dec(originalFiles(paperOf(tex), { layout: LAYOUT_CLASSES }).get('main.tex'))
 const LAST = 'Our own last paragraph, long enough to be a unit of its own.'
 
 describe('a note written in a paragraph of no text of its own', () => {

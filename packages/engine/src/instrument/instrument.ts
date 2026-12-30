@@ -2795,7 +2795,7 @@ export async function instrumentOf({
   const paragraphEnds = read.pages.map(({ raw }) => (raw?.paraEnds ?? []).map((x) => x.glyph))
   // (each page's text frame as TeX shipped it: the bodies' statements in the log, LAYOUT_TEX's AXT-BODY, at their points)
   const frames = framesOf(pages, lastTexLog(log))
-  // (each unit's \baselineskip and \parskip where its paragraph ends, LINES_TEX's AXT-LINES: TeX's paragraph separation there)
+  // (each unit's \baselineskip and \parskip where its paragraph ends, LAYOUT_TEX's AXT-SKIPS: TeX's paragraph separation there)
   // (and \parskip's shrink where it is of points: TeX's least separation there)
   const skips = [...readSkips(lastTexLog(log))].map(([unit, [baselineskip, parskip, parskipShrink]]) => ({
     unit,

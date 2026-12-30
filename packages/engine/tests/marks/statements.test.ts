@@ -4,7 +4,6 @@
 // prepare's alone.
 import { describe, expect, it } from 'vitest'
 import { openPaper, originalFiles } from '../../src/compile/live.ts'
-import { LINES_TEX } from '../../src/compile/tex.ts'
 import {
   BREAKS_TEX,
   DVI_LAYOUT_TEX,
@@ -52,9 +51,9 @@ describe('the statements the rebuilt prepare’s compile makes (STATEMENTS_TEX)'
     for (const s of OWN) expect(STATEMENTS_TEX).toContain(s)
   })
   it('stand in none of the heads today’s reader writes, nor in the marked files it makes', () => {
-    for (const tex of [LAYOUT_TEX, DVI_LAYOUT_TEX, LINES_TEX]) for (const s of OWN) expect(tex).not.toContain(s)
+    for (const tex of [LAYOUT_TEX, DVI_LAYOUT_TEX]) for (const s of OWN) expect(tex).not.toContain(s)
     const paper = openPaper(new Map([['main.tex', enc(PAPER)]]))
-    for (const options of [{ lines: true, layout: LAYOUT_CLASSES }, { lines: true }, {}]) {
+    for (const options of [{ layout: LAYOUT_CLASSES }, {}, {}]) {
       const main = new TextDecoder('latin1').decode(originalFiles(paper, options).get('main.tex')!)
       for (const s of OWN) expect(main).not.toContain(s)
     }

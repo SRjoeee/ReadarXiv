@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { inMemory, loadProject, patch, type SourcePiece } from '../../packages/engine/src/source/latex-front.ts'
 import { openPaper, originalFiles } from '../../packages/engine/src/compile/live.ts'
 
 // Environments TeX reads line by line until a line holding their \end — verbatim's kind and comment.sty's — and what
 // the reader writes into a paper's lines around them. comment.sty ends its environment only at a line that is
-// `\end{comment}` and nothing more: the line probe written after it, on its line, kept 2608.16117's comment open to the
-// end of its file, and its marked original failed (`\end{comment}\axtlines{14}`). verbatim.sty and fancyvrb drop what
+// `\end{comment}` and nothing more: a mark written after it, on its line, keeps the comment open to the end of the
+// file. verbatim.sty and fancyvrb drop what
 // follows their \end on its line, comment.sty what follows its \begin. Under TeX the cases are compiled natively by
 // parked/lab/spikes/line-env-cases.mjs; here, what goes where
 
-type Piece = { t: string; s?: string; tr?: boolean }
+type Piece = { t: string; s?: string }
 type Unit = { kind: string; pieces: Piece[]; front?: boolean }
 const enc = (s: string) => new TextEncoder().encode(s)
 const PREAMBLE = [
@@ -74,43 +73,24 @@ const SOURCE = `${PREAMBLE}\n\\begin{document}\n${BODY}\n\\end{document}\n`
 const LINE_ENVS = ['comment', 'verbatim', 'verbatim\\*', 'lstlisting', 'Verbatim', 'hidden', 'boxed', 'code', 'MyVerbatim']
 const paper = (source = SOURCE) => openPaper(new Map([['main.tex', enc(source)]]))
 const text = (files: Map<string, Uint8Array>) => new TextDecoder().decode(files.get('main.tex'))
-/** every unit translated, its words a mark of its own: its leading and trailing space pieces of their own, as a whole
- *  translation comes back (mt.mjs rehydrate), or `runs`, in the piece, as one translated run by run does */
-const translate = (units: Unit[], runs = false) => new Map(units.map((u, i) => [u, u.pieces.flatMap((x, k): Piece[] => {
-  if (x.t !== 'text' || !/\S/.test(x.s ?? '')) return [x]
-  const lead = k === 0 ? (x.s ?? '').match(/^\s*/)?.[0] ?? '' : '', trail = k === u.pieces.length - 1 ? (x.s ?? '').match(/\s*$/)?.[0] ?? '' : ''
-  return runs ? [{ ...x, tr: true, s: `${lead}<T${i}>${trail}` }] : [...(lead ? [{ t: 'text', s: lead }] : []), { ...x, tr: true, s: `<T${i}>` }, ...(trail ? [{ t: 'text', s: trail }] : [])]
-})]))
 /** the lines that hold a line-read environment's \begin or \end with anything after it */
 const crowded = (tex: string) => tex.split('\n').filter(line => LINE_ENVS.some(e => new RegExp(`\\\\(?:begin|end)\\{${e}\\}\\s*\\S`).test(line)))
 const indexOf = (p: ReturnType<typeof paper>, words: string) => (p.units as Unit[]).findIndex(u => u.pieces.some(x => x.t === 'text' && x.s?.includes(words)))
 describe('nothing of the reader\'s on a line an environment read by lines must have to itself', () => {
-  it('the marked original with its line probes: each probe past the line end after the environment, before the unit\'s first word (2608.16117)', () => {
-    const p = paper(), tex = text(originalFiles(p, { lines: true }))
+  it('the marked original: each start mark past the line end after the environment, before the unit\'s first word (2608.16117)', () => {
+    const p = paper(), tex = text(originalFiles(p))
     expect(crowded(tex)).toEqual([])
     const after = indexOf(p, 'after the comment')
-    expect(tex).toContain(`\\end{comment}\n\\axtlines{${after}}\\leavevmode\\axtmark{${after}s}The paragraph after the comment.`)
-    // after the line end's own spaces too: a probe before them would be followed by a space TeX reads where it read none
+    expect(tex).toContain(`\\end{comment}\n\\leavevmode\\axtmark{${after}s}The paragraph after the comment.`)
+    // after the line end's own spaces too
     const indented = indexOf(p, 'after verbatim, indented')
-    expect(tex).toContain(`\\end{verbatim}\n   \\axtlines{${indented}}\\leavevmode\\axtmark{${indented}s}The paragraph after verbatim, indented.`)
+    expect(tex).toContain(`\\end{verbatim}\n   \\leavevmode\\axtmark{${indented}s}The paragraph after verbatim, indented.`)
     // outside the group a run-in label opens, as everywhere
     const bold = indexOf(p, 'begun bold')
-    expect(tex).toContain(`\\end{lstlisting}\n\\axtlines{${bold}}\\textbf{`)
+    expect(tex).toContain(`\\end{lstlisting}\n\\textbf{`)
     // inside a special comment, which TeX sets from the lines it writes out: on the line after its \\begin
     const inside = indexOf(p, 'inside a special comment')
-    expect(tex).toContain(`\\begin{boxed}\n\\axtlines{${inside}}\\leavevmode\\axtmark{${inside}s}The paragraph inside`)
-  })
-
-  it('every marked unit keeps its probe', () => {
-    const p = paper(), tex = text(originalFiles(p, { lines: true }))
-    const marked = (p.units as Unit[]).map((u, i) => [u, i] as const).filter(([u]) => u.kind === 'para')
-    expect(marked.length).toBeGreaterThan(8)
-    for (const [, i] of marked) expect(tex).toContain(`\\axtlines{${i}}`)
-  })
-
-  it('an environment whose end TeX reads as a command keeps the probe where its unit begins, as before', () => {
-    const p = paper(), tex = text(originalFiles(p, { lines: true }))
-    expect(tex).toContain(`\\end{figure}\\axtlines{${indexOf(p, 'after a figure')}}\n`)
+    expect(tex).toContain(`\\begin{boxed}\n\\leavevmode\\axtmark{${inside}s}The paragraph inside`)
   })
 
   it('a unit in another file, after an environment of the paper\'s own defined in a class it ships', () => {
@@ -119,26 +99,26 @@ describe('nothing of the reader\'s on a line an environment read by lines must h
       ['paperclass.cls', enc('\\LoadClass{article}\n\\RequirePackage{comment}\n\\excludecomment{CCSXML}\n')],
       ['sections/a.tex', enc('\\begin{CCSXML}\n<ccs2012/>\n\\end{CCSXML}\nThe paragraph after the class\'s comment.\n')],
     ]))
-    const tex = new TextDecoder().decode(originalFiles(p, { lines: true }).get('sections/a.tex'))
+    const tex = new TextDecoder().decode(originalFiles(p).get('sections/a.tex'))
     const after = indexOf(p, 'after the class')
-    expect(tex).toContain(`\\end{CCSXML}\n\\axtlines{${after}}\\leavevmode`)
+    expect(tex).toContain(`\\end{CCSXML}\n\\leavevmode`)
   })
 
   it('an environment of the paper\'s own whose name ends in a star', () => {
     const p = paper(`${PREAMBLE}\n\\DefineVerbatimEnvironment{Code*}{Verbatim}{}\n\\begin{document}\n\\begin{Code*}\nt = 7\n\\end{Code*}\nThe paragraph after a starred environment of the paper's own.\n\\end{document}\n`)
     const i = indexOf(p, 'after a starred environment')
-    expect(text(originalFiles(p, { lines: true }))).toContain(`\\end{Code*}\n\\axtlines{${i}}\\leavevmode\\axtmark{${i}s}The paragraph after a starred`)
+    expect(text(originalFiles(p))).toContain(`\\end{Code*}\n\\leavevmode\\axtmark{${i}s}The paragraph after a starred`)
   })
 
-  it('acmart\'s acknowledgements, a comment.sty environment of a class a paper need not ship: the probe on the line after its \\begin', () => {
+  it('acmart\'s acknowledgements, a comment.sty environment of a class a paper need not ship: the mark on the line after its \\begin', () => {
     const p = openPaper(new Map([['main.tex', enc('\\documentclass{acmart}\n\\begin{document}\nA paragraph.\n\n\\begin{acks}\nWe thank the reviewers.\n\\end{acks}\n\\end{document}\n')]]))
     const i = indexOf(p, 'We thank')
-    expect(text(originalFiles(p, { lines: true }))).toContain(`\\begin{acks}\n\\axtlines{${i}}\\leavevmode\\axtmark{${i}s}We thank`)
+    expect(text(originalFiles(p))).toContain(`\\begin{acks}\n\\leavevmode\\axtmark{${i}s}We thank`)
   })
 
   it('a unit whose own words share the line after the environment\'s end — the paper\'s choice — is marked where it begins, as before', () => {
     const p = paper(`${PREAMBLE}\n\\begin{document}\n\\begin{verbatim}\nx\n\\end{verbatim} Words on the same line.\n\\end{document}\n`)
     const i = indexOf(p, 'Words on the same line')
-    expect(text(originalFiles(p, { lines: true }))).toContain(`\\end{verbatim}\\axtlines{${i}} \\leavevmode\\axtmark{${i}s}Words`)
+    expect(text(originalFiles(p))).toContain(`\\end{verbatim} \\leavevmode\\axtmark{${i}s}Words`)
   })
 })

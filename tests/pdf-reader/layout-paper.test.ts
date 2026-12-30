@@ -42,11 +42,10 @@ function compiler(answers: (Compiled | Error)[]) {
     },
   }
 }
-/** the marked original's answer: its PDF and a log whose last pass ran to the document's end (END_TEX's AXT-END, which every
- *  marked original carries: live.ts originalFiles) */
-const original = (log = 'AXT-LINES 0 3 12.0pt 10\nAXT-END\n'): Compiled => ({ ok: true, pdf: PDF, log })
-const END = 'AXT-END\n'
-const LINES = 'AXT-LINES 0 3 12.0pt 10\n'
+/** the line TeX closes a pass's log with */
+const END = 'Output written on main.pdf (3 pages, 1000 bytes).\n'
+/** the marked original's answer: its PDF and a log whose last pass ran to the document's end */
+const original = (log = END): Compiled => ({ ok: true, pdf: PDF, log })
 const filesOf = (o: Record<string, string>) => new Map(Object.entries(o).map(([p, t]) => [p, enc(t)]))
 /** a draft's answer: TeX ran to the document's end, no PDF, the files it made */
 const draftOf = (files: Record<string, string>, log = END): Compiled => ({ ok: true, pdf: null, log, aux: files['main.aux'] ?? null, files: filesOf(files) })
@@ -72,8 +71,8 @@ describe('markedOfPaper: the probe, then the marked original with its answers', 
     expect(given(c.asked[0])['main.tex']).toContain('LAYOUT-PROBE')
     // the original: every pass, BibTeX as the run asks it, lines and the layout marks of every class, the probe's switch and its inkless macros
     expect(c.asked[1]).toMatchObject({ main: 'main.tex', engine: 'pdflatex', rerun: true, bibtex: null })
-    expect(given(c.asked[1])).toEqual(text(originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES, switches, inkless })))
-    expect(given(c.asked[1])).not.toEqual(text(originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES })))
+    expect(given(c.asked[1])).toEqual(text(originalFiles(paper, { layout: LAYOUT_CLASSES, switches, inkless })))
+    expect(given(c.asked[1])).not.toEqual(text(originalFiles(paper, { layout: LAYOUT_CLASSES })))
     // (the marking it was made with, for the host that reads its marks: every class, the paper's switch, its inkless macros;
     // the paper's \\bert, defined to read nothing past its arguments and called, complete)
     expect(made.options).toMatchObject({ engine: 'pdflatex', classes: LAYOUT_CLASSES, switches, inkless, complete: { bert: 0 } })
@@ -86,13 +85,13 @@ describe('markedOfPaper: the probe, then the marked original with its answers', 
     const last = ['This is pdfTeX', CITE, REF, ...INK, ''].join('\n')
     const switches = readMarkProbe(last, probeSamples(paper.units))
     expect(switches).toEqual({ '\\cite': '22220000', '\\ref': '00000000' })
-    const c = compiler([{ ok: true, log: stepped(PROBE_LOG, last) }, original(stepped('AXT-LINES 2 9 12.0pt 10\npdfTeX warning (dest): destination with the same identifier (name{axt-0s}) has been already used, duplicate ignored\n', 'AXT-LINES 0 3 12.0pt 10\nAXT-LINES 1 2 12.0pt 10\nAXT-END\n'))])
+    const c = compiler([{ ok: true, log: stepped(PROBE_LOG, last) }, original(stepped('AXT-ALIGN 2 p 1\npdfTeX warning (dest): destination with the same identifier (name{axt-0s}) has been already used, duplicate ignored\n', 'AXT-ALIGN 0 p 0\nAXT-ALIGN 1 p 0\nOutput written on main.pdf (3 pages, 1000 bytes).\n'))])
     const made = await markedOfPaper(paper, { final: false, compile: c.compile })
     if (!('pdf' in made)) throw new Error(`refused: ${made.refused}`)
-    expect(given(c.asked[1])).toEqual(text(originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES, switches, inkless: readInkProbe(last, inkSamples(paper.units)) })))
+    expect(given(c.asked[1])).toEqual(text(originalFiles(paper, { layout: LAYOUT_CLASSES, switches, inkless: readInkProbe(last, inkSamples(paper.units)) })))
     expect(made.options.switches).toEqual(switches)
-    expect(made.log).toContain('AXT-LINES 1 2 12.0pt 10')
-    expect(made.log).not.toContain('AXT-LINES 2 9 12.0pt 10')
+    expect(made.log).toContain('AXT-ALIGN 1 p 0')
+    expect(made.log).not.toContain('AXT-ALIGN 2 p 1')
   })
 
   it('reads the probe\'s answers from its log whether or not the compile made a PDF (a probe has no pages)', async () => {
@@ -101,9 +100,9 @@ describe('markedOfPaper: the probe, then the marked original with its answers', 
   })
 
   it('refuses at the probe where its compile gave no log, and asks for nothing more', async () => {
-    for (const probe of [{ ok: false, error: 'the page is down' }, { ok: true, log: '' }, new Error('the compiler threw')]) {
+    for (const [probe, why] of [[{ ok: false, error: 'the page is down' }, 'the probe left no log of TeX'], [{ ok: true, log: '' }, 'the probe left no log of TeX'], [new Error('the compiler threw'), 'the probe threw: the compiler threw']] as const) {
       const c = compiler([probe, original()])
-      expect(await markedOfPaper(paperOf(), { final: false, compile: c.compile })).toEqual({ refused: 'probe', ms: { probe: expect.any(Number) } })
+      expect(await markedOfPaper(paperOf(), { final: false, compile: c.compile })).toEqual({ refused: 'probe', why, ms: { probe: expect.any(Number) } })
       expect(c.asked).toHaveLength(1)
     }
   })
@@ -117,7 +116,7 @@ describe('markedOfPaper: the probe, then the marked original with its answers', 
       [{ ok: false, pdf: null, log: 'a halted pass' }, { refused: 'compile', why: 'the pdflatex compile ran no TeX: a halted pass', guard: ran }],
       [{ ok: true, log: 'no PDF either' }, { refused: 'compile', why: 'the pdflatex compile ran no TeX: no PDF either', guard: ran }],
       [{ ok: true, pdf: new Uint8Array(0), log: '' }, { refused: 'compile', why: 'the pdflatex compile ran no TeX', guard: ran }],
-      [new Error('the compiler threw'), { refused: 'compile', why: 'the compile threw' }],
+      [new Error('the compiler threw'), { refused: 'compile', why: 'the compile threw: the compiler threw' }],
     ]
     for (const [second, want] of cases) {
       const c = compiler([{ ok: true, log: PROBE_LOG }, second])
@@ -131,30 +130,30 @@ describe('markedOfPaper: the probe and the marked compile, the reading left to t
   it('gives the marked PDF, its last pass\'s log and the options its marks are read with: the classes, the paper\'s switch and every answer of the probe', async () => {
     const paper = paperOf()
     // (a browser compiler's log of two passes: the last pass's is the one read)
-    const log = stepped('AXT-LINES 0 1 12.0pt 10', 'AXT-LINES 0 3 12.0pt 10\nAXT-END')
+    const log = stepped('AXT-ALIGN 0 p 1', 'AXT-ALIGN 0 p 0\nOutput written on main.pdf (3 pages, 1000 bytes).\n')
     const made = await markedOfPaper(paper, { final: false, compile: compiler([{ ok: true, log: PROBE_LOG }, original(log)]).compile })
     if (!('pdf' in made)) throw new Error(`refused: ${made.refused}`)
     expect(made.pdf).toBe(PDF)
-    expect(made.log).toContain('AXT-LINES 0 3 12.0pt 10')
-    expect(made.log).not.toContain('AXT-LINES 0 1 12.0pt 10')
+    expect(made.log).toContain('AXT-ALIGN 0 p 0')
+    expect(made.log).not.toContain('AXT-ALIGN 0 p 1')
     const ink = inkSamples(paper.units)
     expect(made.options).toEqual({ engine: 'pdflatex', classes: LAYOUT_CLASSES, switches: readMarkProbe(PROBE_LOG, probeSamples(paper.units)), inkless: readInkProbe(PROBE_LOG, ink), texts: readInkTexts(PROBE_LOG, [...ink, ...leadSamples(paper.units, ink)]), decorated: readInkDecorated(PROBE_LOG, [...ink, ...leadSamples(paper.units, ink)]), names: readNameProbe(PROBE_LOG), lineskip: readSkipProbe(PROBE_LOG), complete: { bert: 0 }, apart: readInkApart(PROBE_LOG, ink) })
     expect(made.ms).toEqual({ probe: expect.any(Number), compile: expect.any(Number) })
     expect(made).not.toHaveProperty('cm')
   })
 
-  it('takes no marked original that did not run through: stopped short or short of AXT-END, today\'s compile and CM\'s fallback alike', async () => {
-    // 2610.20713 on TL2025: a hundred errors, the PDF of the 7 pages of 15 set before them, no AXT-END
+  it('takes no marked original that did not run through: stopped short or without TeX\'s closing lines, today\'s compile and CM\'s fallback alike', async () => {
+    // 2610.20713 on TL2025: a hundred errors, the PDF of the 7 pages of 15 set before them
     const HUNDRED = '! Extra alignment tab has been changed to \\cr.\n(That makes 100 errors; please try again.) \nOutput written on main.xdv (7 pages, 540996 bytes).\n'
     const STOP = '! File ended while scanning use of \\next.\n! Emergency stop.\n*** (job aborted, no legal \\end found)\n\nOutput written on main.xdv (2 pages, 88144 bytes).\n'
     const short = [
-      ['a hundred errors', `${TEX}${LINES}${HUNDRED}`, '! Extra alignment tab has been changed to \\cr.'],
-      ['an emergency stop in the last pass, an earlier one complete', stepped(`${TEX}${LINES}${END}`, `${TEX}${LINES}${STOP}`), '! File ended while scanning use of \\next.'],
-      ['a last pass halted short of AXT-END, an earlier one complete', stepped(`${TEX}${LINES}${END}`, `${TEX}${LINES}! Missing $ inserted.\n`), '! Missing $ inserted.'],
+      ['a hundred errors', `${TEX}${HUNDRED}`, '! Extra alignment tab has been changed to \\cr.'],
+      ['an emergency stop in the last pass, an earlier one complete', stepped(`${TEX}${END}`, `${TEX}${STOP}`), '! File ended while scanning use of \\next.'],
+      ['a last pass halted before TeX\'s closing lines, an earlier one complete', stepped(`${TEX}${END}`, `${TEX}! Missing $ inserted.\n`), '! Missing $ inserted.'],
     ] as const
     // (the guard: nothing blamed, the name marks off, the same failure; the unmarked original runs through, so it is ours)
     const ms = { probe: expect.any(Number), compile: expect.any(Number), guard: expect.any(Number) }
-    const unmarked: Compiled = { ok: true, pdf: PDF, log: `${TEX}${END}Output written on main.pdf (3 pages, 1000 bytes).\n` }
+    const unmarked: Compiled = { ok: true, pdf: PDF, log: `${TEX}${END}` }
     for (const [why, log, first] of short) {
       const answer: Compiled = { ok: true, pdf: PDF, log }
       // (the unmarked original's verdict with it: it ran through, so no host hands the paper to another tree)
@@ -168,13 +167,13 @@ describe('markedOfPaper: the probe and the marked compile, the reading left to t
       expect(cm, why).toEqual({ ...refused, cm: { drafts: 1, marked: 0, settled: false, fallback: 'draft-failed' } })
     }
     // one that went past its errors to the document's end is the marked original, as before
-    const past = await markedOfPaper(paperOf(), { final: false, compile: compiler([PROBE, original(`! Undefined control sequence.\nl.12 \\foo\n${LINES}${END}`)]).compile })
+    const past = await markedOfPaper(paperOf(), { final: false, compile: compiler([PROBE, original(`! Undefined control sequence.\nl.12 \\foo\n${END}`)]).compile })
     expect(past).toHaveProperty('pdf', PDF)
   })
 
   it('refuses its probe or its compile, with the times of the stages that ran (and the loop\'s record)', async () => {
-    expect(await markedOfPaper(paperOf(), { final: false, compile: compiler([{ ok: true, log: '' }]).compile })).toEqual({ refused: 'probe', ms: { probe: expect.any(Number) } })
-    expect(await markedOfPaper(paperOf(), { final: false, compile: compiler([new Error('no compiler')]).compile })).toEqual({ refused: 'probe', ms: { probe: expect.any(Number) } })
+    expect(await markedOfPaper(paperOf(), { final: false, compile: compiler([{ ok: true, log: '' }]).compile })).toEqual({ refused: 'probe', why: 'the probe left no log of TeX', ms: { probe: expect.any(Number) } })
+    expect(await markedOfPaper(paperOf(), { final: false, compile: compiler([new Error('no compiler')]).compile })).toEqual({ refused: 'probe', why: 'the probe threw: no compiler', ms: { probe: expect.any(Number) } })
     const timeout: Compiled = { ok: false, error: 'Compilation timeout (the wall limit)' }
     expect(await markedOfPaper(paperOf(), { final: false, compile: compiler([{ ok: true, log: PROBE_LOG }, timeout]).compile })).toEqual({ refused: 'compile', why: 'the marked original was stopped by the host\'s time limit', limit: 'time', ms: { probe: expect.any(Number), compile: expect.any(Number) }, guard: { extra: 0, unmarked: [], names: true, failed: ['ran'] } })
     const cm = await markedOfPaper(paperOf(), { final: false, compile: compiler([{ ok: true, log: PROBE_LOG }, timeout]).compile, converge: true })

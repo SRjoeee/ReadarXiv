@@ -242,7 +242,7 @@ export interface Instrument {
      *  none (no body bracketed and stated there, a two-column page whose columns TeX did not give the width of) */
     frames?: (TexFrame | null)[]
     /** each unit's \baselineskip and \parskip, natural, in PDF units, where its paragraph ends (marks/channels.ts readSkips,
-     *  LINES_TEX's AXT-LINES): TeX's normal paragraph separation there; and \parskip's shrink where it is of points (none: an
+     *  LAYOUT_TEX's AXT-SKIPS): TeX's normal paragraph separation there; and \parskip's shrink where it is of points (none: an
      *  instrument made before it was read, or a shrink of an infinite order); a unit TeX set no paragraph for states none */
     skips?: { unit: number; baselineskip: number; parskip: number; parskipShrink?: number }[]
     /** each heading's skips as TeX evaluated them where it set its title, by unit index (marks/channels.ts readHeads,

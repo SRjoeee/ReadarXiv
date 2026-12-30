@@ -36,7 +36,7 @@ describe('readAlign: the alignment TeX set a unit\'s paragraph by', () => {
     // (a \\@mkpream entered while one runs finds \\@classz wrapped and leaves it: wrapped again, the wrapper would call itself)
     // (\\axt@cl before the column's content: array's \\insert@column, while \\@classz builds the column, \\protected so that a
     // preamble expanded again keeps it)
-    expect(LAYOUT_TEX).toContain('\\def\\axt@czw{\\let\\axt@icol\\insert@column\\def\\insert@column{\\noexpand\\axt@cl\\axt@icol}\\axt@cz\\let\\insert@column\\axt@icol\\axt@ate}\\def\\axt@mkw#1{\\let\\axt@cz\\@classz\\let\\@classz\\axt@czw\\axt@mkp{#1}\\let\\@classz\\axt@cz}')
+    expect(LAYOUT_TEX).toContain('\\def\\axt@czw{\\let\\axt@icol\\insert@column\\def\\insert@column{\\noexpand\\axt@cl\\axt@icol}\\axt@cz\\let\\insert@column\\axt@icol\\axt@ate}\\def\\axt@mkw#1{\\let\\axt@cz\\@classz\\let\\@classz\\axt@czw\\axt@mkp{#1}}')
     expect(LAYOUT_TEX).toContain('\\AddToHook{begindocument/end}{\\let\\axt@mkp\\@mkpream\\def\\@mkpream#1{\\ifx\\@classz\\axt@czw\\expandafter\\axt@mkp\\else\\expandafter\\axt@mkw\\fi{#1}}}')
     expect(LAYOUT_TEX).toContain('\\protected\\def\\axtmark#1{\\ifaxt@off\\axt@colseen\\else\\axt@align{#1}')
     expect(LAYOUT_TEX).toContain('\\protected\\def\\axt@hm#1{\\ifaxt@off\\else\\axt@align{#1}')
@@ -45,7 +45,7 @@ describe('readAlign: the alignment TeX set a unit\'s paragraph by', () => {
     // mark. Each end mark's reading a serial of its own, its skips taken at the mark, and written once)
     expect(LAYOUT_TEX).toContain('\\def\\axt@agpar#1{\\xdef\\axt@agn{\\the\\numexpr\\axt@agn+1}\\axt@agcap{\\axt@agn}\\edef\\axt@agt{\\noexpand\\AddToHookNext{para/after}{\\noexpand\\axt@agover{#1}{\\the\\currentgrouplevel}{\\axt@agn}}\\noexpand\\axt@agw{#1}{\\axt@agn}}\\axt@agt}')
     expect(LAYOUT_TEX).toContain('\\def\\axt@agover#1#2#3{\\axt@agopen{#3}{\\ifnum\\currentgrouplevel>#2 \\axt@agplain{\\axt@agcap{#3}\\axt@agafter{#1}{#2}{#3}}{\\AddToHookNext{para/after}{\\axt@agover{#1}{#2}{#3}}}\\else\\axt@agcap{#3}\\axt@agmsg{#1}{#3}\\fi}}')
-    expect(LAYOUT_TEX).toContain('\\def\\axt@agmsg#1#2{\\ifcsname axt@agd@#2\\endcsname\\else\\expandafter\\gdef\\csname axt@agd@#2\\endcsname{}\\message{^^JAXT-ALIGN #1 p \\csname axt@ag@#2\\endcsname^^J}\\fi}')
+    expect(LAYOUT_TEX).toContain('\\def\\axt@agmsg#1#2{\\ifcsname axt@agd@#2\\endcsname\\else\\expandafter\\gdef\\csname axt@agd@#2\\endcsname{}\\message{^^JAXT-ALIGN #1 p \\csname axt@ag@#2\\endcsname^^JAXT-SKIPS #1 \\csname axt@as@#2\\endcsname^^J}\\fi}')
     // (a paragraph a box's close ends, where TeX inserts no \\par: the box it is set in watched where it closes, the innermost of
     // a \\vbox, \\vtop, \\insert or \\vcenter, through ordinary groups as the paragraph goes on, none at the bottom level)
     expect(LAYOUT_TEX).toContain('\\def\\axt@agw#1#2{\\ifnum\\currentgrouplevel>\\z@\\axt@agbox{\\axt@agz{#1}{#2}\\axt@agmsg}{\\axt@agplain{\\axt@agz{#1}{#2}\\axt@agup}{}}\\fi}')

@@ -357,12 +357,12 @@ function prepare() {
       // whose box begins apart, the pieces a carrier stands before, the macros that read nothing past their arguments)
       const log = lastTexLog(read(`${q.name}-probe`, 'log', 'latin1') ?? '')
       const { inkless, apart } = readInkAnswers(log, q.paper.units)
-      const marked = { lines: true, layout: REBUILT_CLASSES, switches: rebuiltSwitches(log, rebuiltSamples(q.paper.units, q.paper.project.complete)), inkless, complete: completeCalled(q.paper.units, q.paper.project.complete), apart, quiet: readDisplayProbe(log, carrySamples(q.paper.units)) }
+      const marked = { layout: REBUILT_CLASSES, switches: rebuiltSwitches(log, rebuiltSamples(q.paper.units, q.paper.project.complete)), inkless, complete: completeCalled(q.paper.units, q.paper.project.complete), apart, quiet: readDisplayProbe(log, carrySamples(q.paper.units)) }
       for (const v of q.variants) {
         const d = join(dir, `${q.name}-${v}`)
         mkdirSync(d, { recursive: true })
         for (const [path, bytes] of q.files) writeFileSync(join(d, path), bytes)
-        if (v !== 'plain') for (const [path, bytes] of rebuiltFiles(q.paper, v === 'v0' ? { lines: true, transcode: false } : marked)) writeFileSync(join(d, path), bytes)
+        if (v !== 'plain') for (const [path, bytes] of rebuiltFiles(q.paper, v === 'v0' ? { transcode: false } : marked)) writeFileSync(join(d, path), bytes)
         jobs.push({ name: `${q.name}-${v}`, engine: q.engine, passes: q.passes, trace: q.trace })
       }
       continue
@@ -380,7 +380,7 @@ function prepare() {
       for (const [path, bytes] of q.files) writeFileSync(join(d, path), bytes)
       // v1np: v1 with no points, LAYOUT_TEX as it was before them
       // (under latex, v1np is v1 with no DVI point: POINTS_TEX's own sets nothing in DVI mode)
-      for (const [path, bytes] of originalFiles(q.paper, v === 'v0' ? { lines: true, transcode: false } : { lines: true, layout: MARK_CLASSES, switches, quiet })) writeFileSync(join(d, path), v === 'v1np' && path === 'main.tex' ? latin1Bytes(latin1(bytes).replace(q.engine === 'latex' ? DVI_POINTS_TEX : POINTS_TEX, '')) : bytes)
+      for (const [path, bytes] of originalFiles(q.paper, v === 'v0' ? { transcode: false } : { layout: MARK_CLASSES, switches, quiet })) writeFileSync(join(d, path), v === 'v1np' && path === 'main.tex' ? latin1Bytes(latin1(bytes).replace(q.engine === 'latex' ? DVI_POINTS_TEX : POINTS_TEX, '')) : bytes)
       jobs.push({ name: `${q.name}-${v}`, engine: q.engine, passes: q.passes, trace: q.trace })
     }
   }
@@ -538,8 +538,7 @@ const unmarkUnit = String.raw`\makeatletter
 queue('unmark-unit', doc(unmarkUnit, 'x'), { variants: ['v1'], passes: 1 })
 queue('files-titlesec', filesSrc.replace('\\usepackage{hyperref}', '\\usepackage{titlesec}\\usepackage{hyperref}'), { passes: 3 })
 // a paper's macros that end in a heading command, their own arguments before the title TeX reads after them: a unit's
-// line probe or mark between the call and the title was \chapter's title (2106.10165: "Argument of \axtlines has an
-// extra }", no PDF); and displays read as prose (an environment by \let) or as the paper's own (eqsplit), a mark after a
+// mark between the call and the title was \chapter's title (2106.10165, no PDF); and displays read as prose (an environment by \let) or as the paper's own (eqsplit), a mark after a
 // subscript's _ the operand's ("Missing { inserted", 2310.20360)
 const wrappersSrc = doc(String.raw`\usepackage{amsmath}\usepackage{hyperref}\newcommand{\bfm}{\mathbf{m}}
 \newcommand{\strangechapter}[1]{\renewcommand{\thechapter}{#1}\chapter}

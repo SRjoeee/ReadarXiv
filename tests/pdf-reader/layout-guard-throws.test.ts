@@ -20,7 +20,7 @@ const paperOf = () => openPaper(new Map([['main.tex', enc('\\documentclass{artic
 const TEX = 'This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2025)\n'
 const PROBE: Compiled = { ok: true, log: `${TEX}LAYOUT-PROBE 1 lineskip 1.0pt 0.0pt\n` }
 const PDF = enc('%PDF-1.7 the marked original')
-const ran: Compiled = { ok: true, pdf: PDF, log: `${TEX}AXT-END\nOutput written on main.pdf (2 pages, 9 bytes).\n`, aux: '\\relax\n' }
+const ran: Compiled = { ok: true, pdf: PDF, log: `${TEX}Output written on main.pdf (2 pages, 9 bytes).\n`, aux: '\\relax\n' }
 const stopped: Compiled = { ok: true, pdf: PDF, log: `${TEX}! Undefined control sequence.\nl.3 x\n! Emergency stop.\n` }
 function compiler(answers: Compiled[]) {
   const asked: CompileRequest[] = []
@@ -74,7 +74,7 @@ describe('markedOfPaper: a throw of the guard\'s own is no refusal', () => {
     fault.at = 'aux'
     fault.error = new Error('the check broke')
     try {
-      const five: Compiled = { ...ran, log: `${TEX}AXT-END\nOutput written on main.pdf (5 pages, 9 bytes).\n` }
+      const five: Compiled = { ...ran, log: `${TEX}Output written on main.pdf (5 pages, 9 bytes).\n` }
       const c = compiler([PROBE, five])
       expect(await markedOfPaper(paperOf(), { compile: c.compile, pages: 4 })).toMatchObject({ refused: 'compile', why: 'the marked original has 5 pages, arXiv\'s PDF 4; the layout guard failed: the check broke' })
       expect(c.asked).toHaveLength(2)
@@ -109,7 +109,7 @@ describe('markedOfPaper: a throw of the guard\'s own is no refusal', () => {
     const remedy = asking((req, n) => (n === 0 ? PROBE : n === 1 ? { ...stopped, log: `${TEX}${errorOn(req, 'One paragraph')}! Emergency stop.\n` } : memory as Error))
     await expect(markedOfPaper(paperOf(), { compile: remedy.compile })).rejects.toBe(memory)
     expect(remedy.asked).toHaveLength(3)
-    const unmarked = asking((req, n) => (n === 0 ? PROBE : n === 1 ? { ...ran, log: `${TEX}${errorOn(req, 'One paragraph')}AXT-END\nOutput written on main.pdf (2 pages, 9 bytes).\n` } : memory as Error))
+    const unmarked = asking((req, n) => (n === 0 ? PROBE : n === 1 ? { ...ran, log: `${TEX}${errorOn(req, 'One paragraph')}Output written on main.pdf (2 pages, 9 bytes).\n` } : memory as Error))
     await expect(markedOfPaper(paperOf(), { compile: unmarked.compile })).rejects.toBe(memory)
     expect(new TextDecoder().decode(unmarked.asked[2]?.overrides.get('main.tex'))).not.toContain('\\axtmark')
   })

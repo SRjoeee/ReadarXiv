@@ -56,8 +56,8 @@ describe('a source\'s line ends are read as TeX reads them: CRLF and a lone CR a
       expect(await Promise.all(b.map(u => sourceHash(u)))).toEqual(await Promise.all(a.map(u => sourceHash(u))))
     })
     it(`${name}: the marked original is the LF source's, byte for byte (written with LF, as TeX reads either)`, () => {
-      const a = new TextDecoder().decode(originalFiles(paper(LF), { lines: true }).get('main.tex'))
-      const b = new TextDecoder().decode(originalFiles(paper(tex), { lines: true }).get('main.tex'))
+      const a = new TextDecoder().decode(originalFiles(paper(LF)).get('main.tex'))
+      const b = new TextDecoder().decode(originalFiles(paper(tex)).get('main.tex'))
       expect(b).toBe(a)
       expect(b.includes('\r')).toBe(false)
     })
@@ -90,7 +90,7 @@ describe('a source\'s line ends are read as TeX reads them: CRLF and a lone CR a
   it('the guard reads a lone-CR file as the marked one is written: its braces balance (a comment ends at the line\'s CR)', () => {
     const tex = '\\documentclass{article}\r\\begin{document}\r\\textbf{Bold % c\r} A first paragraph of the paper.\r\rA second paragraph of the paper.\r\\end{document}\r'
     const p = paper(tex), spans: { lines?: () => UnitLines<SourceUnit>[]; skip?: number } = {}
-    const files = originalFiles(p, { lines: true, layout: LAYOUT_CLASSES, spans })
+    const files = originalFiles(p, { layout: LAYOUT_CLASSES, spans })
     expect(unbalancedUnits(p, files, spans.lines?.() ?? [], spans.skip)).toEqual({ units: new Set(), other: false })
   })
   it('the probe of a lone-CR main file finds its \\begin{document}: the preamble, one document', () => {

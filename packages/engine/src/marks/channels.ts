@@ -248,25 +248,28 @@ function taggedLines(log: string, tag: string): string[] {
   return out
 }
 /**
- * Each unit's \baselineskip and \parskip, natural, where its paragraph ends (LINES_TEX's `AXT-LINES <unit> <\prevgraf>
- * <\baselineskip> <size> <\parskip>`, the last TeX pass's), in PDF units, by unit index: TeX's normal paragraph separation
- * there, their sum, which the next ink under a borrowed line keeps (PDF-READER §18.11); and \parskip's shrink, a
- * third, where it is of points (TeX's least separation there is the natural less it: PDF-READER §18.76), none
- * where it is of an infinite order. A unit TeX set no paragraph for (a caption measured in a box alone, a heading, the front
- * matter's) states none; nor does a compile made before \parskip was stated
+ * Each unit's \baselineskip and \parskip, natural, where its paragraph ends (LAYOUT_TEX's `AXT-SKIPS <unit> <\baselineskip>
+ * <\parskip>`, the last TeX pass's), in PDF units, by unit index: TeX's normal paragraph separation there, their sum, which the
+ * next ink under a borrowed line keeps (PDF-READER §18.11); and \parskip's shrink, a third, where it is of points (TeX's least
+ * separation there is the natural less it: PDF-READER §18.76), none where it is of an infinite order. A unit TeX set no paragraph
+ * for (a caption measured in a box alone, a heading, the front matter's) states none, nor does one TeX set more than once at skips
+ * that differ: which setting the page shows, no statement says
  */
 export function readSkips(log: string): Map<number, [number, number, number?]> {
-  const out = new Map<number, [number, number, number?]>()
-  const re = new RegExp(`^AXT-LINES (\\d{1,9}) \\d+ ${GLUE} \\d+(?:\\.\\d+)? ${GLUE} *$`, 'gm')
-  // (a statement longer than the log's 79 columns wrapped: joined)
-  for (const m of log.replace(/^(AXT-LINES .{69})\n/gm, '$1').matchAll(re)) {
+  const said = new Map<number, [number, number, number?] | null>()
+  const re = new RegExp(`^AXT-SKIPS (\\d{1,9}) ${GLUE} ${GLUE} *$`)
+  for (const line of taggedLines(log, 'AXT-SKIPS ')) {
+    const m = re.exec(line)
+    if (!m) continue
     const [bs, ps] = [Number(m[2]) * BP_PER_PT, Number(m[7]) * BP_PER_PT]
     if (!(Number.isFinite(bs) && Number.isFinite(ps) && bs > 0)) continue
     // (\parskip's shrink: of points, else none stated; zero where TeX printed none)
     const shrink = m[11] === undefined ? 0 : m[11] === 'pt' ? Number(m[10]) * BP_PER_PT : Number.NaN
-    out.set(Number(m[1]), Number.isFinite(shrink) ? [bs, ps, shrink] : [bs, ps])
+    const now: [number, number, number?] = Number.isFinite(shrink) ? [bs, ps, shrink] : [bs, ps]
+    const unit = Number(m[1])
+    said.set(unit, said.has(unit) && `${said.get(unit)}` !== `${now}` ? null : now)
   }
-  return out
+  return new Map([...said].flatMap(([unit, x]): [number, [number, number, number?]][] => (x ? [[unit, x]] : [])))
 }
 /** a heading's skips as TeX evaluated them where it set its title (readHeads): its before-skip and its after-skip as its class
  *  gives them to \@startsection, signed, natural and shrink; \baselineskip, natural, and \parskip, natural and shrink, there; in

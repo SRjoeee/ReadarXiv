@@ -141,7 +141,7 @@ describe("a look-ahead answer marks a piece inside its unit's marks alone", () =
   const switches = { [aheadKey('\\sep', ' ', '\\src')]: '0' }
   const marked = (pieces: { t: string; s?: string; src?: string }[]) =>
     (
-      layoutMarking([unitOf(pieces)], MARK_CLASSES, { lines: false, switches }).units[0]!.pieces as unknown as {
+      layoutMarking([unitOf(pieces)], MARK_CLASSES, { switches }).units[0]!.pieces as unknown as {
         t: string
         s?: string
         src?: string

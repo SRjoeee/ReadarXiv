@@ -5,7 +5,6 @@ import * as PL from '@cantoo/pdf-lib'
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import { markedPreamble, openPaper, originalFiles, probeFiles, type Spans } from '../src/compile/live.ts'
-import { END_TEX, LINES_TEX } from '../src/compile/tex.ts'
 import { QUIET_NAMES } from '../src/ink.ts'
 import {
   ASK_TEX,
@@ -58,7 +57,6 @@ describe('the marks our marked TeX defines (marks/marks.ts MARK_CS and UNMARK_CS
   /** the macros of a letters-only name the marked original's TeX defines that name no unit, so none of MARK_CS: why each */
   const NOT_MARKS: Record<string, string> = {
     axtskip: "MARK_DEF's \\axtend's own: the glue it takes off, defined where it is used, never written into a source",
-    axtendhook: "END_TEX's flag that it hooked the document's end once, never written into a source",
     axtnma:
       "a babel name's start mark, no unit's name: written through by design (NAME_MARK_FILE), read apart (guard.ts NAME_MARK), taken out with ours (withoutOurMarks)",
     axtnmb: "a babel name's end mark: as \\axtnma",
@@ -81,8 +79,6 @@ describe('the marks our marked TeX defines (marks/marks.ts MARK_CS and UNMARK_CS
       classNamesTex(['\\begin{IEEEproof}']),
       regionsTex(['verbatim', 'lstlisting']),
       refsTex(['key']),
-      END_TEX,
-      LINES_TEX,
     )
     expect(new Set(MARK_CS).size).toBe(MARK_CS.length)
     expect(MARK_CS.filter((n) => n in NOT_MARKS)).toEqual([])
@@ -143,7 +139,7 @@ describe('the marks our marked TeX defines (marks/marks.ts MARK_CS and UNMARK_CS
     const paper = paperOf(MAIN),
       spans: Spans = {}
     // (the citation first after a display: TeX's display probe said it opens none, so the carrier stands before it)
-    const out = originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES, spans, quiet: ['\\cite{a}'] })
+    const out = originalFiles(paper, { layout: LAYOUT_CLASSES, spans, quiet: ['\\cite{a}'] })
     const main = dec(out.get('main.tex')).slice(spans.skip),
       sty = dec(out.get('refs.sty'))
     // (each kind written: a front unit's robust lead, a start mark's, a call, a babel name's marks in the style)
@@ -169,7 +165,7 @@ describe('the marks our marked TeX defines (marks/marks.ts MARK_CS and UNMARK_CS
       const mp = markedPreamble(paper)
       if (!mp) throw new Error('no marked preamble')
       const probe = dec(probeFiles(paper, { preamble: mp }).get('main.tex'))
-      return { mp, head: probe.slice(0, probe.indexOf(END_TEX)) }
+      return { mp, head: probe.slice(0, probe.indexOf('\\documentclass')) }
     }
     const called = headOf(paperOf(MAIN))
     const carried = new Set([...called.mp.text.matchAll(/\\(axt[a-z]+)(?![a-z@])/g)].map((m) => m[1]))

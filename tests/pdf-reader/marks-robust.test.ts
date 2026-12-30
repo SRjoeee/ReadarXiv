@@ -214,7 +214,7 @@ describe.skipIf(!docker)('no mark of ours in a file TeX writes and reads back', 
     // (the marks written by hand into what LaTeX writes, after the marked original's head: each gated mark, raw and stored
     // first by a \protected@edef, as a class stores a title)
     const tex = '\\documentclass{article}\n\\usepackage{makeidx}\n\\makeindex\n\\begin{document}\n\\tableofcontents\n\\listoffigures\nOur own first paragraph, long enough to be a unit of its own.\n\\end{document}\n'
-    const files = originalFiles(openPaper(new Map([['main.tex', new TextEncoder().encode(tex)]])), { lines: true, layout: LAYOUT_CLASSES })
+    const files = originalFiles(openPaper(new Map([['main.tex', new TextEncoder().encode(tex)]])), { layout: LAYOUT_CLASSES })
     const marked = new TextDecoder('latin1').decode(files.get('main.tex'))
     const hand = [
       '\\section{\\axthmark{h90s}A heading by hand\\axthmark{h90e}}',

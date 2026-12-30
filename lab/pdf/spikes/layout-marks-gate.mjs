@@ -5,7 +5,7 @@
 // layout compile, v1), which feeds only the layout file; the readings and the final come from a compile with none. A
 // line the marks move costs that paper's layout lines alone: their marks are where the layout compile set them, not
 // where arXiv's PDF — the readings compile's twin — has the text. So for each paper of the corpus:
-//   - v0, the marked original as the run makes it today (live.mjs originalFiles with its line probes), its destinations
+//   - v0, the marked original as the run makes it today (live.mjs originalFiles), its destinations
 //     set as v1 sets its own — the zero-size FitR of layout/marks.mjs LAYOUT_TEX — so that a unit mark compares with
 //     a unit mark; v1, the same with the layout marks (LAYOUT_CLASSES, and the paper's own switch: TeX's answers to the
 //     mark probe, below) — each compiled natively as spikes/gt-orig.mjs
@@ -85,7 +85,7 @@ const FORMAT = 4
 /** the code that reads a compile (its text items, readings, marks and marks file), hashed into every compile's key: a
  *  change to it reads every compile again, not a stale result (the review, M4) */
 const READERS = createHash('sha256')
-for (const f of ['pipeline/live.mjs', '../../../packages/engine/src/compile/live.ts', 'pipeline/typeset/places.mjs', '../../../packages/engine/src/compile/tex.ts', 'layout/marks.mjs', '../../../packages/engine/src/marks/marks.ts', 'layout/json.mjs', '../../../packages/engine/src/ink.ts', '../../../packages/engine/src/own/stream.ts', 'pipeline/anchors.mjs', '../../../packages/engine/src/source/latex-front.ts']) READERS.update(readFileSync(new URL(`../../../src/pdf-reader/engine/${f}`, import.meta.url)))
+for (const f of ['pipeline/live.mjs', '../../../packages/engine/src/compile/live.ts', 'pipeline/typeset/places.mjs', 'layout/marks.mjs', '../../../packages/engine/src/marks/marks.ts', 'layout/json.mjs', '../../../packages/engine/src/ink.ts', '../../../packages/engine/src/own/stream.ts', 'pipeline/anchors.mjs', '../../../packages/engine/src/source/latex-front.ts']) READERS.update(readFileSync(new URL(`../../../src/pdf-reader/engine/${f}`, import.meta.url)))
 const READ_HASH = READERS.digest('hex').slice(0, 16)
 /** every compile's date, pinned (pdfTeX's SOURCE_DATE_EPOCH with FORCE_SOURCE_DATE): a paper's \today is the same in v0
  *  and v1 whenever each was compiled (2608.20159's title page moved a day across midnight UTC) */
@@ -187,7 +187,7 @@ async function paperRow(id) {
   const withSources = over => { const all = new Map(sources); for (const [p, b] of over) all.set(p, b); return all }
   // the paper's own switch, as the run would set it: TeX's answers to the mark probe, set in the font probe's compile
   const samples = probeSamples(units)
-  const probe = await compile(id, withSources(probeFiles(paper, { marks: true })), opts('probe'))
+  const probe = await compile(id, withSources(probeFiles(paper)), opts('probe'))
   const answered = readMarkProbe(probe.log ?? '', samples)
   // --no-switch: the probe not asked (switches null), every mark as LAYOUT_TEX sets it; and the paper's macros TeX said
   // set no ink, which get no mark (readInkProbe)
@@ -195,7 +195,7 @@ async function paperRow(id) {
   const ink = NO_SWITCH ? null : readInkAnswers(probe.log ?? '', units)
   const inkless = ink?.inkless ?? null, texts = ink?.texts ?? null
   const v1Of = classes => {
-    const files = originalFiles(paper, { lines: true, layout: classes, switches, inkless })
+    const files = originalFiles(paper, { layout: classes, switches, inkless })
     if (PLANT) for (const p of [project.main, ...[...files.keys()].filter(f => f !== project.main).sort()]) {
       const t = latin1(files.get(p)), at = PLANT_AT ? t.search(new RegExp(`\\\\axt[a-z]*\\{${PLANT_AT.replace(/\./g, '\\.')}\\}`)) : t.search(/\\axtpm\{p\d+\.\d+b\}/)
       if (at < 0) continue
@@ -206,7 +206,7 @@ async function paperRow(id) {
     return withSources(files)
   }
   // (the paper's own bytes, as v1's: a Latin-1 source is not transcoded for either, live.mjs originalFiles `transcode`)
-  const v0Files = originalFiles(paper, { lines: true, transcode: false })
+  const v0Files = originalFiles(paper, { transcode: false })
   v0Files.set(project.main, latin1Bytes(withFitr(latin1(v0Files.get(project.main)), MARK_DEF, LAYOUT_TEX)))
   const f0 = withSources(v0Files), f1 = v1Of(CLASSES)
   const [c0, c1] = await Promise.all([compile(id, f0, opts('v0')), compile(id, f1, { ...opts('v1'), marking: { classes: CLASSES, switches, inkless, texts, units, OPS } })])

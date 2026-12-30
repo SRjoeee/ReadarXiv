@@ -27,8 +27,8 @@ describe('the statements option', () => {
   it("off: the marked files are today's bytes; on: the main file carries the statements right after the layout marks, every line where it was", () => {
     for (const more of [[], [['00README.json', readme('latex')]]] as [string, string][][]) {
       for (const reduced of [false, true]) {
-        const off = originalFiles(paperOf(more), { lines: true, layout: LAYOUT_CLASSES, reduced })
-        const on = originalFiles(paperOf(more), { lines: true, layout: LAYOUT_CLASSES, reduced, statements: true })
+        const off = originalFiles(paperOf(more), { layout: LAYOUT_CLASSES, reduced })
+        const on = originalFiles(paperOf(more), { layout: LAYOUT_CLASSES, reduced, statements: true })
         expect(dec(off.get('main.tex'))).not.toContain(SENTINEL)
         // (a reduced compile writes none: the statements state no ownership and no text, Q2)
         if (reduced) expect(dec(on.get('main.tex'))).toBe(dec(off.get('main.tex')))
@@ -42,9 +42,8 @@ describe('the statements option', () => {
     }
     // (a request's files reduced: the statements left out with the optional points, as originalFiles `reduced` writes them)
     for (const more of [[], [['00README.json', readme('latex')]]] as [string, string][][]) {
-      const on = originalFiles(paperOf(more), { lines: true, layout: LAYOUT_CLASSES, statements: true })
+      const on = originalFiles(paperOf(more), { layout: LAYOUT_CLASSES, statements: true })
       const reduced = originalFiles(paperOf(more), {
-        lines: true,
         layout: LAYOUT_CLASSES,
         statements: true,
         reduced: true,
@@ -52,8 +51,8 @@ describe('the statements option', () => {
       expect(dec(reducedFiles(on, 'main.tex').get('main.tex'))).toBe(dec(reduced.get('main.tex')))
     }
     // (no layout marks, no statements: the bytes as before)
-    expect(dec(originalFiles(paperOf(), { lines: true, statements: true }).get('main.tex'))).toBe(
-      dec(originalFiles(paperOf(), { lines: true }).get('main.tex')),
+    expect(dec(originalFiles(paperOf(), { statements: true }).get('main.tex'))).toBe(
+      dec(originalFiles(paperOf()).get('main.tex')),
     )
   })
   it("markedOfPaper's `statements` writes them into every marked request; absent, none", async () => {
@@ -65,7 +64,9 @@ describe('the statements option', () => {
         ...o,
         compile: async (q) => {
           qs.push(q)
-          return qs.length === 1 ? PROBE : { ok: true, pdf: enc('%PDF'), log: 'This is pdfTeX\nAXT-END\n' }
+          return qs.length === 1
+            ? PROBE
+            : { ok: true, pdf: enc('%PDF'), log: 'This is pdfTeX\nOutput written on main.pdf (1 page, 9999 bytes).\n' }
         },
       })
       return qs.map((q) => dec(q.overrides.get('main.tex')).includes(SENTINEL))

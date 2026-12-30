@@ -150,7 +150,7 @@ function inForce(glues: NonNullable<Instrument['tex']['glues']>, serial: number)
  * - over a heading the compile states the skips of `beforeskip`, its before-skip as TeX adds it (a negative one negated whole);
  * - body text over a footnote `footins` (the rule between is TeX's own), a footnote over a footnote `footnotesep` (a strut: no
  *   shrink), the values in force when TeX shipped the page;
- * - a paragraph over a paragraph, each stating its skips (AXT-LINES), the next one's \parskip and its shrink `parskip`.
+ * - a paragraph over a paragraph, each stating its skips (AXT-SKIPS), the next one's \parskip and its shrink `parskip`.
  * A heading the compile states no skips of states nothing (what TeX set under it is its class's own after-skip), and over
  * a heading of no statement nothing is stated either.
  * None where nothing of the paper's own text stands under it (the next member is a figure text, a name, a unit made on A),

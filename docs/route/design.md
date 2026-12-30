@@ -36,7 +36,7 @@ Kinds, with the papers they occur in:
 - **IEEEtran run-in label gains one space** ("Abstract— Task…", "Index Terms— …"): 6 papers (all 6 IEEEtran papers;
   2610.21880 re-breaks its first line because of it). **FIXED in PR 1 (2026-10-22)**: the cause was ours: LaTeX's `\begin`
   ends in `\ignorespaces` and the marked original's `\axtlines` stopped that skip, so the newline's space was set after the
-  run-in label; the line probe now goes past the spaces `\begin` skips (latex-front.mjs `pastBegin`, marked originals only).
+  run-in label; the line probe then went past the spaces `\begin` skips, and no line probe is written since PIPELINE 147.
   2608.19431 (xelatex) went from 0.694 to 1.000 lines in place; this kind no longer occurs.
 - **One paragraph re-broken**: 5 papers (2608.16117 on pp. 18–19, 2610.19860, 2610.20848, 2610.21504, 2610.22065).
 - **First lines shifted, same text**: 5 papers (1706.03762 on 4 lines, 2610.21037 on 11 pages, 2610.20484, 2610.21176,

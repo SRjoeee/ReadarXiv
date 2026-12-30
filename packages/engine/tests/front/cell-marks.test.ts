@@ -16,7 +16,7 @@ const PRE =
   '\\usepackage{makecell,multirow,colortbl}\n\\newcommand{\\tabincell}[2]{\\begin{tabular}{@{}#1@{}}#2\\end{tabular}}'
 const marked = (row: string): string => {
   const tex = `\\documentclass{article}\n${PRE}\n\\begin{document}\nSome prose words here.\n\n\\begin{tabular}{l|c|r}\n\\hline\n${row} \\\\\n\\hline\n1.5 & 2.5 & 3.5 \\\\\n\\end{tabular}\n\\end{document}\n`
-  const out = new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(tex)]])), { lines: true, layout: MARK_CLASSES }).get('main.tex')!)
+  const out = new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(tex)]])), { layout: MARK_CLASSES }).get('main.tex')!)
   return out.slice(out.indexOf('\\begin{tabular}{l|c|r}'), out.indexOf('\\end{document}'))
 }
 const S = String.raw`\\leavevmode\\axtmark\{t\d+s\}`
@@ -75,7 +75,7 @@ describe("a cell whose lines a paper's row-ending macro ends is marked as its co
   const MACROS = '\\newcommand{\\br}{\\\\}\n\\newcommand{\\brs}{\\\\[2pt]}\n\\newcommand{\\brh}{\\\\\\hline}'
   const markedWith = (row: string): string => {
     const tex = `\\documentclass{article}\n${PRE}\n${MACROS}\n\\begin{document}\nSome prose words here.\n\n\\begin{tabular}{l|c|r}\n\\hline\n${row} \\\\\n\\hline\n1.5 & 2.5 & 3.5 \\\\\n\\end{tabular}\n\\end{document}\n`
-    const out = new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(tex)]])), { lines: true, layout: MARK_CLASSES }).get('main.tex')!)
+    const out = new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(tex)]])), { layout: MARK_CLASSES }).get('main.tex')!)
     return out.slice(out.indexOf('\\begin{tabular}{l|c|r}'), out.indexOf('\\end{document}'))
   }
   const boxes: [string, (x: string) => string][] = [

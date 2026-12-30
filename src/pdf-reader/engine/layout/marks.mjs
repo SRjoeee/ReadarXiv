@@ -4,7 +4,6 @@
 import { lastTexLog } from '../source/latex-front.mjs'
 import { tokenAtMark, tokenizeDocument } from '../pipeline/anchors.mjs'
 import { DISPLAY } from '../translate/mt.mjs'
-import { readLines } from '../pipeline/typeset/tex.mjs'
 import { annotsOf, linkKindOf, MAX_GLYPHS, MAX_LINKS, readAnnots } from '../layer-proto/links.mjs'
 import { BOXES_PAGE, GLYPHS_PAGE, packGlyphs, pageInk } from '@readarxiv/engine'
 import { listOf, orNull } from './oplist.mjs'
@@ -78,8 +77,8 @@ export function readAlign(log) {
 // ---------------------------------------------------------------- the marks file
 export const MARKS_CAP = 8 * 2 ** 20
 export const MARKS_VALUES = 2_000_000
-/** the deepest a marks file nests: its object, then marks, lines or owned (or the marking's switch), then each entry,
- *  [name, page, x, y], [id, count] or a piece's own ink */
+/** the deepest a marks file nests: its object, then marks or owned (or the marking's switch), then each entry,
+ *  [name, page, x, y] or a piece's own ink */
 export const MARKS_DEPTH = 3
 /** the marks file's schema: 2 holds each piece's own ink (`chars`, `owned`) and the switch TeX answered; 3 the switch
  *  null where no probe ran, the macros TeX said set no ink (`marking.inkless`) and the texts it showed they set
@@ -107,10 +106,11 @@ export const MARKS_DEPTH = 3
  *  sets that mark before its own ink, and its marks around the pair move nothing; layoutMarking sets its closing mark after the
  *  mark), which a reader of 13 refuses; 15 every distinct call of the paper's macros asked of the ink section where their code
  *  units fit INK_BUDGET (no count, no length of one), so that `marking.inkless`, `marking.apart` and `marking.texts` name more
- *  than INK_ANSWERS_MAX sources or one past 200 code units, which a reader of 14 refuses */
-export const MARKS_SCHEMA = 15
+ *  than INK_ANSWERS_MAX sources or one past 200 code units, which a reader of 14 refuses; 16 no line counts, which a
+ *  reader of 15 asks for */
+export const MARKS_SCHEMA = 16
 const ENGINES = ['pdflatex', 'latex', 'xelatex', 'lualatex']
-const KEYS = ['schema', 'engine', 'marking', 'pages', 'views', 'columns', 'marks', 'dropped', 'lines', 'align', 'words', 'tokens', 'chars', 'owned', 'links']
+const KEYS = ['schema', 'engine', 'marking', 'pages', 'views', 'columns', 'marks', 'dropped', 'align', 'words', 'tokens', 'chars', 'owned', 'links']
 /** the keys a marks file holds: KEYS, and `colours` where a colour piece has a fill (a file of before, or of a paper with
  *  none, is the bytes it was) */
 const keysOf = m => (isObject(m) && Object.hasOwn(m, 'colours') ? [...KEYS, 'colours'] : KEYS)
@@ -240,7 +240,7 @@ function checkClasses(v, path) {
   }
   return v
 }
-const WORDS_MAX = 300_000, WORD_MAX = 200, LINES_MAX = 2000, BOX_MAX = 2000
+const WORDS_MAX = 300_000, WORD_MAX = 200, BOX_MAX = 2000
 const r2 = v => Math.round(v * 100) / 100
 
 /**
@@ -249,7 +249,7 @@ const r2 = v => Math.round(v * 100) / 100
  * operator list let go), so that a caller that reads its operator lists again pays a parse again. Every destination
  * MARK_NAME takes, by page (1-based) and place, but one the log reports set twice (`dropped`: TeX kept the first,
  * wherever that was) or off its page's view;
- * each page's view and columns (MARK_DEF's c<n>-<k>); each unit's line count (LINES_TEX's AXT-LINES); the document's
+ * each page's view and columns (MARK_DEF's c<n>-<k>); the document's
  * text tokens (tokenizeDocument), their words once each; what the marked original was marked with (`marking`: the
  * classes and the paper's own switch it was given to layoutMarking, null where no probe was run: the two mark
  * differently, layoutMarking setting no mark for an asked command TeX did not answer; and the paper's macros TeX said
@@ -334,9 +334,8 @@ const UNIT_MARK = /^\d+[se]$/
  * The marked original read a page at a time (the page stream): an async generator of what each page gives, in page order.
  * - first `{ head }`: { pages, marking, dropped, set (every name of the destinations and the log's dropped ones), named
  *   ([name, page, x, y] of the destinations the marks keep, in the names' order, the place as given), destPage (name → page),
- *   pageOf (name → page of every destination MARK_NAME takes, a dropped one's too: TeX's first), lines (the log's, as the
- *   end gives them), unitMarks } — `unitMarks` the unit marks the left is anchored by (destinations `axt-<id>s`, `axt-<id>e`, a dropped one
- *   too: Map name → { page, x, y, t }, in the names' order), each one's word `t` filled as its page is read, or null where a
+ *   pageOf (name → page of every destination MARK_NAME takes, a dropped one's too: TeX's first), unitMarks } — `unitMarks`
+ *   the unit marks the left is anchored by (destinations `axt-<id>s`, `axt-<id>e`, a dropped one too: Map name → { page, x, y, t }, in the names' order), each one's word `t` filled as its page is read, or null where a
  *   unit mark's page could not be looked up. The names are read first, each page looked up once by its reference;
  * - then for each page p `{ page }`: { p, view (its four numbers to a hundredth, checked as the marks' views are), tokens
  *   (the marks' tokens of p, stride 6: page, x, y, w, h, word), words (the words first seen on p, appended to the table in
@@ -352,7 +351,7 @@ const UNIT_MARK = /^\d+[se]$/
  *   again on every page) are let go once read; its packed ink (packGlyphs, STREAM_COLUMNS) is held only until every piece
  *   that may read it is found (stream.mjs ownedPages);
  * - last `{ end }`: { owned (the pieces found at the document's end), twice (the point names read more than once on pages
- *   apart: each such piece is 'a mark set twice', and owns nothing, nor the displays of its group), lines (the log's) }.
+ *   apart: each such piece is 'a mark set twice', and owns nothing, nor the displays of its group) }.
  * A piece's row is bounded by itself (GLYPHS_PIECE, RULES_PIECE, its ink within its pages' views); with `paper`, by the
  * marks file's paper-wide bounds too, as the file's parser takes them (OWNED_ALL counted in the opening points' order,
  * WORDS_MAX): the lab's file (layoutMarksOf). `marked` a PDF.js document of the marked original, `log` its last pass's log;
@@ -402,9 +401,7 @@ export async function* markedPages(marked, log, { engine, classes = LAYOUT_CLASS
     if (isInteger(page, 1, pages)) destPage.set(name, page)
     named.push([name, page, x, y])
   }
-  // (the log's line counts and the units' alignments, read before any page: a maker reading the pages as they come takes them
-  // with the head)
-  const lines = [...readLines(log)].filter(([id, l]) => isInteger(id, 0, Number.MAX_SAFE_INTEGER) && isInteger(l.lines, 0, LINES_MAX)).sort((a, b) => a[0] - b[0]).map(([id, l]) => [id, l.lines])
+  // (the units' alignments, read before any page: a maker reading the pages as they come takes them with the head)
   const align = readAlign(log), colours = readColours(log)
   // the pages whose links are read: those a placeholder that names a link (linkablePiece) has a point on, the pages between its
   // two points too. Any other page's links are no piece's, and the link-anchor locator never pairs them (make.mjs): PDF.js reads
@@ -435,7 +432,7 @@ export async function* markedPages(marked, log, { engine, classes = LAYOUT_CLASS
   // (a paper with no links reads no further page's and keeps none: each page's links are then none, as they would be)
   if (noLinks) annotsAt.clear()
   const links = noLinks ? null : { count: linkCount, dests: [...linkDests].sort() }
-  yield { head: { pages, marking, dropped, set, named, destPage, pageOf: pageOfName, unitMarks, lines, align, colours, links } }
+  yield { head: { pages, marking, dropped, set, named, destPage, pageOf: pageOfName, unitMarks, align, colours, links } }
   // ---- each page, once
   const views = [], wordOf = new Map()
   let words = 0
@@ -532,7 +529,7 @@ export async function* markedPages(marked, log, { engine, classes = LAYOUT_CLASS
     yield { page: { p, view, tokens, words: fresh, owned, links, dark, found: stream ? stream.found() : p + 1, repeats: stream ? stream.repeats() : [] } }
   }
   if (stream) stream.end(take)
-  yield { end: { owned: found, twice: stream ? stream.twice() : new Set(), lines, align, colours } }
+  yield { end: { owned: found, twice: stream ? stream.twice() : new Set(), align, colours } }
 }
 
 /**
@@ -598,7 +595,7 @@ export async function readMarked(marked, log, o) {
       owned.push(row)
     }
   }
-  return { marks: { schema: MARKS_SCHEMA, engine: o.engine, marking, pages, views, columns, marks, dropped, lines: end.lines, align: end.align, colours: end.colours, words, tokens, chars, owned, links: links ?? [] }, unitMarks, dark }
+  return { marks: { schema: MARKS_SCHEMA, engine: o.engine, marking, pages, views, columns, marks, dropped, align: end.align, colours: end.colours, words, tokens, chars, owned, links: links ?? [] }, unitMarks, dark }
 }
 
 /** whether a destination the head names is a mark of the marks file: on a page of the paper, at numbers within its view
@@ -616,14 +613,14 @@ export function columnsOf(head) {
 }
 /**
  * The marks of a marked original whose pages are still to be read (the page stream's maker, layout/make.mjs stream with
- * `marked`): what its head tells — its marking, its pages' columns, the names the log dropped, its line counts, how many links
+ * `marked`): what its head tells — its marking, its pages' columns, the names the log dropped, how many links
  * the paper holds and their destinations (`linkCount`, `linkDests`: no field of the file's) — and nothing of its pages: no
  * mark, token, word, owned piece or link yet, which the maker takes as each page comes
  */
 export function marksOfHead(head, engine) {
   // (its links none yet, each page's added as it is read; how many the paper holds and their destinations' names the head's,
   // for the maker's link-anchor locator: none where the paper has no links)
-  return { schema: MARKS_SCHEMA, engine, marking: head.marking, pages: head.pages, views: [], columns: columnsOf(head), marks: [], dropped: head.dropped, lines: head.lines, align: head.align, colours: head.colours ?? [], words: [], tokens: [], chars: [], owned: [], links: [], linkCount: head.links?.count ?? 0, linkDests: head.links?.dests ?? [] }
+  return { schema: MARKS_SCHEMA, engine, marking: head.marking, pages: head.pages, views: [], columns: columnsOf(head), marks: [], dropped: head.dropped, align: head.align, colours: head.colours ?? [], words: [], tokens: [], chars: [], owned: [], links: [], linkCount: head.links?.count ?? 0, linkDests: head.links?.dests ?? [] }
 }
 
 /** a point read twice on pages apart (markedPages' `twice`): its piece 'a mark set twice', owning nothing, nor the displays
@@ -690,9 +687,9 @@ function fitted(m) {
 
 /** the marks file as written: the schema's keys in order, numbers to a hundredth */
 export function encodeLayoutMarks(m) {
-  const { schema, engine, marking, pages, views, columns, marks, dropped, lines, align, colours, words, tokens, chars, owned, links } = m
+  const { schema, engine, marking, pages, views, columns, marks, dropped, align, colours, words, tokens, chars, owned, links } = m
   return JSON.stringify({
-    schema, engine, marking: { classes: marking.classes, switches: marking.switches, inkless: marking.inkless, texts: marking.texts, names: marking.names, lineskip: marking.lineskip === null ? null : marking.lineskip.map(r2), complete: marking.complete, apart: marking.apart }, pages, views: views.map(r2), columns, marks: marks.map(([n, p, x, y]) => [n, p, r2(x), r2(y)]), dropped, lines, align, ...(colours?.length ? { colours } : {}), words,
+    schema, engine, marking: { classes: marking.classes, switches: marking.switches, inkless: marking.inkless, texts: marking.texts, names: marking.names, lineskip: marking.lineskip === null ? null : marking.lineskip.map(r2), complete: marking.complete, apart: marking.apart }, pages, views: views.map(r2), columns, marks: marks.map(([n, p, x, y]) => [n, p, r2(x), r2(y)]), dropped, align, ...(colours?.length ? { colours } : {}), words,
     tokens: tokens.map((v, i) => (i % 6 === 0 || i % 6 === 5 ? v : r2(v))), chars,
     owned: owned.map(ownedRow),
     links: (links ?? []).map(e => e.map((v, j) => (j >= 2 && j <= 7 ? r2(v) : v))),
@@ -736,17 +733,8 @@ export function parseLayoutMarks(bytes) {
   }
   if (!Array.isArray(m.dropped)) throw new LayoutRefusal('dropped', 'not an array')
   for (let i = 0; i < m.dropped.length; i++) { const n = m.dropped[i]; if (typeof n !== 'string' || !MARK_NAME.test(n)) throw new LayoutRefusal(`dropped[${i}]`, 'not a mark name') }
-  if (!Array.isArray(m.lines)) throw new LayoutRefusal('lines', 'not an array')
-  let id = -1
-  for (let i = 0; i < m.lines.length; i++) {
-    const e = m.lines[i]
-    if (!Array.isArray(e) || e.length !== 2) throw new LayoutRefusal(`lines[${i}]`, 'not [id, count]')
-    if (!isInteger(e[0], id + 1, Number.MAX_SAFE_INTEGER)) throw new LayoutRefusal(`lines[${i}][0]`, 'not an id above the last')
-    if (!isInteger(e[1], 0, LINES_MAX)) throw new LayoutRefusal(`lines[${i}][1]`, `not a count 0 to ${LINES_MAX}`)
-    id = e[0]
-  }
   if (!Array.isArray(m.align)) throw new LayoutRefusal('align', 'not an array')
-  id = -1
+  let id = -1
   for (let i = 0; i < m.align.length; i++) {
     const e = m.align[i]
     if (!Array.isArray(e) || e.length !== 2) throw new LayoutRefusal(`align[${i}]`, 'not [id, code]')

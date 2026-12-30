@@ -35,12 +35,11 @@ const SOURCES = {
   table: '\\documentclass{article}\n\\begin{document}\nA paragraph with a note\\footnote{The note\'s own text, with $y$.} and a citation \\cite{k} and Fig.~\\ref{t}.\n\n\\begin{table}\\centering\n\\begin{tabular}{lc}\n\\hline\nName & Value $x$ \\\\\n\\cline{1-2}\nFirst cell & \\texttt{code} \\\\\n\\end{tabular}\n\\caption{The table\'s caption.}\\label{t}\n\\end{table}\n\\end{document}\n',
   display: '\\documentclass{article}\n\\newcommand\\bert{BERT}\n\\begin{document}\n\\section{The $x$ model}\nWe set \\bert{} as\n\\[ a = b \\]\nfor every $n$, see \\eqref{e} and \\url{https://x.org}.\n\\begin{equation}\\label{e} c = d \\end{equation}\n\\end{document}\n',
 }
-/** originalFiles' main.tex at 3cb5a733 (the pin), SHA-256, recorded before the layout option was added; with the line probes
- *  (`lines`), LINES_TEX's as it states each paragraph's \parskip too (the borrowing ruling of 2026-11-08) */
-const PIN: Record<string, { plain: string; lines: string }> = {
-  plain: { plain: '0b6fe69122e06d17b3d9716a34dbaa1d87ac0596b0b70fee4dfbed6f5f696a2e', lines: '4e4fd26b8effb203ad1d83110e1a3b54da39bd8a346091ece3acf98ed15fa03a' },
-  table: { plain: '3d2f67c0fe4d6b2bd8adcea768bbb2b018b02d5b9650c73427612dc86ee2bdfe', lines: '9ed40c4269744cbeb22cdf89922b176f2c0412b0f11303d0f78356662bf4f686' },
-  display: { plain: 'f521d7df749a560de860e34b2df4b428e48cb91d6e9e0e9d09ba9d25a2c1390d', lines: '908d0b0776ae045c42080edb85ad94f779e9eb23e7c6f2304f99a85c877e6a68' },
+/** originalFiles' main.tex at 3cb5a733 (the pin), SHA-256, no layout asked for */
+const PIN: Record<string, string> = {
+  plain: '7ca1f239339a6ee3a19da9234e1daf0f9c18c04818ca8b54b1971bd8a9c08c62',
+  table: '1c79745766b888a7a60f6e6f4060dd7746625fab19459fbc6baf3e826be7bedb',
+  display: 'e1789d6304535d6b9b567f6cc16e70efac747a43296b1241c06cb0d24a81c532',
 }
 const paperOf = (src: string) => openPaper(new Map([['main.tex', new TextEncoder().encode(src)]]))
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
@@ -63,12 +62,12 @@ describe('the paper\'s own switch: TeX asked what a mark does before what follow
   })
   it('originalFiles passes `switches` on; without `layout` it changes no byte', () => {
     const p = paperOf('\\documentclass{article}\n\\begin{document}\nA claim \\cite{k}. And \\cite{j} again, see \\ref{t}.\n\\end{document}\n')
-    const v1 = decode(originalFiles(p, { lines: true, layout: MARK_CLASSES, switches: { '\\cite': '22220000', '\\ref': '00000000' } }))
+    const v1 = decode(originalFiles(p, { layout: MARK_CLASSES, switches: { '\\cite': '22220000', '\\ref': '00000000' } }))
     expect(v1).toContain('A claim \\cite{k}. And \\axtpma{p0.3a}\\cite{j}\\axtpm{p0.3b} again')
-    expect(decode(originalFiles(p, { lines: true, layout: MARK_CLASSES, switches: null }))).toBe(decode(originalFiles(p, { lines: true, layout: MARK_CLASSES })))
+    expect(decode(originalFiles(p, { layout: MARK_CLASSES, switches: null }))).toBe(decode(originalFiles(p, { layout: MARK_CLASSES })))
     expect([...askedCommands(p.units)]).toEqual(['\\cite', '\\ref'])
     const t = paperOf(SOURCES.table)
-    for (const lines of [false, true]) expect(sha(originalFiles(t, { lines, switches: { '\\cite': '22222222' } }).get('main.tex') as Uint8Array)).toBe(PIN.table?.[lines ? 'lines' : 'plain'])
+    expect(sha(originalFiles(t, { switches: { '\\cite': '22222222' } }).get('main.tex') as Uint8Array)).toBe(PIN.table)
   })
 })
 
@@ -122,14 +121,13 @@ describe('reading the marked original', () => {
     )
     // the warning as TeX writes it in the log, cut at 79 characters
     const warning = 'pdfTeX warning (dest): destination with the same identifier (name{axt-h3s}) has been already used, duplicate ignored'
-    const log = `This is pdfTeX\n${warning.slice(0, 79)}\n${warning.slice(79)}\nAXT-LINES 3 5 12.0pt 10\nAXT-LINES 0 2 12.0pt 10\n`
+    const log = `This is pdfTeX\n${warning.slice(0, 79)}\n${warning.slice(79)}\n`
     const m = await layoutMarksOf(doc, log, { engine: 'pdflatex' })
     expect(m.dropped).toEqual(['h3s'])
     expect(m.marks.map(x => x[0])).not.toContain('h3s')
     expect(m.marks).toContainEqual(['0e', 1, 150.12, 700])
     expect(m.marks.map(x => x[0]).sort()).toEqual(['0e', '0s', 'c1-1', 'c2-2', 'g1t', 'p0.1a'])
     expect(m.columns).toEqual([1, 2])
-    expect(m.lines).toEqual([[0, 2], [3, 5]])
     expect(m.views).toEqual([0, 0, 612, 792, 0, 0, 612, 792])
     expect(m.pages).toBe(2)
     expect(m.engine).toBe('pdflatex')
@@ -424,7 +422,6 @@ const valid = (): LayoutMarks => ({
   columns: [1, 2],
   marks: [['0s', 1, 72, 700], ['0e', 1, 300.5, 650.25], ['c1-1', 1, 0, 0], ['c2-2', 2, 0, 0], ['p0.3a', 1, 100, 700], ['p0.3b', 1, 120.75, 700], ['h1s', 2, 72, 720], ['t2s', 2, 80, 500], ['n0.5a', 1, 200, 680], ['g1t', 2, 300, 400]],
   dropped: ['h4s'],
-  lines: [[0, 3], [2, 1], [7, 12]],
   align: [[0, 'j'], [2, 'c'], [7, 'l']],
   colours: [[0, 3, 0x0000ff], [2, 1, 0xa60000], [2, 4, 0]],
   words: ['the', 'model', 'x'],
@@ -456,7 +453,7 @@ describe('the marks file', () => {
   it('encodeLayoutMarks and parseLayoutMarks round-trip', () => {
     const m = valid()
     expect(parseLayoutMarks(bytes(encodeLayoutMarks(m)))).toEqual(m)
-    expect(Object.keys(JSON.parse(encodeLayoutMarks(m)))).toEqual(['schema', 'engine', 'marking', 'pages', 'views', 'columns', 'marks', 'dropped', 'lines', 'align', 'colours', 'words', 'tokens', 'chars', 'owned', 'links'])
+    expect(Object.keys(JSON.parse(encodeLayoutMarks(m)))).toEqual(['schema', 'engine', 'marking', 'pages', 'views', 'columns', 'marks', 'dropped', 'align', 'colours', 'words', 'tokens', 'chars', 'owned', 'links'])
   })
   it('parseLayoutMarks takes every call the ink section asked: more than 128 answers, a source past 200 code units (MARKS_SCHEMA 15)', () => {
     const m = valid()
@@ -474,20 +471,21 @@ describe('the marks file', () => {
     parse.mockRestore()
     expect(refusal(new Uint8Array([0x7b, 0xc3, 0x28, 0x7d]))).toBe('')
     const rows: [string, (m: LayoutMarks & Record<string, unknown>) => void, string][] = [
-      ['schema 1, a file before the stream', m => { m.schema = 1 as 15 }, 'schema'],
-      ['schema 2, a file before the inkless macros', m => { m.schema = 2 as 15 }, 'schema'],
-      ['schema 3, a file before the babel names', m => { m.schema = 3 as 15 }, 'schema'],
-      ['schema 4, a file before the interline glue', m => { m.schema = 4 as 15 }, 'schema'],
-      ['schema 5, a file before the empty-list marks, the column ends and the display groups', m => { m.schema = 5 as 15 }, 'schema'],
-      ['schema 6, a file before the link annotations', m => { m.schema = 6 as 15 }, 'schema'],
-      ['schema 7, a file before the alignment', m => { m.schema = 7 as 15 }, 'schema'],
-      ['schema 8, a file before the complete macros and the boxes apart (its maker would replay a marking it was not made with)', m => { m.schema = 8 as 15 }, 'schema'],
-      ['schema 9, a file before the texts as TeX sets them (its maker would find no lead of punctuation, code or a formula)', m => { m.schema = 9 as 15 }, 'schema'],
-      ['schema 10, a file before the numbers a bibliography entry keeps (its maker would read no class `number`)', m => { m.schema = 10 as 15 }, 'schema'],
-      ['schema 11, a file before the look-ahead pairs (its maker would replay a marking with no mark after a paper\'s macro)', m => { m.schema = 11 as 15 }, 'schema'],
-      ['schema 12, a file before the entries\' own share (its reader refuses more than INK_MAX answers)', m => { m.schema = 12 as 15 }, 'schema'],
-      ['schema 13, a file before a switch\'s 3 (its maker would replay no closing mark after a punctuation mark a command moves)', m => { m.schema = 13 as 15 }, 'schema'],
-      ['schema 14, a file before every call asked (its reader refuses more than 128 answers or a source past 200 code units)', m => { m.schema = 14 as 15 }, 'schema'],
+      ['schema 1, a file before the stream', m => { m.schema = 1 as 16 }, 'schema'],
+      ['schema 2, a file before the inkless macros', m => { m.schema = 2 as 16 }, 'schema'],
+      ['schema 3, a file before the babel names', m => { m.schema = 3 as 16 }, 'schema'],
+      ['schema 4, a file before the interline glue', m => { m.schema = 4 as 16 }, 'schema'],
+      ['schema 5, a file before the empty-list marks, the column ends and the display groups', m => { m.schema = 5 as 16 }, 'schema'],
+      ['schema 6, a file before the link annotations', m => { m.schema = 6 as 16 }, 'schema'],
+      ['schema 7, a file before the alignment', m => { m.schema = 7 as 16 }, 'schema'],
+      ['schema 8, a file before the complete macros and the boxes apart (its maker would replay a marking it was not made with)', m => { m.schema = 8 as 16 }, 'schema'],
+      ['schema 9, a file before the texts as TeX sets them (its maker would find no lead of punctuation, code or a formula)', m => { m.schema = 9 as 16 }, 'schema'],
+      ['schema 10, a file before the numbers a bibliography entry keeps (its maker would read no class `number`)', m => { m.schema = 10 as 16 }, 'schema'],
+      ['schema 11, a file before the look-ahead pairs (its maker would replay a marking with no mark after a paper\'s macro)', m => { m.schema = 11 as 16 }, 'schema'],
+      ['schema 12, a file before the entries\' own share (its reader refuses more than INK_MAX answers)', m => { m.schema = 12 as 16 }, 'schema'],
+      ['schema 13, a file before a switch\'s 3 (its maker would replay no closing mark after a punctuation mark a command moves)', m => { m.schema = 13 as 16 }, 'schema'],
+      ['schema 14, a file before every call asked (its reader refuses more than 128 answers or a source past 200 code units)', m => { m.schema = 14 as 16 }, 'schema'],
+      ['schema 15, a file with each unit\'s line count', m => { m.schema = 15 as 16 }, 'schema'],
       ['complete macros of no object', m => { (m.marking as Record<string, unknown>).complete = ['bert', 0] }, 'marking.complete'],
       ['a complete macro\'s name with its backslash', m => { (m.marking as Record<string, unknown>).complete = { '\\bert': 0 } }, 'marking.complete.\\\\bert'],
       ['a complete macro of arity 10', m => { (m.marking as Record<string, unknown>).complete = { bert: 10 } }, 'marking.complete.bert'],
@@ -569,8 +567,6 @@ describe('the marks file', () => {
       ['a mark 2 pt below its view', m => { nth(m.marks, 1)[3] = -2 }, 'marks[1][3]'],
       ['a name twice', m => { nth(m.marks, 5)[0] = '0e' }, 'marks[5][0]'],
       ['a dropped name no mark takes', m => { m.dropped[0] = 'axt-h4s' }, 'dropped[0]'],
-      ['lines not rising', m => { nth(m.lines, 2)[0] = 2 }, 'lines[2][0]'],
-      ['a line count of 2,001', m => { nth(m.lines, 0)[1] = 2001 }, 'lines[0][1]'],
       ['an empty word', m => { m.words[1] = '' }, 'words[1]'],
       ['a word of 201 code units', m => { m.words[1] = 'x'.repeat(201) }, 'words[1]'],
       ['tokens of stride 5', m => { m.tokens.pop() }, 'tokens'],
@@ -735,16 +731,13 @@ describe('markedPages: the marked original a page at a time (the page stream, E2
     expect([(p1.page as unknown as { found: number }).found, (p2.page as unknown as { found: number }).found]).toEqual([1, 3])
   })
 
-  it('a point read again on a later page is told on that page (`repeats`), as the end\'s `twice`; the head holds the log\'s lines and every page looked up', async () => {
+  it('a point read again on a later page is told on that page (`repeats`), as the end\'s `twice`; the head holds every page looked up', async () => {
     const again = [pages[0] as typeof pages[number], { ...(pages[1] as typeof pages[number]), shown: [{ at: 'p0.1a' }, ...(pages[1] as typeof pages[number]).shown] }]
-    const events: { head?: { lines: unknown; pageOf: Map<string, number> }; page?: { repeats: string[] }; end?: { twice: Set<string> } }[] = []
-    const log = 'AXT-LINES 0 3\n'
-    for await (const x of markedPages(streamDocument(again, dests), log, { engine: 'pdflatex', units, OPS })) events.push(x as never)
+    const events: { head?: { pageOf: Map<string, number> }; page?: { repeats: string[] }; end?: { twice: Set<string> } }[] = []
+    for await (const x of markedPages(streamDocument(again, dests), '', { engine: 'pdflatex', units, OPS })) events.push(x as never)
     expect(events.filter(x => x.page).map(x => x.page?.repeats)).toEqual([[], ['p0.1a']])
     expect([...(events.at(-1)?.end?.twice ?? [])]).toEqual(['p0.1a'])
-    const head = events[0]?.head
-    expect(head?.lines).toEqual((events.at(-1) as unknown as { end: { lines: unknown } }).end.lines)
-    expect(head?.pageOf.get('p0.3b')).toBe(2)
+    expect(events[0]?.head?.pageOf.get('p0.3b')).toBe(2)
   })
 
   it('a page whose view is no view is refused there, with the place the marks\' view check names', async () => {

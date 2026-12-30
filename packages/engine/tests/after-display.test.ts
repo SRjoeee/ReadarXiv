@@ -13,7 +13,6 @@
 import { describe, expect, it } from 'vitest'
 import { type Glyph, packGlyphs } from '../src/ink.ts'
 import { openPaper, originalFiles } from '../src/compile/live.ts'
-import { END_TEX, LINES_TEX } from '../src/compile/tex.ts'
 import {
   ASK_TEX,
   CALL_TEX,
@@ -149,8 +148,7 @@ describe('a piece first in the paragraph TeX resumes after a display: the readin
 describe('a piece first in the paragraph TeX resumes after a display: its opening mark', () => {
   const opening = (u: SourceUnit<null>, k: number) =>
     (
-      layoutMarking([u] as unknown as SourceUnit[], MARK_CLASSES, { lines: false, quiet: quietOf(u) }).units[0]!
-        .pieces as {
+      layoutMarking([u] as unknown as SourceUnit[], MARK_CLASSES, { quiet: quietOf(u) }).units[0]!.pieces as {
         t: string
         src?: string
       }[]
@@ -252,7 +250,6 @@ describe('a piece first in the paragraph TeX resumes after a display: its openin
     const after = (between: string, inkless: string[] = []) =>
       (
         layoutMarking([u(between)] as unknown as SourceUnit[], MARK_CLASSES, {
-          lines: false,
           inkless,
           quiet: quietOf(u(between)),
         }).units[0]!.pieces as { t: string; src?: string }[]
@@ -288,7 +285,7 @@ describe('a piece first in the paragraph TeX resumes after a display: its openin
     ])
     const marks = (quiet: string[]) =>
       (
-        layoutMarking([u] as unknown as SourceUnit[], MARK_CLASSES, { lines: false, quiet }).units[0]!.pieces as {
+        layoutMarking([u] as unknown as SourceUnit[], MARK_CLASSES, { quiet }).units[0]!.pieces as {
           t: string
           src?: string
         }[]
@@ -346,7 +343,7 @@ describe('a footnote first in the paragraph TeX resumes after a display: its ope
    *  opens no display */
   const nestedOpenings = (body: string) => {
     const units = doc(body)
-    const out = layoutMarking(units, MARK_CLASSES, { lines: false, quiet: carrySamples(units) }).units
+    const out = layoutMarking(units, MARK_CLASSES, { quiet: carrySamples(units) }).units
     return units.flatMap((u, i) =>
       u.pieces.flatMap((p, k) =>
         p.t === 'nested'
@@ -399,8 +396,8 @@ describe('a footnote first in the paragraph TeX resumes after a display: its ope
         { t: 'text', s },
       ])
       return (
-        layoutMarking([u] as unknown as SourceUnit[], MARK_CLASSES, { lines: false, switches, quiet: quietOf(u) })
-          .units[0]!.pieces as { t: string; src?: string }[]
+        layoutMarking([u] as unknown as SourceUnit[], MARK_CLASSES, { switches, quiet: quietOf(u) }).units[0]!
+          .pieces as { t: string; src?: string }[]
       )
         .map((p) => (p.t === 'ph' ? (p.src ?? '') : ''))
         .find((x) => x.endsWith('{n0.3a}'))
@@ -421,9 +418,7 @@ describe("the carrier's TeX in a paper's head only where the marking writes a ca
       ]),
     )
     const quiet = paper.project.units.flatMap((u) => u.pieces.flatMap((p) => (p.t === 'ph' ? [p.src] : [])))
-    return new TextDecoder('latin1').decode(
-      originalFiles(paper, { lines: true, layout: MARK_CLASSES, quiet }).get('main.tex'),
-    )
+    return new TextDecoder('latin1').decode(originalFiles(paper, { layout: MARK_CLASSES, quiet }).get('main.tex'))
   }
   it('a paragraph with a reference first after a display: CARRY_TEX in its head, its paragraph end before LAYOUT_TEX', () => {
     const tex = files('We define words here\n\\[ a = b \\]\n\\ref{f} shows it, and more words.')
@@ -454,7 +449,7 @@ describe("the carrier's TeX takes no name the rest of a marked head has", () => 
       DVI_LAYOUT_TEX,
       CALL_TEX,
     ]
-    others.push(NAMES_TEX, END_TEX, LINES_TEX, classNamesTex(['\\begin{IEEEproof}']), refsTex(['key']))
+    others.push(NAMES_TEX, classNamesTex(['\\begin{IEEEproof}']), refsTex(['key']))
     others.push(regionsTex(['verbatim', 'lstlisting'], ['codebody']))
     const defined = new Set(
       [...CARRY_TEX.matchAll(/\\(?:(?:protected\\)?def|let|newbox|newcount|newif)\\((?:if)?axt[A-Za-z@]+)/g)].map((m) =>

@@ -256,7 +256,7 @@ const SPECS: readonly RuleSpec[] = [
     file: 'unit/blocks.ts',
     state: {
       is: 'changed',
-      why: "a block's pitch is TeX's \\baselineskip where the part states it (Placed.lead with no 'lead' read: LINES_TEX's AXT-LINES as its paragraph ends), every block's of the unit, a single line's too, where none of its gaps is under it; today's read the upper median of its gaps, which a gap TeX's \\lineskip rule opened under a tall line passes for one (2602.23285v2-ja p4 t29: gaps 10.96 and 12.24, read 12.24): the even grid kept that gap where the translation set the tall line elsewhere, the push of its own tall line was added to it, and the paragraph's last line fell past TeX's text block bottom and it shrank. A part that states none reads as today: the replay's samples are unchanged",
+      why: "a block's pitch is TeX's \\baselineskip where the part states it (Placed.lead with no 'lead' read: the marked compile's AXT-SKIPS as its paragraph ends), every block's of the unit, a single line's too, where none of its gaps is under it; today's read the upper median of its gaps, which a gap TeX's \\lineskip rule opened under a tall line passes for one (2602.23285v2-ja p4 t29: gaps 10.96 and 12.24, read 12.24): the even grid kept that gap where the translation set the tall line elsewhere, the push of its own tall line was added to it, and the paragraph's last line fell past TeX's text block bottom and it shrank. A part that states none reads as today: the replay's samples are unchanged",
       replay: 'samples/U.blocks.json.gz',
       cases: 36,
     },
@@ -985,7 +985,7 @@ const SPECS: readonly RuleSpec[] = [
     // (today's freeFor, RUN:1677-1687, the room a block borrowed under it: its rule ported, its room TeX's (the owner's ruling of
     // 2026-11-08): the engine states the depth under each run's last baseline of the next ink's baseline and of TeX's text
     // block bottom, and the paragraph's \baselineskip and \parskip (Room.runs, Room.sep, the marked compile's AXT-BODY and
-    // AXT-LINES); the adapter reads the room so (lay/adapt.ts), never today's pixel map and its share of a pitch (borrowGap). And
+    // AXT-SKIPS); the adapter reads the room so (lay/adapt.ts), never today's pixel map and its share of a pitch (borrowGap). And
     // the ink that stays beside its lines, no member's, which today never read (Room.stays: a rule or a glyph no unit owns, a QED
     // box), on the block of the line it stood beside. And a table cell's column's box, which today never read (Room.column,
     // locate/columns.ts: what TeX set in its column, every entry's, where the entries line up as the column's class sets them;

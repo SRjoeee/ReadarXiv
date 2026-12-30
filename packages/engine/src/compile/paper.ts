@@ -23,6 +23,7 @@
 import { jobName, lastTexLog, latin1, latin1Bytes, normalizePath, texText } from '../source/latex-front.ts'
 import {
   askPlan,
+  completeLog,
   DRAFT_OPTION,
   markedPreamble,
   NO_DRIVER_GROUP,
@@ -33,7 +34,6 @@ import {
   reducedFiles,
   stoppedShort,
 } from './live.ts'
-import { completeLog } from './tex.ts'
 import { bundleUnitsOf } from '../instrument/units.ts'
 import { isMemoryError } from '../memory.ts'
 import {
@@ -457,6 +457,8 @@ export async function markedOfPaper(
   }: MarkedCompileOptions,
 ): Promise<Marked> {
   const ms: Record<string, number> = {}
+  /** what a stage of ours threw, for the refusal it ends in */
+  let threw = ''
   /** a stage, timed; null where it fails or throws, but a failed allocation, which goes on as itself (the run's, never the paper's) */
   const stage = async <T>(name: string, run: () => Promise<T>): Promise<T | null> => {
     const t0 = performance.now()
@@ -464,6 +466,7 @@ export async function markedOfPaper(
       return await run()
     } catch (e) {
       if (isMemoryError(e)) throw e
+      threw = `: ${(e as { message?: unknown } | null)?.message ?? e}`
       return null
     } finally {
       ms[name] = Math.round(performance.now() - t0)
@@ -562,7 +565,8 @@ export async function markedOfPaper(
       log,
     }
   })
-  if (!probe) return { refused: 'probe', ms }
+  if (!probe)
+    return { refused: 'probe', why: whyText(threw ? `the probe threw${threw}` : 'the probe left no log of TeX'), ms }
   // (the day the marked original and its final pass are compiled on: the host's, asked once; any failure of the host's but a
   // failed allocation leaves the compiles on the host's clock)
   if (sourceDate !== null && sourceDate !== undefined) {
@@ -605,7 +609,6 @@ export async function markedOfPaper(
    *  optional class's points) once a marked request died */
   const filesOf = (unmarked: ReadonlySet<number>, named: boolean, spans: Spans, plan: AskPlan | null = null) =>
     originalFiles(paper, {
-      lines: true,
       layout: LAYOUT_CLASSES,
       switches,
       inkless,
@@ -734,7 +737,7 @@ export async function markedOfPaper(
   if (!marked)
     return guarded({
       refused: 'compile',
-      why: 'the compile threw',
+      why: whyText(`the compile threw${threw}`),
       ms,
     })
   /** the unmarked original's verdict, once it was compiled (ownVerdict): a refusal names it, as `own` */
@@ -1055,7 +1058,7 @@ export async function markedOfPaper(
           why: `the ${engine} compile of the paper's own source ran no TeX${firstLine(u.c) ? `: ${firstLine(u.c)}` : ''}`,
         }
       const what = !u.ran ? 'does not run through' : `has ${u.pages} pages, arXiv's PDF ${N}`,
-        err = firstError(u.c.log),
+        err = firstError(u.c.log) ?? (u.ran ? null : 'TeX states no error, and its log has no closing line'),
         said = err ? `: ${err}` : ''
       const ours = texLiveOf(u.c.log),
         declared = paper.meta.tlVersion ?? null,
@@ -1371,9 +1374,9 @@ const finalMainOf = (bytes: Uint8Array | null | undefined): Uint8Array | null =>
  *   - a later pass is not started where the host's compile budget (`budget`, ms of its wall across the probe and the passes)
  *     has less left than 1.2 times the longest pass so far: the last one's PDF is kept, not settled
  *   - the `rerun` request for the marked original (`fallback`, answered as it comes, judged by the guard, and the final
- *     pass is made over it) where pass 1 did not run through (not ok — a limit, the budget spent —, stopped short, no AXT-END:
- *     nonstop mode goes on after an error as latexmk -f does: `draft-failed`), where a pass ran through and returned no files (a
- *     host that cannot, or files past its own bound: `no-files`), where pass 1 asks more than one job of biblatex's
+ *     pass is made over it) where pass 1 did not run through (not ok — a limit, the budget spent —, stopped short, no closing
+ *     line of TeX's: nonstop mode goes on after an error as latexmk -f does: `draft-failed`), where a pass ran through and
+ *     returned no files (a host that cannot, or files past its own bound: `no-files`), where pass 1 asks more than one job of biblatex's
  *     (bibStepOf — no bibliography shipped: `aux-jobs`), which latexmk runs and a one-pass request does not, or names a .bib
  *     the project lacks (bibMissing: latexmk skips the bibliography step then, BibTeX does not: `bib-missing`), where the files the next pass would be given (carried and returned, its own aside) are past the
  *     host's `filesBound` (a host holds one pass's files to it: `files-bound`), and where a full pass did not run through or

@@ -223,14 +223,14 @@ describe('framesOf: each page’s text frame as TeX shipped it (LAYOUT_TEX’s A
   })
 })
 
-describe('readSkips: each unit’s \\baselineskip and \\parskip at its paragraph’s end (LINES_TEX’s AXT-LINES)', () => {
-  it('reads both skips’ natural sizes in PDF units, by unit; a statement made before \\parskip was logged tells none', () => {
+describe('readSkips: each unit’s \\baselineskip and \\parskip at its paragraph’s end (LAYOUT_TEX’s AXT-SKIPS)', () => {
+  it('reads both skips’ natural sizes in PDF units, by unit; a line that is no statement tells none', () => {
     const s = readSkips(
       [
-        'AXT-LINES 3 5 13.6pt 10.95 0.0pt plus 1.0pt',
-        'AXT-LINES 7 1 12.0pt 10',
-        'AXT-LINES 8 2 12.0pt plus 1.0pt 10 5.5pt minus 1.0pt',
-        'AXT-LINES 9 2 12.0pt 10 x',
+        'AXT-SKIPS 3 13.6pt 0.0pt plus 1.0pt',
+        'AXT-SKIPS 7 12.0pt',
+        'AXT-SKIPS 8 12.0pt plus 1.0pt 5.5pt minus 1.0pt',
+        'AXT-SKIPS 9 12.0pt x',
       ].join('\n'),
     )
     expect([...s.keys()]).toEqual([3, 8])
@@ -242,14 +242,21 @@ describe('readSkips: each unit’s \\baselineskip and \\parskip at its paragraph
   it('reads \\parskip’s shrink, a third, where it is of points (zero where TeX printed none), none where it is infinite', () => {
     const s = readSkips(
       [
-        'AXT-LINES 3 5 13.6pt 10.95 0.0pt plus 1.0pt',
-        'AXT-LINES 8 2 12.0pt plus 1.0pt 10 5.5pt plus 2.0pt minus 1.5pt',
-        'AXT-LINES 9 2 12.0pt 10 6.0pt minus 1.0fil',
+        'AXT-SKIPS 3 13.6pt 0.0pt plus 1.0pt',
+        'AXT-SKIPS 8 12.0pt plus 1.0pt 5.5pt plus 2.0pt minus 1.5pt',
+        'AXT-SKIPS 9 12.0pt 6.0pt minus 1.0fil',
       ].join('\n'),
     )
     expect(s.get(3)![2]).toBe(0)
     expect(s.get(8)![2]).toBeCloseTo(pt(1.5), 6)
     expect(s.get(9)!.length).toBe(2)
+  })
+  it('a unit stated twice with the same skips has them; with others it has none, whichever came last', () => {
+    const same = 'AXT-SKIPS 3 12.0pt 0.0pt',
+      other = 'AXT-SKIPS 3 14.0pt 0.0pt'
+    expect(readSkips([same, same].join('\n')).get(3)![0]).toBeCloseTo(pt(12), 6)
+    expect(readSkips([same, other].join('\n')).size).toBe(0)
+    expect(readSkips([same, other, same].join('\n')).size).toBe(0)
   })
 })
 

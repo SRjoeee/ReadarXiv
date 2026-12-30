@@ -98,7 +98,7 @@ export function lineGeometry(w: Work, owned: Claims): void {
     }
     return r[b - (m.offB[p] as number)] as number
   }
-  // (each unit's \baselineskip where its paragraph ends, LINES_TEX's AXT-LINES: its members' lead)
+  // (each unit's \baselineskip where its paragraph ends, LAYOUT_TEX's AXT-SKIPS: its members' lead)
   const texSkip = new Map((ins.tex.skips ?? []).map((k) => [k.unit, k.baselineskip]))
   // ---- geometry: lines, columns and measures, elements, labels, style, lead, room
   for (const mem of members) {
@@ -315,7 +315,7 @@ export function lineGeometry(w: Work, owned: Claims): void {
           ],
         ]
     }
-    // the lead: TeX's \baselineskip where its paragraph states it (LINES_TEX's AXT-LINES, as the paragraph ends: the one TeX
+    // the lead: TeX's \baselineskip where its paragraph states it (LAYOUT_TEX's AXT-SKIPS, as the paragraph ends: the one TeX
     // appended its lines at), the pitch TeX set its lines at, which TeX's \lineskip rule only widens, under a line too tall for
     // it, never narrows; else (read) the pitch of its lines, where it has two on one page, else 1.2 times its size. A gap
     // the \lineskip rule opened is no pitch of the paragraph: read as one (2602.23285v2 p4 t29, gaps 10.96 and 12.24, read
@@ -825,7 +825,7 @@ export function rooms(w: Work): void {
   const { ins, inkA, m, framesA, paintedA } = w.ix
   const { members, units } = w
   const ink = inkIndex(inkA)
-  // (TeX's paragraph separation where each unit's paragraph ends: its \baselineskip and \parskip, LINES_TEX's AXT-LINES)
+  // (TeX's paragraph separation where each unit's paragraph ends: its \baselineskip and \parskip, LAYOUT_TEX's AXT-SKIPS)
   const texSep = new Map((ins.tex.skips ?? []).map((k) => [k.unit, r2(k.baselineskip + k.parskip)]))
   // (the separation TeX set under each member by its class, and a heading's paragraph separation: gaps.ts, from the marked
   // compile's statements, STATEMENTS_TEX's)

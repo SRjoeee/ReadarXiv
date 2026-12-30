@@ -4,7 +4,7 @@
 // locate/measures.ts lineShape; and BREAKS_TEX's point `kb<n>` after \@gnewline's \unskip, kept apart by pageInk, `breaks`) under
 // TeX: small documents of our own, compiled in each pinned TeX Live year's image under pdfLaTeX, XeLaTeX, LuaLaTeX and latex (its
 // DVI made a PDF by dvipdfmx, with the DVI marks), with the marked original's head as today's reader writes it (MARK_DEF,
-// LAYOUT_TEX, LINES_TEX: `base`) and with STATEMENTS_TEX after LAYOUT_TEX (`new`). Held: (1) no glyph, box or point of the base
+// LAYOUT_TEX: `base`) and with STATEMENTS_TEX after LAYOUT_TEX (`new`). Held: (1) no glyph, box or point of the base
 // moves (each glyph's character, advance, baseline and size and each box's edges to 0.001 pt, LuaTeX's to 0.011, POINTS_TEX's
 // accepted bound; every point of the base's the same, at its place), the new compile's other points the forced breaks' alone;
 // (2) no TeX error of ours; (3) each statement read is TeX's own placement: of every paragraph it states, in a column or text
@@ -22,7 +22,6 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pageInk } from '@readarxiv/engine'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { LINES_TEX } from '../../../packages/engine/src/compile/tex.ts'
 import { lineShape } from '../../../packages/engine/src/locate/measures.ts'
 import { framesOf, readMeasures } from '../../../packages/engine/src/marks/channels.ts'
 import { DVI_LAYOUT_TEX, LAYOUT_TEX, STATEMENTS_TEX } from '../../../packages/engine/src/marks/marks.ts'
@@ -80,7 +79,7 @@ const CASES = {
 }
 if (arg('only')) for (const k of Object.keys(CASES)) if (!arg('only').split(',').includes(k)) delete CASES[k]
 const headOf = (e, statements) =>
-  `${MARK_DEF}${e === 'latex' ? DVI_MARK_DEF : ''}${LAYOUT_TEX}${e === 'latex' ? DVI_LAYOUT_TEX : ''}${statements ? STATEMENTS_TEX : ''}${LINES_TEX}`
+  `${MARK_DEF}${e === 'latex' ? DVI_MARK_DEF : ''}${LAYOUT_TEX}${e === 'latex' ? DVI_LAYOUT_TEX : ''}${statements ? STATEMENTS_TEX : ''}`
 
 /** a PDF's pages as pageInk reads them */
 async function inkOf(file) {

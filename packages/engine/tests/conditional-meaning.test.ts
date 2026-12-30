@@ -209,9 +209,7 @@ describe('the review round: a test of two characters, a macro meaning a conditio
         ],
       ]),
     )
-    const marked = new TextDecoder('latin1').decode(
-      [...originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES }).values()][0],
-    )
+    const marked = new TextDecoder('latin1').decode([...originalFiles(paper, { layout: LAYOUT_CLASSES }).values()][0])
     expect(marked).toMatch(/\\if aa/)
   })
   it('a macro meaning a conditional inside a written conditional inside the branch TeX sets: never the branch TeX skips', () => {

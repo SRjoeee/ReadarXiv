@@ -124,12 +124,12 @@ for (const arg of process.argv.slice(2).filter(a => !a.startsWith('--'))) {
   /** the keys of `a` that `b` has none of, each as many times as `a` has more of it */
   const less = (a, b) => { const left = new Map(); for (const k of b) left.set(k, (left.get(k) ?? 0) + 1); return a.filter(k => { const n = left.get(k) ?? 0; if (n) { left.set(k, n - 1); return false } return true }) }
   const authors = { mine: opened.units.filter(u => u.kind === 'author').length, places: opened.units.filter(u => u.kind === PLACES).length, base: theirs.units.filter(u => u.kind === 'author').length }
-  const filesOf = (p, mod) => mod.originalFiles(p, { lines: true, layout: LAYOUT_CLASSES })
+  const filesOf = (p, mod) => mod.originalFiles(p, { layout: LAYOUT_CLASSES })
   const a = filesOf(opened, { originalFiles }), b = filesOf(theirs, base)
   // (a mark names its unit by its id, and the units after a bibliography move up past its entries: each of this engine's ids
   // written as the base's, the entries' left as they are, before the files are compared)
   const idOf = new Map(opened.units.flatMap((u, i) => (BIB.has(u.kind) ? [] : [i])).map((mineId, theirId) => [mineId, theirId]))
-  const asBase = t => t.replace(/(\\axt(?:mark|end|lines|pma|pmm|pm|hmark|colour)\s*\{[thpn]?)(\d+)/g, (m, head, n) => (idOf.has(Number(n)) ? `${head}${idOf.get(Number(n))}` : m))
+  const asBase = t => t.replace(/(\\axt(?:mark|end|pma|pmm|pm|hmark|colour)\s*\{[thpn]?)(\d+)/g, (m, head, n) => (idOf.has(Number(n)) ? `${head}${idOf.get(Number(n))}` : m))
   const marksSame = [...new Set([...a.keys(), ...b.keys()])].filter(p => !/\.bbl$/.test(p)).every(p => outsideBibliography(asBase(latin1(a.get(p) ?? new Uint8Array()))) === outsideBibliography(latin1(b.get(p) ?? new Uint8Array())))
   const row = { id, units: opened.units.length, was: theirs.units.length, gained: kinds, same, ...(same ? {} : { firstOther, lost: less(was, mine).length, added: less(mine, was).length, ...(process.argv.includes('--which') ? { which: { lost: less(was, mine).map(k => k.split('|')[0]), added: less(mine, was).map(k => k.split('|')[0]) } } : {}) }), authors, marksSame }
   // (the job's .bbl BibTeX makes, where the paper ships none: the prepare's first pass, its own compile kept as the others are)

@@ -20,7 +20,7 @@ const paperOf = () => openPaper(new Map([['main.tex', enc('\\documentclass{artic
 const TEX = 'This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2025)\n'
 const PROBE: Compiled = { ok: true, log: `${TEX}LAYOUT-PROBE 1 lineskip 1.0pt 0.0pt\n` }
 const PDF = enc('%PDF-1.7 the marked original')
-const ran: Compiled = { ok: true, pdf: PDF, log: `${TEX}AXT-END\nOutput written on main.pdf (2 pages, 9 bytes).\n`, aux: '\\relax\n' }
+const ran: Compiled = { ok: true, pdf: PDF, log: `${TEX}Output written on main.pdf (2 pages, 9 bytes).\n`, aux: '\\relax\n' }
 function compiler(answers: Compiled[]) {
   const asked: CompileRequest[] = []
   return { asked, compile: async (req: CompileRequest): Promise<Compiled> => { asked.push(req); return answers[asked.length - 1] ?? { ok: false, error: 'not asked for' } } }

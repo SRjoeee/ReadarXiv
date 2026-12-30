@@ -45,7 +45,7 @@ describe('the probe\'s code 4 (before a word: the opening mark alone) in today\'
     const switches = readMarkProbe(log, probeSamples(paper.units, paper.project.complete))
     expect(switches).toMatchObject({ '\\large': '00000040' })
     const asked: CompileRequest[] = []
-    const answers: Compiled[] = [{ ok: false, pdf: null, log }, { ok: true, pdf: PDF, log: 'AXT-LINES 0 3 12.0pt 10\nAXT-END\n' }]
+    const answers: Compiled[] = [{ ok: false, pdf: null, log }, { ok: true, pdf: PDF, log: 'Output written on main.pdf (3 pages, 1000 bytes).\n' }]
     const made = await layoutMarksOfPaper(paper, {
       final: false,
       compile: async (req: CompileRequest) => (asked.push(req), answers[asked.length - 1] as Compiled),

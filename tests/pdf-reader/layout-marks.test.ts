@@ -83,17 +83,17 @@ describe('layoutMarking', () => {
   it('layoutMarking: two marks around a placeholder, one before a macro, none for the invisible', () => {
     const units = [unit('para', PARA.map(p => ({ ...p })))]
     const before = structuredClone(units)
-    const { units: marked } = layoutMarking(units, MARK_CLASSES, { lines: false })
+    const { units: marked } = layoutMarking(units, MARK_CLASSES)
     expect(srcs(marked[0])).toEqual(['text', 'ph \\axtpmm{p0.1a}', 'ph $x$', 'ph \\axtpm{p0.1b}', 'text', 'ph \\axtpma{p0.3a}', 'ph \\bert', 'text', 'ph ~', 'ph \\axtpma{p0.6a}', 'ph \\cite{c}', 'ph \\axtpm{p0.6b}', 'text'])
     expect(units).toEqual(before)
     expect(marked[0]).not.toBe(units[0])
   })
   it("an inline formula's opening mark is \\axtpmm, set on the empty list; first after a display the carrier's \\axtpmd where TeX's display probe said it opens none (marks.ts carrySamples); a display's \\axtpma", () => {
     const u = unit('para', [text('the '), ph('\\[a=b\\]'), text('\n'), ph('$x$'), text(' and '), ph('\\(y\\)'), text(' or '), ph('\\ensuremath{z}'), text(' then '), ph('\\cite{k}')])
-    const marked = layoutMarking([u], MARK_CLASSES, { lines: false, quiet: ['$x$'] }).units[0]
+    const marked = layoutMarking([u], MARK_CLASSES, { quiet: ['$x$'] }).units[0]
     expect(srcs(marked).filter(s => /axtpm[amd]/.test(s))).toEqual(['ph \\axtpma{p0.1a}', 'ph \\axtpmd{p0.3a}', 'ph \\axtpmm{p0.5a}', 'ph \\axtpmm{p0.7a}', 'ph \\axtpma{p0.9a}'])
     // (no answer of the probe: the formula's own \\axtpmm)
-    expect(srcs(layoutMarking([u], MARK_CLASSES, { lines: false }).units[0]).filter(s => /axtpm[amd]/.test(s))[1]).toBe('ph \\axtpmm{p0.3a}')
+    expect(srcs(layoutMarking([u], MARK_CLASSES).units[0]).filter(s => /axtpm[amd]/.test(s))[1]).toBe('ph \\axtpmm{p0.3a}')
     // LAYOUT_TEX's \\axt@pmm: \\axt@pma with no test of the empty list
     expect(LAYOUT_TEX).toContain('\\protected\\def\\axt@pmm{\\ifaxt@off\\expandafter\\@gobble\\else\\expandafter\\axt@pmn\\fi}')
     expect(LAYOUT_TEX).toContain('\\def\\axt@pmn{\\ifhmode\\expandafter\\axt@pmd\\else\\expandafter\\axt@pmv\\fi}')
@@ -101,26 +101,26 @@ describe('layoutMarking', () => {
   })
   it('a class switched off is not marked', () => {
     const units = [unit('para', PARA)]
-    const noCite = layoutMarking(units, MARK_CLASSES.filter(c => c !== 'cite'), { lines: false }).units[0]
+    const noCite = layoutMarking(units, MARK_CLASSES.filter(c => c !== 'cite')).units[0]
     expect(srcs(noCite).some(s => s.includes('p0.6'))).toBe(false)
     expect(srcs(noCite)).toContain('ph \\axtpmm{p0.1a}')
-    const noMacro = layoutMarking(units, MARK_CLASSES.filter(c => c !== 'macro'), { lines: false }).units[0]
+    const noMacro = layoutMarking(units, MARK_CLASSES.filter(c => c !== 'macro')).units[0]
     expect(srcs(noMacro)).not.toContain('ph \\axtpma{p0.3a}')
     expect(srcs(noMacro)).toContain('ph \\axtpma{p0.6a}')
-    expect(srcs(layoutMarking(units, [], { lines: false }).units[0])).toEqual(srcs(units[0]))
+    expect(srcs(layoutMarking(units, []).units[0])).toEqual(srcs(units[0]))
   })
   it('a footnote call is marked n, and its own unit keeps MARK_DEF\'s marks', () => {
     const note = unit('footnote', [text('The note with '), ph('$y$'), text('.')], { nested: true } as Partial<SourceUnit>)
     const para = unit('para', [text('Text'), { t: 'nested', pre: '\\footnote{', unit: note, post: '}' }, text(' and '), ph('\\footnotemark'), text(' more.')])
     const units = [note, para]
-    const { units: marked, mark } = layoutMarking(units, MARK_CLASSES, { lines: true })
+    const { units: marked, mark } = layoutMarking(units, MARK_CLASSES)
     // the opening mark only: fnpct's \\footnote, and a note's \\@ifnextchar, look at what follows the call
     expect(srcs(marked[1])).toEqual(['text', 'ph \\axtpma{n1.1a}', 'nested', 'text', 'ph \\axtpma{n1.3a}', 'ph \\footnotemark', 'text'])
     // the call points at the note's own copy, marked as a unit of its own
     const call = nth(nth(marked, 1).pieces as Piece[], 2)
     expect(call.unit).toBe(marked[0])
     expect(srcs(marked[0])).toEqual(['text', 'ph \\axtpmm{p0.1a}', 'ph $y$', 'ph \\axtpm{p0.1b}', 'text'])
-    expect(mark(note)).toEqual({ start: '\\leavevmode\\axtmark{0s}', end: '\\axtend{0e}', before: '\\axtlines{0}' })
+    expect(mark(note)).toEqual({ start: '\\leavevmode\\axtmark{0s}', end: '\\axtend{0e}' })
     expect(mark(nth(marked, 0))).toEqual(mark(note))
     expect(nth(para.pieces as Piece[], 1).unit).toBe(note)
   })
@@ -129,15 +129,15 @@ describe('layoutMarking', () => {
       unit('cell', [text('Cell')]), unit('heading', [text('Method')]), unit('heading', [text('Front')], { front: true } as Partial<SourceUnit>),
       unit('figure', [text('Axis')]), unit('para', [text('Prose.')]), unit('heading', [text('A title')], { title: true } as Partial<SourceUnit>),
     ]
-    for (const lines of [false, true]) {
-      const { units: marked, mark } = layoutMarking(units, MARK_CLASSES, { lines })
+    {
+      const { units: marked, mark } = layoutMarking(units, MARK_CLASSES)
       expect(mark(nth(units, 0))).toEqual({ start: '\\leavevmode\\axtmark{t0s}', end: '\\axtend{t0e}' })
       expect(mark(nth(units, 1))).toEqual({ start: '\\axthmark{h1s}', end: '\\axthmark{h1e}' })
       // (a class's command whose text it hands elsewhere too: the heading's marks set nothing in a running head, a PDF string or
       // a file, and none in a box TeX never ships — the gate, LAYOUT_TEX)
       expect(mark(nth(units, 2))).toEqual({ start: '\\axthmark{h2s}', end: '\\axthmark{h2e}' })
       expect(mark(nth(units, 3))).toBeNull()
-      expect(mark(nth(units, 4))).toEqual({ start: '\\leavevmode\\axtmark{4s}', end: '\\axtend{4e}', ...(lines ? { before: '\\axtlines{4}' } : {}) })
+      expect(mark(nth(units, 4))).toEqual({ start: '\\leavevmode\\axtmark{4s}', end: '\\axtend{4e}' })
       expect(mark(nth(units, 5))).toEqual({ start: '\\axthmark{h5s}', end: '\\axthmark{h5e}' })
       units.forEach((u, i) => { expect(mark(nth(marked, i))).toEqual(mark(u)) })
     }
@@ -148,9 +148,9 @@ describe('layoutMarking', () => {
     const sty = '\\long\\def\\icmltitle#1{\\ifx\\undefined\\@icmltitlerunning\\gdef\\@icmltitlerunning{#1}\\fi\\hypersetup{pdftitle={#1}}\\global\\setbox\\titrun=\\vbox{\\small\\bf\\@icmltitlerunning}{\\center\\toptitlebar{\\Large\\bf #1}\\bottomtitlebar}}\n\\newcommand{\\icmlauthor}[2]{\\mbox{#1}}\n'
     const p = openPaper(new Map([['main.tex', enc(tex)], ['icml2026.sty', enc(sty)]]))
     expect(p.units[0]).toMatchObject({ kind: 'heading', title: true, front: true })
-    expect(dec(originalFiles(p, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))).toContain('\\icmltitle{\\axthmark{h0s}HTN-Orchestrate: A Hierarchical Framework\\axthmark{h0e}}')
+    expect(dec(originalFiles(p, { layout: LAYOUT_CLASSES }).get('main.tex'))).toContain('\\icmltitle{\\axthmark{h0s}HTN-Orchestrate: A Hierarchical Framework\\axthmark{h0e}}')
     // (the translation's own marks none: markUnits leaves a front unit out, and the style sets the translated title where it likes)
-    expect(dec(originalFiles(p, { lines: true }).get('main.tex'))).toContain('\\icmltitle{HTN-Orchestrate: A Hierarchical Framework}')
+    expect(dec(originalFiles(p).get('main.tex'))).toContain('\\icmltitle{HTN-Orchestrate: A Hierarchical Framework}')
   })
   it('marks no placeholder a unit passes over before its start mark, and none in a unit with no mark', () => {
     // patch passes over the commands at a unit's head; an opening mark there would start a table's row before \\cline
@@ -165,7 +165,7 @@ describe('layoutMarking', () => {
       unit('figure', [text('Axis '), ph('$t$')]),
       unit('para', [{ t: 'nested', pre: '\\footnote{', unit: unit('footnote', [text('n')]), post: '}' }, text(' after '), ph('$z$')]),
     ]
-    const { units: marked, mark } = layoutMarking(units, MARK_CLASSES, { lines: false })
+    const { units: marked, mark } = layoutMarking(units, MARK_CLASSES)
     expect(srcs(marked[0])).toEqual(['ph \\cline{1-2}', 'text', 'ph \\axtpmm{p0.2a}', 'ph $x$', 'ph \\axtpm{p0.2b}'])
     expect(srcs(marked[1])).toEqual(['ph \\mc{2}{x}', 'text'])
     // (a paper's macro at the head, passed over, has its head point: \\axthpk, which no table row reaches)
@@ -177,7 +177,7 @@ describe('layoutMarking', () => {
     // as patch writes them: each opening mark at or after its unit's start mark, or right before it
     const project = { main: 'main.tex', units: marked, files: new Map([['main.tex', '']]) }
     for (const [i, u] of marked.entries()) {
-      const out = new TextDecoder().decode(patch({ ...project, units: [u], files: new Map([['main.tex', 'x'.repeat(10)]]) } as never, { mark: v => mark(v) }).get('main.tex'))
+      const out = new TextDecoder().decode(patch({ ...project, units: [u], files: new Map([['main.tex', 'x'.repeat(10)]]) } as never, { mark }).get('main.tex'))
       const start = mark(nth(units, i))?.start
       if (!start) continue
       const at = out.indexOf(start)
@@ -201,7 +201,7 @@ describe('layoutMarking', () => {
       unit('reference', [text('Title. Volume'), ph('\\showISSN{1}'), ph('\\urldef'), ph('\\tempurl')]),
       unit('para', [ph('\\pagestyle{x}'), text('\n'), ph('\\bert'), text(' is.')]),
     ]
-    const { units: marked, mark } = layoutMarking(units, MARK_CLASSES, { lines: false, inkless: ['\\none'] })
+    const { units: marked, mark } = layoutMarking(units, MARK_CLASSES, { inkless: ['\\none'] })
     expect(srcs(marked[0])).toEqual(['ph \\axthpk{p0.0a}', 'ph \\bert', 'text'])
     expect(srcs(marked[1])).toEqual(['text', 'ph \\axttg{p1.1g}', 'ph \\trajectoryMark{}'])
     expect(srcs(marked[2])).toEqual(['ph \\mc{2}{x}', 'text'])
@@ -210,33 +210,33 @@ describe('layoutMarking', () => {
     expect(srcs(marked[5])).toEqual(['text', 'ph \\axttg{p5.1g}', 'ph \\showISSN{1}', 'ph \\urldef', 'ph \\tempurl'])
     expect(srcs(marked[6])).toEqual(['ph \\axthpk{p6.0a}', 'ph \\pagestyle{x}', 'text', 'ph \\bert', 'text'])
     // (as patch writes them: the head's point before the start mark, the trailing one after the end mark)
-    const write = (u: SourceUnit) => new TextDecoder().decode(patch({ main: 'main.tex', units: [u], files: new Map([['main.tex', 'x'.repeat(10)]]) } as never, { mark: v => mark(v) }).get('main.tex'))
+    const write = (u: SourceUnit) => new TextDecoder().decode(patch({ main: 'main.tex', units: [u], files: new Map([['main.tex', 'x'.repeat(10)]]) } as never, { mark }).get('main.tex'))
     expect(write(nth(marked, 0))).toContain('\\axthpk{p0.0a}\\bert \\leavevmode\\axtmark{0s}is')
     expect(write(nth(marked, 1))).toContain('Tool Output\\axtend{1e}\\axttg{p1.1g}\\trajectoryMark{}')
   })
   it('marks nothing between a prefix and the command it applies to: \\protect\\eqref is marked as one, before its \\protect', () => {
     // a mark between them would take the \\protect, and be written as itself to a file (2608.23586's list of figures); before
     // the pair it is the pair's (rules/tex-kernel.mjs PREFIX_WORDS)
-    const { units: marked } = layoutMarking([unit('para', [text('A (Eq.~'), ph('\\protect'), ph('\\eqref{e}'), text(') and '), ph('\\noexpand'), text(' '), ph('$x$'), text(' then '), ph('$y$')])], MARK_CLASSES, { lines: false })
+    const { units: marked } = layoutMarking([unit('para', [text('A (Eq.~'), ph('\\protect'), ph('\\eqref{e}'), text(') and '), ph('\\noexpand'), text(' '), ph('$x$'), text(' then '), ph('$y$')])], MARK_CLASSES)
     // (\\noexpand itself is a paper's macro to the classes, marked before it as any)
     expect(srcs(marked[0])).toEqual(['text', 'ph \\axtpma{p0.2a}', 'ph \\protect', 'ph \\eqref{e}', 'ph \\axtpm{p0.2b}', 'text', 'ph \\axtpma{p0.4a}', 'ph \\noexpand', 'text', 'ph $x$', 'text', 'ph \\axtpmm{p0.8a}', 'ph $y$', 'ph \\axtpm{p0.8b}'])
   })
   it('marks no macro inside a word behind a prefix either: Giessenbachstra\\protect\\ss e', () => {
     // (the word before the prefix is the macro's neighbour: \\protect is transparent, and the guard looks past it as the marks do)
-    const { units: marked } = layoutMarking([unit('para', [text('In Giessenbachstra'), ph('\\protect'), ph('\\ss'), text(' e, the end')])], MARK_CLASSES, { lines: false })
+    const { units: marked } = layoutMarking([unit('para', [text('In Giessenbachstra'), ph('\\protect'), ph('\\ss'), text(' e, the end')])], MARK_CLASSES)
     expect(srcs(marked[0])).toEqual(['text', 'ph \\protect', 'ph \\ss', 'text'])
   })
   it('marks no macro inside a word', () => {
     // a letter command or an accent glued to the word's letters (Giessenbachstra\\ss e, 2608.15334): a mark there would
     // part the word, its hyphenation and its kerns; a citation, a formula, a reference begin with no letter of the word
-    const { units: marked } = layoutMarking([unit('para', [text('In Giessenbachstra'), ph('\\ss'), text(' e, the '), ph('\\foo{x}'), text('ing and'), ph('\\cite{a}'), text(' then '), ph('\\foo{y}'), text(' end')])], MARK_CLASSES, { lines: false })
+    const { units: marked } = layoutMarking([unit('para', [text('In Giessenbachstra'), ph('\\ss'), text(' e, the '), ph('\\foo{x}'), text('ing and'), ph('\\cite{a}'), text(' then '), ph('\\foo{y}'), text(' end')])], MARK_CLASSES)
     expect(srcs(marked[0])).toEqual(['text', 'ph \\ss', 'text', 'ph \\axtpma{p0.3a}', 'ph \\foo{x}', 'text', 'ph \\axtpma{p0.5a}', 'ph \\cite{a}', 'ph \\axtpm{p0.5b}', 'text', 'ph \\axtpma{p0.7a}', 'ph \\foo{y}', 'text'])
   })
   it('marks a superscript or a box glued to a word, whose opening mark sets itself in a box (BOXY), but not past a prefix', () => {
     // (an author's affiliations, 2610.21924v1 u1: `Ruiya Zhou\\textsuperscript{1} \\quad`; TeX hyphenates no word a box or a
     // formula follows, and LAYOUT_TEX's \\axt@boxy boxes the mark before \\textsuperscript and \\mbox as before a formula. Behind
     // \\protect, \\axt@boxy would see the prefix: no mark, as for any macro glued to a word)
-    const { units: marked } = layoutMarking([unit('para', [text('Ruiya Zhou'), ph('\\textsuperscript{1}'), text(' and Li Wei'), ph('\\mbox{$^2$}'), text(', Ann'), ph('\\protect'), ph('\\textsuperscript{3}'), text(' end')])], MARK_CLASSES, { lines: false })
+    const { units: marked } = layoutMarking([unit('para', [text('Ruiya Zhou'), ph('\\textsuperscript{1}'), text(' and Li Wei'), ph('\\mbox{$^2$}'), text(', Ann'), ph('\\protect'), ph('\\textsuperscript{3}'), text(' end')])], MARK_CLASSES)
     expect(srcs(marked[0])).toEqual(['text', 'ph \\axtpma{p0.1a}', 'ph \\textsuperscript{1}', 'text', 'ph \\axtpma{p0.3a}', 'ph \\mbox{$^2$}', 'text', 'ph \\protect', 'ph \\textsuperscript{3}', 'text'])
   })
   it('a paper\'s macro and a footnote\'s call get the opening mark only, and the piece right after them none', () => {
@@ -244,13 +244,13 @@ describe('layoutMarking', () => {
     // \\marginpar), and fnpct's \\footnote for the punctuation after it: a mark there, or the next piece's opening mark, is
     // what it would see. A source that ends in a control symbol gets the opening mark only too; LaTeX's \\) reads nothing
     const note = { t: 'nested' as const, pre: '\\footnote{', unit: unit('footnote', [text('x')]), post: '}' }
-    const { units: marked } = layoutMarking([unit('para', [text('A '), ph('\\code{X}'), text(' is '), ph('\\code{a}'), note, text(' and '), ph('\\opt{b}'), text(' '), ph('$x$'), text(' then '), note, ph('\\cite{c}'), text(', '), ph('$y$\\%'), text(' or '), ph('\\(z\\)'), text('.')])], MARK_CLASSES, { lines: false })
+    const { units: marked } = layoutMarking([unit('para', [text('A '), ph('\\code{X}'), text(' is '), ph('\\code{a}'), note, text(' and '), ph('\\opt{b}'), text(' '), ph('$x$'), text(' then '), note, ph('\\cite{c}'), text(', '), ph('$y$\\%'), text(' or '), ph('\\(z\\)'), text('.')])], MARK_CLASSES)
     expect(srcs(marked[0])).toEqual(['text', 'ph \\axtpma{p0.1a}', 'ph \\code{X}', 'text', 'ph \\axtpma{p0.3a}', 'ph \\code{a}', 'nested', 'text', 'ph \\axtpma{p0.6a}', 'ph \\opt{b}', 'text', 'ph $x$', 'text', 'ph \\axtpma{n0.10a}', 'nested', 'ph \\cite{c}', 'text', 'ph \\axtpmm{p0.13a}', 'ph $y$\\%', 'text', 'ph \\axtpmm{p0.15a}', 'ph \\(z\\)', 'ph \\axtpm{p0.15b}', 'text'])
   })
   it('after a forced break, which may begin a table\'s row, passes over the commands before the next word', () => {
     // aastex's deluxetable: rows the scanner does not read as cells, \\ between them, \enddata after the last
     const rows = unit('para', [text('Polarization '), ph('&'), text(' Right '), ph('\\\\'), text('\n'), ph('$\\theta$'), text(' (peak) '), ph('&'), text(' x '), ph('\\\\'), text('\n'), ph('\\cline{1-2}'), text(' Wave '), ph('\\cite{a}'), ph('\\\\'), text('\n'), ph('\\enddata')])
-    const { units: marked } = layoutMarking([rows], MARK_CLASSES, { lines: false })
+    const { units: marked } = layoutMarking([rows], MARK_CLASSES)
     // (the piece passed over after the last row's `\\` has its opening point before the break, at the end of the row's last cell,
     // where nothing of the row's start is: \enddata's; \cline, a kernel command of no class, none)
     expect(srcs(marked[0])).toEqual(['text', 'ph &', 'text', 'ph \\\\', 'text', 'ph \\axtpmm{p0.5a}', 'ph $\\theta$', 'ph \\axtpm{p0.5b}', 'text', 'ph &', 'text', 'ph \\\\', 'text', 'ph \\cline{1-2}', 'text', 'ph \\axtpma{p0.13a}', 'ph \\cite{a}', 'ph \\axtpm{p0.13b}', 'ph \\axtpma{p0.16a}', 'ph \\\\', 'text', 'ph \\enddata'])
@@ -261,32 +261,32 @@ describe('layoutMarking', () => {
     // break's look-ahead, a row's first token, TeX's discarding at the new line's start and the vertical mode after a centred
     // line's `\\` are the original's)
     const after = unit('para', [text('Reference Format:'), ph('\\\\'), text('\n'), ph('\\names'), text(' and the title.')])
-    expect(srcs(layoutMarking([after], MARK_CLASSES, { lines: false }).units[0])).toEqual(['text', 'ph \\axtpma{p0.3a}', 'ph \\\\', 'text', 'ph \\names', 'text'])
+    expect(srcs(layoutMarking([after], MARK_CLASSES).units[0])).toEqual(['text', 'ph \\axtpma{p0.3a}', 'ph \\\\', 'text', 'ph \\names', 'text'])
     // (a placeholder the marking gives its opening point after the break today, glued to the word after it, keeps it there)
     const glued = unit('para', [text('Reference Format:'), ph('\\\\'), text('\n'), ph('\\vldbauthors'), text('. ')])
-    expect(srcs(layoutMarking([glued], MARK_CLASSES, { lines: false }).units[0])).toEqual(['text', 'ph \\\\', 'text', 'ph \\axtpma{p0.3a}', 'ph \\vldbauthors', 'text'])
+    expect(srcs(layoutMarking([glued], MARK_CLASSES).units[0])).toEqual(['text', 'ph \\\\', 'text', 'ph \\axtpma{p0.3a}', 'ph \\vldbauthors', 'text'])
     // (a run of breaks: before its first)
     const run = unit('para', [text('Line one'), ph('\\\\'), text('\n'), ph('\\\\[4pt]'), text('\n'), ph('\\foo'), text(' two')])
-    expect(srcs(layoutMarking([run], MARK_CLASSES, { lines: false }).units[0])).toEqual(['text', 'ph \\axtpma{p0.5a}', 'ph \\\\', 'text', 'ph \\\\[4pt]', 'text', 'ph \\foo', 'text'])
+    expect(srcs(layoutMarking([run], MARK_CLASSES).units[0])).toEqual(['text', 'ph \\axtpma{p0.5a}', 'ph \\\\', 'text', 'ph \\\\[4pt]', 'text', 'ph \\foo', 'text'])
     // (nothing before the break in the unit, its head: none, as today; nor after an alignment's tab, where it would stand before
     // the tab)
     const head = unit('para', [ph('\\\\'), text('\n'), ph('\\foo'), text(' two')])
     // (\\axthpk's, the head's paper macro's point, as today)
-    expect(srcs(layoutMarking([head], MARK_CLASSES, { lines: false }).units[0])).toEqual(['ph \\\\', 'text', 'ph \\axthpk{p0.2a}', 'ph \\foo', 'text'])
+    expect(srcs(layoutMarking([head], MARK_CLASSES).units[0])).toEqual(['ph \\\\', 'text', 'ph \\axthpk{p0.2a}', 'ph \\foo', 'text'])
     const tab = unit('para', [text('a '), ph('&'), text(' '), ph('\\foo'), text(' b')])
-    expect(srcs(layoutMarking([tab], MARK_CLASSES, { lines: false }).units[0])).toEqual(['text', 'ph &', 'text', 'ph \\foo', 'text'])
+    expect(srcs(layoutMarking([tab], MARK_CLASSES).units[0])).toEqual(['text', 'ph &', 'text', 'ph \\foo', 'text'])
   })
   it('after a cell\'s tab the same: tabularray\'s \\SetCell must open its cell', () => {
     // a tblr table read as one paragraph (2608.03994): \\SetCell[c=4]{c} after an opening mark spanned no columns
     const row = unit('para', [ph('\\textbf{Model}'), ph('&'), text(' '), ph('\\SetCell[c=4]{c}'), text(' Slopes '), ph('&'), text(' '), ph('$x$'), ph('\\\\')])
-    const { units: marked } = layoutMarking([row], MARK_CLASSES, { lines: false })
+    const { units: marked } = layoutMarking([row], MARK_CLASSES)
     expect(srcs(marked[0])).toEqual(['ph \\textbf{Model}', 'ph &', 'text', 'ph \\SetCell[c=4]{c}', 'text', 'ph &', 'text', 'ph \\axtpmm{p0.7a}', 'ph $x$', 'ph \\axtpm{p0.7b}', 'ph \\\\'])
   })
   it('an identifier gets both marks, a code mark’s, whatever follows it: a forced break, another element (2608.25210v2 p3, 2610.22195v1)', () => {
     // (as a paper's macro it had its opening mark alone, its end told by the text after it: a forced break or another element
     // after it told none, its glyphs were read as the unit's text and the unit was left unlocated, "text past its source". It
     // reads nothing after it; one that ends in a text symbol, `\}`, after which TeX skips no space, keeps its closing mark too)
-    const { units: marked } = layoutMarking([unit('para', [text('A\n'), ph('\\{root\\_question\\}'), ph('\\\\[4pt]'), text('\n'), ph('llm\\_equal\\_human'), text(': Are '), ph('[sentence\\_1]'), ph('$x$')])], MARK_CLASSES, { lines: false })
+    const { units: marked } = layoutMarking([unit('para', [text('A\n'), ph('\\{root\\_question\\}'), ph('\\\\[4pt]'), text('\n'), ph('llm\\_equal\\_human'), text(': Are '), ph('[sentence\\_1]'), ph('$x$')])], MARK_CLASSES)
     // (its opening mark \axthpk's: in vertical mode, where a box's paragraph opens with it (2608.25210v2 p3's \mypython box,
     // \small\ttfamily then `llm\_equal\_human`), \axtpma waits for the next mark, its closing one, and the element was empty;
     // \axthpk begins the paragraph before a character as TeX would, and sets its point there)
@@ -297,18 +297,18 @@ describe('layoutMarking', () => {
     expect(headEnd([ph('\\noindent'), ph('llm\\_equal\\_human'), text(': Are')] as never, 0)).toBe(1)
   })
   it('the closing mark is left out after a control word, whose spaces TeX skips', () => {
-    const { units: marked } = layoutMarking([unit('para', [text('A '), ph('\\footnotemark'), text(' and '), ph('\\bert{}'), text(' B '), ph('\\foo{x}\\bar'), text(' C')])], MARK_CLASSES, { lines: false })
+    const { units: marked } = layoutMarking([unit('para', [text('A '), ph('\\footnotemark'), text(' and '), ph('\\bert{}'), text(' B '), ph('\\foo{x}\\bar'), text(' C')])], MARK_CLASSES)
     expect(srcs(marked[0])).toEqual(['text', 'ph \\axtpma{n0.1a}', 'ph \\footnotemark', 'text', 'ph \\axtpma{p0.3a}', 'ph \\bert{}', 'text', 'ph \\axtpma{p0.5a}', 'ph \\foo{x}\\bar', 'text'])
     // nor after an environment, whose \\end skips the spaces after it, a mark the first thing it would not skip
-    const env = layoutMarking([unit('para', [text('A '), ph('\\begin{subequations}x\\label{y}\\end{subequations}'), text(' B '), ph('\\begin{equation}a\\end {equation}'), text(' C')])], MARK_CLASSES, { lines: false }).units[0]
+    const env = layoutMarking([unit('para', [text('A '), ph('\\begin{subequations}x\\label{y}\\end{subequations}'), text(' B '), ph('\\begin{equation}a\\end {equation}'), text(' C')])], MARK_CLASSES).units[0]
     expect(srcs(env)).toEqual(['text', 'ph \\axtpma{p0.1a}', 'ph \\begin{subequations}x\\label{y}\\end{subequations}', 'text', 'ph \\axtpma{p0.3a}', 'ph \\begin{equation}a\\end {equation}', 'text'])
     // nor after a number or a dimension, which takes the space after it as its end (2608.30640's \\looseness=-1: a
     // register's assignment, which the role table proves sets no letters, so no mark at all; a paper's own one keeps
     // its opening mark)
-    const num = layoutMarking([unit('para', [text('A.\n'), ph('\\looseness=-1'), text(' While '), ph('\\myskip=3pt plus 1pt'), text(' B '), ph('\\ref{x2}'), text(' C')])], MARK_CLASSES, { lines: false }).units[0]
+    const num = layoutMarking([unit('para', [text('A.\n'), ph('\\looseness=-1'), text(' While '), ph('\\myskip=3pt plus 1pt'), text(' B '), ph('\\ref{x2}'), text(' C')])], MARK_CLASSES).units[0]
     expect(srcs(num)).toEqual(['text', 'ph \\looseness=-1', 'text', 'ph \\axtpma{p0.3a}', 'ph \\myskip=3pt plus 1pt', 'text', 'ph \\axtpma{p0.5a}', 'ph \\ref{x2}', 'ph \\axtpm{p0.5b}', 'text'])
     // nor after one that ends a line: the mark would stand on the next, and a blank line after it would end no paragraph
-    const atEnd = layoutMarking([unit('para', [text('A '), ph('\\cite{x}\n'), text('\n'), ph('$y$')])], MARK_CLASSES, { lines: false }).units[0]
+    const atEnd = layoutMarking([unit('para', [text('A '), ph('\\cite{x}\n'), text('\n'), ph('$y$')])], MARK_CLASSES).units[0]
     expect(srcs(atEnd)).toEqual(['text', 'ph \\axtpma{p0.1a}', 'ph \\cite{x}\n', 'text', 'ph \\axtpmm{p0.3a}', 'ph $y$', 'ph \\axtpm{p0.3b}'])
   })
 })
@@ -319,12 +319,11 @@ const SOURCES = {
   table: '\\documentclass{article}\n\\begin{document}\nA paragraph with a note\\footnote{The note\'s own text, with $y$.} and a citation \\cite{k} and Fig.~\\ref{t}.\n\n\\begin{table}\\centering\n\\begin{tabular}{lc}\n\\hline\nName & Value $x$ \\\\\n\\cline{1-2}\nFirst cell & \\texttt{code} \\\\\n\\end{tabular}\n\\caption{The table\'s caption.}\\label{t}\n\\end{table}\n\\end{document}\n',
   display: '\\documentclass{article}\n\\newcommand\\bert{BERT}\n\\begin{document}\n\\section{The $x$ model}\nWe set \\bert{} as\n\\[ a = b \\]\nfor every $n$, see \\eqref{e} and \\url{https://x.org}.\n\\begin{equation}\\label{e} c = d \\end{equation}\n\\end{document}\n',
 }
-/** originalFiles' main.tex at 3cb5a733 (the pin), SHA-256, recorded before the layout option was added; with the line probes
- *  (`lines`), LINES_TEX's as it states each paragraph's \parskip too (the borrowing ruling of 2026-11-08) */
-const PIN: Record<string, { plain: string; lines: string }> = {
-  plain: { plain: '0b6fe69122e06d17b3d9716a34dbaa1d87ac0596b0b70fee4dfbed6f5f696a2e', lines: '4e4fd26b8effb203ad1d83110e1a3b54da39bd8a346091ece3acf98ed15fa03a' },
-  table: { plain: '3d2f67c0fe4d6b2bd8adcea768bbb2b018b02d5b9650c73427612dc86ee2bdfe', lines: '9ed40c4269744cbeb22cdf89922b176f2c0412b0f11303d0f78356662bf4f686' },
-  display: { plain: 'f521d7df749a560de860e34b2df4b428e48cb91d6e9e0e9d09ba9d25a2c1390d', lines: '908d0b0776ae045c42080edb85ad94f779e9eb23e7c6f2304f99a85c877e6a68' },
+/** originalFiles' main.tex at 3cb5a733 (the pin), SHA-256, no layout asked for */
+const PIN: Record<string, string> = {
+  plain: '7ca1f239339a6ee3a19da9234e1daf0f9c18c04818ca8b54b1971bd8a9c08c62',
+  table: '1c79745766b888a7a60f6e6f4060dd7746625fab19459fbc6baf3e826be7bedb',
+  display: 'e1789d6304535d6b9b567f6cc16e70efac747a43296b1241c06cb0d24a81c532',
 }
 const paperOf = (src: string) => openPaper(new Map([['main.tex', new TextEncoder().encode(src)]]))
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
@@ -339,17 +338,17 @@ describe("IEEEtran's proof name, \\IEEEproofname, wrapped as babel's \\proofname
   const WRAP = '\\axt@nmwrap{proof}{IEEEproofname}'
   it('wraps it in the layout compile and the probe of a paper that calls IEEEproof, on the head\'s own line', () => {
     const p = paper('Words before.\n\\begin{IEEEproof}\nSince the costs are positive, it holds.\n\\end{IEEEproof}')
-    const main = dec(originalFiles(p, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+    const main = dec(originalFiles(p, { layout: LAYOUT_CLASSES }).get('main.tex'))
     expect(main).toContain(WRAP)
     // (no line of the paper moves: the wrap stands on LAYOUT_TEX's line, as NAMES_OFF does)
-    const plain = dec(originalFiles(p, { lines: true, layout: LAYOUT_CLASSES, names: false }).get('main.tex'))
+    const plain = dec(originalFiles(p, { layout: LAYOUT_CLASSES, names: false }).get('main.tex'))
     expect(plain).not.toContain(WRAP)
     expect(main.split('\n').length).toBe(plain.split('\n').length)
     expect(dec(probeFiles(p).get('main.tex'))).toContain(WRAP)
   })
   it("leaves a paper that does not call it as before: one that only names it in a comment, or none", () => {
     for (const body of ['Words.', 'Words.\n% \\begin{IEEEproof} kept for later\nMore words.']) {
-      expect(dec(originalFiles(paper(body), { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))).not.toContain(WRAP)
+      expect(dec(originalFiles(paper(body), { layout: LAYOUT_CLASSES }).get('main.tex'))).not.toContain(WRAP)
       expect(dec(probeFiles(paper(body)).get('main.tex'))).not.toContain(WRAP)
     }
   })
@@ -358,36 +357,30 @@ describe("IEEEtran's proof name, \\IEEEproofname, wrapped as babel's \\proofname
 describe('originalFiles with the layout marks', () => {
   it('originalFiles without layout is the pin\'s bytes', () => {
     for (const [name, src] of Object.entries(SOURCES)) {
-      for (const lines of [false, true]) {
-        for (const options of [{ lines }, { lines, layout: null }, { lines, spans: {} }]) {
-          const files = originalFiles(paperOf(src), options)
-          expect([...files.keys()]).toEqual(['main.tex'])
-          expect(sha(files.get('main.tex') as Uint8Array), `${name} ${JSON.stringify(options)}`).toBe(PIN[name]?.[lines ? 'lines' : 'plain'])
-        }
+      for (const options of [{}, { layout: null }, { spans: {} }]) {
+        const files = originalFiles(paperOf(src), options)
+        expect([...files.keys()]).toEqual(['main.tex'])
+        expect(sha(files.get('main.tex') as Uint8Array), `${name} ${JSON.stringify(options)}`).toBe(PIN[name])
       }
     }
   })
   it('the layout marks taken out again give originalFiles\' bytes', () => {
     for (const [name, src] of Object.entries(SOURCES)) {
-      for (const lines of [false, true]) {
-        const marked = decode(originalFiles(paperOf(src), { lines, layout: MARK_CLASSES }))
-        expect(marked.indexOf(LAYOUT_TEX), name).toBeGreaterThan(0)
-        // (and what the layout compile asks TeX about the paper's references at its end, on the same line: refsTex)
-        const refs = refsTex(refKeysOf(paperOf(src).units))
-        const out = marked.replace(LAYOUT_TEX, '').replace(refs, '').replace(/\\axtpm[am]\{[^}]*\}|\\axtpm\{[^}]*\}|\\axthmark\{[^}]*\}|\\leavevmode\\axtmark\{t\d+s\}|\\axtend\{t\d+e\}/g, '')
-        // (the layout compile's line probe past the spaces a \\begin skips, `pastBegin`, which the live path's original leaves as
-        // it was: the pin)
-        expect(out, name).toBe(decode(originalFiles(paperOf(src), { lines, pastBegin: true })))
-      }
+      const marked = decode(originalFiles(paperOf(src), { layout: MARK_CLASSES }))
+      expect(marked.indexOf(LAYOUT_TEX), name).toBeGreaterThan(0)
+      // (and what the layout compile asks TeX about the paper's references at its end, on the same line: refsTex)
+      const refs = refsTex(refKeysOf(paperOf(src).units))
+      const out = marked.replace(LAYOUT_TEX, '').replace(refs, '').replace(/\\axtpm[am]\{[^}]*\}|\\axtpm\{[^}]*\}|\\axthmark\{[^}]*\}|\\leavevmode\\axtmark\{t\d+s\}|\\axtend\{t\d+e\}/g, '')
+      expect(out, name).toBe(decode(originalFiles(paperOf(src))))
     }
     // not vacuously: the sources hold every kind of mark
-    const all = Object.values(SOURCES).map(src => decode(originalFiles(paperOf(src), { lines: true, layout: MARK_CLASSES }))).join('\n')
+    const all = Object.values(SOURCES).map(src => decode(originalFiles(paperOf(src), { layout: MARK_CLASSES }))).join('\n')
     for (const m of ['\\axtpma{p', '\\axtpmm{p', '\\axtpm{p', '\\axtpma{n', '\\axthmark{h', '\\leavevmode\\axtmark{t', '\\axtend{t', '\\def\\axt@rfall{']) expect(all).toContain(m)
     expect(all).not.toContain('\\axtpm{n')
   })
   it('puts LAYOUT_TEX after MARK_DEF, on the line the TeX after it begins: the paper\'s lines keep their numbers', () => {
     const p = paperOf(SOURCES.table)
-    const v0 = decode(originalFiles(p, { lines: true })), v1 = decode(originalFiles(p, { lines: true, layout: MARK_CLASSES }))
+    const v0 = decode(originalFiles(p)), v1 = decode(originalFiles(p, { layout: MARK_CLASSES }))
     expect(v1.split('\n').length).toBe(v0.split('\n').length)
     expect(v1.indexOf(LAYOUT_TEX)).toBeGreaterThan(v1.indexOf('\\protected\\def\\axtmark#1{\\axt@colseen\\axt@dest{#1}}'))
     expect(v1.indexOf(LAYOUT_TEX)).toBeLessThan(v1.indexOf('\\documentclass'))
@@ -397,13 +390,13 @@ describe('originalFiles with the layout marks', () => {
     expect(v1).toContain('\\axtpma{p1.3a}\\cite{k}\\axtpm{p1.3b}')
     // spans are the paper's own units
     const spans: { lines?: () => UnitLines<SourceUnit>[] } = {}
-    originalFiles(p, { lines: true, layout: MARK_CLASSES, spans })
+    originalFiles(p, { layout: MARK_CLASSES, spans })
     const found = spans.lines?.() ?? []
     expect(found.length).toBeGreaterThan(0)
     for (const s of found) expect(p.units).toContain(s.unit)
   })
   it('a class list empty gives the cells\' and headings\' marks and the TeX, and no placeholder\'s', () => {
-    const v1 = decode(originalFiles(paperOf(SOURCES.display), { lines: false, layout: [] }))
+    const v1 = decode(originalFiles(paperOf(SOURCES.display), { layout: [] }))
     expect(v1).toContain(LAYOUT_TEX)
     const body = v1.slice(v1.indexOf('\\begin{document}'))
     expect(body).toContain('\\axthmark{h')
@@ -464,22 +457,22 @@ describe('the paper\'s own switch: TeX asked what a mark does before what follow
   it('layoutMarking with `switches`: no mark (2), the opening mark alone (1) or both (0), by the command and what follows it', () => {
     const units = [unit('para', [text('A '), ph('\\cite{c}'), text('. C '), ph('\\cite{d}'), text(' and '), ph('\\cite{e}'), text('? '), ph('\\citet{f}'), text(', '), ph('\\ref{r}'), text('.')])]
     const switches = { '\\cite': '22220010', '\\citet': '00000000', '\\ref': '00000000' }
-    expect(srcs(layoutMarking(units, MARK_CLASSES, { lines: false, switches }).units[0])).toEqual([
+    expect(srcs(layoutMarking(units, MARK_CLASSES, { switches }).units[0])).toEqual([
       'text', 'ph \\cite{c}', 'text', 'ph \\axtpma{p0.3a}', 'ph \\cite{d}', 'text', 'ph \\axtpma{p0.5a}', 'ph \\cite{e}', 'ph \\axtpm{p0.5b}', 'text',
       'ph \\axtpma{p0.7a}', 'ph \\citet{f}', 'ph \\axtpm{p0.7b}', 'text', 'ph \\axtpma{p0.9a}', 'ph \\ref{r}', 'ph \\axtpm{p0.9b}', 'text',
     ])
     // the probe not run: the marks as before; run, a command it did not answer (\ref here) or answered x gets none
-    expect(srcs(layoutMarking(units, MARK_CLASSES, { lines: false, switches: null }).units[0])).toEqual(srcs(layoutMarking(units, MARK_CLASSES, { lines: false }).units[0]))
-    expect(srcs(layoutMarking(units, MARK_CLASSES, { lines: false, switches: { '\\cite': '22220010', '\\citet': '00000000' } }).units[0]).slice(-3)).toEqual(['text', 'ph \\ref{r}', 'text'])
-    expect(srcs(layoutMarking(units, MARK_CLASSES, { lines: false, switches: { ...switches, '\\citet': 'xxxxxxxx' } }).units[0])).toContain('ph \\citet{f}')
-    expect(srcs(layoutMarking(units, MARK_CLASSES, { lines: false, switches: { ...switches, '\\citet': 'xxxxxxxx' } }).units[0])).not.toContain('ph \\axtpma{p0.7a}')
+    expect(srcs(layoutMarking(units, MARK_CLASSES, { switches: null }).units[0])).toEqual(srcs(layoutMarking(units, MARK_CLASSES).units[0]))
+    expect(srcs(layoutMarking(units, MARK_CLASSES, { switches: { '\\cite': '22220010', '\\citet': '00000000' } }).units[0]).slice(-3)).toEqual(['text', 'ph \\ref{r}', 'text'])
+    expect(srcs(layoutMarking(units, MARK_CLASSES, { switches: { ...switches, '\\citet': 'xxxxxxxx' } }).units[0])).toContain('ph \\citet{f}')
+    expect(srcs(layoutMarking(units, MARK_CLASSES, { switches: { ...switches, '\\citet': 'xxxxxxxx' } }).units[0])).not.toContain('ph \\axtpma{p0.7a}')
   })
   it('a footnote\'s call TeX answered for: both marks where they change nothing, none before what fnpct moves; two calls in a row each marked where a mark between them changes nothing', () => {
     const note = (s: string) => unit('footnote', [text(s)], { nested: true } as Partial<SourceUnit>)
     const a = note('One note.'), b = note('Two note.'), c = note('Three note.')
     const call = (n: SourceUnit) => ({ t: 'nested', pre: '\\footnote{', unit: n, post: '}' })
     const units = [a, b, c, unit('para', [text('A'), call(a), call(b), text(' and'), call(c), text('. D')])]
-    const marked = (switches: Record<string, string> | null) => srcs(layoutMarking(units, MARK_CLASSES, { lines: false, switches }).units[3])
+    const marked = (switches: Record<string, string> | null) => srcs(layoutMarking(units, MARK_CLASSES, { switches }).units[3])
     // the probe not run: C1, the opening mark alone, and nothing on the second call of two
     expect(marked(null)).toEqual(['text', 'ph \\axtpma{n3.1a}', 'nested', 'nested', 'text', 'ph \\axtpma{n3.4a}', 'nested', 'text'])
     // fnpct: a call before a full stop gets none; a mark between two calls changes nothing
@@ -491,7 +484,7 @@ describe('the paper\'s own switch: TeX asked what a mark does before what follow
     const p = paperIn('One\\footnote{A}\\footnote{B} and more.')
     const pieces = p.units[0]?.pieces as Piece[]
     expect(pieces.filter(x => x.t === 'ph').map(x => classOf(x))).toEqual(['footnote', 'footnote'])
-    expect(srcs(layoutMarking(p.units, MARK_CLASSES, { lines: false }).units[0])).toContain('ph \\axtpma{n0.1a}')
+    expect(srcs(layoutMarking(p.units, MARK_CLASSES).units[0])).toContain('ph \\axtpma{n0.1a}')
   })
   // (held here since lane c1-rewrites: the probe's rows and the switch through the moved marks alone, without today's reading,
   // layout/marks.mjs switchedOf and askedCommands, which the cut-over deletes)
@@ -510,11 +503,11 @@ describe('the paper\'s own switch: TeX asked what a mark does before what follow
   })
   it('originalFiles passes `switches` on; without `layout` it changes no byte (the moved compile\'s marked files)', () => {
     const p = paperOf('\\documentclass{article}\n\\begin{document}\nA claim \\cite{k}. And \\cite{j} again, see \\ref{t}.\n\\end{document}\n')
-    const v1 = decode(originalFiles(p, { lines: true, layout: MARK_CLASSES, switches: { '\\cite': '22220000', '\\ref': '00000000' } }))
+    const v1 = decode(originalFiles(p, { layout: MARK_CLASSES, switches: { '\\cite': '22220000', '\\ref': '00000000' } }))
     expect(v1).toContain('A claim \\cite{k}. And \\axtpma{p0.3a}\\cite{j}\\axtpm{p0.3b} again')
-    expect(decode(originalFiles(p, { lines: true, layout: MARK_CLASSES, switches: null }))).toBe(decode(originalFiles(p, { lines: true, layout: MARK_CLASSES })))
+    expect(decode(originalFiles(p, { layout: MARK_CLASSES, switches: null }))).toBe(decode(originalFiles(p, { layout: MARK_CLASSES })))
     const t = paperOf(SOURCES.table)
-    for (const lines of [false, true]) expect(sha(originalFiles(t, { lines, switches: { '\\cite': '22222222' } }).get('main.tex') as Uint8Array)).toBe(PIN.table?.[lines ? 'lines' : 'plain'])
+    expect(sha(originalFiles(t, { switches: { '\\cite': '22222222' } }).get('main.tex') as Uint8Array)).toBe(PIN.table)
   })
 })
 
@@ -657,7 +650,7 @@ describe('what a paper\'s macro sets: TeX asked (the ink section), and LaTeX\'s 
   })
   it('layoutMarking: a macro TeX said sets no ink gets no mark, where it would have had one; the rest as before', () => {
     const p = paperIn('Words \\fontsize{7pt}{1em} more and \\bert{} here, and so on.')
-    const opens = (inkless: string[] | null) => layoutMarking(p.units, MARK_CLASSES, { lines: false, inkless }).units.flatMap(u => srcs(u)).filter(s => /^ph \\axtpma/.test(s))
+    const opens = (inkless: string[] | null) => layoutMarking(p.units, MARK_CLASSES, { inkless }).units.flatMap(u => srcs(u)).filter(s => /^ph \\axtpma/.test(s))
     expect(opens(null).length).toBeGreaterThan(0)
     const marked = (inkless: string[] | null) => opens(inkless).length
     // (the paper's own macro TeX said sets no ink; \\fontsize the role table proves sets no letters gets none either way)
@@ -689,9 +682,9 @@ describe('LAYOUT_TEX', () => {
     // MARK_DEF's own mark gated too
     expect(LAYOUT_TEX).toMatch(/\\protected\\def\\axtmark#1\{[^}]*\\ifaxt@off/)
     for (const word of ['\\typeout', '\\wlog', '\\newcount', '\\newdimen', '\\newskip']) expect(LAYOUT_TEX).not.toContain(word)
-    // five messages alone, a unit's alignment once its paragraph ended or at its end mark (AXT-ALIGN, layout-align.test.ts), a
-    // cell's column class at its template's end (AXT-CELL, the engine's readAlign), for a cell's own unit and for each unit on the
-    // cell's line, and a colour piece's fill (AXT-COLOUR, readColours), and one write to the log at the shipout, each bracketed
+    // five messages alone, a unit's alignment once its paragraph ended or at its end mark (AXT-ALIGN, layout-align.test.ts), its
+    // skips with the first of the two (AXT-SKIPS), a cell's column class at its template's end (AXT-CELL, the engine's readAlign),
+    // for a cell's own unit and for each unit on the cell's line, and a colour piece's fill (AXT-COLOUR, readColours), and one write to the log at the shipout, each bracketed
     // body's frame (AXT-BODY, readBodies): each a line of its own, which no reader of the log but theirs reads, and nothing
     // typeset changes
     expect(LAYOUT_TEX.match(/\\message/g)).toHaveLength(5)
@@ -699,7 +692,7 @@ describe('LAYOUT_TEX', () => {
     expect(LAYOUT_TEX.match(/\\write/g)).toHaveLength(3)
     expect(LAYOUT_TEX.match(/\\immediate\\write\\@auxout/g)).toHaveLength(2)
     expect(LAYOUT_TEX).toContain('\\write-1{AXT-BODY ')
-    expect(LAYOUT_TEX.match(/AXT-[A-Z]+/g)).toEqual(['AXT-ALIGN', 'AXT-ALIGN', 'AXT-CELL', 'AXT-CELL', 'AXT-COLOUR', 'AXT-BODY'])
+    expect(LAYOUT_TEX.match(/AXT-[A-Z]+/g)).toEqual(['AXT-ALIGN', 'AXT-ALIGN', 'AXT-SKIPS', 'AXT-CELL', 'AXT-CELL', 'AXT-COLOUR', 'AXT-BODY'])
     // one line, no comment: the paper's lines keep their numbers in the log
     expect(LAYOUT_TEX).not.toContain('\n')
     expect(LAYOUT_TEX).not.toContain('%')
@@ -742,7 +735,7 @@ describe('LAYOUT_TEX', () => {
     expect(def.split('\\regex_replace_all').length).toBe(2)
     // every name is a mark LAYOUT_TEX or the names define, and the three the placeholders and headings carry are the ones the text holds
     for (const name of UNMARK_CS) expect(`${LAYOUT_TEX}`, name).toContain(`\\def\\${name}{`)
-    const text = Object.values(SOURCES).map(src => decode(originalFiles(paperOf(src), { lines: true, layout: MARK_CLASSES })).replace(LAYOUT_TEX, '')).join('\n')
+    const text = Object.values(SOURCES).map(src => decode(originalFiles(paperOf(src), { layout: MARK_CLASSES })).replace(LAYOUT_TEX, '')).join('\n')
     const used = new Set([...text.matchAll(/\\(axt(?:pma|pm|hmark|nma|nmb))\{/g)].map(m => m[1]))
     expect([...used].sort()).toEqual(['axthmark', 'axtpm', 'axtpma'])
     for (const name of used) expect(UNMARK_CS, name).toContain(name)
@@ -754,7 +747,7 @@ describe('LAYOUT_TEX', () => {
       for (const at of [0, 1, name.length - 1, name.length]) for (const brace of ['{', '}']) expect(MARK_NAME.test(name.slice(0, at) + brace + name.slice(at)), `${name} + ${brace} at ${at}`).toBe(false)
     }
     // the name of every mark argument the marked originals hold, and every babel key
-    const text = Object.values(SOURCES).map(src => decode(originalFiles(paperOf(src), { lines: true, layout: MARK_CLASSES })).replace(LAYOUT_TEX, '')).join('\n')
+    const text = Object.values(SOURCES).map(src => decode(originalFiles(paperOf(src), { layout: MARK_CLASSES })).replace(LAYOUT_TEX, '')).join('\n')
     const args = [...text.matchAll(/\\axt(?:pma|pm|hmark)\{([^}]*)\}/g)].map(m => m[1] as string)
     expect(args.length).toBeGreaterThan(10)
     for (const arg of args) expect(MARK_NAME.test(arg), arg).toBe(true)
@@ -990,13 +983,13 @@ describe("babel's names (D1a)", () => {
 \section*{Contents}
 \end{document}
 `)], ['lit.sty', new TextEncoder().encode(style)]]))
-    const v1 = originalFiles(p, { lines: true, layout: MARK_CLASSES })
+    const v1 = originalFiles(p, { layout: MARK_CLASSES })
     expect(decode(new Map([['main.tex', v1.get('lit.sty') as Uint8Array]]))).toBe(String.raw`\ProvidesPackage{lit}\renewenvironment{abstract}{\centerline{\bf \axtnma{abstract}Abstract\axtnmb{abstract}}}{}`)
     const main = decode(v1)
     // the main file's preamble, never its body (a heading the paper writes is its own)
     expect(main).toContain(String.raw`\renewcommand\tableofcontents{\section*{\axtnma{contents}Contents\axtnmb{contents}}}`)
     expect(main.slice(main.indexOf('\\begin{document}'))).not.toContain('\\axtnma')
-    expect([...originalFiles(p, { lines: true }).keys()]).toEqual(['main.tex'])
+    expect([...originalFiles(p).keys()]).toEqual(['main.tex'])
   })
 
   it('the name section asks, for each key wrapped, whether its own text holds a lowercase letter; readNameProbe reads its rows', () => {
@@ -1029,12 +1022,12 @@ describe("backref's list after an entry (latex-front.mjs BACKREF_LIST): its mark
   it('the marking writes the name of its marks in its place, nothing of its own source, and no mark around it: whatever stands before it', () => {
     for (const before of [text('Layer normalization, 2016.'), ph('\\url{https://a.org}'), ph('\\cite{a}'), ph('\\doi{10.1/x}')]) {
       const u = entry([text('Ba and Kiros. '), before, ph('\\axtbackref')])
-      const marked = layoutMarking([u], MARK_CLASSES, { lines: false, switches: { '\\cite': '22222222', '\\url': '22222222' } }).units[0]?.pieces as Piece[]
+      const marked = layoutMarking([u], MARK_CLASSES, { switches: { '\\cite': '22222222', '\\url': '22222222' } }).units[0]?.pieces as Piece[]
       expect(marked.at(-1), JSON.stringify(before)).toEqual({ t: 'ph', src: '\\axtbrname{p0.2}' })
       expect(marked.some(p => p.t === 'ph' && /axtbackref|p0\.2[ab]/.test(p.src ?? '')), JSON.stringify(before)).toBe(false)
     }
     // (a unit of no mark of its own, or the paper's macros unmarked: nothing at all)
-    expect(srcs(layoutMarking([entry([text('Ba and Kiros.'), ph('\\axtbackref')])], MARK_CLASSES.filter(c => c !== 'macro'), { lines: false }).units[0])).toEqual(['text'])
+    expect(srcs(layoutMarking([entry([text('Ba and Kiros.'), ph('\\axtbackref')])], MARK_CLASSES.filter(c => c !== 'macro')).units[0])).toEqual(['text'])
   })
   it('is no sample of the probe\'s: TeX is never asked what a command of no source sets', () => {
     const units = [entry([text('Ba and Kiros. '), ph('\\natexlab{a}'), text(' more words'), ph('\\axtbackref')])]
@@ -1056,7 +1049,7 @@ describe("each colour piece's fill, as TeX set its run in the marked original (P
   const open = (src: string, id = 1) => ({ t: 'open', id, src }), close = (src: string, id = 1) => ({ t: 'close', id, src })
   it('the marking writes the colour right inside a \\textcolor group and right after a \\color switch, and nowhere else', () => {
     const u = unit([text('a '), open('\\textcolor{blue!60!black}{'), text('b'), close('}'), text(' c '), ph('\\color[HTML]{245B60}'), text(' d '), open('\\colorbox{blue!5}{', 2), text('e'), close('}', 2), ph('\\color')])
-    const marked = layoutMarking([u], MARK_CLASSES, { lines: false }).units[0]?.pieces as { t: string; src?: string; s?: string }[]
+    const marked = layoutMarking([u], MARK_CLASSES).units[0]?.pieces as { t: string; src?: string; s?: string }[]
     expect(marked.map(p => p.src ?? p.s)).toEqual(['a ', '\\textcolor{blue!60!black}{', '\\axtcolour{c0.1}', 'b', '}', ' c ', '\\color[HTML]{245B60}', '\\axtcolour{c0.5}', ' d ', '\\colorbox{blue!5}{', 'e', '}', '\\color'])
     expect([open('\\textcolor[rgb]{0,0,1}{'), ph('\\color{red}'), ph('\\color{red} x'), open('\\textcolor{red}'), open('\\colorbox{red}{')].map(colourPieceOf)).toEqual([true, true, false, false, false])
   })
@@ -1098,13 +1091,13 @@ describe('an opening point that waits in vertical mode is set with its unit, not
 
 describe("a unit's start mark before the marks that open its head piece (2610.21085v1 u44)", () => {
   const enc = (s: string) => new TextEncoder().encode(s), dec = (b: Uint8Array | undefined) => new TextDecoder('latin1').decode(b)
-  const marked = (body: string) => dec(originalFiles(openPaper(new Map([['main.tex', enc(`\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`)]])), { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+  const marked = (body: string) => dec(originalFiles(openPaper(new Map([['main.tex', enc(`\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`)]])), { layout: LAYOUT_CLASSES }).get('main.tex'))
   it("after a run-in heading that holds a formula: the head formula's point is set in horizontal mode, at the unit's start", () => {
     const tex = marked('\\paragraph{What $V$ is, and what it is defined on.}\n$V(q)$ is not a fixed label space, and $p_e$ is a frequency.\n')
     // (before: \axtpmm{p1.0a}\leavevmode\axtmark{1s}, the opening mark waiting in vertical mode until the heading's
     // \axtpmm{p0.1a}, which \everypar sets first, set it there)
     expect(tex).toContain('\\paragraph{\\axthmark{h0s}What \\axtpmm{p0.1a}$V$\\axtpm{p0.1b} is, and what it is defined on.\\axthmark{h0e}}')
-    expect(tex).toContain('\\axtlines{1}\\leavevmode\\axtmark{1s}\\axtpmm{p1.0a}$V(q)$\\axtpm{p1.0b} is not')
+    expect(tex).toContain('\n\\leavevmode\\axtmark{1s}\\axtpmm{p1.0a}$V(q)$\\axtpm{p1.0b} is not')
     expect(tex).not.toMatch(/\\axtpm[am]\{p1\.0a\}\\leavevmode/)
   })
   it('a citation first, a macro glued to the word after it, a heading formula first: the same order; a mark inside the unit as before', () => {
@@ -1116,7 +1109,7 @@ describe("a unit's start mark before the marks that open its head piece (2610.21
   })
   it("the layout marking flags its opening marks, and nothing else, as opening the piece after them", () => {
     const u = { kind: 'para', pieces: [{ t: 'ph', src: '$x$' }, { t: 'text', s: ' and ' }, { t: 'ph', src: '\\cite{k}' }, { t: 'text', s: '.' }] } as unknown as SourceUnit
-    const { units: [c] } = layoutMarking([u], LAYOUT_CLASSES, { lines: false })
+    const { units: [c] } = layoutMarking([u], LAYOUT_CLASSES)
     const opens = ((c?.pieces ?? []) as { t: string; src?: string; opens?: boolean }[]).filter(p => p.opens).map(p => p.src)
     expect(opens).toEqual(['\\axtpmm{p0.0a}', '\\axtpma{p0.2a}'])
   })

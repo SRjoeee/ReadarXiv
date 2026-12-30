@@ -119,7 +119,6 @@ function optionsOf(r: Seeded, units: readonly Unit[], text: string): Options {
   const pairs = completeMacros([{ file: 'main.tex', text }])
   const complete = r.pick<Options['complete']>([null, pairs, new Map(pairs), BEFORE.completeCalled(units, pairs), OWN])
   return {
-    lines: r.next() < 0.5,
     switches: switchesOf(r, units),
     inkless: r.next() < 0.5 ? ink.filter(() => r.next() < 0.3) : null,
     complete,

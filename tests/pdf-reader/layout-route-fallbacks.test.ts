@@ -29,18 +29,18 @@ describe('a Latin-1 source (2610.20581): the layout compile\'s files are the pap
   it('is the marked original\'s, its inputenc the paper\'s; the live path\'s original is UTF-8 as before', () => {
     const p = paper()
     expect(transcoded(p).has('main.tex')).toBe(true)
-    const marked = originalFiles(p, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex')
+    const marked = originalFiles(p, { layout: LAYOUT_CLASSES }).get('main.tex')
     expect(high(marked)).toEqual([0xe9, 0xa0])
     expect(new TextDecoder('latin1').decode(marked)).toContain('\\usepackage[latin1]{inputenc}')
     // (asked for, the layout's files transcoded as the live path's)
-    expect(high(originalFiles(p, { lines: true, layout: LAYOUT_CLASSES, transcode: true }).get('main.tex'))).toEqual([0xc3, 0xa9, 0xc2, 0xa0])
-    for (const lines of [false, true]) expect(high(originalFiles(p, { lines }).get('main.tex'))).toEqual([0xc3, 0xa9, 0xc2, 0xa0])
-    expect(high(originalFiles(p, { lines: true, transcode: false }).get('main.tex'))).toEqual([0xe9, 0xa0])
+    expect(high(originalFiles(p, { layout: LAYOUT_CLASSES, transcode: true }).get('main.tex'))).toEqual([0xc3, 0xa9, 0xc2, 0xa0])
+    expect(high(originalFiles(p).get('main.tex'))).toEqual([0xc3, 0xa9, 0xc2, 0xa0])
+    expect(high(originalFiles(p, { transcode: false }).get('main.tex'))).toEqual([0xe9, 0xa0])
   })
 
   it('is CM\'s unmarked drafts\' too, so that the aux they write is the marked passes\'', async () => {
     const files = new Map([['main.aux', enc('\\relax \n')]])
-    const c = compiler([PROBE, { ok: true, pdf: null, log: 'AXT-END\n', files }, { ok: true, pdf: enc('%PDF-1.7 marked'), log: 'AXT-END\n', files }])
+    const c = compiler([PROBE, { ok: true, pdf: null, log: 'Output written on main.pdf (1 page, 9999 bytes).\n', files }, { ok: true, pdf: enc('%PDF-1.7 marked'), log: 'Output written on main.pdf (1 page, 9999 bytes).\n', files }])
     const made = await markedOfPaper(paper(), { final: false, compile: c.compile, converge: true })
     expect(made).toMatchObject({ cm: { drafts: 1, marked: 1, settled: true } })
     expect(c.asked.map(r => r.draft)).toEqual([undefined, true, false])
@@ -50,7 +50,7 @@ describe('a Latin-1 source (2610.20581): the layout compile\'s files are the pap
   it('changes no byte of a source that is not transcoded', () => {
     const p = openPaper(new Map([['main.tex', enc('\\documentclass{article}\n\\usepackage[utf8]{inputenc}\n\\begin{document}\nMathématiques here.\n\\end{document}\n')]]))
     expect(transcoded(p).size).toBe(0)
-    for (const layout of [null, LAYOUT_CLASSES]) expect(originalFiles(p, { lines: true, layout, transcode: false })).toEqual(originalFiles(p, { lines: true, layout, transcode: true }))
+    for (const layout of [null, LAYOUT_CLASSES]) expect(originalFiles(p, { layout, transcode: false })).toEqual(originalFiles(p, { layout, transcode: true }))
   })
 })
 
@@ -62,7 +62,7 @@ describe('an argument TeX reads verbatim (2610.19860): no mark of ours inside it
   const close = (id = 1): Piece => ({ t: 'close', id, src: '}' })
   const unit = (pieces: Piece[]) => ({ kind: 'para', file: 'main.tex', start: 0, end: 0, pieces }) as SourceUnit
   const srcs = (u: SourceUnit | undefined) => ((u?.pieces ?? []) as Piece[]).map(p => (p.t === 'text' ? p.t : p.t === 'ph' ? `ph ${p.src}` : `${p.t} ${p.src}`))
-  const marked = (pieces: Piece[]) => srcs(layoutMarking([unit(pieces)], LAYOUT_CLASSES, { lines: false }).units[0])
+  const marked = (pieces: Piece[]) => srcs(layoutMarking([unit(pieces)], LAYOUT_CLASSES).units[0])
 
   it('a \\url read as a group: its argument has none, the unit\'s other placeholders keep theirs', () => {
     // (llncs.cls' \\AtBeginDocument{\\@ifundefined{url}{\\def\\url#1{#1}}{}} read as \\url's definition: its argument a group,
@@ -97,7 +97,7 @@ describe('a class\'s fallback definition (2610.19860\'s llncs.cls): not the comm
   it('llncs.cls\' \\@ifundefined{url}{\\def\\url#1{#1}}{} in an \\AtBeginDocument, under hyperref: each \\url one placeholder, marked around it alone', () => {
     const CLS = '\\NeedsTeXFormat{LaTeX2e}\\ProvidesClass{llncs}\\LoadClass{article}\n\\AtBeginDocument{\\@ifundefined{url}{\\def\\url#1{#1}}{}}\n'
     const p = openPaper(new Map([['main.tex', enc(`\\documentclass{llncs}\n\\usepackage{hyperref}\n\\begin{document}\nThe code is available at\\newline\n\\url{https://github.com/a/b-c} with $x$.\n\\end{document}\n`)], ['llncs.cls', enc(CLS)]]))
-    const marked = ((layoutMarking(p.units, LAYOUT_CLASSES, { lines: false }).units[0]?.pieces ?? []) as { t: string; src?: string }[]).map(q => q.src ?? q.t)
+    const marked = ((layoutMarking(p.units, LAYOUT_CLASSES).units[0]?.pieces ?? []) as { t: string; src?: string }[]).map(q => q.src ?? q.t)
     expect(marked).toEqual(['text', '\\newline', 'text', '\\axtpma{p0.3a}', '\\url{https://github.com/a/b-c}', '\\axtpm{p0.3b}', 'text', '\\axtpmm{p0.5a}', '$x$', '\\axtpm{p0.5b}', 'text'])
   })
   it('each guard of the name being undefined, \\unless inverting a conditional, and \\providecommand', () => {
@@ -178,7 +178,7 @@ describe('a class\'s fallback definition (2610.19860\'s llncs.cls): not the comm
 
 describe('the guard, the base page asked: no marked original of more pages than arXiv\'s stands', () => {
   const TEX = 'This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2025) (preloaded format=pdflatex)\n'
-  const ran = (pdf: Uint8Array, pages: number, ms?: number): Compiled => ({ ok: true, pdf, log: `${TEX}AXT-END\nOutput written on main.pdf (${pages} pages, 9999 bytes).\n`, ...(ms === undefined ? {} : { ms }) })
+  const ran = (pdf: Uint8Array, pages: number, ms?: number): Compiled => ({ ok: true, pdf, log: `${TEX}Output written on main.pdf (${pages} pages, 9999 bytes).\n`, ...(ms === undefined ? {} : { ms }) })
   const MARKED = enc('%PDF-1.7 the marked original'), AGAIN = enc('%PDF-1.7 the marked original again'), OWN = enc('%PDF-1.7 the paper alone')
   const paper = () => openPaper(new Map([['main.tex', enc('\\documentclass{article}\n\\begin{document}\nA paragraph of words with $x$ here.\n\nAnother paragraph of words.\n\\end{document}\n')]]))
   /** the marked original of 5 pages, again so with the name marks off, then the unmarked original of `own` pages */

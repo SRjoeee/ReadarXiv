@@ -46,5 +46,5 @@ export declare function errorUnits(paper: Paper, log: string | null | undefined,
 /** the units the marked compile's errors stand in where no unit's line does: the mark of ours nearest before each error's place in
  *  the innermost level of TeX's context that shows one, but the paper's own errors (`own`) and those a name mark of ours stands in */
 export declare function contextUnits(log: string | null | undefined, count: number, own?: Set<string> | null): Set<number>
-/** the unmarked original's files: the main one with graphicx's draft and END_TEX on one line before its first */
+/** the unmarked original's files: the main one with graphicx's draft option on a line before its first */
 export declare const unmarkedFiles: (paper: Paper) => Map<string, Uint8Array>

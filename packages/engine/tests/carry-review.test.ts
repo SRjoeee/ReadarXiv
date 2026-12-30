@@ -48,7 +48,7 @@ describe("the display probe is asked of a nested note the bytes the marked TeX h
       const paper = paperOf(body)
       const sample = carrySamples(paper.project.units).find((s) => s.startsWith('\\footnote{'))
       expect(sample).toBeDefined()
-      const marked = withoutOurMarks(dec(originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex')))
+      const marked = withoutOurMarks(dec(originalFiles(paper, { layout: LAYOUT_CLASSES }).get('main.tex')))
       expect(marked).toContain(sample)
       expect(sample).not.toMatch(/\\relax[A-Za-z]/)
     })
@@ -77,8 +77,7 @@ describe("a call's opening mark before a word only where TeX answered the skippe
     const switches: Record<string, string> = codes === null ? {} : { '\\footnotemark': codes }
     const quiet = afterDisplay ? ['\\footnotemark'] : []
     return (
-      layoutMarking([u] as unknown as SourceUnit[], MARK_CLASSES, { lines: false, switches, quiet }).units[0]!
-        .pieces as {
+      layoutMarking([u] as unknown as SourceUnit[], MARK_CLASSES, { switches, quiet }).units[0]!.pieces as {
         t: string
         src?: string
       }[]

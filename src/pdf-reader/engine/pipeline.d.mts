@@ -58,5 +58,6 @@ export { DRAW_ARGS, DRAW_BYTES, DRAW_COORD, DRAW_DEST, DRAW_FALLBACK, DRAW_FONTS
 export { drawDataOf } from './pipeline/draw-data.mjs'
 export type { Draw, DrawDest, DrawFont, DrawItem, DrawLink, DrawSource } from './layer-proto/draw.mjs'
 export { isMemoryError } from '@readarxiv/engine'
+export { completeLog } from './pipeline/typeset/tex.mjs'
 // the faces' coverage and metrics
 export { COVERAGE, COVERAGE_SOURCE, METRICS } from './rules/font-coverage.mjs'

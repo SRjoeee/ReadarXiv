@@ -144,13 +144,13 @@ export declare const asSet: (s: string) => string
  *  mark by its unit and source piece index, a draft image frame's corner (g), a babel name's start or end (n<occurrence>.<key>.s) */
 export declare const MARK_NAME: RegExp
 /** the units with their layout marks as pieces of their own (each unit copied; the paper's units untouched), and each
- *  unit's mark for patch(): MARK_DEF's for a marked unit (with \axtlines when `lines`), a cell's and a heading's own;
+ *  unit's mark for patch(): MARK_DEF's for a marked unit, a cell's and a heading's own;
  *  marks taken off where `switches` (TeX's answers) says they change what follows */
-export declare function layoutMarking(units: readonly SourceUnit[], classes: readonly MarkClass[], o: { lines: boolean; switches?: Switches | null; inkless?: readonly string[] | null; complete?: Complete | ReadonlyMap<string, number> | readonly (readonly [string, number])[] | null; apart?: readonly string[] | null; quiet?: readonly string[] | null }): { units: SourceUnit[]; mark(u: SourceUnit): UnitMark }
+export declare function layoutMarking(units: readonly SourceUnit[], classes: readonly MarkClass[], o?: { switches?: Switches | null; inkless?: readonly string[] | null; complete?: Complete | ReadonlyMap<string, number> | readonly (readonly [string, number])[] | null; apart?: readonly string[] | null; quiet?: readonly string[] | null }): { units: SourceUnit[]; mark(u: SourceUnit): UnitMark }
 
 /** the marks file (internal, prep/<mid>/marks-<sha>.json): what the layout maker reads from the marked original */
 export interface LayoutMarks {
-  schema: 15
+  schema: 16
   /** the engine that compiled it (meta.compiler) */
   engine: string
   /** what the marked original was marked with: layoutMarking's classes and the paper's own switch (TeX's answers to the
@@ -169,8 +169,6 @@ export interface LayoutMarks {
   marks: [name: string, page: number, x: number, y: number][]
   /** names the log reports set twice */
   dropped: string[]
-  /** each unit's line count (LINES_TEX's AXT-LINES) */
-  lines: [id: number, n: number][]
   /** each unit's alignment as TeX set its paragraph (readAlign): centred, flush left, flush right, justified; ids rising */
   align: [id: number, code: AlignCode][]
   /** each colour piece's fill as TeX set its run (readColours): [unit, k, 0xRRGGBB], rising by unit and k */
@@ -205,7 +203,7 @@ export declare function destRect(a: unknown): [x0: number, y0: number, x1: numbe
 export declare const MARKS_CAP: number
 export declare const MARKS_VALUES: number
 export declare const MARKS_DEPTH: number
-export declare const MARKS_SCHEMA: 15
+export declare const MARKS_SCHEMA: 16
 /** a unit's alignment code (readAlign) */
 export type AlignCode = 'c' | 'l' | 'r' | 'j'
 export declare const ALIGN_CODES: readonly AlignCode[]
@@ -239,7 +237,7 @@ export type MarkedDark = 'unread' | 'capped' | 'degraded' | null
 /** the head's verdict on the paper's links (read before any page): how many its link pages hold and their destinations' names,
  *  or null where it has none (a page's annotations that could not be read or past MAX_LINKS, or all past LINKS_MAX) */
 export interface MarkedLinks { count: number; dests: string[] }
-export interface MarkedHead { pages: number; marking: LayoutMarks['marking']; dropped: string[]; set: Set<string>; named: [string, number | null, number, number][]; destPage: Map<string, number>; pageOf: Map<string, number>; lines: [number, number][]; align: [number, AlignCode][]; colours: [number, number, number][]; unitMarks: UnitMarks | null; links: MarkedLinks | null }
+export interface MarkedHead { pages: number; marking: LayoutMarks['marking']; dropped: string[]; set: Set<string>; named: [string, number | null, number, number][]; destPage: Map<string, number>; pageOf: Map<string, number>; align: [number, AlignCode][]; colours: [number, number, number][]; unitMarks: UnitMarks | null; links: MarkedLinks | null }
 /** one page of the marked original as it is read: its tokens, the words first seen on it, the pieces found once it was read,
  *  why it has no ink (null: it has), the page before which every opening point's piece is found, the points read again on it */
 export interface MarkedPage { p: number; view: number[]; tokens: number[]; words: string[]; owned: [string, OwnedRow][]; links: LinkRow[] | null; dark: MarkedDark; found: number; repeats: string[] }
@@ -247,7 +245,7 @@ export interface MarkedPage { p: number; view: number[]; tokens: number[]; words
 export type MarkedEvent =
   | { head: MarkedHead }
   | { page: MarkedPage }
-  | { end: { owned: [string, OwnedRow][]; twice: Set<string>; lines: [number, number][]; align: [number, AlignCode][]; colours: [number, number, number][] } }
+  | { end: { owned: [string, OwnedRow][]; twice: Set<string>; align: [number, AlignCode][]; colours: [number, number, number][] } }
 /** the marked original read a page at a time, an async generator: its head, each page in order, its end */
 export declare function markedPages(marked: unknown, log: string, o: MarkedOptions): AsyncGenerator<MarkedEvent>
 /** the marked original read once, a page at a time (markedPages, drained): the marks in memory (as parseLayoutMarks reads their

@@ -274,7 +274,7 @@ const PAPERS = [
   const paper = LIVE.openPaper(files)
   const samples = MARKS.inkSamples(paper.units)
   // (the loop's first pass: the marked files, the statements after the layout marks; with the asks where they are known)
-  const marked = (asks) => LIVE.originalFiles(paper, { lines: true, layout: MARKS.LAYOUT_CLASSES, statements: true, asks })
+  const marked = (asks) => LIVE.originalFiles(paper, { layout: MARKS.LAYOUT_CLASSES, statements: true, asks })
   const asked = LIVE.askPlan ? LIVE.askPlan(paper.project, samples) : { at: new Map(), asked: [] }
   return { ...p, files, asked, sides: { base: marked(null), asks: marked(asked) } }
 })
@@ -374,7 +374,7 @@ for (const year of YEARS) {
       for (const [n, [log, baseLog]] of Object.entries(logs)) {
         const errors = outside(log), baseErrors = outside(baseLog)
         if (errors.length !== baseErrors.length) faults.push(`TeX pass ${n}: ${errors.length} errors outside the asks, the base ${baseErrors.length}: ${errors.filter((x) => !baseErrors.includes(x)).slice(0, 3).join(' | ')}`)
-        if (!/^AXT-END$/m.test(log) || !/^AXT-END$/m.test(baseLog)) faults.push(`pass ${n} did not run through`)
+        if (!LIVE.completeLog(log) || !LIVE.completeLog(baseLog)) faults.push(`pass ${n} did not run through`)
       }
       // (every text item of the first pass's PDF, the asks in it, and of the second's, where it stands without the asks)
       for (const [n, x, y] of [['first', `${a}-pdf`, `${b}-pdf`], ['second', a, b]]) {

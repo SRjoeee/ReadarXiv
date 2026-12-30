@@ -30,7 +30,7 @@ const texts = (m: Map<string, Uint8Array>) => [...m].map(([p, b]) => [p, new Tex
 /** a latex paper's files with the DVI marks taken out */
 const withoutDvi = (s: string) => s.split(DVI_MARK_DEF).join('').split(DVI_LAYOUT_TEX).join('')
 const SWITCHES = { '\\cite': '00000000', '\\footnote': '00000000' }
-const layoutOf = (p: ReturnType<typeof paperOf>) => originalFiles(p, { lines: true, layout: LAYOUT_CLASSES, switches: SWITCHES, inkless: [] })
+const layoutOf = (p: ReturnType<typeof paperOf>) => originalFiles(p, { layout: LAYOUT_CLASSES, switches: SWITCHES, inkless: [] })
 
 describe('the DVI marks', () => {
   it('the engine of arXiv\'s `latex` compiler, its long form read as it', () => {
@@ -61,17 +61,17 @@ describe('the DVI marks', () => {
     for (const s of [DVI_MARK_DEF, DVI_LAYOUT_TEX]) { expect(s).not.toMatch(/[\n%]/); expect(s.startsWith('\\makeatletter') && s.endsWith('\\makeatother')).toBe(true) }
   })
 
-  it('a latex paper\'s files: the DVI marks after the marks\' own TeX, in the probe, the marked original and the unmarked one with lines', () => {
+  it('a latex paper\'s files: the DVI marks after the marks\' own TeX, in the probe and in the marked original, with the layout marks or the plain ones alone', () => {
     const p = paperOf('latex')
-    const probe = main(probeFiles(p)), marked = main(layoutOf(p)), lined = main(originalFiles(p, { lines: true }))
+    const probe = main(probeFiles(p)), marked = main(layoutOf(p)), plain = main(originalFiles(p))
     for (const t of [probe, marked]) {
       expect(t.indexOf(MARK_DEF + DVI_MARK_DEF + LAYOUT_TEX + DVI_LAYOUT_TEX)).toBeGreaterThanOrEqual(0)
       expect(t.indexOf(DVI_LAYOUT_TEX)).toBeLessThan(t.indexOf('\\documentclass'))
     }
-    expect(lined).toContain(MARK_DEF + DVI_MARK_DEF)
-    expect(lined).not.toContain(DVI_LAYOUT_TEX)
+    expect(plain).toContain(MARK_DEF + DVI_MARK_DEF)
+    expect(plain).not.toContain(DVI_LAYOUT_TEX)
     // the name marks off: NAMES_OFF on the same line, after them
-    const off = main(originalFiles(p, { lines: true, layout: LAYOUT_CLASSES, switches: SWITCHES, inkless: [], names: false }))
+    const off = main(originalFiles(p, { layout: LAYOUT_CLASSES, switches: SWITCHES, inkless: [], names: false }))
     expect(off).toContain(`${LAYOUT_TEX}${DVI_LAYOUT_TEX}\\makeatletter\\let\\axt@nmall\\relax\\makeatother`)
   })
 
@@ -81,15 +81,14 @@ describe('the DVI marks', () => {
       const p = paperOf(compiler)
       for (const t of texts(probeFiles(p))) expect(t[1]).not.toContain(DVI_MARK_DEF)
       for (const t of texts(layoutOf(p))) { expect(t[1]).not.toContain(DVI_MARK_DEF); expect(t[1]).not.toContain(DVI_LAYOUT_TEX) }
-      for (const t of texts(originalFiles(p, { lines: true }))) expect(t[1]).not.toContain(DVI_MARK_DEF)
+      for (const t of texts(originalFiles(p))) expect(t[1]).not.toContain(DVI_MARK_DEF)
     }
     // (the README is the only other file; the main file as the pdflatex paper's once the DVI marks are out)
     const plain = paperOf('pdflatex')
     expect(withoutDvi(main(probeFiles(dvi)))).toBe(main(probeFiles(plain)))
     expect(withoutDvi(main(layoutOf(dvi)))).toBe(main(layoutOf(plain)))
-    expect(withoutDvi(main(originalFiles(dvi, { lines: true })))).toBe(main(originalFiles(plain, { lines: true })))
-    expect(main(originalFiles(dvi))).toContain(DVI_MARK_DEF)
     expect(withoutDvi(main(originalFiles(dvi)))).toBe(main(originalFiles(plain)))
+    expect(main(originalFiles(dvi))).toContain(DVI_MARK_DEF)
   })
 
   it('a compile\'s last TeX pass: neither xdvipdfmx\'s step nor dvipdfmx\'s, which follow it, is one', () => {
@@ -102,7 +101,7 @@ describe('the DVI marks', () => {
   it('every unit on the lines it stood on: the DVI marks add no line', () => {
     const at = (p: ReturnType<typeof paperOf>) => {
       const spans: { lines?: () => UnitLines<SourceUnit>[] } = {}
-      originalFiles(p, { lines: true, layout: LAYOUT_CLASSES, switches: SWITCHES, inkless: [], spans })
+      originalFiles(p, { layout: LAYOUT_CLASSES, switches: SWITCHES, inkless: [], spans })
       return (spans.lines?.() ?? []).map(x => [x.file, x.first, x.last])
     }
     const dvi = at(paperOf('latex'))

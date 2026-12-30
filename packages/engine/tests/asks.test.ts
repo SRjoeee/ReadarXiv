@@ -477,7 +477,7 @@ const paperOf = () =>
   )
 
 const files = (paper: ReturnType<typeof paperOf>, asks: ReturnType<typeof askPlan> | null = null) =>
-  originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES, statements: true, asks })
+  originalFiles(paper, { layout: LAYOUT_CLASSES, statements: true, asks })
 
 describe('where the asks stand (askPlan), and the marked files that carry them (originalFiles `asks`)', () => {
   it('asks each sample right before its first use in running text or a caption, none in a heading’s title, nor a group’s own edge', () => {
