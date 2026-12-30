@@ -13687,12 +13687,19 @@ ends, with arXiv's count of pages and no error in its log:
 
 Laid, the unit's translation covers another sentence, draws what the page does not print, or erases ink no translation draws again.
 
-- **The rule** (`locate/place.ts` `saysItsSource`): the letters and digits a unit's text takes on A, in A's order, are those its
-  text pieces write, whole and in order; between them stand a command's own letters or none (the symbol its source names; a
-  macro's text glyphs between its two points on B; the text the probe saw it set). Letters are compared as `own/stream.ts`
-  `spellOf` reads them: a ligature is its letters; case, accents, hyphens, spaces and punctuation say nothing. Any other unit is
-  not laid: `located` false, `cause` `not its source's words`, after the ownership's verdict where it gave one
-  (`marks: not its source's words`). No threshold, and no case of its own for a class, a package or a kind of unit.
+- **The rule** (`locate/place.ts` `readAsItsSource`): the letters and digits a unit's text takes on A, in A's order, are those its
+  text pieces write, whole and in order; between them stand a command's own letters or none (the symbol its source names; for a
+  macro, its text glyphs between its two points on B, or the text the probe saw it set). Letters are compared as `own/stream.ts`
+  `spellOf` reads them: a ligature is its letters; case, accents, hyphens, spaces and punctuation say nothing. A unit TeX set
+  turned is read the same, its turned glyphs its text (§18.113). Any other unit is not laid: `located` false, `cause`
+  `not its source's words`, after the ownership's verdict where it gave one (`marks: not its source's words`). No threshold, and no
+  case of its own for a class, a package or a kind of unit. A babel name's occurrences (`InstrumentUnit.name`)
+  are read by their name, not here.
+- **A macro whose word is not there sets nothing there** (`Member.leftOut`, `El.text` ''). Its word stands elsewhere on the page
+  (turned beside the line, `\rotatebox{90}{never}` in a paper's macro; before the unit's start, as its label, `El.keep` stated
+  too) or nowhere. Drawn from the text the probe saw, "never" stood on the page twice, or once where arXiv's has none, and the
+  paragraphs of 2608.02496v1 p4 under their label "Proof." began with "Proof." again. Only of a macro the probe states a text
+  for: a command nothing states, its ink not found, leaves its unit the original's as before.
 - **A glyph's letter is read off our compile**, from its partner on B, and off A only where it has none. The alignment pairs a
   glyph with the same glyph; its letter on A is what that file says, and a tool that rewrote the PDF can leave a ligature's code
   another character: 2509.02320v2 prints "modified" and its file reads "modiûed". Read off A, 32 of its 52 units were refused.
@@ -13700,11 +13707,14 @@ Laid, the unit's translation covers another sentence, draws what the page does n
   A (`ink.ts`), which read them as they stand.
 - **What it holds back that was laid before.** A unit that takes in a sign beside it, a page's number or a citation's: the
   translation would erase it. A unit whose source holds words the page does not print (a field a bibliography style drops, the
-  `1=1` of a condition read as text). And a word with a glyph neither file gives a letter (2006.10256v1's "Stéfan"): the one case in
-  which the unit was right.
-- **Measured** (2026-12-31, 349 papers of the lab, 97,517 located units): 217 units of 38 papers say other words than their
-  source. In five papers a reader saw it: the two above, and 2312.01917v2 p21, 2303.08774v6 p33 and 2608.14763v1 p1, where ink was
-  erased and not drawn again. None is left. Three units a reader had in translation stay the original's.
+  `1=1` of a condition read as text). And units that look right by their text: a name's letter an accent command sets that no
+  probe and no point states (15 entries of 2509.01788v1's bibliography), or a glyph neither file gives a letter (2006.10256v1's
+  "Stéfan").
+- **Measured** (2026-12-31, 349 papers of the lab, 97,517 units located before): 186 units of 38 papers, 0.191 %, are located no
+  more: 154 counted on 86 papers located again, 32 foretold from the stored text of the others. 122 are bibliography entries, 42
+  paragraphs; 18 look right by their text. In five papers a reader saw the fault: the two above, and 2312.01917v2 p21,
+  2303.08774v6 p33 and 2608.14763v1 p1, where ink was erased and not drawn again. None is left. Of the units looked at drawn, three
+  a reader had in translation stay the original's.
 - **What it replaces**: two rules that counted. `text past its source` refused a unit with more letters than its source writes,
   and passed one with fewer, which is how a wrong word got through. `text set apart` refused one whose missing letters stood in
   its range, owned by nobody (a word turned by `\rotatebox{90}{…}`, drawn once in the translation and once over it). Both are this
@@ -13713,7 +13723,8 @@ Laid, the unit's translation covers another sentence, draws what the page does n
 - **Versions.** PIPELINE, TRANSLATE and LAYOUT stay: no unit's content, cut or id moves, and no paper compiles again. The build
   moves, so each stored prepare is made again at its paper's next open.
 
-Tests: `packages/engine/tests/words-as-written.test.ts`.
+Tests: `packages/engine/tests/words-as-written.test.ts`; `tests/pdf-reader/left-in-place.test.ts`, from the instrument to the drawn
+lines.
 
 ### 18.128 A group's fill and frame are drawn round its translation (the lead's ruling of 2026-12-08)
 

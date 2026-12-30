@@ -24,8 +24,31 @@ const unit = (kind: string, content: Piece[], classes: [string, PieceClass][] = 
 })
 const words = (page: Page) => page.map((line) => line.map(([, s]) => s).join(''))
 
+/** a word TeX set turned, read up the page */
+const upright = (word: string): DocTurned[] =>
+  [...word].map((u, j) => ({
+    u,
+    code: u.codePointAt(0) as number,
+    base: 'CMR10',
+    n: 2,
+    k: j,
+    at: 5,
+    box: -1,
+    ox: 100,
+    oy: 690 + 6 * j,
+    ex: 100,
+    ey: 690 + 6 * (j + 1),
+    ux: 0,
+    uy: 1,
+    size: 10,
+    ascent: 0.7,
+    descent: -0.2,
+    form: false,
+  }))
+
 /** `units` located on arXiv's pages from our compile's `B`: arXiv's lines `A` (our compile's where none are given), the letters
- *  its file names otherwise than TeX (`named`), and the glyphs both set turned on the first page */
+ *  its file names otherwise than TeX (`named`), the glyphs both set turned on the first page and the unit they are the text of
+ *  (`turnedOf`, none where not given), and the two points of a command (`points`: unit, piece, first glyph, the glyph after its last) */
 function located(
   units: InstrumentUnit[],
   B: readonly Page[],
@@ -33,7 +56,15 @@ function located(
     A = B.map(words),
     named = {},
     turned = [],
-  }: { A?: string[][]; named?: Record<string, string>; turned?: DocTurned[] } = {},
+    turnedOf,
+    points = [],
+  }: {
+    A?: string[][]
+    named?: Record<string, string>
+    turned?: DocTurned[]
+    turnedOf?: number
+    points?: readonly (readonly [unit: number, piece: string, from: number, to: number])[]
+  } = {},
 ) {
   const withTurned = (d: Doc): Doc => {
     d.pages[0]!.turned = turned.map((t) => ({ ...t }))
@@ -56,7 +87,18 @@ function located(
       return O
     }),
     boxes: ours.pages.map((pg) => ownersOf(pg.kinds.length)),
-    turned: ours.pages.map((pg) => ownersOf(pg.turned?.length ?? 0)),
+    turned: ours.pages.map((pg) => {
+      const O = ownersOf(pg.turned?.length ?? 0)
+      if (turnedOf !== undefined) {
+        O.unit.fill(turnedOf)
+        O.role.fill(ROLE.text)
+      }
+      return O
+    }),
+    places: points.flatMap(([unit, piece, from, to]) => [
+      { unit, piece, page: 1, glyph: from, end: false },
+      { unit, piece, page: 1, glyph: to, end: true },
+    ]),
     tex: {},
     made: { compiler: 'pdflatex', tree: '2025', front: 'test' },
   }
@@ -67,7 +109,9 @@ function located(
     const said = mem.text.map((a) => theirs.pages.flatMap((pg) => pg.glyphs)[a]!.u).join('')
     return mem.located ? said : null
   }
-  return { ...L, covered, cause: (u: number) => L.members.find((m) => m.unit === u)!.cause }
+  /** the text a unit's command is stated by, undefined where locate states none */
+  const stated = (u: number, piece: string) => new Map(L.members.find((m) => m.unit === u)!.elements).get(piece)!.text
+  return { ...L, covered, stated, cause: (u: number) => L.members.find((m) => m.unit === u)!.cause }
 }
 const NOT_ITS_WORDS = "not its source's words"
 
@@ -147,29 +191,23 @@ describe('a unit whose ink says other words than its source stays the original�
     expect(located([title], [[[[0, 'On the trees']], [[0, '7']]]]).covered(0)).toBeNull()
   })
   it('a word TeX set turned inside the paragraph, no glyph of it the unit’s: it would stand over the translated line', () => {
-    const turned = [...'behind'].map(
-      (u, j): DocTurned => ({
-        u,
-        code: u.codePointAt(0) as number,
-        base: 'CMR10',
-        n: 2,
-        k: j,
-        at: 5,
-        box: -1,
-        ox: 100,
-        oy: 690 + 6 * j,
-        ex: 100,
-        ey: 690 + 6 * (j + 1),
-        ux: 0,
-        uy: 1,
-        size: 10,
-        ascent: 0.7,
-        descent: -0.2,
-        form: false,
-      }),
-    )
-    const L = located([unit('para', [text('Look behind the door')])], [[[[0, 'Look  the door']]]], { turned })
+    const L = located([unit('para', [text('Look behind the door')])], [[[[0, 'Look  the door']]]], {
+      turned: upright('behind'),
+    })
     expect(L.covered(0)).toBeNull()
+  })
+  it('a cell TeX set turned, all its text: the same rule', () => {
+    const cell = unit('cell', [text('Yes')])
+    const L = located([cell], [[[[null, 'A line of the page.']]]], { turned: upright('Never'), turnedOf: 0 })
+    expect(L.covered(0)).toBeNull()
+    expect(L.cause(0)).toBe(NOT_ITS_WORDS)
+    expect(L.groups[0]!.turned).toEqual([null, null, null, null, null])
+  })
+  it('a word between a symbol’s points: the symbol is what its source names, whatever stands there', () => {
+    const it = unit('para', [text('We '), el('1', '\\ss'), text(' agree.')], [['1', { cls: 'symbol', sym: ['ß'] }]])
+    const L = located([it], [[[[0, 'We never agree.']]]], { points: [[0, '1', 3, 8]] })
+    expect(L.covered(0)).toBeNull()
+    expect(L.cause(0)).toBe(NOT_ITS_WORDS)
   })
   it('the same letters in another order', () => {
     expect(located([unit('para', [text('dog bites man')])], [[[[0, 'man bites dog']]]]).covered(0)).toBeNull()
@@ -207,6 +245,46 @@ describe('a unit whose ink says its source’s words is laid', () => {
     expect(
       located([cited({ cls: 'umacro', text: 'Noether' })], [[[[0, 'as Hilbert has shown']]]]).covered(0),
     ).toBeNull()
+  })
+  it('a macro’s word between its two points is its own, though no probe saw it', () => {
+    const it = unit('para', [text('We '), el('1', '\\no'), text(' agree.')], [['1', { cls: 'umacro', unknown: true }]])
+    const L = located([it], [[[[0, 'We never agree.']]]], { points: [[0, '1', 3, 8]] })
+    expect(L.covered(0)).toBe('We never agree.')
+    expect(L.stated(0, '1')).toBe('never')
+  })
+  it('a cell TeX set turned, all its text', () => {
+    const cell = unit('cell', [text('Yes')])
+    const L = located([cell], [[[[null, 'A line of the page.']]]], { turned: upright('Yes'), turnedOf: 0 })
+    expect(L.covered(0)).not.toBeNull()
+    expect(L.groups[0]!.turned.every((g) => g !== null)).toBe(true)
+  })
+  it('a macro whose word is not in the unit’s text sets nothing there, whatever the probe saw', () => {
+    // (left turned in its place, or printed nowhere: drawn from the probe's text, it would stand on the page twice, or once where
+    // arXiv's has none)
+    const it = unit(
+      'para',
+      [text('We '), el('1', '\\no'), text(' agree.')],
+      [['1', { cls: 'umacro', unknown: true, text: 'never' }]],
+    )
+    const turnedAside = located([it], [[[[0, 'We  agree.']]]], { turned: upright('never') })
+    expect([turnedAside.covered(0), turnedAside.stated(0, '1')]).toEqual(['We  agree.', ''])
+    const nowhere = located([it], [[[[0, 'We  agree.']]]])
+    expect([nowhere.covered(0), nowhere.stated(0, '1')]).toEqual(['We  agree.', ''])
+    // (the same of a paragraph TeX set turned whole)
+    const whole = located([it], [[[[null, 'A line of the page.']]]], { turned: upright('Weagree.'), turnedOf: 0 })
+    expect([whole.covered(0), whole.stated(0, '1')]).toEqual(['', ''])
+    // (its word the unit's text: that word)
+    expect(located([it], [[[[0, 'We never agree.']]]]).stated(0, '1')).toBeUndefined()
+  })
+  it('a command whose text nothing states, its ink not found, is not said to set nothing', () => {
+    // (the typesetter leaves such a unit the original's: a translation would lose the command's ink)
+    const stated = (src: string, cls: PieceClass) =>
+      located(
+        [unit('para', [text('We '), el('1', src), text(' agree.')], [['1', cls]])],
+        [[[[0, 'We  agree.']]]],
+      ).stated(0, '1')
+    expect(stated('\\no', { cls: 'umacro', unknown: true })).toBeUndefined()
+    expect(stated('$\\alpha$', { cls: 'other', sym: ['α'] })).toBeUndefined()
   })
   it('a symbol TeX’s table names, as text or as a formula’s ink', () => {
     const degrees = unit(

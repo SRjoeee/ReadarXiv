@@ -66,6 +66,9 @@ export interface Member {
   /** its elements stated by the text TeX set where the document uses their macro (PieceClass.told, geometry.ts): no glyph of
    *  theirs, no style read off one */
   told?: Set<string>
+  /** its macros (by piece id) whose text the probe states (PieceClass.text) and whose letters are not in the text it takes on A
+   *  (place.ts readAsItsSource): one of no ink of its own stands elsewhere on the page or nowhere, and is not drawn from that text */
+  leftOut?: ReadonlySet<string>
   /** the share an element's faked small capitals are set at, by its id, where its text is in TeX's case for them (facts.ts
    *  elementCase): its style states it (facts-pass, El.style.sc) */
   smallCaps?: Map<string, number>

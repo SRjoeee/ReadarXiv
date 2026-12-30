@@ -698,6 +698,8 @@ export function lineGeometry(w: Work, owned: Claims): void {
           mem.told ??= new Set()
           mem.told.add(id)
         }
+        // (a macro whose word is not in the unit's text sets nothing there, whichever of the three it is: Member.leftOut)
+        if (mem.leftOut?.has(id)) el.text = ''
       }
       // (a symbol or a space of no ink TeX set before the unit's start point, outside its text (the instrument's `outside`): the
       // unit's edge the start mark passes over, its ink the original's, kept with the label (PDF-READER §18.83), El.keep, drawn

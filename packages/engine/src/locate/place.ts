@@ -117,8 +117,9 @@ function inlineGap(w: Work, pv: number, nx: number): boolean {
   return true
 }
 /**
- * Whether `ink`, the letters and digits a unit's text takes on A in their order, is what unit u's source writes (PDF-READER
- * §18.127): each text piece's words, whole and in order, and at each command the letters TeX set for it or none.
+ * Reads `ink`, the letters and digits a unit's text takes on A in their order, as what unit u's source writes (PDF-READER §18.127):
+ * each text piece's words, whole and in order, and at each command the letters TeX set for it or none. Null where it is not that;
+ * else the macros whose text the probe states (PieceClass.text) and whose letters are not in it.
  *
  * TeX's points say where a unit stands, not that our compile set the paper's words there. A class can print a title that begins
  * with a mark of ours short ("We agree." for "We never agree."), a cell's points can stand round a word of another line, the
@@ -127,32 +128,53 @@ function inlineGap(w: Work, pv: number, nx: number): boolean {
  * nothing draws again.
  *
  * What a command prints is no word of the source, so its letters may stand there or not (the ownership can give them to the element
- * as its ink, and TeX can set none): the symbol its source names; the text glyphs between a macro's two points on B; the text the
- * probe saw it set
+ * as its ink, and TeX can set none): the symbol its source names; for a macro, its text glyphs between its two points on B, or the
+ * text the probe saw it set
  */
-function saysItsSource(w: Work, u: number, ink: string): boolean {
+function readAsItsSource(w: Work, u: number, ink: string): Set<string> | null {
   const { ins, placeSpan, unitB, roleB, gB } = w.ix
   const unit = ins.units[u]!
   const classes = new Map(unit.classes ?? [])
-  // (the places of `ink` the pieces read so far may end at: more than one once a command's letters could be there or not)
-  let ends = new Set([0])
-  const past = (t: string) => [...ends].filter((x) => ink.startsWith(t, x)).map((x) => x + t.length)
+  const setBy = (p: Piece & { t: 'el' }): Set<string> => {
+    const c = classes.get(p.id)
+    const own = new Set([spellOf(symbolText(p.src) ?? c?.sym?.[0] ?? '')])
+    if (c?.cls === 'macro' || c?.cls === 'umacro') {
+      const [from, to] = placeSpan.get(`${u}|${p.id}`) ?? [0, 0]
+      let between = ''
+      for (let b = from; b < to; b++) if (unitB[b] === u && roleB[b] === ROLE.text) between += spellOf(gB(b).u)
+      own.add(between).add(spellOf(c.text ?? ''))
+    }
+    own.delete('')
+    return own
+  }
+  // (the places of `ink` the pieces read so far may end at, more than one once a command's letters could be there or not, each
+  // with the commands left out on the way to it)
+  type Left = { id: string; before: Left } | null
+  let ends = new Map<number, Left>([[0, null]])
+  const past = (words: Iterable<string>) => {
+    const out = new Map<number, Left>()
+    for (const t of words) for (const [x, left] of ends) if (ink.startsWith(t, x)) out.set(x + t.length, left)
+    return out
+  }
   const walk = (ps: readonly Piece[]) => {
     for (const p of ps) {
-      if (p.t === 'text') ends = new Set(past(spellOf(p.s)))
+      if (!ends.size) return
+      if (p.t === 'text') ends = past([spellOf(p.s)])
       else if (p.t === 'span') walk(p.content)
       else if (p.t === 'el') {
-        const c = classes.get(p.id)
-        const [from, to] = placeSpan.get(`${u}|${p.id}`) ?? [0, 0]
-        let set = ''
-        for (let b = from; b < to; b++) if (unitB[b] === u && roleB[b] === ROLE.text) set += spellOf(gB(b).u)
-        const own = [set, spellOf(symbolText(p.src) ?? c?.sym?.[0] ?? ''), spellOf(c?.text ?? '')]
-        ends = new Set([...ends, ...own.flatMap(past)])
+        const own = setBy(p)
+        if (!own.size) continue
+        const there = past(own)
+        for (const [x, before] of ends) if (!there.has(x)) there.set(x, { id: p.id, before })
+        ends = there
       }
     }
   }
   walk(unit.content)
-  return ends.has(ink.length)
+  if (!ends.has(ink.length)) return null
+  const out = new Set<string>()
+  for (let l = ends.get(ink.length); l; l = l.before) if (classes.get(l.id)?.text) out.add(l.id)
+  return out
 }
 
 /** one placement of unit u from its B glyphs `list` and boxes `boxes` */
@@ -404,21 +426,6 @@ export function place(
     return mem
   }
   for (const [a, r] of unpaired) roleAt.set(a, r)
-  mem.located = true
-  if (!aIdx.length) {
-    // (and its elements' boxes, a rule or an image TeX set with a placeholder of its: travelling with it as its glyphs)
-    const elBoxes = new Map<string, [number, number][]>(),
-      elBoxesB = new Map<string, [number, number][]>()
-    for (const [ap, ai, p, x] of boxPartners) {
-      const k = ins.boxes[p]!.piece[x] as number
-      if (ins.boxes[p]!.role[x] !== ROLE.element || k < 0) continue
-      ;(elBoxes.get(String(k)) ?? elBoxes.set(String(k), []).get(String(k))!).push([ap, ai])
-      ;(elBoxesB.get(String(k)) ?? elBoxesB.set(String(k), []).get(String(k))!).push([p, x])
-    }
-    claims.take(mem, { turned: turnedA, turnedEls: turnedElsA, turnedLabel: turnedLabelA, elBoxes, elBoxesB })
-    mem.place = turnedSame ? 'same' : 'shifted'
-    return mem
-  }
   // (an element's glyph of no piece is no glyph of the unit's text: the instrument's u<id>.p glyphs no placeholder's points stand
   // round, which no El states. They stay A's ink where they stand (HELD), and so does a label they cut from the unit's text,
   // the glyphs of no unit TeX set between them: 2610.37818v1 p14, sub-caption (a), which has no unit, given to (b)'s, "(a)" its
@@ -435,9 +442,10 @@ export function place(
         roleAt.delete(a)
       }
   }
-  // (its text says its source's words, saysItsSource, or it stays the original's, its glyphs free to be read as they stand on the
+  // (its text says its source's words, readAsItsSource, or it stays the original's, its glyphs free to be read as they stand on the
   // page. A glyph's letter is its partner's on B: the two are one glyph (align.ts), and B's is named by TeX's own fonts, where a tool
-  // that rewrote arXiv's file may have left a ligature's code another letter ("modiûed" for a printed "modified"). The reason states
+  // that rewrote arXiv's file may have left a ligature's code another letter ("modiûed" for a printed "modified"). The turned glyphs
+  // of its text come after its level ones, which are blank where TeX set its text turned (own/own.ts readTurned). The reason states
   // the ownership's verdict first where it gave one, never the bare 'marks': that says the unit owns no glyph of B, and bundle.ts asks
   // no row of it)
   const inOrder = sortedRoles.filter(([a]) => roleAt.has(a))
@@ -448,12 +456,29 @@ export function place(
       const b = m.aToB[a] as number
       said += spellOf((b >= 0 ? gB(b) : gA(a)).u)
     }
-    if (!saysItsSource(w, u, said)) {
+    for (const [p, j] of turnedB) said += spellOf(B.pages[p]!.turned![j]!.u)
+    const left = readAsItsSource(w, u, said)
+    if (!left) {
       for (const [a] of unpaired) claims.hold(a)
-      mem.located = false
       mem.cause = unit.why ? `${unit.why}: not its source's words` : "not its source's words"
       return mem
     }
+    mem.leftOut = left
+  }
+  mem.located = true
+  if (!aIdx.length) {
+    // (and its elements' boxes, a rule or an image TeX set with a placeholder of its: travelling with it as its glyphs)
+    const elBoxes = new Map<string, [number, number][]>(),
+      elBoxesB = new Map<string, [number, number][]>()
+    for (const [ap, ai, p, x] of boxPartners) {
+      const k = ins.boxes[p]!.piece[x] as number
+      if (ins.boxes[p]!.role[x] !== ROLE.element || k < 0) continue
+      ;(elBoxes.get(String(k)) ?? elBoxes.set(String(k), []).get(String(k))!).push([ap, ai])
+      ;(elBoxesB.get(String(k)) ?? elBoxesB.set(String(k), []).get(String(k))!).push([p, x])
+    }
+    claims.take(mem, { turned: turnedA, turnedEls: turnedElsA, turnedLabel: turnedLabelA, elBoxes, elBoxesB })
+    mem.place = turnedSame ? 'same' : 'shifted'
+    return mem
   }
   // (its ink, each glyph in its role (text, label, an element by piece) and each box's partner, taken whole)
   const ink = {
