@@ -352,7 +352,7 @@ const OURS_ON_LINE = new RegExp(String.raw`(?:\\leavevmode)?\\(?:${MARK_CS.join(
  * cut short inside our TeX (OURS_ON_LINE), the copy lost the start of it. cas-common's abstract (cas-sc, cas-dc) is one:
  * `\RenewDocumentEnvironment{abstract}{o}{…\verbatimwrite{\jobname.abs}}{\endverbatimwrite}`, read back by `\file_input:n`.
  * The look-ahead for its optional argument reads the body's first token before moreverb's \verbatimwrite makes every character
- * other, and the copy loses it where it is a control word: our line probe's name, its argument left as text, "4Scientific…" on
+ * other, and the copy loses it where it is a control word: a mark's name, its argument left as text, "4Scientific…" on
  * our page, the unit refused for that content of ours (2610.21084v1). The paper's own first word is a letter there, kept. A copy
  * of whole lines (comment.sty's, acmart's acks) loses none, and its marks stand; one that begins inside the paper's own text loses
  * the paper's on arXiv's page too. In the 88: cas-common's abstract alone; acmart's acks copied whole (2608.25210v2, 2610.22065v1)

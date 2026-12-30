@@ -3598,7 +3598,7 @@ export function layoutMarking(
     // never shipped, and a title's end mark alone is set where TeX sets the title, its first occurrence the unit's where the
     // class sets it again (own/own.ts ownOf). Left with no mark, the title's ink had no group: 2610.22195v1 p1u0 stayed English)
     if (u.kind === 'heading') return { start: `\\axthmark{h${i}s}`, end: `\\axthmark{h${i}e}` }
-    // (the front matter's units: their unit marks, no line probe, which would act on the class's own paragraph)
+    // (the front matter's units: their unit marks)
     // (and an author's call the source states before it, source/latex-front.ts CALLED_AT: its point `<i>c`, CALL_TEX)
     const f = front(u)
     if (f) {

@@ -397,7 +397,7 @@ export async function madeBibliography(
  * (guard.ts reachedEnd), or the unmarked original does not come to it either (`ended`); no auxiliary file it wrote holds a
  * mark of ours where no text is set (auxUnits), unless TeX shows what it did with each (copiesOutOfPlace: the compile otherwise
  * the paper's, its log naming every destination set twice), and no file it wrote holds a class's verbatim copy of our source
- * cut inside a mark of ours (cutCopyUnits: cas-common's abstract, whose copy lost our line probe's name); its TeX errors are no more than the unmarked original's (an unmarked compile
+ * cut inside a mark of ours (cutCopyUnits: cas-common's abstract, whose copy lost a mark's name); its TeX errors are no more than the unmarked original's (an unmarked compile
  * only where it has any). A paper whose marked original passes costs no compile more. On a check that fails, the units the
  * evidence blames are left unmarked and the marked original compiled again, at most GUARD_EXTRA compiles in all, the
  * unmarked original's among them, none where `compileBudgetMs` (the host's budget across every compile of the paper, as

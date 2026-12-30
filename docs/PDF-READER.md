@@ -12536,7 +12536,7 @@ expansion took off (all in this section's last item), and the rest are the holes
   closing mark there expands to nothing; a first form that sent every name through `\lowercase` (a step that does not expand)
   left that space to be set, the line after such a display a space to the right (one paper of the lab's 245, 299 text items
   on 15 pages; a red test now holds the case). What a file holds of our marks is as before, byte for byte: a caption's own
-  `\axtmark` and `\axtend` and its `\axtlines` in its list entry's text (`compile/guard.ts` `inText`), a babel name's marks
+  `\axtmark` and `\axtend` in its list entry's text (`compile/guard.ts` `inText`), a babel name's marks
   (`NAME_MARK_FILE`), an author's call (`\axtcall`), and the gated marks a package writes unexpanded into a list entry's text
   (thmtools' list of theorems, a caption's colour); `\index` reads its own argument verbatim (`\@sanitize`). A package that
   writes a text it stored by `\protected@edef` with a `\write` of its own, not LaTeX's, would write a gated mark now; the
@@ -14419,8 +14419,9 @@ refused whole papers whose foot, picture or list of references differed from arX
 have no signature for `\tikzstyle{name}=[options]`; both read the keys as the paper's text and marked it. Their forms are stated in
 the table. A definition of the paper's own under either name goes before the table, as for every command.
 
-Tests: `tests/pdf-reader/delivered-whole.test.ts`, `paragraphs-inside.test.ts` (both with TeX), `layout-guard.test.ts`,
-`call-arguments.test.ts`, `packages/engine/tests/front.test.ts`.
+Tests: `tests/pdf-reader/delivered-whole.test.ts`, `paragraphs-inside.test.ts`, `marks-robust.test.ts` (with TeX),
+`layout-guard.test.ts`, `call-arguments.test.ts`, `packages/engine/tests/front.test.ts`, `own-paragraphs.test.ts`,
+`packages/typeset/tests/unit/blocks.test.ts`.
 
 ## 19. The engine's contract
 
@@ -14601,7 +14602,7 @@ own), each part carrying its pages' cell rules (`rules`).
   The guard reads our marks by their names wherever TeX writes our source back — an error's line of input and the levels of
   context above it, a file a pass writes and reads back, a class's verbatim copy —, every reader by one list
   (`packages/engine/src/marks/marks.ts` `MARK_CS`): every control sequence of ours the marked source carries with a unit's
-  name, `\axtmark`, `\axtend`, `\axtlines`, `\axtpma`, `\axtpmm`, `\axtpm`, a head macro's `\axthpk`, a trailing macro's
+  name, `\axtmark`, `\axtend`, `\axtpma`, `\axtpmm`, `\axtpm`, a head macro's `\axthpk`, a trailing macro's
   `\axttg`, `\axthmark`, `\axtcolour`, an author's call `\axtcall` and backref's list `\axtbrname`;
   `packages/engine/tests/mirrors.test.ts` holds it to the marked original's TeX, every macro of ours that TeX defines either in
   it or naming no unit (the babel names' marks, read apart; the first pass's asks, which no pass the guard reads carries), and

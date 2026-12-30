@@ -483,7 +483,7 @@ const texsOf = (fsys: Fsys): string[] =>
     .map((p) => latin1(fsys.read(p) ?? new Uint8Array()))
 /**
  * The paper's preamble as the marked original writes it, for the mark probe (probeFiles `preamble`): the main file's text up to its
- * \begin{document} with the layout marks and their line probes (originalFiles `layout`, `lines`), every class marked as no probe's
+ * \begin{document} with the layout marks (originalFiles `layout`), every class marked as no probe's
  * answer takes one off, `complete` as the marked original's, no babel name wrapped, a unit whose writing changes its file's brace
  * balance written as the paper's own (guard.ts unbalancedUnits) — so that TeX reads the units the preamble holds, marked,
  * where the marked compile will, before it: a class's command that reads its argument as data raises its errors at our marks

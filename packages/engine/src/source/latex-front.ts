@@ -7141,8 +7141,8 @@ function walkArgsIn(s: string, i: number, end: number, walked: readonly CallArg[
   walked.forEach((a, k) => {
     // (an argument after one whose walk ended the paragraph — an \\input in it, read as a file of its own — is walked as a
     // body is: a pair opened there would begin a unit between two of the command's arguments, where the marked original
-    // writes the unit's line probe, which TeX then reads as the next argument. 2610.37818v1's
-    // \\IfFileExists{…}{\\input{…}}{\\figph{…}}: the probe was the branch TeX drops, the placeholder it never sets was set,
+    // writes the unit's start mark, which TeX then reads as the next argument. 2610.37818v1's
+    // \\IfFileExists{…}{\\input{…}}{\\figph{…}}: the mark was the branch TeX drops, the placeholder it never sets was set,
     // Figure 6 grew by its box and the paper by a page)
     if (k > 0 && !b.cur) {
       walk(s, a.start + 1, a.end - 1, b, ctx)
@@ -7593,7 +7593,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
   // the command a paper macro's call ends in (its `then`, tailOf), walked next as that command where an argument follows
   // the call: { name, end } with `end` the call's, and s[i…end) the call's source still to place (none where its own
   // arguments were walked). Every unit then begins and ends outside the call and the arguments TeX reads after it — a
-  // unit's leading and line probe, which go before its first piece, cannot come between them. Only a command whose
+  // unit's start mark, which goes before its first piece, cannot come between them. Only a command whose
   // arguments the walk knows: a heading's or a caption's, another of the paper's macros, one of the role table's; one it
   // does not know (\\xspace, \\fi) leaves what follows the call as it was read before. `thens`, how many in a row: a
   // macro that ends in itself goes no further than four (a count of calls in a row; unmeasured. Five of the paper's macros
@@ -7645,7 +7645,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
   // still the unit's, as it is a unit's before a blank line, so that a unit TeX's \par ends where it ended already keeps its text.
   // Not where the body ends in a command that takes what follows the call (`then`, goOn: `#1\par\strong` called as
   // `\labelthen{A}{B}`): TeX's paragraph ends inside the call, where no mark can stand, and the next begins with that command and
-  // its argument, between which neither can a unit's mark nor its line probe (begun there, the probe was \strong's argument and
+  // its argument, between which no unit's mark can (begun there, what the marking wrote was \strong's argument and
   // the marked TeX set other text than the paper's): the unit goes on, as the reading was before it read the definition's end)
   let parAt = -1
   // (the end of the last call the pair site refused, besideProse: goOn)
@@ -9863,7 +9863,7 @@ const envDefs = (texts: readonly string[]) => {
       begins.delete(name)
       // (one of no parameter whose begin code ends by beginning another environment: that one reads its arguments from what
       // follows \\begin{name}, so they are this one's — ieeecolor's \\newenvironment{IEEEbiography}{\\begin{biography}}{…}, whose
-      // biography takes [photo]{name}: 2610.30034v1's names were read as the body's text, and the line probe written before
+      // biography takes [photo]{name}: 2610.30034v1's names were read as the body's text, and what the marking wrote before
       // each was the argument the class set as the name)
       if (n) continue
       const k = skipSpaces(t, m.index + m[0].length - (m[3] ? 1 : 0)),

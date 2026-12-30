@@ -1,6 +1,6 @@
 // The marked compile's log channels (src/marks/channels.ts), which the front half's adapter reads (src/pdf-reader/engine/
 // pipeline/instrument.mjs): each unit's alignment (AXT-ALIGN), each page's text frame (AXT-BODY at its body's opening point)
-// and each unit's paragraph skips (AXT-LINES); the separations the rebuilt prepare's compile states (STATEMENTS_TEX: each
+// and each unit's paragraph skips (AXT-SKIPS); the separations the rebuilt prepare's compile states (STATEMENTS_TEX: each
 // heading's AXT-SECT, the paper's AXT-GLUE).
 import { describe, expect, it } from 'vitest'
 import {
@@ -473,7 +473,7 @@ describe('readParas: each unit’s paragraph by TeX’s own order (AXT-MEASURE a
   it('pairs a unit with the last measure before its `p` line, a heading’s by its unit; none for a box’s `h` alone or `v`', () => {
     const log = [
       'AXT-MEASURE 141 469.75502pt 0.0pt 1 0.0pt 0.0pt 0',
-      'AXT-LINES 140 6 13.6pt 10.95 0.0pt plus 1.0pt',
+      'AXT-SKIPS 140 13.6pt 0.0pt plus 1.0pt',
       'AXT-ALIGN 140 p 0 0.0pt 0 0.0pt 1 1.0pt',
       'AXT-ALIGN h145 h 0 0.0pt 0 0.0pt 1 1.0pt',
       'AXT-MEASURE 145 469.75502pt 0.0pt 1 0.0pt 0.0pt 0',

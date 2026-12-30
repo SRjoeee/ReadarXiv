@@ -13,7 +13,14 @@ function unitOf(aToB: number[]): Work {
     return { u: 'a', x0, x1: x0 + 5, ix0: x0, ix1: x0 + 5, y, top: y + 7, bottom: y - 2, size: 10, font: 'F' }
   }
   const [first, table, last] = [0, 6, 12].map((n) => [0, 1, 2, 3, 4, 5].map((k) => n + k))
-  const mem = { located: true, fixed: false, unit: 0, figure: false, text: [...first!, ...last!], els: new Map([['1', table!]]) }
+  const mem = {
+    located: true,
+    fixed: false,
+    unit: 0,
+    figure: false,
+    text: [...first!, ...last!],
+    els: new Map([['1', table!]]),
+  }
   return {
     ix: { m: { aToB }, gA: glyph, atA: (a: number) => ({ page: 0, g: glyph(a) }), paraEnds: [6, 12] },
     members: [mem],
