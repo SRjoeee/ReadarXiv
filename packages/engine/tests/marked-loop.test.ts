@@ -25,7 +25,8 @@ const TEX = 'This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2025) (pr
 const PROBE_LOG = `${TEX}LAYOUT-PROBE 1 lineskip 1.0pt 0.0pt\n`
 const PROBE: Compiled = { ok: true, log: PROBE_LOG }
 /** a log TeX wrote to its closing lines, `body` before them */
-const logOf = (body = '', pages = 1) => `${TEX}${body}Output written on main.pdf (${pages} pages, 999 bytes).\n`
+const logOf = (body = '', pages = 1) =>
+  `${TEX}${body}AXT-END\nOutput written on main.pdf (${pages} pages, 999 bytes).\n`
 const DAY = 1_760_531_400
 const files = (o: Record<string, string>) =>
   new Map(Object.entries(o).map(([p, t]): [string, Uint8Array] => [p, enc(t)]))
@@ -528,14 +529,14 @@ describe("the probe's raw log, returned beside the answers read from it", () => 
  *  requests and the logs again where the line probes and the end mark went (PDF-READER §18.135) */
 const GOLDEN_AT_BASE: Record<string, unknown> = {
   'a paper: the probe, every pass, the final pass': {
-    asked: ['a4fae712e8f59db3', '50b17fa1a08cd90a', '3094caf496c89020'],
+    asked: ['a4fae712e8f59db3', '96a320715113b70b', '2d0a17042832c573'],
     made: {
       pdf: 'ba5627208b38c012',
-      log: '1240581c82f084ae',
+      log: 'c80ab631f0c9c479',
       options: '5faa12ddb15d137d',
       base: {
         pdf: '545493fe6d654c8c',
-        log: '905c605bbd6ce612',
+        log: '0a642e14b0d5ae81',
       },
       guard: null,
       cm: null,
@@ -543,14 +544,14 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'its bibliography shipped': {
-    asked: ['a4fae712e8f59db3', '397ebd1b0e9532cf', '3094caf496c89020'],
+    asked: ['a4fae712e8f59db3', '9fc615e8aac91849', '2d0a17042832c573'],
     made: {
       pdf: 'ba5627208b38c012',
-      log: '1240581c82f084ae',
+      log: 'c80ab631f0c9c479',
       options: '5faa12ddb15d137d',
       base: {
         pdf: '545493fe6d654c8c',
-        log: '905c605bbd6ce612',
+        log: '0a642e14b0d5ae81',
       },
       guard: null,
       cm: null,
@@ -558,14 +559,14 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'a mark printed: the guard compiles it again, the final pass over the second': {
-    asked: ['a4fae712e8f59db3', '50b17fa1a08cd90a', '852617113862b549', '5cd1dca3b73422e2'],
+    asked: ['a4fae712e8f59db3', '96a320715113b70b', '6da011dd7a924d81', 'bb03d9e35db3f4a4'],
     made: {
       pdf: 'bca44c74041aebf9',
-      log: '1240581c82f084ae',
+      log: 'c80ab631f0c9c479',
       options: '5faa12ddb15d137d',
       base: {
         pdf: '545493fe6d654c8c',
-        log: '905c605bbd6ce612',
+        log: '0a642e14b0d5ae81',
       },
       guard: {
         extra: 1,
@@ -578,14 +579,14 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'under latex: the driver output read': {
-    asked: ['175e08038a24b88d', '707775de68b319f0', '5d2b24e888c3855c'],
+    asked: ['175e08038a24b88d', 'e90138ec65ae7d95', 'd6d95adc0ae26c79'],
     made: {
       pdf: 'ba5627208b38c012',
-      log: '1240581c82f084ae',
+      log: 'c80ab631f0c9c479',
       options: 'deee039e79c48b70',
       base: {
         pdf: '545493fe6d654c8c',
-        log: '257dbf7915adc440',
+        log: '05a653048ac5e3ef',
       },
       guard: null,
       cm: null,
@@ -593,10 +594,10 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'no final pass asked': {
-    asked: ['a4fae712e8f59db3', '0155f640f8bdce70'],
+    asked: ['a4fae712e8f59db3', '6510806f8ea25983'],
     made: {
       pdf: 'ba5627208b38c012',
-      log: '1240581c82f084ae',
+      log: 'c80ab631f0c9c479',
       options: '5faa12ddb15d137d',
       base: null,
       guard: null,

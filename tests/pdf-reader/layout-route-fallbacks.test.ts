@@ -40,7 +40,7 @@ describe('a Latin-1 source (2610.20581): the layout compile\'s files are the pap
 
   it('is CM\'s unmarked drafts\' too, so that the aux they write is the marked passes\'', async () => {
     const files = new Map([['main.aux', enc('\\relax \n')]])
-    const c = compiler([PROBE, { ok: true, pdf: null, log: 'Output written on main.pdf (1 page, 9999 bytes).\n', files }, { ok: true, pdf: enc('%PDF-1.7 marked'), log: 'Output written on main.pdf (1 page, 9999 bytes).\n', files }])
+    const c = compiler([PROBE, { ok: true, pdf: null, log: 'AXT-END\nOutput written on main.pdf (1 page, 9999 bytes).\n', files }, { ok: true, pdf: enc('%PDF-1.7 marked'), log: 'AXT-END\nOutput written on main.pdf (1 page, 9999 bytes).\n', files }])
     const made = await markedOfPaper(paper(), { final: false, compile: c.compile, converge: true })
     expect(made).toMatchObject({ cm: { drafts: 1, marked: 1, settled: true } })
     expect(c.asked.map(r => r.draft)).toEqual([undefined, true, false])
@@ -178,7 +178,7 @@ describe('a class\'s fallback definition (2610.19860\'s llncs.cls): not the comm
 
 describe('the guard, the base page asked: no marked original of more pages than arXiv\'s stands', () => {
   const TEX = 'This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2025) (preloaded format=pdflatex)\n'
-  const ran = (pdf: Uint8Array, pages: number, ms?: number): Compiled => ({ ok: true, pdf, log: `${TEX}Output written on main.pdf (${pages} pages, 9999 bytes).\n`, ...(ms === undefined ? {} : { ms }) })
+  const ran = (pdf: Uint8Array, pages: number, ms?: number): Compiled => ({ ok: true, pdf, log: `${TEX}AXT-END\nOutput written on main.pdf (${pages} pages, 9999 bytes).\n`, ...(ms === undefined ? {} : { ms }) })
   const MARKED = enc('%PDF-1.7 the marked original'), AGAIN = enc('%PDF-1.7 the marked original again'), OWN = enc('%PDF-1.7 the paper alone')
   const paper = () => openPaper(new Map([['main.tex', enc('\\documentclass{article}\n\\begin{document}\nA paragraph of words with $x$ here.\n\nAnother paragraph of words.\n\\end{document}\n')]]))
   /** the marked original of 5 pages, again so with the name marks off, then the unmarked original of `own` pages */

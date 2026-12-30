@@ -49,6 +49,7 @@ import {
   limitOf,
   ownErrors,
   pagesOfLog,
+  reachedEnd,
   texLiveOf,
   texRan,
   unbalancedUnits,
@@ -89,7 +90,7 @@ export interface ConvergeRecord {
   fallback?: 'no-files' | 'draft-failed' | 'aux-jobs' | 'bib-missing' | 'files-bound' | 'pass-failed' | 'no-draft-line'
 }
 /** a check of the layout guard's that failed */
-export type GuardCheck = 'preamble' | 'braces' | 'ran' | 'pages' | 'aux' | 'text' | 'errors'
+export type GuardCheck = 'preamble' | 'braces' | 'ran' | 'pages' | 'end' | 'aux' | 'text' | 'errors'
 /** what the layout guard did (markedOfPaper `guard`): its compiles past the marked original's, the units left unmarked, the
  *  names marked or not, the checks that failed, its judgement where it made one */
 export interface GuardRecord {
@@ -230,6 +231,7 @@ type OwnCompile = {
   pages: number | null
   short: boolean
   long: boolean
+  ended: boolean
   errors: number
   own: Set<string>
 }
@@ -391,7 +393,8 @@ export async function madeBibliography(
  * answers), and a unit whose writing changes its file's brace balance outside comments and verbatim is (unbalancedUnits; our other
  * edits unbalancing a file: the name marks off). After it, every check must hold: it ran through (live.ts ranThrough); its
  * page count is arXiv's (`pages`, where the host gives it: a number, or a function asked once for it; with several toplevel
- * sources, `meta.toplevels`, at most arXiv's: the first file's pages are arXiv's first); no auxiliary file it wrote holds a
+ * sources, `meta.toplevels`, at most arXiv's: the first file's pages are arXiv's first); it came to LaTeX's end of the document
+ * (guard.ts reachedEnd), or the unmarked original does not come to it either (`ended`); no auxiliary file it wrote holds a
  * mark of ours where no text is set (auxUnits), unless TeX shows what it did with each (copiesOutOfPlace: the compile otherwise
  * the paper's, its log naming every destination set twice), and no file it wrote holds a class's verbatim copy of our source
  * cut inside a mark of ours (cutCopyUnits: cas-common's abstract, whose copy lost our line probe's name); its TeX errors are no more than the unmarked original's (an unmarked compile
@@ -401,11 +404,11 @@ export async function madeBibliography(
  * the loop's: its wall less 1.2 times the longest compile so far) cannot hold one:
  *   - TeX that never ran (no engine banner) or a host's limit is no mark's fault: refused at once ('engine' where the host
  *     names the engine unknown, else 'compile': a host's own failure, its cap on a compile's result)
- *   - errors alone (it ran through to arXiv's pages, nothing out of place): the unmarked original compiled; errors no more
- *     than its are the paper's own and the marked original stands; else the units its other errors stand in unmarked
- *     (errorUnits less ownErrors), or, none, those whose marks TeX's context shows it reading at the errors (contextUnits:
+ *   - errors or its end alone (it ran through to arXiv's pages, nothing out of place): the unmarked original compiled; errors
+ *     no more than its, and an end like its, are the paper's own and the marked original stands; else the units its other
+ *     errors stand in unmarked (errorUnits less ownErrors), or, none, those whose marks TeX's context shows it reading at the errors (contextUnits:
  *     each error's innermost level that shows a mark of ours, the mark nearest before its place; none where a name mark shows),
- *     or, none, the name marks off
+ *     or, none, the name marks off; one that still ends early is refused
  *   - a mark out of place (strong evidence): those units, and those its errors stand in, unmarked (passing, the latter
  *     marked again where a compile is left: the smaller remedy, kept where it passes with no more errors); failing, the name
  *     marks off too
@@ -742,6 +745,11 @@ export async function markedOfPaper(
     })
   /** the unmarked original's verdict, once it was compiled (ownVerdict): a refusal names it, as `own` */
   let verdict: OwnVerdict | null = null
+  /** the unmarked original's compile, where it ran through to arXiv's pages: what a marked one's errors and its end are judged by */
+  let own: OwnCompile | null = null
+  /** whether a marked compile that ran through came to the paper's end: LaTeX's own (guard.ts reachedEnd), or wherever the paper's
+   *  own source ends, where it does not come to LaTeX's either */
+  const ended = (c: Compiled | null) => reachedEnd(c?.log) || own?.ended === false
   const owned = (r: Marked): Marked => (verdict ? { ...r, own: verdict } : r)
   // (a throw of the guard's own after the compile: the last remedy that passed the checks stands, else the marked original as
   // before the guard, one that ran through with a PDF — with the base page asked, not one of more pages than arXiv's, as the
@@ -763,7 +771,7 @@ export async function markedOfPaper(
         accepted = standing
         return guarded({ pdf: standing.c!.pdf!, log: lastTexLog(standing.c!.log), options, ms, probeLog })
       }
-      if (ranThrough(marked) && marked!.pdf?.length) {
+      if (ranThrough(marked) && marked!.pdf?.length && ended(marked)) {
         const M = pagesOfLog(marked!.log)
         if (wantFinal && N !== null && M !== null && M > N)
           return guarded(
@@ -777,7 +785,11 @@ export async function markedOfPaper(
         return guarded({ pdf: marked!.pdf, log: lastTexLog(marked!.log), options, ms, probeLog })
       }
       return guarded(
-        owned({ refused: 'compile', why: whyText(`the marked original did not run through; ${g.judged}`), ms }),
+        owned({
+          refused: 'compile',
+          why: whyText(`the marked original did not run through to the paper's end; ${g.judged}`),
+          ms,
+        }),
       )
     }
   })()
@@ -835,7 +847,8 @@ export async function markedOfPaper(
       if (isMemoryError(x)) throw x
       return no(`the final pass threw: ${(x as { message?: unknown } | null)?.message ?? x}`)
     }
-    if (ranThrough(c) && c.pdf?.length) return out(baseOf(c))
+    if (ranThrough(c) && c.pdf?.length)
+      return ended(c) ? out(baseOf(c)) : no('the final pass ends before the paper does')
     const limit = c ? limitOf(c) : null
     if (limit) return no(`the final pass was stopped by the host's ${limit} limit`, limit)
     if (!c || !texRan(c.log)) return no(`the final pass ran no TeX${firstLine(c) ? `: ${firstLine(c)}` : ''}`)
@@ -916,13 +929,14 @@ export async function markedOfPaper(
         errors,
       }
     }
-    /** whether it stands: ran through, arXiv's pages, nothing out of place, and no errors (or no more than the paper's own) */
+    /** whether it stands: ran through, arXiv's pages, nothing out of place, the paper's end, and no errors (or no more than the
+     *  paper's own) */
     const fits = (e: Evidence) => e.ran && !e.short && !e.long && e.aux.size === 0 && !e.text
-    const clean = (e: Evidence, own: OwnCompile | null) =>
-      fits(e) && (e.errors === 0 || (own !== null && e.errors <= own.errors))
+    const clean = (e: Evidence) => fits(e) && ended(e.c) && (e.errors === 0 || (own !== null && e.errors <= own.errors))
     const failedOf = (e: Evidence): GuardCheck[] => [
       ...(e.ran ? [] : (['ran'] as const)),
       ...(e.short || e.long ? (['pages'] as const) : []),
+      ...(e.ran && !ended(e.c) ? (['end'] as const) : []),
       ...(e.aux.size ? (['aux'] as const) : []),
       ...(e.text ? (['text'] as const) : []),
       ...(e.errors ? (['errors'] as const) : []),
@@ -935,7 +949,7 @@ export async function markedOfPaper(
     const refuse = (r: { refused: MarkedRefusal; why?: string; limit?: RefusalLimit }) =>
       guarded(owned({ ...r, ...(r.why === undefined ? {} : { why: whyText(r.why) }), ms }))
     const e0 = await evidence(marked, files, spans)
-    if (clean(e0, null)) return done(e0)
+    if (clean(e0)) return done(e0)
     g.failed.push(...failedOf(e0))
     const t0 = performance.now()
     const timed = (r: Marked) => {
@@ -961,8 +975,6 @@ export async function markedOfPaper(
     }
     /** whether the host's budget holds one more compile, within GUARD_EXTRA */
     const afford = () => g.extra < GUARD_EXTRA && budgetLeft()
-    /** the unmarked original's compile, once it ran through to arXiv's pages: what an attempt's errors are judged against */
-    let own: OwnCompile | null = null
     /** the marked original again, `unmarked` left the paper's own and the names marked or not: its evidence */
     const attempt = async (unmarked: Set<number>, named: boolean): Promise<Attempt> => {
       g.extra++
@@ -983,7 +995,7 @@ export async function markedOfPaper(
       }
       const r = { ...(await evidence(c, f, sp)), unmarked, named }
       // (one that passes the checks stands if a later step of the guard throws)
-      if (clean(r, own)) standing = r
+      if (clean(r)) standing = r
       return r
     }
     /** the unmarked original (unmarkedFiles), compiled as the marked one is: whether it ran through, its pages, its errors */
@@ -1003,6 +1015,7 @@ export async function markedOfPaper(
         pages: M,
         short: ran && N !== null && M !== null && M < N && !several,
         long: ran && N !== null && M !== null && M > N,
+        ended: reachedEnd(c?.log),
         errors: c ? errorCount(c.log) : 0,
         own: c ? ownErrors(c.log) : new Set<string>(),
       }
@@ -1028,7 +1041,7 @@ export async function markedOfPaper(
       for (const e of list) if (stands(e) && (!b || rank(e) < rank(b))) b = e
       return b
     }
-    const stands = (e: Evidence) => e.ran && !e.short && !(wantFinal && e.long)
+    const stands = (e: Evidence) => e.ran && !e.short && !(wantFinal && e.long) && ended(e.c)
     const rank = (e: Evidence) => (e.aux.size || e.text ? 2e9 : 0) + (e.long ? 1e9 : 0) + e.errors
     const union = (...sets: Iterable<number>[]) => {
       const out = new Set<number>()
@@ -1082,7 +1095,9 @@ export async function markedOfPaper(
         ? 'does not run through'
         : e.short || e.long
           ? `has ${e.pages} pages, arXiv's PDF ${N}`
-          : 'is not the paper'
+          : ended(e.c)
+            ? 'is not the paper'
+            : 'ends before the paper does'
     /** the marked original refused as ours ('marks'), or, where nothing told whose fault it is (the unmarked original not
      *  compiled), as the compile's */
     const why = (e: Evidence, more: string) => {
@@ -1099,96 +1114,85 @@ export async function markedOfPaper(
       why: why(e, `${more}; the paper's own source was not compiled`),
       ...(budgetLeft() ? {} : { limit: 'budget' }),
     })
+    /** no attempt stands, the last with `remedy`: TeX's failure where the paper's own source (`u`) fails here too (of other pages
+     *  than arXiv's: TeX's, where the base page is asked), ours where it makes the paper, untold where it was not compiled */
+    const fail = (u: OwnCompile | null, remedy: string): Marked => {
+      const nor = remedy ? `nor with ${remedy}` : ''
+      if (!u) return timed(refuse(untold(e0, nor)))
+      if (!u.ran || u.short || (wantFinal && u.long)) return timed(refuse(texs(u)))
+      return timed(refuse(ours(e0, `${nor && `${nor}, `}where the paper's own source makes ${u.pages ?? 'its'} pages`)))
+    }
 
     if (!afford()) {
       g.judged = 'no compile left'
       return stands(e0) ? timed(done(e0)) : timed(refuse(untold(e0, 'and no compile was left to mend it')))
     }
-    // errors alone: the paper's own, or the units they stand in
+    // errors or its end alone: the paper's own, or the marks'
     if (fits(e0)) {
       const u = await original()
       if (!u.ran || u.short) {
         g.judged = "the paper's own source does not make arXiv's pages here"
-        return take(e0)
+        return stands(e0) ? take(e0) : fail(u, '')
       }
-      if (e0.errors <= u.errors) {
-        g.judged = "its errors are the paper's own"
+      if (clean(e0)) {
+        g.judged = "the paper's own source does the same"
         return take(e0)
       }
       if (!afford()) {
         g.judged = 'no compile left'
-        return take(e0)
+        return stands(e0) ? take(e0) : fail(u, '')
       }
       const blamed = weakOf(e0, u.own)
-      const e1 = await attempt(union(g.unmarked, blamed), blamed.length ? g.names : false)
-      if (clean(e1, u)) return take(e1)
-      return take(best([e0, e1])!)
+      const kept = best([e0, await attempt(union(g.unmarked, blamed), blamed.length ? g.names : false)])
+      return kept ? take(kept) : fail(u, blamed.length ? `units ${blamed.join(', ')} unmarked` : 'the name marks off')
     }
     const strong = [...union(e0.aux, e0.textUnits)].filter((i) => !g.unmarked.has(i)),
       weak = weakOf(e0)
-    /** an attempt that fits, its errors judged against the unmarked original's where it has any and a compile is left */
-    const judged = async (e1: Evidence, also: readonly Evidence[]) => {
-      if (e1.errors === 0) return e1
-      if (!afford()) {
-        g.judged = 'no compile left'
-        return e1
+    /** an attempt that fits, or the best beside it (`also`), its errors and its end judged against the unmarked original's where a
+     *  compile is left */
+    const judged = async (e1: Evidence, also: readonly Evidence[], remedy: string) => {
+      let u: OwnCompile | null = null
+      if (!clean(e1)) {
+        if (afford()) u = await original()
+        else g.judged = 'no compile left'
       }
-      const u = await original()
-      if (!u.ran || u.short || e1.errors <= u.errors) return e1
-      return best([e0, e1, ...also])!
+      const kept = best([e0, e1, ...also])
+      return kept ? take(kept) : fail(u, remedy)
     }
     if (strong.length) {
       // a mark of ours out of place: those units (and those the errors stand in) unmarked, then the names off too
       const e1 = await attempt(union(g.unmarked, strong, weak), g.names)
+      const remedy = `units ${[...e1.unmarked].join(', ')} unmarked`
       if (fits(e1)) {
         if (weak.length && afford()) {
           // (the smaller remedy, where it holds, its errors no more than the first's: the units the errors' lines blamed marked
           // again, the marks out of place's not)
           const e2 = await attempt(union(g.unmarked, strong), g.names)
-          if (fits(e2) && e2.errors <= e1.errors) return take(await judged(e2, [e1]))
+          if (fits(e2) && e2.errors <= e1.errors) return judged(e2, [e1], remedy)
         }
-        return take(await judged(e1, []))
+        return judged(e1, [], remedy)
       }
-      if (afford() && g.names) {
-        const e2 = await attempt(e1.unmarked, false)
-        if (fits(e2)) {
-          if (e2.errors) g.judged = 'no compile left'
-          return take(e2)
-        }
-        const kept = best([e0, e1, e2])
-        return kept
-          ? take(kept)
-          : timed(refuse(ours(e0, `nor with units ${[...e1.unmarked].join(', ')} unmarked and the name marks off`)))
-      }
-      const kept = best([e0, e1])
-      return kept ? take(kept) : timed(refuse(ours(e0, `nor with units ${[...e1.unmarked].join(', ')} unmarked`)))
+      const e2 = afford() && g.names ? await attempt(e1.unmarked, false) : null
+      if (e2 && fits(e2) && e2.errors) g.judged = 'no compile left'
+      const kept = best(e2 ? [e0, e1, e2] : [e0, e1])
+      return kept ? take(kept) : timed(refuse(ours(e0, `nor with ${remedy}${e2 ? ' and the name marks off' : ''}`)))
     }
     // it did not run through, or its pages are not arXiv's: the units its errors stand in and the name marks, both off (none
     // to take off: the unmarked original tells whose fault it is)
+    if (!weak.length && !g.names) return fail(await original(), '')
     const remedy = weak.length ? `units ${weak.join(', ')} unmarked and the name marks off` : 'the name marks off'
-    let e1: Evidence | null = null
-    if (weak.length || g.names) {
-      e1 = await attempt(union(g.unmarked, weak), false)
-      if (fits(e1)) {
-        if (weak.length && afford()) {
-          // (the smaller remedy, where it holds, its errors no more than the first's: the units marked again, the names off)
-          const e2 = await attempt(g.unmarked, false)
-          if (fits(e2) && e2.errors <= e1.errors) return take(await judged(e2, [e1]))
-        }
-        return take(await judged(e1, []))
+    const e1 = await attempt(union(g.unmarked, weak), false)
+    if (fits(e1)) {
+      if (weak.length && afford()) {
+        // (the smaller remedy, where it holds, its errors no more than the first's: the units marked again, the names off)
+        const e2 = await attempt(g.unmarked, false)
+        if (fits(e2) && e2.errors <= e1.errors) return judged(e2, [e1], remedy)
       }
-      const kept = best([e0, e1])
-      if (kept) return take(kept)
-      if (!afford()) return timed(refuse(untold(e0, `nor with ${remedy}`)))
+      return judged(e1, [], remedy)
     }
-    const u = await original()
-    // (the paper's own source of other pages than arXiv's: TeX's, where the base page is asked)
-    if (!u.ran || u.short || (wantFinal && u.long)) return timed(refuse(texs(u)))
-    return timed(
-      refuse(
-        ours(e0, `${e1 ? `nor with ${remedy}, ` : ''}where the paper's own source makes ${u.pages ?? 'its'} pages`),
-      ),
-    )
+    const kept = best([e0, e1])
+    if (kept) return take(kept)
+    return fail(afford() ? await original() : null, remedy)
   }
 }
 

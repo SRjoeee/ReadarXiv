@@ -66,7 +66,11 @@ describe('the statements option', () => {
           qs.push(q)
           return qs.length === 1
             ? PROBE
-            : { ok: true, pdf: enc('%PDF'), log: 'This is pdfTeX\nOutput written on main.pdf (1 page, 9999 bytes).\n' }
+            : {
+                ok: true,
+                pdf: enc('%PDF'),
+                log: 'This is pdfTeX\nAXT-END\nOutput written on main.pdf (1 page, 9999 bytes).\n',
+              }
         },
       })
       return qs.map((q) => dec(q.overrides.get('main.tex')).includes(SENTINEL))

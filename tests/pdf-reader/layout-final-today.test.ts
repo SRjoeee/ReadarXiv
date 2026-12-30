@@ -15,7 +15,7 @@ const paperOf = () => openPaper(new Map([['main.tex', enc(SOURCE)]]))
 const PROBE_LOG = ['This is pdfTeX', 'LAYOUT-PROBE 1 lineskip 1.0pt 0.0pt', ''].join('\n')
 const PROBE: Compiled = { ok: true, log: PROBE_LOG }
 const TEX = 'This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2025) (preloaded format=pdflatex)\n'
-const log = (pages = 3) => `${TEX}Output written on main.pdf (${pages} pages, 9999 bytes).\n`
+const log = (pages = 3) => `${TEX}AXT-END\nOutput written on main.pdf (${pages} pages, 9999 bytes).\n`
 const DRAFT = enc('%PDF-1.7 the marked original'), FINAL = enc('%PDF-1.7 the final pass')
 /** what the marked compile wrote: its aux, bibliography and lists, and its own outputs (the PDF, the log) */
 const WROTE = new Map([['main.aux', enc('\\relax\n')], ['main.bbl', enc('\\begin{thebibliography}{1}\\end{thebibliography}\n')], ['main.toc', enc('')], ['main.pdf', DRAFT], ['main.log', enc('a log')], ['main.blg', enc('a blg')]])

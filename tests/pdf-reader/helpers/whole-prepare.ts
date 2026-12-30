@@ -7,11 +7,13 @@ import type { CompileRequest } from '../../../packages/engine/src/compile/live.t
 import { prepare, type PrepareEnd } from '../../../packages/engine/src/prepare.ts'
 import { runLatexmk } from './tex'
 
-/** the whole prepare over a paper of our own, TeX in Docker: arXiv's PDF is the paper's own compile */
+/** the whole prepare over a paper of our own, TeX in Docker: arXiv's PDF is the paper's own compile, of `arxiv`'s files in the
+ *  place of the paper's where the two are to differ */
 export type Prepared = { end: PrepareEnd; A: Uint8Array; units: Unit[]; parts: Part[]; asked: CompileRequest[] }
-export async function prepareWhole(sources: Readonly<Record<string, string>>): Promise<Prepared> {
-  const files = new Map(Object.entries(sources).map(([f, t]): [string, Uint8Array] => [f, new TextEncoder().encode(t)]))
-  const A = (await runLatexmk(files, { rerun: true })).pdf!
+export async function prepareWhole(sources: Readonly<Record<string, string>>, arxiv: Readonly<Record<string, string>> = {}): Promise<Prepared> {
+  const bytes = (o: Readonly<Record<string, string>>) => new Map(Object.entries(o).map(([f, t]): [string, Uint8Array] => [f, new TextEncoder().encode(t)]))
+  const files = bytes(sources)
+  const A = (await runLatexmk(new Map([...files, ...bytes(arxiv)]), { rerun: true })).pdf!
   const made: Omit<Prepared, 'end'> = { A, units: [], parts: [], asked: [] }
   const end = await prepare(() => ({ files, original: A, stored: null }), {
     paper: { id: '2612.99991', version: 1 },
@@ -43,6 +45,13 @@ export async function prepareWhole(sources: Readonly<Record<string, string>>): P
 const wordsIn = (ps: readonly Piece[]): string => ps.map((p) => (p.t === 'text' ? p.s : p.t === 'span' ? wordsIn(p.content) : ' ')).join('')
 /** the unit whose text holds `words` */
 export const unitHolding = (m: Prepared, words: string): Unit | undefined => m.units.find((u) => wordsIn(u.content).replace(/\s+/g, ' ').includes(words))
+/** the source's own paragraph from `start` to `end`, placed on the page with its lines: not a unit read off arXiv's page alone,
+ *  which holds the same words where the source's was lost */
+export const paragraphPlaced = (m: Prepared, start: string, end: string): boolean =>
+  m.units.some((u) => {
+    const words = wordsIn(u.content).replace(/\s+/g, ' ').trim()
+    return u.kind === 'para' && words.startsWith(start) && words.endsWith(end) && m.parts.some((p) => p.flows.flat().some((x) => x.text === u.id && x.lines.length > 0))
+  })
 /** where the page's units hold `words`: [page, the member] for each member placed of a unit that does */
 export const placedHolding = (m: Prepared, words: string): [number, Placed][] => {
   const id = unitHolding(m, words)?.id

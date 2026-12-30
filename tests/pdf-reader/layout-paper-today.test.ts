@@ -59,7 +59,7 @@ function compiler(answers: (Compiled | Error)[]) {
   }
 }
 /** the marked original's answer: its PDF and a log whose last pass ran to TeX's closing lines (live.mjs ranThrough) */
-const END = 'Output written on main.pdf (3 pages, 1000 bytes).\n'
+const END = 'AXT-END\nOutput written on main.pdf (3 pages, 1000 bytes).\n'
 const original = (log = END): Compiled => ({ ok: true, pdf: PDF, log })
 
 function opener(doc: unknown = fakeDoc().doc, closing: () => Promise<void> = async () => {}) {

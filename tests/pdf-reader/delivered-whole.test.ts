@@ -1,17 +1,19 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { docker } from './helpers/tex'
-import { placedHolding, prepareWhole, unitHolding } from './helpers/whole-prepare'
+import { paragraphPlaced, placedHolding, prepareWhole, unitHolding } from './helpers/whole-prepare'
 
 // The PDF our compile delivers holds the whole paper, or the prepare refuses it: a run that ends early leaves no error, a log that
-// closes as any does and, where it ends on the last page, arXiv's page count, and what it did not set was read as one text, a
-// table and a formula in it. Here a package of our own ends the run where the title it stored is not the one it expects, which
-// our marks make it; every paper is ours, TeX runs in the pinned image, and arXiv's PDF is the paper's own compile
+// closes as any does and, where it ends on the last page, arXiv's page count; what it did not set was read as one text, a table and a
+// formula in it. LaTeX's own end of the document tells such a run, and the paper's own source tells one whose end is its own. Here a
+// package of ours ends the run where the title it stored is not the one it expects, which our marks make it; every paper is ours,
+// TeX runs in the pinned image, and arXiv's PDF is the paper's own compile but where a test says otherwise
 
 const CHECK = String.raw`\ProvidesPackage{local}
 \RequirePackage{graphicx,xkeyval}
-\def\checktitle{\par\def\expected{Large Sample Study}\ifx\@title\expected\else\expandafter\stop\fi}
-\def\checkfinal{\ifGin@draft\let\act\relax\else\let\act\checktitle\fi\act}
+\def\checkhere{\def\expected{Large Sample Study}\ifx\@title\expected\else\expandafter\stop\fi}
+\def\checktitle{\par\checkhere}
+\def\onemorepage{\ifdefined\axtmark\ifGin@draft\else\clearpage A page more.\fi\fi}
 `
 const RESULTS = 'Our results hold across many independent measurements using the original protocol. '
 const FINAL = 'The final statement follows from the argument above and the remaining assumptions. '
@@ -35,15 +37,22 @@ const endOf = async (sources: Record<string, string>) => {
   const m = await prepareWhole(sources)
   return 'ok' in m.end && m.end.ok ? 'made' : 'why' in m.end ? `${m.end.why}: ${m.end.detail}` : JSON.stringify(m.end)
 }
-const SHORT = /^cannot-typeset: our compile ends before the paper does/
+const SHORT = /ends before the paper does.*where the paper's own source makes \d+ pages/
 
 describe.skipIf(!docker)('a compile that ends early is refused, however its log closes', () => {
+  const TABLE = '\\begin{tabular}{ll}\nAlpha & Failure \\\\\nBeta & Success \\\\\n\\end{tabular}\n'
   it.concurrent.each([
     ['before a table and a formula', paper(`${RESULTS.repeat(3)}\n\n\\checktitle\n${REST}${FINAL.repeat(2)}\n`)],
+    ['before the last paragraph', paper(`${RESULTS.repeat(3)}\n\n${REST}\\checktitle\n${FINAL.repeat(2)}\n`)],
     ['before the last line alone', paper(`${RESULTS.repeat(3)}\n\n${REST}\\checktitle\nThanks to all.\n`)],
+    ['before a table the page ends with', paper(`${RESULTS.repeat(3)}\n\n\\checktitle\n${TABLE}`)],
     ['with a footnote on the page', paper(`${RESULTS}\\footnote{The note says a small thing.} ${RESULTS.repeat(2)}\n\n\\checktitle\n${REST}`)],
     ['in the first of two columns', paper(`${RESULTS.repeat(3)}\n\n\\checktitle\n${REST}`, '[twocolumn]')],
     ['on the last of several pages', paper(`${`${RESULTS.repeat(8)}\n\n`.repeat(12)}\\checktitle\n${REST}`)],
+    // (what is missing stands on the line it stopped in: a table of one row, a formula)
+    ['before a row of four cells on its line', paper(`${RESULTS.repeat(3)}\n\nComparison:\\checkhere{} \\begin{tabular}{|l|r|l|r|}\\hline TRUE & 1.50 & FALSE & 6.01\\\\\\hline\\end{tabular}.\n`)],
+    ['before a row of three cells on its line', paper(`${RESULTS.repeat(3)}\n\nCase:\\checkhere{} \\begin{tabular}{|l|l|l|}\\hline FALSE & TRUE & NO CHANGE\\\\\\hline\\end{tabular}.\n`)],
+    ['before a formula on its line', paper(`${RESULTS.repeat(3)}\n\nThus\\checkhere{} $\\mathrm{disease\\ free}\\ne\\mathrm{disease}$ in this table.\n`)],
   ])('%s', async (_, sources) => {
     expect(await endOf(sources)).toMatch(SHORT)
   }, 300_000)
@@ -52,11 +61,35 @@ describe.skipIf(!docker)('a compile that ends early is refused, however its log 
     expect(await endOf(paper(`${RESULTS.repeat(3)}\n\n${REST}${FINAL.repeat(2)}\n`))).toBe('made')
   }, 300_000)
 
-  // (the marked compile makes the paper's five pages, and only the final pass, which sets the figures, ends early)
+  // (the marked compile makes the paper's pages, and the final pass alone, which sets the figures, another number)
+  const FIGURES = ['one', 'two'].map((k) => `\\begin{figure}[p]\\centering\\rule{4cm}{3cm}\\caption{An unusual ${k} figure.}\\end{figure}\n`).join('')
+  const figured = (last: string) => paper(`We show a Large Sample Study here.\n\\clearpage\n${FIGURES}\\clearpage\nThe figures end here.\n${last}`)
   it.concurrent('the PDF delivered is counted, not the log of the compile before it', async () => {
-    const figure = (k: string) => `\\begin{figure}[p]\\centering\\rule{4cm}{3cm}\\caption{An unusual ${k} figure.}\\end{figure}\n`
-    const body = `We show a Large Sample Study here.\n\\clearpage\n${figure('one')}${figure('two')}\\checkfinal\n\\clearpage\nThe figures end here.\n\\clearpage\nWe show the remaining cases on this page.\n`
-    expect(await endOf(paper(body))).toMatch(/^cannot-typeset: our compile's PDF has \d pages, arXiv's 4$/)
+    expect(await endOf(figured('\\onemorepage\n'))).toBe("cannot-typeset: our compile's PDF has 4 pages, arXiv's 3")
+  }, 300_000)
+  it.concurrent('and one of as many pages is taken', async () => {
+    expect(await endOf(figured(''))).toBe('made')
+  }, 300_000)
+})
+
+// (arXiv's TeX and ours may differ in a page foot, in a picture's letters, in an entry: the last page then holds ink of arXiv's that
+// ours lacks, and the paper is whole)
+describe.skipIf(!docker)("a whole paper is made where arXiv's last page is not ours letter for letter", () => {
+  const foot = (k: string) => `${CHECK}\\def\\@oddfoot{\\hfil ${k}\\hfil}\n`
+  const picture = (k: string) => `${CHECK}\\def\\thediagram{\\setbox0\\vbox{\\hsize5cm\\hbox{Encoder ${k}}\\medskip\\hbox{Decoder ${k}}}\\pdfxform0\\pdfrefxform\\pdflastxform}\n`
+  const body = `${RESULTS.repeat(3)}\n\n`
+  const drawn = `${body}\\begin{center}\\thediagram\\end{center}\n\n${FINAL.repeat(2)}\n`
+  const entries = (more: string) => `${body}\\begin{thebibliography}{9}\n\\bibitem{a} A. Author. A study of samples. 2020.\n${more}\\end{thebibliography}\n`
+  it.concurrent.each([
+    ['a page foot of another letter', { 'main.tex': doc(`${body}${FINAL.repeat(2)}\n`), 'local.sty': foot('2') }, { 'local.sty': foot('1') }],
+    ["a picture's words, the text going on after it", { 'main.tex': doc(drawn), 'local.sty': picture('two') }, { 'local.sty': picture('one') }],
+    ['one reference more', paper(entries('')), { 'main.tex': doc(entries('\\bibitem{b} B. Author. Another study of samples. 2021.\n')) }],
+  ])('%s', async (_, sources, arxiv) => {
+    const m = await prepareWhole(sources, arxiv)
+    expect('ok' in m.end && m.end.ok ? 'made' : m.end).toBe('made')
+    // (LaTeX's end was reached: nothing is compiled for it)
+    expect(m.asked.length).toBeLessThanOrEqual(3)
+    expect(paragraphPlaced(m, 'Our results hold', 'the original protocol.')).toBe(true)
   }, 300_000)
 })
 
@@ -71,6 +104,7 @@ describe.skipIf(!docker)('a paper whose own class or file ends the document is w
     const m = await prepareWhole({ 'main.tex': doc(body).replace('\\begin{document}', `${pre}\n\\begin{document}`), 'local.sty': CHECK })
     expect('ok' in m.end && m.end.ok ? 'made' : m.end).toBe('made')
     expect(placedHolding(m, FINAL.trim()).map(([page]) => page)).toEqual([1])
+    expect(paragraphPlaced(m, 'The final statement', 'the remaining assumptions.')).toBe(true)
   }, 300_000)
 })
 

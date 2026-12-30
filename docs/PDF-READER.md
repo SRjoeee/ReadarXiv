@@ -14371,8 +14371,6 @@ taken out where it stood; no compile is tried again for them, and none has a rul
   comes next read the probe. Nothing used the count. The skips (`\baselineskip`, `\parskip`) are stated where the paragraph's
   alignment already is, at the unit's end mark (`AXT-SKIPS`, `marks/channels.ts` `readSkips`). A unit TeX set twice at different
   skips has none: no statement says which setting the page shows.
-- **A hook at the document's end** (`AXT-END`). It needed LaTeX's own `\enddocument`; a class that brings its own, or a source
-  that ends with `\stop`, never ran it, and a whole paper was refused.
 - **A mark's inner name in a file LaTeX writes.** A heading's mark is a gate over an inner macro. A class that expands a title
   before it writes it (a bookmark named by its title) left the gate behind and wrote the inner macro, which the next pass could
   not read. What LaTeX writes now drops both names (`marks/marks.ts` `WRITES_TEX`).
@@ -14383,22 +14381,25 @@ taken out where it stood; no compile is tried again for them, and none has a rul
   argument. No translation is written back since the reader draws on arXiv's page, and the braces hid the argument from macros that
   look into it (`\twocolumn[…]`). The interface went with them: `patch` writes the paper's own text and the marks, no more.
 
-**When a compile is the paper.** Two questions, asked apart:
+**When a compile is the paper.** Three questions, asked apart:
 
-- *Did the pass run to its end?* TeX's closing lines say so (`compile/live.ts` `completeLog`: "Output written on", "No pages of
-  output", or the memory statistics), with no emergency stop, hundredth error or full memory before them (`ranThrough`). It is what
-  the guard and the pass loop ask of each pass.
-- *Does the PDF handed on hold the paper?* The PDF is asked, never a log. Its pages are counted as read (`front.ts`): another count
-  than arXiv's is refused, the final pass's PDF too, which no check of a log saw; a package of several documents may have ours
-  shorter. And its text runs to the paper's end (`locate/ends-short.ts` `endsShort`): on our last page, where arXiv's sets a
-  further whole line right after a glyph of ours and ours sets no other text there, our compile stopped. A run cut short at a
-  page's foot gives a page fewer; one cut short within the last page gives the same count, and set a table and a formula as one
-  paragraph's text before this check.
+- *Did the pass run?* TeX's closing lines say so (`compile/live.ts` `completeLog`: "Output written on", "No pages of output", or
+  the memory statistics), with no emergency stop, hundredth error or full memory before them (`ranThrough`). It is what the guard
+  and the pass loop ask of each pass.
+- *Did it come to the paper's end?* LaTeX's own end of the document writes a line to the log once the last page is out
+  (`compile/guard.ts` `END_TEX`, `reachedEnd`; it sets nothing). A compile with the line came to the end, and nothing more is
+  asked. One without it is judged as an error of TeX's is, by the paper's own source with no mark of ours: where that writes no
+  such line either (a class that brings an `\enddocument` of its own, a source that ends in `\stop`), it is the paper's way to end;
+  where it does, our marks stopped the compile, and the guard takes marks off as for any other failure, or refuses the paper.
+  Where the paper's own source does not compile here, nothing is known, and the paper is refused. The final pass is judged by the
+  same answer (`compile/paper.ts` `ended`). It costs a paper without the line one compile. What it cannot see: marks that stop a
+  paper on the page its own end stands on, where that end is not LaTeX's.
+- *Is the PDF handed on of the paper's length?* Its pages are counted as read (`front.ts`): another count than arXiv's is refused,
+  the final pass's PDF too, which no check of a log saw; a package of several documents may have ours shorter.
 
-The second question's rule was measured before it was taken: with the text that stands after the last matched glyph, a stopped
-sample and a whole paper cannot be told apart, for the page number under them matches in both. Read between two neighbouring
-matched glyphs of the columns' bodies, seven stopped samples miss 1 to 12 whole lines, and the healthy papers none: 125 papers
-whose page count is arXiv's. No threshold stands in the rule: a line or none.
+The second question is TeX's to answer. On the page, a line that is missing at the end and a page foot that differs by one letter
+look the same: a reading of the last page let a stopped compile through where one line was missing, a table of one row in it, and
+refused whole papers whose foot, picture or list of references differed from arXiv's.
 
 **What the parts read of a unit of several paragraphs.**
 
@@ -14414,8 +14415,8 @@ whose page count is arXiv's. No threshold stands in the rule: a line or none.
 have no signature for `\tikzstyle{name}=[options]`; both read the keys as the paper's text and marked it. Their forms are stated in
 the table. A definition of the paper's own under either name goes before the table, as for every command.
 
-Tests: `tests/pdf-reader/delivered-whole.test.ts`, `paragraphs-inside.test.ts` (both with TeX), `call-arguments.test.ts`,
-`packages/engine/tests/front.test.ts`.
+Tests: `tests/pdf-reader/delivered-whole.test.ts`, `paragraphs-inside.test.ts` (both with TeX), `layout-guard.test.ts`,
+`call-arguments.test.ts`, `packages/engine/tests/front.test.ts`.
 
 ## 19. The engine's contract
 

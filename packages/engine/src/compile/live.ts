@@ -48,7 +48,7 @@ import {
   texFilesOf,
   texText,
 } from '../source/latex-front.ts'
-import { unbalancedUnits } from './guard.ts'
+import { END_TEX, unbalancedUnits } from './guard.ts'
 import type { CompleteGiven, MarkClass, Switches } from '../marks/marks.ts'
 import type { Fsys, SourceUnit, UnitSpan } from '../source/latex-front.ts'
 import type { UnitLines } from './tex-errors.ts'
@@ -208,8 +208,8 @@ export const stoppedShort = (log: string | null | undefined): boolean =>
   )
 
 /** whether a compile's last pass ended as TeX ends a run, the statistics it writes last in its log (tex.web §1334, LaTeX's
- *  \tracingstats on): a pass killed or crashed writes none. Where the paper's document ends is the paper's to say (\end{document},
- *  a class's own \enddocument, \stop): whether its PDF holds the paper is asked of the PDF (front.ts, prepare.ts) */
+ *  \tracingstats on): a pass killed or crashed writes none. Where in the paper it ended is the
+ *  guard's question (guard.ts reachedEnd) */
 export const completeLog = (log: string | null | undefined): boolean =>
   /^(?:Here is how much of |Output written on |No pages of output\.)/m.test(lastTexLog(log))
 
@@ -220,8 +220,7 @@ export const completeLog = (log: string | null | undefined): boolean =>
  * TeX page that took a halted pass's status for a success gave 2610.02069's final as the 18 pages set before the halt, its
  * bibliography empty, every citation "(?, ?)", and the run stored it as whole; a marked original taken on its PDF alone gave
  * 2610.20713's layout from the 7 pages of 15 TL2025 set before its hundredth error. Whether it gave a PDF is the caller's to
- * ask: a draft gives none; and whether that PDF holds the whole paper is asked of the PDF itself (front.ts, its pages;
- * prepare.ts endsShort, its text): a source may end its document early with no error
+ * ask: a draft gives none; and whether it came to the paper's end is the guard's (guard.ts reachedEnd)
  */
 export const ranThrough = (c: Compiled | null | undefined): boolean =>
   !!c?.ok && !stoppedShort(c.log) && completeLog(c.log)
@@ -659,7 +658,7 @@ export function originalFiles(
         regionsTex(project.codeEnvs, project.codeBodies) +
         refsTex(refKeysOf(project.units))
       : '') +
-    '\n'
+    END_TEX
   out.set(project.main, latin1Bytes(head + latin1(out.get(project.main)!)))
   // (`skip`: the main file's head of ours, before the paper's first byte; `marks`, the TeX in it that defines the marks)
   if (spans) {

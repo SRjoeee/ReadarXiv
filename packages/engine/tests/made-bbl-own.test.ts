@@ -110,6 +110,6 @@ describe('a paper whose .bbl we made, its marks failing: judged against its own 
     const r = await madePaper(host)
     const m = await markedOfPaper(r.paper, { compile: host.compile, pages: ARXIV_PAGES, final: false })
     expect('refused' in m).toBe(false)
-    expect(m.guard?.judged).toBe("its errors are the paper's own")
+    expect(m.guard?.judged).toBe("the paper's own source does the same")
   })
 })

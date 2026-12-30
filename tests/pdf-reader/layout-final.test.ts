@@ -16,7 +16,7 @@ const paperOf = () => openPaper(new Map([['main.tex', enc(SOURCE)]]))
 const PROBE_LOG = ['This is pdfTeX', 'LAYOUT-PROBE 1 lineskip 1.0pt 0.0pt', ''].join('\n')
 const PROBE: Compiled = { ok: true, log: PROBE_LOG }
 const TEX = 'This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2025) (preloaded format=pdflatex)\n'
-const log = (pages = 3) => `${TEX}Output written on main.pdf (${pages} pages, 9999 bytes).\n`
+const log = (pages = 3) => `${TEX}AXT-END\nOutput written on main.pdf (${pages} pages, 9999 bytes).\n`
 const DRAFT = enc('%PDF-1.7 the marked original'), FINAL = enc('%PDF-1.7 the final pass'), AGAIN = enc('%PDF-1.7 the marked original again')
 /** what the marked compile wrote: its aux, bibliography and lists, and its own outputs (the PDF, the log) */
 const WROTE = new Map([['main.aux', enc('\\relax\n')], ['main.bbl', enc('\\begin{thebibliography}{1}\\end{thebibliography}\n')], ['main.toc', enc('')], ['main.pdf', DRAFT], ['main.log', enc('a log')], ['main.blg', enc('a blg')]])
@@ -184,6 +184,15 @@ describe('the final pass', () => {
     const off = compiler([PROBE, marked()])
     expect(await markedOfPaper(paperOf(), { compile: off.compile, final: false })).not.toHaveProperty('base')
     expect(off.asked[1]?.files).toBeUndefined()
+  })
+
+  it("is judged by the end the marked compile was: LaTeX's own, or the one the paper's own source makes", async () => {
+    const early = (c: Compiled): Compiled => ({ ...c, log: (c.log ?? '').replace('AXT-END\n', '') })
+    // (a class that ends the run in the full pass alone, graphicx no longer a draft)
+    const stops = compiler([PROBE, marked(), early(finalAnswer())])
+    expect(baseOf(await markedOfPaper(paperOf(), { compile: stops.compile }))).toEqual({ refused: 'final', why: 'the final pass ends before the paper does' })
+    const own = compiler([PROBE, early(marked()), early(marked(AGAIN)), early(finalAnswer())])
+    expect(baseOf(await markedOfPaper(paperOf(), { compile: own.compile }))).toMatchObject({ pdf: FINAL })
   })
 
   it('every compile after the probe is made on the day given (asked once, after the probe), the final pass too', async () => {

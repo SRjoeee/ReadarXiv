@@ -17,7 +17,6 @@ import type { Compiled, CompileRequest } from './compile/live.ts'
 import { classesOf } from './instrument/instrument.ts'
 import type { Instrument } from './instrument.ts'
 import { type DestPoint, destinationsOf, destKeysOf } from './locate/dests.ts'
-import { endsShort } from './locate/ends-short.ts'
 import { type Located, type LocateOptions, locate } from './locate/locate.ts'
 import { isMemoryError } from './memory.ts'
 import { INSTRUMENT_OBJECTS, PrepareRefusal, type OriginalFacts, type StoredInstrument, short } from './plan.ts'
@@ -199,11 +198,6 @@ async function placedOf(
     o += pg.glyphs.length
   })
   const mapping = align(ins.ink, read.doc, { owners })
-  if (endsShort(ins.ink, read.doc, mapping))
-    throw new PrepareRefusal(
-      'cannot-typeset',
-      "our compile ends before the paper does: arXiv's page sets more lines after the last of its text",
-    )
   const t2 = now()
   // (what the wrap reads of A's pages, made before locate takes them: each glyph's (n, k), its boxes' kinds, its facts)
   const wrapPages = read.pages.map(wrapPageOf)

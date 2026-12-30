@@ -321,9 +321,9 @@ const SOURCES = {
 }
 /** originalFiles' main.tex at 3cb5a733 (the pin), SHA-256, no layout asked for */
 const PIN: Record<string, string> = {
-  plain: '7ca1f239339a6ee3a19da9234e1daf0f9c18c04818ca8b54b1971bd8a9c08c62',
-  table: '1c79745766b888a7a60f6e6f4060dd7746625fab19459fbc6baf3e826be7bedb',
-  display: 'e1789d6304535d6b9b567f6cc16e70efac747a43296b1241c06cb0d24a81c532',
+  plain: 'e584492c087daec12101c852e4a0833a86044d53df96356d1aa5148ca1cc7794',
+  table: '47ec7e320e6ebb22f8ab0a1ed4bef09343681131ec2d71781656f31e59a3d4c3',
+  display: '77f09860e0f3b9666c59b7796caa4242ef0d8bfd50a19b5e7eebb26d3b8e9820',
 }
 const paperOf = (src: string) => openPaper(new Map([['main.tex', new TextEncoder().encode(src)]]))
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')

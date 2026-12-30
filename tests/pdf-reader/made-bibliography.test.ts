@@ -91,8 +91,8 @@ describe('madeBibliography: the job\'s .bbl BibTeX makes in the prepare\'s first
     expect('made' in r && r.made.path).toBe('main.bbl')
     expect(asked).toHaveLength(1)
     expect(asked[0]).toMatchObject({ main: 'main.tex', engine: 'pdflatex', rerun: false, bibtex: true, draft: true, files: true })
-    // (the unmarked original: the paper's own main file with graphicx's draft, nothing else of ours)
-    expect(new TextDecoder().decode(asked[0]!.overrides.get('main.tex'))).toMatch(/^\\PassOptionsToPackage\{draft\}\{graphicx\}\n\\documentclass/)
+    // (the unmarked original: the paper's own main file with graphicx's draft and the end line, nothing else of ours)
+    expect(new TextDecoder().decode(asked[0]!.overrides.get('main.tex'))).toMatch(/^\\PassOptionsToPackage\{draft\}\{graphicx\}\\AddToHook\{enddocument\/afterlastpage\}.*AXT-END.*\n\\documentclass/)
     if (!('paper' in r)) throw new Error('no paper')
     const again = r.paper, n = paper.units.length
     // (every unit before the entries and every name after them the bundle's as before, byte for byte; the entry after them)

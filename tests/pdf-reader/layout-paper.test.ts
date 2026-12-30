@@ -43,7 +43,7 @@ function compiler(answers: (Compiled | Error)[]) {
   }
 }
 /** the line TeX closes a pass's log with */
-const END = 'Output written on main.pdf (3 pages, 1000 bytes).\n'
+const END = 'AXT-END\nOutput written on main.pdf (3 pages, 1000 bytes).\n'
 /** the marked original's answer: its PDF and a log whose last pass ran to the document's end */
 const original = (log = END): Compiled => ({ ok: true, pdf: PDF, log })
 const filesOf = (o: Record<string, string>) => new Map(Object.entries(o).map(([p, t]) => [p, enc(t)]))
@@ -85,7 +85,7 @@ describe('markedOfPaper: the probe, then the marked original with its answers', 
     const last = ['This is pdfTeX', CITE, REF, ...INK, ''].join('\n')
     const switches = readMarkProbe(last, probeSamples(paper.units))
     expect(switches).toEqual({ '\\cite': '22220000', '\\ref': '00000000' })
-    const c = compiler([{ ok: true, log: stepped(PROBE_LOG, last) }, original(stepped('AXT-ALIGN 2 p 1\npdfTeX warning (dest): destination with the same identifier (name{axt-0s}) has been already used, duplicate ignored\n', 'AXT-ALIGN 0 p 0\nAXT-ALIGN 1 p 0\nOutput written on main.pdf (3 pages, 1000 bytes).\n'))])
+    const c = compiler([{ ok: true, log: stepped(PROBE_LOG, last) }, original(stepped('AXT-ALIGN 2 p 1\npdfTeX warning (dest): destination with the same identifier (name{axt-0s}) has been already used, duplicate ignored\n', 'AXT-ALIGN 0 p 0\nAXT-ALIGN 1 p 0\nAXT-END\nOutput written on main.pdf (3 pages, 1000 bytes).\n'))])
     const made = await markedOfPaper(paper, { final: false, compile: c.compile })
     if (!('pdf' in made)) throw new Error(`refused: ${made.refused}`)
     expect(given(c.asked[1])).toEqual(text(originalFiles(paper, { layout: LAYOUT_CLASSES, switches, inkless: readInkProbe(last, inkSamples(paper.units)) })))
@@ -130,7 +130,7 @@ describe('markedOfPaper: the probe and the marked compile, the reading left to t
   it('gives the marked PDF, its last pass\'s log and the options its marks are read with: the classes, the paper\'s switch and every answer of the probe', async () => {
     const paper = paperOf()
     // (a browser compiler's log of two passes: the last pass's is the one read)
-    const log = stepped('AXT-ALIGN 0 p 1', 'AXT-ALIGN 0 p 0\nOutput written on main.pdf (3 pages, 1000 bytes).\n')
+    const log = stepped('AXT-ALIGN 0 p 1', 'AXT-ALIGN 0 p 0\nAXT-END\nOutput written on main.pdf (3 pages, 1000 bytes).\n')
     const made = await markedOfPaper(paper, { final: false, compile: compiler([{ ok: true, log: PROBE_LOG }, original(log)]).compile })
     if (!('pdf' in made)) throw new Error(`refused: ${made.refused}`)
     expect(made.pdf).toBe(PDF)

@@ -176,8 +176,7 @@ it serves, where each object goes.
    What is stored of a compile is `plan.ts`'s (`storedInstrumentOf`). `instrumentOf`
    (`packages/engine/src/instrument/instrument.ts`) then states the instrument over B, and B's pages are counted as read: another
    count than A's is refused.
-3. The back half, `prepareBack`: A read once (`packages/engine/src/read.ts`), aligned with B (a B that ends before A's text does
-   is refused, `packages/engine/src/locate/ends-short.ts`), located, wrapped
+3. The back half, `prepareBack`: A read once (`packages/engine/src/read.ts`), aligned with B, located, wrapped
    (`packages/engine/src/wrap/wrap.ts`) and cut into the bundle's objects, each handed to the host as it is made; then a tally.
    The prepare tells the host its stages as `PREPARE_STAGES` names them (`packages/format/src/doc.ts`).
 

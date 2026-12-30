@@ -626,17 +626,25 @@ export function contextUnits(
   return out
 }
 
+/** AXT-END in the log once LaTeX's \\enddocument has shipped the last page: a message, which sets nothing. The marked original
+ *  carries it and the unmarked one */
+export const END_TEX = '\\AddToHook{enddocument/afterlastpage}{\\message{^^JAXT-END^^J}}\n'
+/** whether a compile's last pass came to LaTeX's own end of the document (END_TEX). One that did not is no failure by itself: a
+ *  class may bring an \\enddocument of its own, and a source may end in \\stop. Which it is, the unmarked original tells
+ *  (paper.ts `ended`) */
+export const reachedEnd = (log: string | null | undefined): boolean => /^AXT-END$/m.test(lastTexLog(log))
+
 /** the unmarked original: the paper's own files, its main one with graphicx's draft (the marked original's frames, which
- *  set no other place) on one line before its first, nothing else of ours; and the job's .bbl where the paper holds one, shipped
- *  or made (PDF-READER §19.13: a .bbl the compile makes is a shipped one). Every request after the bibliography's pass asks no
- *  bibliography step, so a made .bbl, which the host's package lacks, reaches TeX only in the files a request carries; a shipped
- *  one is the host's own bytes */
+ *  set no other place) and END_TEX on one line before its first, nothing else of ours; and the job's .bbl where the paper holds
+ *  one, shipped or made (PDF-READER §19.13: a .bbl the compile makes is a shipped one). Every request after the bibliography's
+ *  pass asks no bibliography step, so a made .bbl, which the host's package lacks, reaches TeX only in the files a request
+ *  carries; a shipped one is the host's own bytes */
 export const unmarkedFiles = (paper: GuardPaper): Map<string, Uint8Array> => {
   const { main } = paper.project,
     bbl = `${jobName(main)}.bbl`,
     bytes = paper.fsys.read(bbl)
   const out = new Map([
-    [main, latin1Bytes(`\\PassOptionsToPackage{draft}{graphicx}\n${latin1(paper.fsys.read(main)!)}`)],
+    [main, latin1Bytes(`\\PassOptionsToPackage{draft}{graphicx}${END_TEX}${latin1(paper.fsys.read(main)!)}`)],
   ])
   if (bytes) out.set(bbl, bytes)
   return out
