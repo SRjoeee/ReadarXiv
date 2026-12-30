@@ -50,8 +50,6 @@ async function run(stored: StoredInstrument | null, original = FACTS, more: Part
     stored,
     compile: async () => ({ ok: false }),
     engines: ['pdflatex'],
-    pdfjs: {} as never,
-    documentOptions: {},
     stage: () => {},
     note: (n, d) => notes.push([n, d]),
     // (the caller's handing-out, awaited: a turn of the event loop before it says it is done)

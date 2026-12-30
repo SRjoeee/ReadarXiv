@@ -24,7 +24,7 @@ export { DISPLAY, FOLLOWERS, GLYPHS_PIECE, INK_BUDGET, INK_TEXT_MAX, INVISIBLE, 
 export { DEFAULT_RULES, WHOLE_RULES, fontName, makeLayout } from './layout/make.mjs'
 export { GLYPHS_PAGE, OPS_CAP } from '@readarxiv/engine'
 export { readArxivText } from './layout/arxiv.mjs'
-export { handoverOf, layoutMarksOfPaper, markedOfPaper } from './layout/paper.mjs'
+export { handoverOf, HostFailure, layoutMarksOfPaper, markedOfPaper } from './layout/paper.mjs'
 // the TeX Live year arXiv's PDF says it was built on (its pdfTeX banner), read before any compile
 export { compilerOfPdf, texLiveOfPdf } from './layout/guard.mjs'
 // our compile as the base page (BUNDLE 8): the checks the final pass and our pages pass, and arXiv's date the compiles take

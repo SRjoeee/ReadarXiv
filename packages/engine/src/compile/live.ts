@@ -49,8 +49,8 @@ import type { CompleteGiven, MarkClass, Switches } from '../marks/marks.ts'
 import type { Fsys, SourceUnit, UnitSpan } from '../source/latex-front.ts'
 
 /** a compile as the host answers it (the box's, the web runner's, the TeX page's): whether TeX ran, its PDF, the aux and .bbl of
- *  its last pass, its log, its time, its error, the hosts it asked of the network, its passes, the files it wrote, the host's
- *  limit it met where the host says one */
+ *  its last pass, its log, its time, its error, the hosts it asked of the network, its passes, the files it wrote; where the host
+ *  says one, the limit of its own it met (time, disk, output: its name) and the signal that ended it */
 export interface Compiled {
   ok: boolean
   pdf?: Uint8Array | null
@@ -63,6 +63,7 @@ export interface Compiled {
   passes?: number
   files?: Map<string, Uint8Array>
   limit?: string
+  signal?: string
 }
 /** what a compile is asked: the main file, the engine, whether to run TeX again, whether to run BibTeX (null: the host's
  *  choice), the files to write over the paper's, a draft, the files written back, the date the source is set at */

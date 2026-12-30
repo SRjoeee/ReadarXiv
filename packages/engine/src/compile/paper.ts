@@ -16,7 +16,7 @@ import { jobName, lastTexLog, latin1, latin1Bytes, normalizePath, texText } from
 import { askPlan, DRAFT_OPTION, NO_DRIVER_GROUP, openPaper, originalFiles, probeFiles, ranThrough } from './live.ts'
 import { bundleUnitsOf } from '../instrument/units.ts'
 import { isMemoryError } from '../memory.ts'
-import { END_TEX, errorLines, firstError, limitOf, pagesOfLog, texLiveOf, texRan, whyText } from './guard.ts'
+import { END_TEX, errorLines, firstError, limitOf, pagesOfLog, texLiveOf, texRan, whyText, wrotePdf } from './guard.ts'
 import { DRIVER_OUTPUT_MARK, driverLostInk, driverOutputGiven, driverOutputTruncated } from './base.ts'
 import {
   completeCalled,
@@ -320,7 +320,7 @@ export async function markedOfPaper(
   }
   const probe = await stage('probe', async () => {
     const log = lastTexLog(
-      (await compile({ main, engine, rerun: false, bibtex: false, overrides: probeFiles(paper) }))?.log,
+      (await compile({ main, engine, rerun: false, bibtex: false, overrides: probeFiles(paper) })).log,
     )
     if (!log) return null
     const { inkless, texts, decorated, apart } = readInkAnswers(log, paper.units)
@@ -541,9 +541,29 @@ async function passesOf(
   return c
 }
 
-/** what the host gave is no pass of TeX's: it threw, a limit of its own stopped the compile, TeX never started, or the files asked for
- *  did not come. It says nothing of the paper, so nothing is made of it, no other compile is asked, and the prepare ends with it */
-export class HostFailure extends Error {}
+/** what stopped the host's compile: a limit of the host's, by the name it gives it (Compiled `limit`; FILES_LIMIT, its bound on the
+ *  files); a signal, by its name; its compile threw (the failure's `cause` is what it threw); no TeX ran; a file TeX wrote did not
+ *  come back */
+export type HostFault =
+  | { why: 'limit'; limit: string }
+  | { why: 'signal'; signal: string }
+  | { why: 'threw' | 'no-tex' | 'no-files' }
+/** the limit that is the host's bound on the files TeX writes, one compile's (the host says so, Compiled `limit`) and those the
+ *  passes carry together (held) alike */
+export const FILES_LIMIT = 'files'
+/** what the host gave is no pass of TeX's. It says nothing of the paper, so nothing is made of it, no other compile is asked, and
+ *  the prepare ends by throwing it to the host, whose `fault` says which failure to answer it as: a limit on what a paper may write
+ *  stands for the paper, and time, a signal and a lost file are the machine's */
+export class HostFailure extends Error {
+  override readonly name = 'HostFailure'
+  readonly fault: HostFault
+  constructor(fault: HostFault, message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.fault = fault
+  }
+}
+const limited = (limit: string) =>
+  new HostFailure({ why: 'limit', limit }, `the host's ${limit} limit stopped the compile`)
 /** the host's compile, each answer judged before anything reads it (HostFailure) */
 const judged =
   (compile: Host['compile']): Host['compile'] =>
@@ -553,12 +573,15 @@ const judged =
       c = await compile(q)
     } catch (e) {
       if (isMemoryError(e)) throw e
-      throw new HostFailure(`the host's compile threw: ${(e as { message?: unknown } | null)?.message ?? e}`)
+      const said = (e as { message?: unknown } | null)?.message ?? e
+      throw new HostFailure({ why: 'threw' }, `the host's compile threw: ${said}`, { cause: e })
     }
     const limit = limitOf(c)
-    if (limit) throw new HostFailure(`the host's ${limit} limit stopped the compile`)
-    if (!texRan(c?.log)) throw new HostFailure(`the ${q.engine} compile ran no TeX: ${firstLine(c)}`)
-    if (q.files && ranThrough(c) && !c.files) throw new HostFailure('the host gave none of the files the compile wrote')
+    if (limit) throw limited(limit)
+    if (c.signal) throw new HostFailure({ why: 'signal', signal: c.signal }, `the compile was ended by ${c.signal}`)
+    if (!texRan(c.log)) throw new HostFailure({ why: 'no-tex' }, `the ${q.engine} compile ran no TeX: ${firstLine(c)}`)
+    if (q.files && ((c.ok && !c.files) || (!q.draft && !c.pdf?.length && wrotePdf(c.log))))
+      throw new HostFailure({ why: 'no-files' }, 'the host did not give back what the compile wrote')
     return c
   }
 /** the files TeX wrote that the next pass is handed over the marked ones, within the host's bound on one compile's */
@@ -569,11 +592,11 @@ function held(
 ) {
   const extra = [...carried].filter(([p]) => !own.has(p))
   if (extra.length > bound.count || extra.reduce((n, [, b]) => n + b.length, 0) > bound.bytes)
-    throw new HostFailure("the files TeX wrote are past the host's bound")
+    throw limited(FILES_LIMIT)
 }
 /** a compile's first line of what it said, where TeX said nothing: its error, else its log's */
-const firstLine = (c: Compiled | null): string =>
-  String(c?.error ?? c?.log ?? '')
+const firstLine = (c: Compiled): string =>
+  String(c.error ?? c.log ?? '')
     .split('\n')
     .find((l) => l.trim())
     ?.trim()

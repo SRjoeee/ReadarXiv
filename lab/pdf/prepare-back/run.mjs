@@ -28,7 +28,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as PL from '@cantoo/pdf-lib'
-import { analyze, inMemory, originalFactsOf, prepare, readArxiv, stateOf, treeOf } from '@readarxiv/engine'
+import { analyze, HostFailure, inMemory, originalFactsOf, prepare, readArxiv, stateOf, treeOf } from '@readarxiv/engine'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { deflate, inflate } from './codec.mjs'
 import { linkTargetsOf } from './link-targets.mjs'
@@ -149,6 +149,11 @@ const end = await prepare(() => ({ files: source, original: arxivBytes, stored: 
   },
   note: () => {},
   now: () => performance.now(),
+}).catch((e) => {
+  // (a compile the cache holds in part is no refusal of the paper's: the run failed)
+  if (!(e instanceof HostFailure)) throw e
+  console.log(`${id}: the host failed (${e.fault.why}): ${e.message}`)
+  process.exit(1)
 })
 const tBack = performance.now()
 if ('wrongTree' in end) throw new Error(`${id}: the prepare answers the tree ${end.wrongTree}, the lab decided ${year}`)

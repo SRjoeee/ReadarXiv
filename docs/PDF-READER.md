@@ -14466,10 +14466,16 @@ saved (2026-12-31). The 57 papers where any of them had acted, or whose compile 
 test above and the one compile more in their place: every one keeps its layer, with 246 compiles for 324.
 
 **A failure of the host's is never the paper's.** Every answer of the host's compiler, the bibliography's pass and the probe among
-them, is judged before anything is read of it (`paper.ts` `judged`): a limit it met, a compile that threw or ran no TeX, a pass that
-gave no files back where they were asked, files past the bound the host set. Each ends the prepare as the host's failure
-(`HostFailure`, `compiledOf`'s `cannot-typeset`, no `handover`). Read as answers, a probe cut short by the clock had stood for a whole one, and a draft that
-gave no files for one that wrote none, whose references were then never settled.
+them, is judged in one place before anything is read of it (`paper.ts` `judged`): a limit it met, a signal that ended it, a compile
+that threw or ran no TeX, a pass that did not give back what TeX wrote (the files asked, or the PDF its log names). Read as answers,
+a probe cut short by the clock had stood for a whole one, a draft killed after TeX's first line had spent the second compile, and
+one that gave no files had stood for one that wrote none, whose references were then never settled.
+
+The prepare ends there, by throwing a `HostFailure` to the host, no refusal and no `handover`. Its `fault` says which failure it was,
+with the limit's name or the signal's, and its `cause` is what the host itself threw, so that the host answers it by what it is and
+reads no sentence of ours. More files than the host takes back is the limit `files`, whether one compile wrote them (the host says so,
+`Compiled.limit`) or the passes carry them together (`filesBound`): the paper would meet it again. A file the host lost on the way is
+`no-files`, which another try may not meet.
 
 **A bibliography with no database is none.** BibTeX writes a `.bbl` with no entry where it cannot open the `.bib` it is given, and
 arXiv's page then has the `??` of a paper with none. BibTeX says so itself in its `.blg` ("I couldn't open database file"), and such

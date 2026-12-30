@@ -5,8 +5,10 @@ import type { LayoutMarks, MarkedOptions, UnitMarks } from './marks.mjs'
 /** markedOfPaper's options (the package's compile/paper.ts): what the host gives it */
 export interface MarkedCompileOptions {
   compile(req: CompileRequest): Promise<Compiled>
+  /** the files the bibliography's pass wrote (madeBibliography `files`), carried into the first pass. Absent or null: none */
+  carried?: ReadonlyMap<string, Uint8Array> | null
   /** the host's bound on the files of one compile, { count, bytes } (the web's 256 and 8 MiB), which the files the passes carry
-   *  are held to: past it the host has failed, and the call throws. Absent: unlimited */
+   *  are held to: past it the call throws a HostFailure of the limit `files`. Absent: unlimited */
   filesBound?: { count: number; bytes: number } | null
   /** arXiv's page count, or a function asked once for it (a promise of it too); absent, null or not a page count: no page check */
   pages?: number | (() => number | null | Promise<number | null>) | null
@@ -34,11 +36,20 @@ export interface OwnVerdict { ran: boolean; short: boolean; long?: true; tree: s
  *  marks on the lines its errors name and without; the host runs no such compiler */
 export type MarkedRefusal = 'probe' | 'compile' | 'engine'
 
+/** what stopped the host's compile (the package's compile/paper.ts): a limit of its own, by its name; a signal; it threw (`cause`); no
+ *  TeX ran; what TeX wrote did not come back */
+export type HostFault = { why: 'limit'; limit: string } | { why: 'signal'; signal: string } | { why: 'threw' | 'no-tex' | 'no-files' }
+/** a failure of the host's compile, thrown to the host: it says nothing of the paper */
+export declare class HostFailure extends Error {
+  readonly name: 'HostFailure'
+  readonly fault: HostFault
+  constructor(fault: HostFault, message: string, options?: ErrorOptions)
+}
+
 /**
  * a paper's marked original (the package's compile/paper.ts, its comment the contract): the PDF, its last pass's log and
  * readMarked's options but the units and the operator codes, with the units left unmarked where any were. `ms` times the probe
- * and the compile. A failure of the host's — a compile that threw, a limit of its own that stopped one, one in which TeX never ran, files it
- * was asked for and did not give — is no refusal of the paper: it is thrown (the package's HostFailure), and so is a failed allocation
+ * and the compile. A failure of the host's (HostFailure) is no refusal of the paper: it is thrown, and so is a failed allocation
  */
 export declare function markedOfPaper(paper: Paper, o: MarkedCompileOptions): Promise<
   | { pdf: Uint8Array; log: string; options: Omit<MarkedOptions, 'units' | 'OPS'>; ms: Record<string, number>; unmarked?: number[]; base: FinalPass; probeLog: string }
@@ -51,13 +62,14 @@ export type BibliographyKept = 'shipped' | 'none' | 'biblatex' | 'bib-missing' |
  * The bibliography BibTeX makes of a paper that ships none (PDF-READER §19.13): one draft pass of the unmarked original with
  * BibTeX, its files asked, and the paper opened again with the job's .bbl it wrote (`made`, its path and bytes, which the
  * host's every later compile and every opening of the paper must hold as the package's own file), its entries units after
- * every other, every other unit and name the bundle's byte for byte as before; else why not (`kept`) and the paper as it was.
+ * every other, every other unit and name the bundle's byte for byte as before; `files`, every file the pass wrote, for markedOfPaper's
+ * `carried`; else why not (`kept`) and the paper as it was.
  * `ms`, the call's wall. Throws what markedOfPaper does
  */
 /** why madeBibliography would make no .bbl of a paper before any compile, or null where it asks its pass */
 export declare function bibliographyKept(paper: Paper): Extract<BibliographyKept, 'shipped' | 'none' | 'biblatex' | 'bib-missing'> | null
 export declare function madeBibliography(paper: Paper, o: { compile(req: CompileRequest): Promise<Compiled>; compilerOf?: (() => Promise<string | null>) | null; engines?: readonly string[] | null }): Promise<
-  | { paper: Paper; made: { path: string; bytes: Uint8Array }; ms: number }
+  | { paper: Paper; made: { path: string; bytes: Uint8Array }; files: Map<string, Uint8Array>; ms: number }
   | { kept: BibliographyKept; ms: number }
 >
 

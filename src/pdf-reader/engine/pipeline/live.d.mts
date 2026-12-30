@@ -48,16 +48,18 @@ export declare const notFound: (log: string | null | undefined) => Set<string>
 /** a compile as the TeX page answers it. `passes`, the TeX passes it ran (no tool), where the host counts them. `files`,
  *  asked with the request's `files`, with `ok` only: every regular file (no link) the compile — its pass, the
  *  bibliography step, makeindex — wrote in the project, a rewrite of the same bytes too (never a deletion), by its path
- *  there, the last step's bytes, but its outputs and the tools' own logs (*.pdf *.xdv *.dvi *.log *.blg *.ilg *.glg
- *  *.fls *.synctex.gz *.fdb_latexmk); absent where the host does not return them, or past the host's bound (the web's:
- *  256 files, 8 MiB; CM holds the files it carries back, accumulated across its passes, to the same bound: `filesBound`, and past it treats them as absent). A draft (`draft`) is `ok` where TeX ran to its end of its own (no limit, no signal) and left a
+ *  there, the last step's bytes, but its outputs and the tools' own logs (*.pdf *.xdv *.dvi *.log *.ilg *.glg
+ *  *.fls *.synctex.gz *.fdb_latexmk; BibTeX's, *.blg, among the files). `limit`, the limit of the host's own it met, by its name
+ *  (`files`: more files than the host's bound, the web's 256 and 8 MiB, which the files the passes carry are held to together,
+ *  `filesBound`), and `signal`, the signal that ended it: with either the compile says nothing of the paper, nor does one with
+ *  `ok` and none of the files asked for (layout/paper.d.mts HostFailure). A draft (`draft`) is `ok` where TeX ran to its end of its own (no limit, no signal) and left a
  *  log, with no PDF. `aux` and `bbl` may be decoded lossily: the files' bytes are what a compile is given back */
-export interface Compiled { ok: boolean; pdf?: Uint8Array | null; aux?: string | null; bbl?: string | null; log?: string; ms?: number; error?: string; network?: string[]; passes?: number; files?: Map<string, Uint8Array> }
+export interface Compiled { ok: boolean; pdf?: Uint8Array | null; aux?: string | null; bbl?: string | null; log?: string; ms?: number; error?: string; network?: string[]; passes?: number; files?: Map<string, Uint8Array>; limit?: string; signal?: string }
 /** a compile asked of the TeX page. `draft` (with `rerun` false): one pass that writes no output (pdflatex
  *  -draftmode, xelatex -no-pdf with no driver, lualatex --draftmode). `files`: the files the compile wrote, returned
  *  (Compiled `files`), and, on a one-pass request, makeindex (-o ./<job>.ind ./<job>.idx) after the bibliography step
  *  where the pass wrote ./<job>.idx. The bibliography step (`bibtex: true`) is biber only where THIS pass wrote ./<job>.bcf (a
- *  shipped or carried copy does not count), else BibTeX on ./<job>. A host that knows neither answers without `files`; the files a compile is given
+ *  shipped or carried copy does not count), else BibTeX on ./<job>. The files a compile is given
  *  back come in `overrides`, as every other input does. `engine` is the paper's compiler (paper-meta.mjs): pdflatex,
  *  xelatex, lualatex, or `latex`, arXiv's DVI compiler — pdfTeX in DVI mode, its DVI made a PDF by dvipdfmx (never dvips and
  *  ps2pdf, arXiv's own: the marks are dvipdfmx's specials, latex-front.mjs DVI_MARK_DEF), every pass by latexmk's -pdfdvi

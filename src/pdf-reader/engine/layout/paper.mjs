@@ -6,7 +6,7 @@ import { marksOfPdf } from './base.mjs'
 import { readMarked } from './marks.mjs'
 import { madeBibliography as bibliographyMade, markedOfPaper } from '@readarxiv/engine/today/compile/paper.ts'
 import { withNames } from '../pipeline/live.mjs'
-export { bibliographyKept, markedOfPaper, handoverOf } from '@readarxiv/engine/today/compile/paper.ts'
+export { bibliographyKept, markedOfPaper, handoverOf, HostFailure } from '@readarxiv/engine/today/compile/paper.ts'
 
 /** the engine package's madeBibliography (compile/paper.ts), the paper it opens again with the made .bbl today's as openPaper
  *  makes it (pipeline/live.mjs withNames: today's name rule's `kept`) */
@@ -18,8 +18,8 @@ export const madeBibliography = async (paper, o) => {
 /**
  * A paper's layout marks (paper.d.mts): markedOfPaper's marked original, read once over the document `open` gives of its PDF, with
  * each stage's time, or the stage that failed with the times of those that ran. The base page (`base`) is the PDF the marks were
- * read from, so its marks are checked by being read: `check`, how many. A compiler that throws, a PDF that does not open and a
- * reading that refuses are each their stage's refusal; a failed allocation goes on as itself
+ * read from, so its marks are checked by being read: `check`, how many. A PDF that does not open and a reading that refuses are
+ * each their stage's refusal; a failure of the host's compile (HostFailure) and a failed allocation go on as themselves
  */
 export async function layoutMarksOfPaper(paper, { open, OPS, ...host }) {
   const made = await markedOfPaper(paper, host)

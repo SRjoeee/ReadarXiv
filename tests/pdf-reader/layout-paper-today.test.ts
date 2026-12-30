@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ALLOCATION_FAILED } from '@readarxiv/engine'
 import { LayoutRefusal } from '@/pdf-reader/engine/layout/json.mjs'
 import { encodeLayoutMarks, LAYOUT_CLASSES, marksFile, parseLayoutMarks } from '@/pdf-reader/engine/layout/marks.mjs'
-import { layoutMarksOfPaper } from '@/pdf-reader/engine/layout/paper.mjs'
+import { HostFailure, layoutMarksOfPaper } from '@/pdf-reader/engine/layout/paper.mjs'
 import { type Compiled, type CompileRequest, openPaper } from '@/pdf-reader/engine/pipeline/live.mjs'
 
 // A paper's layout marks in one call (layout/paper.mjs layoutMarksOfPaper): the marked compile's one PDF opened once, its marks
@@ -104,6 +104,14 @@ describe('layoutMarksOfPaper', () => {
   it('a failed allocation goes on as itself, of the opening, the reading or the close', async () => {
     const fail = async () => { throw new RangeError(ALLOCATION_FAILED) }
     for (const open of [fail, opener(fakeDoc({ getPage: fail }).doc).open, opener(fakeDoc().doc, fail).open]) await expect(layoutMarksOfPaper(paperOf(), { compile: compile(), open, OPS })).rejects.toThrow(ALLOCATION_FAILED)
+  })
+
+  it('a failure of the host\'s compile goes on as itself, and no PDF is opened', async () => {
+    const { open } = opener()
+    const made = layoutMarksOfPaper(paperOf(), { compile: async () => ({ ok: false, log: TEX, signal: 'SIGKILL' }), open, OPS })
+    await expect(made).rejects.toBeInstanceOf(HostFailure)
+    await expect(made).rejects.toMatchObject({ fault: { why: 'signal', signal: 'SIGKILL' } })
+    expect(open).not.toHaveBeenCalled()
   })
 
   it('writes the lab\'s file of the marks in memory as they are, or none: never a file of other marks than the maker is given', async () => {

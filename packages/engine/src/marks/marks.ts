@@ -2927,7 +2927,7 @@ export const WHOLE_TEX = [
   String.raw`\makeatother`,
 ].join('')
 /** the TeX of the statements the marked compile makes where its option asks (live.ts originalFiles `statements`, which
- *  compiledOf sets: after LAYOUT_TEX on its line, and left out of a reduced compile), each slice's in turn:
+ *  compiledOf sets: after LAYOUT_TEX on its line), each slice's in turn:
  *  the separations (GAPS_TEX), each paragraph's measure (MEASURE_TEX), the forced breaks' points (BREAKS_TEX) and the body
  *  brackets that hold a whole page (WHOLE_TEX) */
 export const STATEMENTS_TEX = GAPS_TEX + MEASURE_TEX + BREAKS_TEX + WHOLE_TEX

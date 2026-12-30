@@ -11,11 +11,11 @@ import * as PL from '@cantoo/pdf-lib'
 import { BOUNDS, read, type Unit, unitId } from '@readarxiv/format'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, test, vi } from 'vitest'
-import type { PreparePdfJs } from '../src/compiled.ts'
 import {
   type FrontHalf,
   type FrontInput,
   originalFactsOf,
+  type PreparePdfJs,
   prepareFront,
   sourceUnitsOf,
   treeOf,
@@ -26,6 +26,7 @@ import { madeBibliography, markedOfPaper } from '../src/compile/paper.ts'
 import { openPaper } from '../src/compile/live.ts'
 import { type Instrument, ownersOf, ROLE } from '../src/instrument.ts'
 import { type OriginalFacts, PrepareRefusal, type StoredInstrument } from '../src/plan.ts'
+import { HostFailure } from '../src/index.ts'
 import { type PrepareHost, prepare } from '../src/prepare.ts'
 import { readPdf } from '../src/read.ts'
 import type { Doc } from '../src/doc.ts'
@@ -589,6 +590,33 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
       throw new RangeError('Array buffer allocation failed')
     }
     expect(await prepare(take, host(), memory)).toEqual({ ok: false, why: 'too-large', detail: expect.any(String) })
+  })
+  test("a failure of the host's compile reaches the host as it is: which it was, and what the host itself threw", async () => {
+    const A = await pdfOf(1, null)
+    const take = () => ({ files: files({ 'main.tex': PAPER }), original: A, stored: null })
+    const real = (await vi.importActual<typeof import('../src/compile/paper.ts')>('../src/compile/paper.ts'))
+      .markedOfPaper
+    const met = (o: Partial<PrepareHost>) => {
+      vi.mocked(markedOfPaper).mockImplementationOnce(real)
+      return prepare(take, host(o)).then(
+        () => null,
+        (e: unknown) => e,
+      )
+    }
+    const killed = await met({
+      compile: async () => ({ ok: false, log: 'This is pdfTeX, Version 3', signal: 'SIGKILL' }),
+    })
+    expect(killed).toBeInstanceOf(HostFailure)
+    expect(killed).toMatchObject({ name: 'HostFailure', fault: { why: 'signal', signal: 'SIGKILL' } })
+    // (the files handed to the host before the first compile: a failure there is the host's too)
+    const down = new Error('the jail is down')
+    const handing = await met({
+      handFiles: async () => {
+        throw down
+      },
+    })
+    expect(handing).toBeInstanceOf(HostFailure)
+    expect(handing).toMatchObject({ fault: { why: 'threw' }, cause: down })
   })
   test('a paper whose original is past the page bound is refused `too-large` as soon as its page count is read: no tree, no compile; one at the bound goes on', async () => {
     // (the bound a reader is promised: a paper of up to 10,000 pages is prepared, one past it is too large)

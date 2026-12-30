@@ -12,6 +12,6 @@ export declare const compilerOfPdf: (doc: PdfLike) => Promise<'latex' | 'pdflate
 /** whether TeX ran: its banner in the log */
 export declare const texRan: (log: string | null | undefined) => boolean
 /** the host's limit a compile met, else null */
-export declare const limitOf: (c: (Compiled & { limit?: string }) | null | undefined) => string | null
+export declare const limitOf: (c: Compiled | null | undefined) => string | null
 /** a compile's first TeX error, with the line it names */
 export declare function firstError(log: string | null | undefined): string | null

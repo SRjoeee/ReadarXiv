@@ -5,9 +5,8 @@
 // the marked compile with its final pass, and what is stored of it (plan.ts storedInstrumentOf). A module of its own, so that a
 // host that keys the stored instrument by the code its compile side runs names it there, with plan.ts, and every value that
 // decides a stored byte is either this code's or one the host gives it (CompiledInput).
-import { bibliographyKept, HostFailure, madeBibliography, markedOfPaper, type OwnVerdict } from './compile/paper.ts'
+import { bibliographyKept, madeBibliography, markedOfPaper, type OwnVerdict } from './compile/paper.ts'
 import type { Compiled, CompileRequest, Paper } from './compile/live.ts'
-import type { PdfLike } from './compile/base.ts'
 import {
   FROM_UTF8,
   type OriginalFacts,
@@ -19,13 +18,6 @@ import {
   unkeep,
   withBbl,
 } from './plan.ts'
-import type { PdfDocument, PdfJs } from './read.ts'
-
-/** PDF.js as a prepare reads every document with it: A and B as the back half reads them (read.ts), and what the front half
- *  asks of A and of a compile's PDF (their facts, their pages' text) */
-export interface PreparePdfJs extends PdfJs {
-  getDocument(src: Record<string, unknown>): { promise: Promise<PdfDocument & PdfLike>; destroy(): Promise<void> }
-}
 
 /** what the stored half is given, every value from its caller */
 export interface CompiledInput {
@@ -38,9 +30,6 @@ export interface CompiledInput {
   compile(q: CompileRequest): Promise<Compiled>
   /** the TeX engines the host runs */
   engines: readonly string[]
-  pdfjs: PreparePdfJs
-  /** PDF.js's document options, every document read with them */
-  documentOptions: Record<string, unknown>
   stage(s: 'compiling'): void
   note(name: string, data: unknown): void
   /** the source's units handed out, of the paper as opened (with its .bbl): awaited before any compile of the marks */
@@ -54,8 +43,8 @@ export interface CompiledInput {
 }
 /** the stored half's end: the paper as opened, B, its log and the marked compile's options (or the stored ones read back), and
  *  the five objects to store where TeX made them and their plan reads back, with the mark probe's raw log where the probe ran
- *  (`probeLog`, null where the stored objects were read back); or why the paper cannot be typeset, with the unmarked
- *  original's verdict (`own`, paper.ts OwnVerdict) where the marked compile's refusal names one */
+ *  (`probeLog`, null where the stored objects were read back); or why the paper cannot be typeset, with the marked original's
+ *  verdict (`own`, paper.ts OwnVerdict) where its refusal names one */
 export type CompiledResult =
   | { ok: false; why: PrepareWhy; detail: string; own?: OwnVerdict }
   | {
@@ -71,17 +60,9 @@ export type CompiledResult =
 /** The stored half: the paper opened, its bibliography made where TeX must make it (or the .bbl the plan kept), the source's
  *  units handed out, and B with its log and options: the stored instrument's where one was given and taken (the facts of A the
  *  marked compile read, its page count, its day, its banner, the same), else the marked compile and its final pass with arXiv's
- *  day and page count, and the five objects to store */
+ *  day and page count, and the five objects to store. A failure of the host's (paper.ts HostFailure) is thrown as it is: no
+ *  verdict on the paper */
 export async function compiledOf(input: CompiledInput): Promise<CompiledResult> {
-  try {
-    return await compiledWith(input)
-  } catch (e) {
-    // (the host's failure is no verdict on the paper: no tree is tried for it)
-    if (e instanceof HostFailure) return { ok: false, why: 'cannot-typeset', detail: e.message.slice(0, 500) }
-    throw e
-  }
-}
-async function compiledWith(input: CompiledInput): Promise<CompiledResult> {
   let paper = opened(input.files)
   const read = input.stored ? planOf(input.stored) : null
   const f = input.original
@@ -103,7 +84,7 @@ async function compiledWith(input: CompiledInput): Promise<CompiledResult> {
     if ('paper' in r) {
       paper = r.paper
       bbl = r.made
-      bibFiles = r.files ?? null
+      bibFiles = r.files
     }
     input.note('bibliography', 'paper' in r ? { entries: r.paper.units.length, ms: r.ms } : { kept: r.kept, ms: r.ms })
   }
@@ -144,7 +125,7 @@ async function compiledWith(input: CompiledInput): Promise<CompiledResult> {
         ok: false,
         why: 'cannot-typeset',
         detail: `the marked compile: ${m.refused}${m.why ? `: ${m.why}` : ''}`.slice(0, 500),
-        // (the verdict a host's handover reads, prepare.ts; none where a host's limit stopped the compile, whatever it says)
+        // (the verdict a host's handover reads, prepare.ts)
         ...(m.own ? { own: m.own } : {}),
       }
     const base = m.base
