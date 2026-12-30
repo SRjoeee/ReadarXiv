@@ -47,6 +47,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { completeLog } from '../../../packages/engine/src/compile/guard.ts'
 import * as LIVE from '../../../packages/engine/src/compile/live.ts'
 import * as MARKS from '../../../packages/engine/src/marks/marks.ts'
 import { checkCompileImage, compileImageRef } from './compile-image.mjs'
@@ -374,7 +375,7 @@ for (const year of YEARS) {
       for (const [n, [log, baseLog]] of Object.entries(logs)) {
         const errors = outside(log), baseErrors = outside(baseLog)
         if (errors.length !== baseErrors.length) faults.push(`TeX pass ${n}: ${errors.length} errors outside the asks, the base ${baseErrors.length}: ${errors.filter((x) => !baseErrors.includes(x)).slice(0, 3).join(' | ')}`)
-        if (!LIVE.completeLog(log) || !LIVE.completeLog(baseLog)) faults.push(`pass ${n} did not run through`)
+        if (!completeLog(log) || !completeLog(baseLog)) faults.push(`pass ${n} did not run through`)
       }
       // (every text item of the first pass's PDF, the asks in it, and of the second's, where it stands without the asks)
       for (const [n, x, y] of [['first', `${a}-pdf`, `${b}-pdf`], ['second', a, b]]) {

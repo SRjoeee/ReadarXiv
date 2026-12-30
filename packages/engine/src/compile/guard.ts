@@ -626,6 +626,11 @@ export function contextUnits(
   return out
 }
 
+/** whether a compile's last pass ended as TeX ends a run, the statistics it writes last in its log (tex.web §1334, LaTeX's
+ *  \tracingstats on): a pass killed or crashed writes none. Where in the paper it ended is another question (reachedEnd) */
+export const completeLog = (log: string | null | undefined): boolean =>
+  /^(?:Here is how much of |Output written on |No pages of output\.)/m.test(lastTexLog(log))
+
 /** AXT-END in the log once LaTeX's \\enddocument has shipped the last page: a message, which sets nothing. The marked original
  *  carries it and the unmarked one */
 export const END_TEX = '\\AddToHook{enddocument/afterlastpage}{\\message{^^JAXT-END^^J}}\n'

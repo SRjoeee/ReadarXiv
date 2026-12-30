@@ -48,7 +48,7 @@ import {
   texFilesOf,
   texText,
 } from '../source/latex-front.ts'
-import { END_TEX, unbalancedUnits } from './guard.ts'
+import { completeLog, END_TEX, unbalancedUnits } from './guard.ts'
 import type { CompleteGiven, MarkClass, Switches } from '../marks/marks.ts'
 import type { Fsys, SourceUnit, UnitSpan } from '../source/latex-front.ts'
 import type { UnitLines } from './tex-errors.ts'
@@ -206,12 +206,6 @@ export const stoppedShort = (log: string | null | undefined): boolean =>
   /^(?:! Emergency stop\.|! TeX capacity exceeded, sorry|\(That makes 100 errors; please try again\.\)|! This can't happen|! I can't go on meeting you like this)/m.test(
     lastTexLog(log),
   )
-
-/** whether a compile's last pass ended as TeX ends a run, the statistics it writes last in its log (tex.web §1334, LaTeX's
- *  \tracingstats on): a pass killed or crashed writes none. Where in the paper it ended is the
- *  guard's question (guard.ts reachedEnd) */
-export const completeLog = (log: string | null | undefined): boolean =>
-  /^(?:Here is how much of |Output written on |No pages of output\.)/m.test(lastTexLog(log))
 
 /**
  * Whether a compile ran through, the one test of a compile's success wherever a PDF or a log of it is taken (the marked

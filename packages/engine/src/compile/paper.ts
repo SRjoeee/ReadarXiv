@@ -23,7 +23,6 @@
 import { jobName, lastTexLog, latin1, latin1Bytes, normalizePath, texText } from '../source/latex-front.ts'
 import {
   askPlan,
-  completeLog,
   DRAFT_OPTION,
   markedPreamble,
   NO_DRIVER_GROUP,
@@ -38,6 +37,7 @@ import { bundleUnitsOf } from '../instrument/units.ts'
 import { isMemoryError } from '../memory.ts'
 import {
   auxUnits,
+  completeLog,
   contextUnits,
   copiesOutOfPlace,
   cutCopyUnits,

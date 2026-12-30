@@ -14386,7 +14386,7 @@ taken out where it stood; no compile is tried again for them, and none has a rul
 
 **When a compile is the paper.** Three questions, asked apart:
 
-- *Did the pass run?* TeX's closing lines say so (`compile/live.ts` `completeLog`: "Output written on", "No pages of output", or
+- *Did the pass run?* TeX's closing lines say so (`compile/guard.ts` `completeLog`: "Output written on", "No pages of output", or
   the memory statistics), with no emergency stop, hundredth error or full memory before them (`ranThrough`). It is what the guard
   and the pass loop ask of each pass.
 - *Did it come to the paper's end?* LaTeX's own end of the document writes a line to the log once the last page is out
