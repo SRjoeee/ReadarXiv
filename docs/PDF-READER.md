@@ -14475,7 +14475,9 @@ The prepare ends there, by throwing a `HostFailure` to the host, no refusal and 
 with the limit's name or the signal's, and its `cause` is what the host itself threw, so that the host answers it by what it is and
 reads no sentence of ours. More files than the host takes back is the limit `files`, whether one compile wrote them (the host says so,
 `Compiled.limit`) or the passes carry them together (`filesBound`): the paper would meet it again. A file the host lost on the way is
-`no-files`, which another try may not meet.
+`no-files`, which another try may not meet. Of the PDF only TeX tells, since no host says whether its copy of it failed: its log's last
+word on the job's own output is that it wrote the PDF (`guard.ts` `wrotePdf`), neither a line that names another PDF, which a package or
+the paper can print, nor one before "no output PDF file produced".
 
 **A bibliography with no database is none.** BibTeX writes a `.bbl` with no entry where it cannot open the `.bib` it is given, and
 arXiv's page then has the `??` of a paper with none. BibTeX says so itself in its `.blg` ("I couldn't open database file"), and such

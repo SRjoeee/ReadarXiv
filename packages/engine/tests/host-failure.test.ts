@@ -164,6 +164,36 @@ describe('a failure of the host ends the prepare where it is met', () => {
     }))
     expect(undrawn.met).toMatchObject({ ok: false, why: 'cannot-typeset' })
   })
+  // (TeX's last word on the job's own output decides: a line that names another PDF is a package's or the paper's text)
+  const FATAL = '! Emergency stop.\n!  ==> Fatal error occurred, no output PDF file produced!\n'
+  const wrote = (name: string) => `Output written on ${name} (1 page, 123 bytes).\n`
+  it.each(['pdflatex', 'latex', 'xelatex', 'lualatex'])(
+    'a PDF not the job’s, or none in the end, is none lost: %s',
+    async (engine) => {
+      const readme = { '00README.json': JSON.stringify({ process: { compiler: engine } }) }
+      const failed = (log: string) =>
+        run('a full pass', () => ({ ok: false, pdf: null, log: `${TEX}${log}`, files: files({}) }), {
+          files: files({ ...PAPER, ...readme }),
+          engines: [engine],
+        })
+      const paper = await failed(FATAL)
+      expect(paper.met).toMatchObject({ ok: false, why: 'cannot-typeset' })
+      for (const log of [
+        `Package foo Info: ${wrote('other.pdf')}${FATAL}`,
+        wrote('other.pdf') + FATAL,
+        wrote('main.pdf') + FATAL,
+        `Package foo Info: ${wrote('main.pdf')}No pages of output.\n`,
+        `${wrote('other.pdf')}AXT-END\n${wrote('main.xdv')}`,
+        `${wrote('other.pdf')}AXT-END\n${wrote('main.dvi')}`,
+      ]) {
+        const { met, asked } = await failed(log)
+        expect(met).toMatchObject({ ok: false, why: 'cannot-typeset' })
+        expect(asked).toEqual(paper.asked)
+      }
+      const lost = await failed(`${FATAL}AXT-END\n${wrote('main.pdf')}`)
+      expect(lost.met).toMatchObject({ name: 'HostFailure', fault: { why: 'no-files' } })
+    },
+  )
   it('a failed allocation goes on as itself', async () => {
     const memory = new RangeError('Array buffer allocation failed')
     const fail = () => {

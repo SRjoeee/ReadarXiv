@@ -580,7 +580,7 @@ const judged =
     if (limit) throw limited(limit)
     if (c.signal) throw new HostFailure({ why: 'signal', signal: c.signal }, `the compile was ended by ${c.signal}`)
     if (!texRan(c.log)) throw new HostFailure({ why: 'no-tex' }, `the ${q.engine} compile ran no TeX: ${firstLine(c)}`)
-    if (q.files && ((c.ok && !c.files) || (!q.draft && !c.pdf?.length && wrotePdf(c.log))))
+    if (q.files && ((c.ok && !c.files) || (!q.draft && !c.pdf?.length && wrotePdf(c.log, jobName(q.main)))))
       throw new HostFailure({ why: 'no-files' }, 'the host did not give back what the compile wrote')
     return c
   }

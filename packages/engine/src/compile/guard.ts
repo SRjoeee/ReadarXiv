@@ -16,9 +16,12 @@ export const pagesOfLog = (log: string | null | undefined): number | null => {
   const all = [...unwrapped(lastTexLog(log ?? '')).matchAll(/Output written on .*?\((\d+) pages?\b/g)]
   return all.length ? Number(all.at(-1)![1]) : null
 }
-/** whether TeX says the last pass wrote a PDF of its own (an .xdv or a .dvi is a driver's to draw) */
-export const wrotePdf = (log: string | null | undefined): boolean =>
-  /Output written on .*?\.pdf \(\d+ pages?\b/.test(unwrapped(lastTexLog(log ?? '')))
+/** whether the last word TeX has on the output of `job` is that its last pass wrote the PDF (an .xdv or a .dvi is a driver's to draw;
+ *  a line that names another PDF is a package's or the paper's text) */
+export const wrotePdf = (log: string | null | undefined, job: string): boolean => {
+  const said = unwrapped(lastTexLog(log ?? ''))
+  return said.lastIndexOf(`\nOutput written on ${job}.pdf (`) > said.lastIndexOf('no output PDF file produced')
+}
 /** the TeX Live year of a compile, from its engine's banner ("This is pdfTeX, … (TeX Live 2025) …"), else null */
 export const texLiveOf = (log: string | null | undefined): string | null =>
   /\(TeX Live (\d{4})\)/.exec(log ?? '')?.[1] ?? null
