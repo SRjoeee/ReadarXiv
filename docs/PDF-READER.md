@@ -13701,14 +13701,17 @@ Laid, the unit's translation covers another sentence, draws what the page does n
   - Where the page or the instrument says what TeX set for a command, that is it (`setFor`): ink of its own, or ink before the
     unit's start (its label, `El.keep`), none of the text; a macro's glyphs between its two points, where they are the unit's
     text; nothing, its points on one place or the instrument's `empty`.
-  - Of any other command, the text the probe or the ask saw it set (PieceClass.text, PieceClass.told) or the symbol its source
-    names is there or not, as the ink says. A macro whose word is not there prints nothing there: the word stands elsewhere on the
-    page (turned beside the line, `\rotatebox{90}{never}` in a paper's macro) or nowhere. Printed from the text the probe saw, it
-    would stand on the page twice, or once where arXiv's has none. A command nothing states, its ink not found, leaves its unit
-    the original's as before.
+  - Of any other command, the text the probe saw it set (PieceClass.text) or the symbol its source names is there or not, as the
+    ink says. A macro whose word is not there prints nothing there: the word stands elsewhere on the page (turned beside the
+    line, `\rotatebox{90}{never}` in a paper's macro) or nowhere. Printed from the text the probe saw, it would stand on the page
+    twice, or once where arXiv's has none. A command nothing states, its ink not found, leaves its unit the original's as before.
+  - What TeX set for a macro where it was asked (PieceClass.told) is one use's: a macro can define itself anew where it is first
+    used, 1.0 there and 10 on this line. A word or a number of it states nothing, as if TeX had not been asked. A sign alone
+    (elsarticle's `\sep`, ",") is printed: no letter of the line is held to it.
   - Where the ink can be read two ways that print two lines (macros of "US" and "us", or of "1.0" and "10", one of the two there),
-    it does not say which, and the unit stays the original's: `cause` `its source's words two ways`. None of the 7,409 units
-    the lab kept whole records of is one.
+    it does not say which, and the unit stays the original's: `cause` `its source's words two ways`. Each command's words are
+    compared as its own, since a translation can set the commands in another order: 1 and 0 are no 10. None of the 7,409 units
+    the lab kept whole records of is read two ways.
 - **A glyph's letter is read off our compile**, from its partner on B, and off A only where it has none. The alignment pairs a
   glyph with the same glyph; its letter on A is what that file says, and a tool that rewrote the PDF can leave a ligature's code
   another character: 2509.02320v2 prints "modified" and its file reads "modiûed". Read off A, 32 of its 52 units were refused.

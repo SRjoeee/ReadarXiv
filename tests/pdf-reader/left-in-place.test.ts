@@ -23,8 +23,14 @@ const metrics: Metrics = {
   ink: () => [0.7, 0.2, 0],
 }
 const REST = ' agree that the old trees stand in rows of four behind the red house.'
-/** a paragraph of text and a paper's macros, each by its piece id, `word` what the probe saw each set; and its translation */
-function para(source: readonly (string | number)[], word: Record<number, string>, translated: readonly (string | number)[]) {
+/** a paragraph of text and a paper's macros, each by its piece id, `word` what the probe saw each set (`by` told: what TeX set for it
+ *  where it was asked, one use of it); and its translation */
+function para(
+  source: readonly (string | number)[],
+  word: Record<number, string>,
+  translated: readonly (string | number)[],
+  by: 'text' | 'told' = 'text',
+) {
   const pieces = (l: readonly (string | number)[], el: object) =>
     l.map((x) => (typeof x === 'string' ? { t: 'text', s: x } : { t: 'el', id: String(x), ...el })) as Piece[]
   const content = pieces(source, { kind: 'macro', src: '\\m' })
@@ -33,7 +39,7 @@ function para(source: readonly (string | number)[], word: Record<number, string>
     id,
     kind: 'para',
     content,
-    classes: Object.entries(word).map(([k, text]) => [k, { cls: 'umacro', unknown: true, text }]),
+    classes: Object.entries(word).map(([k, s]) => [k, { cls: 'umacro', unknown: true, [by]: s }]),
   }
   return { unit, row: { id, ok: true, by: 'test', content: pieces(translated, {}) } as Row }
 }
@@ -185,6 +191,24 @@ describe('a macro’s word stands on the page as often as arXiv’s sets it', ()
     const of = para(['We ', 1, 2, REST], { 1: a, 2: b }, ['Wir ', 1, ' ', 2, ' stimmen zu.'])
     expect(read1(`We ${a}${REST}`, { of }).lines).toEqual([])
     expect(read1(`We ${a} ${b}${REST}`, { of }).lines).toEqual([`Wir ${a} ${b} stimmen zu.`])
+  })
+  it('a macro’s word TeX was asked for at one use, which another use may not set: the original stays', () => {
+    // (a macro that defines itself anew where it is first used: 1.0 where TeX was asked, 10 on this page)
+    const of = para(['We compare v', 1, ' and v', 2, REST], { 1: '10', 2: '10' }, ['Wir vergleichen v', 1, ' und v', 2, '.'], 'told')
+    expect(read1(`We compare v10 and v1.0${REST}`, { of }).lines).toEqual([])
+    expect(read1(`We compare v and v${REST}`, { of }).lines).toEqual([])
+  })
+  it('a sign TeX was asked for, no letter and no digit: the translation prints it', () => {
+    const of = para(['We', 1, ' too', REST], { 1: ',' }, ['Wir', 1, ' auch, stimmen zu.'], 'told')
+    expect(read1(`We, too${REST}`, { of }).lines).toEqual(['Wir, auch, stimmen zu.'])
+  })
+  it('three macros, 1, 0 and 10, one 10 there: a translation can set them in another order, and the original stays', () => {
+    const of = para(['We test v', 1, 2, 3, REST], { 1: '1', 2: '0', 3: '10' }, ['Wir testen v', 2, 1, 3, '.'])
+    expect(read1(`We test v10${REST}`, { of }).lines).toEqual([])
+    expect(read1(`We test v1010${REST}`, { of }).lines).toEqual(['Wir testen v0110.'])
+    // (10, the source's own 1, 0; or the source's 1, 0, 10)
+    const between = para(['We test v', 1, '1', 2, 3, REST], { 1: '10', 2: '0', 3: '10' }, ['Wir testen v', 1, 2, 3, '.'])
+    expect(read1(`We test v1010${REST}`, { of: between }).lines).toEqual([])
   })
   it('two macros of one word with the source’s own words between: the ink says whose it is', () => {
     const of = para(['We ', 1, ' say ', 2, REST], { 1: 'never', 2: 'never' }, ['Wir ', 1, ' sagen ', 2, ' ja.'])

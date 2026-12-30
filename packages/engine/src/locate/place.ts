@@ -155,16 +155,17 @@ function readAsItsSource(
 ): Map<string, readonly number[] | string> | string {
   const unit = w.ix.ins.units[u]!
   const classes = new Map(unit.classes ?? [])
-  // (each place of `ink` the pieces read so far may end at, with the line they print on the way there, white space aside, and what
-  // each command of no fact prints in it; null where two ways there print two lines)
+  // (each place of `ink` the pieces read so far may end at, with the line they print on the way there, white space aside and each
+  // command's words between two marks, and what each command of no fact prints in it; null where two ways there print two lines.
+  // The marks, since a translation can set the commands in another order: 1 and 0 are no 10)
   type Sets = { id: string; text: string; before: Sets } | null
   type Way = { line: string; sets: Sets } | null
   let ways = new Map<number, Way>([[0, { line: '', sets: null }]])
-  const read = (choices: readonly string[], id?: string) => {
+  const read = (choices: readonly string[], id?: string, apart = '\u0002') => {
     const out = new Map<number, Way>()
     for (const text of choices) {
       const said = spellOf(text)
-      const shown = text.replace(/\s+/g, '')
+      const shown = text && apart + text.replace(/\s+/g, '') + apart
       for (const [x, way] of ways) {
         if (!ink.startsWith(said, x)) continue
         const to = x + said.length
@@ -178,14 +179,15 @@ function readAsItsSource(
   const walk = (ps: readonly Piece[]) => {
     for (const p of ps) {
       if (!ways.size) return
-      if (p.t === 'text') read([p.s])
+      if (p.t === 'text') read([p.s], undefined, '')
       else if (p.t === 'span') walk(p.content)
       else if (facts.has(p.id)) {
         const set = facts.get(p.id)
         read([set === null ? OWN_INK : set ? set.map((b) => w.ix.gB(b).u).join('') : ''])
       } else if (p.t === 'el') {
         const c = classes.get(p.id)
-        const seen = isMacro(c) ? (c!.text ?? c!.told) : undefined
+        // (a word TeX was asked for is one use's, no evidence of what this one set: a sign alone, elsarticle's comma, is read)
+        const seen = isMacro(c) ? (c!.text ?? (spellOf(c!.told ?? '') ? undefined : c!.told)) : undefined
         const text = seen ?? symbolText(p.src) ?? c?.sym?.[0] ?? ''
         // (a text of no letter, a comma or a dash, is none of `ink`: it is printed)
         read(spellOf(text) ? [text, ''] : [text], seen !== undefined || c?.cls === 'symbol' ? p.id : undefined)
