@@ -1,8 +1,4 @@
 // @vitest-environment node
-import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import { marksOutOfPlace } from '../../packages/engine/src/compile/guard.ts'
@@ -10,8 +6,8 @@ import { openPaper, originalFiles } from '../../packages/engine/src/compile/live
 import { markedOfPaper } from '../../packages/engine/src/compile/paper.ts'
 import { instrumentOf } from '../../packages/engine/src/instrument/instrument.ts'
 import { LAYOUT_CLASSES } from '../../packages/engine/src/marks/marks.ts'
-import { compileImageRef } from '../../lab/pdf/spikes/compile-image.mjs'
 import { DOCUMENT_OPTIONS } from './helpers/ocg-pdfs'
+import { docker, runPdflatex, type TexRun } from './helpers/tex'
 
 // The marks survive what a class or a package does with a text before it sets it, and never reach a file TeX writes. A gated
 // mark of ours (LAYOUT_TEX's \axthmark, \axtpma, \axtpmm, \axtpm, \axthpk, \axttg, \axtcolour, CARRY_TEX's \axtpmd) is
@@ -25,44 +21,14 @@ import { DOCUMENT_OPTIONS } from './helpers/ocg-pdfs'
 // every text item where the paper's own compile sets it; and no gated mark in any file TeX wrote, none out of a list entry's
 // text (compile/guard.ts marksOutOfPlace)
 
-const IMAGE = compileImageRef()
-const docker = spawnSync('docker', ['image', 'inspect', IMAGE], { stdio: 'ignore' }).status === 0
 /** the marks LaTeX's \protected@write must never write (a gated mark's name, its control word) */
 const GATED = /\\axt(?:pma|pmm|pmd|pm|hpk|tg|hmark|colour)(?![A-Za-z@])/
-type Compiled = { ok: boolean; pdf: Uint8Array | null; log: string; aux: string | null; bbl: null; ms: number; written: Map<string, string> }
+type Compiled = Omit<TexRun, 'written'> & { written: Map<string, string> }
 type Request = { main: string; rerun: boolean; overrides: Map<string, Uint8Array> }
-/** a compile in the image: the files given and the request's, pdflatex three times; every file it wrote but its PDF and log */
-function compileIn(files: ReadonlyMap<string, Uint8Array>, main = 'main.tex', passes = 3): Compiled {
-  const dir = mkdtempSync(join(tmpdir(), 'axt-robust-'))
-  try {
-    for (const [p, b] of files) {
-      mkdirSync(dirname(join(dir, p)), { recursive: true })
-      writeFileSync(join(dir, p), b)
-    }
-    for (let pass = 0; pass < passes; pass++) {
-      // (each pass's PDF its own: one a pass that dies leaves behind is never read as the run's)
-      rmSync(join(dir, main.replace(/\.tex$/, '.pdf')), { force: true })
-      try {
-        execFileSync('docker', ['run', '--rm', '--network', 'none', '-v', `${dir}:/work`, '-w', '/work', IMAGE, 'pdflatex', '-interaction=nonstopmode', main], { stdio: 'pipe', timeout: 300_000 })
-      } catch {
-        /* errors are the log's */
-      }
-    }
-    const stem = main.replace(/\.tex$/, '')
-    const read = (f: string) => {
-      try {
-        return readFileSync(join(dir, f))
-      } catch {
-        return null
-      }
-    }
-    const pdf = read(`${stem}.pdf`)
-    const written = new Map<string, string>()
-    for (const f of readdirSync(dir)) if (!files.has(f) && !/\.(?:pdf|log)$/.test(f)) written.set(f, read(f)?.toString('latin1') ?? '')
-    return { ok: !!pdf, pdf: pdf ? new Uint8Array(pdf) : null, log: read(`${stem}.log`)?.toString('latin1') ?? '', aux: written.get(`${stem}.aux`) ?? null, bbl: null, ms: 1, written }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+/** a compile in the image: the files given, pdflatex `passes` times; every file it wrote but its PDF and log */
+async function compileIn(files: ReadonlyMap<string, Uint8Array>, passes = 3, main = 'main.tex'): Promise<Compiled> {
+  const { written, ...run } = await runPdflatex(files, passes, main)
+  return { ...run, written: new Map([...written].filter(([f]) => !files.has(f)).map(([f, b]) => [f, Buffer.from(b).toString('latin1')])) }
 }
 /** every text item of a PDF, its text and its place, by page */
 const itemsOf = async (pdf: Uint8Array) => {
@@ -94,8 +60,8 @@ async function prepared(tex: string) {
   const files = new Map([['main.tex', new TextEncoder().encode(tex)]])
   const paper = openPaper(files)
   const compiles: Compiled[] = []
-  const compile = async ({ main, overrides }: Request) => {
-    const c = compileIn(new Map([...files, ...overrides]), main)
+  const compile = async ({ main, rerun, overrides }: Request) => {
+    const c = await compileIn(new Map([...files, ...overrides]), rerun ? 3 : 1, main)
     compiles.push(c)
     return c
   }
@@ -103,7 +69,7 @@ async function prepared(tex: string) {
   if (!('pdf' in made) || !made.pdf) throw new Error(`no marked original: ${JSON.stringify(made).slice(0, 300)}`)
   const pdf = made.pdf as Uint8Array
   const last = compiles.find((c) => c.pdf && c.pdf.length === pdf.length && c.pdf.every((b, i) => b === pdf[i]))
-  const own = compileIn(files)
+  const own = await compileIn(files)
   const m = made as { options?: Record<string, unknown>; probeLog?: string }
   return {
     paper,
@@ -205,7 +171,7 @@ describe.skipIf(!docker)("a heading's marks through what a class does with its t
 })
 
 describe.skipIf(!docker)('the compile these tests read', () => {
-  it('a final pass that dies leaves no PDF to compare: an earlier pass\'s is not taken for it', () => {
+  it('a final pass that dies is said, with its number and TeX\'s exit code: an earlier pass\'s PDF is not taken for it', async () => {
     // (a document of our own that counts its passes in a file of its own and stops TeX at its third: the second pass's PDF
     // must not stand for the run)
     const tex = String.raw`\documentclass{article}
@@ -215,8 +181,7 @@ describe.skipIf(!docker)('the compile these tests read', () => {
 Our own words.\ifnum\axtn>1 \batchmode\read-1 to\axtx\fi
 \end{document}
 `
-    const c = compileIn(new Map([['main.tex', new TextEncoder().encode(tex)]]))
-    expect(c.ok).toBe(false)
+    await expect(compileIn(new Map([['main.tex', new TextEncoder().encode(tex)]]))).rejects.toThrow('pdflatex, pass 3 of 3: exit 1')
   }, 300_000)
 })
 
@@ -262,7 +227,7 @@ describe.skipIf(!docker)('no mark of ours in a file TeX writes and reads back', 
       '\\makeatletter\\protected@edef\\axtstored{\\axthmark{h95s}stored\\axthmark{h95e}}\\addtocontents{toc}{\\axtstored}\\makeatother',
       'See \\ref{hand}.',
     ].join('\n')
-    const c = compileIn(new Map([['main.tex', new TextEncoder().encode(marked.replace('\\end{document}', `${hand}\n\\end{document}`))]]))
+    const c = await compileIn(new Map([['main.tex', new TextEncoder().encode(marked.replace('\\end{document}', `${hand}\n\\end{document}`))]]))
     expect(c.ok).toBe(true)
     expect([...c.written.keys()].sort()).toEqual(expect.arrayContaining(['main.aux', 'main.idx', 'main.lof', 'main.toc']))
     expect(strays(c.written)).toEqual([])

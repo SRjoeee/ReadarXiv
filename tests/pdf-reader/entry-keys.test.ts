@@ -1,54 +1,17 @@
 // @vitest-environment node
-import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import { openPaper } from '../../packages/engine/src/compile/live.ts'
 import { markedOfPaper } from '../../packages/engine/src/compile/paper.ts'
 import { instrumentOf } from '../../packages/engine/src/instrument/instrument.ts'
-import { compileImageRef } from '../../lab/pdf/spikes/compile-image.mjs'
 import { DOCUMENT_OPTIONS } from './helpers/ocg-pdfs'
+import { docker, runPdflatex, type TexRun } from './helpers/tex'
 
 // A bibliography entry's key reaches the instrument (docs/PDF-READER.md §20.3): each entry's unit states its `\bibitem`'s key, and
 // the paper's own compile names the entry's destination `cite.<key>` byte for byte, with hyperref alone and with natbib, for keys
 // of the characters a key holds (`_`, `:`, `+`, `/`, `.`, `-`, digits, both cases). Our own content, the marked original as the
 // prepare makes it, in the pinned TeX Live image, offline.
 
-const IMAGE = compileImageRef()
-const docker = spawnSync('docker', ['image', 'inspect', IMAGE], { stdio: 'ignore' }).status === 0
-type Compiled = { ok: boolean; pdf: Uint8Array | null; log: string; aux: string | null; bbl: null; ms: number }
-/** a compile in the image: the files given, pdflatex three times */
-function compileIn(files: ReadonlyMap<string, Uint8Array>, main = 'main.tex'): Compiled {
-  const dir = mkdtempSync(join(tmpdir(), 'axt-keys-'))
-  try {
-    for (const [p, b] of files) {
-      mkdirSync(dirname(join(dir, p)), { recursive: true })
-      writeFileSync(join(dir, p), b)
-    }
-    for (let pass = 0; pass < 3; pass++) {
-      rmSync(join(dir, main.replace(/\.tex$/, '.pdf')), { force: true })
-      try {
-        execFileSync('docker', ['run', '--rm', '--network', 'none', '-v', `${dir}:/work`, '-w', '/work', IMAGE, 'pdflatex', '-interaction=nonstopmode', main], { stdio: 'pipe', timeout: 300_000 })
-      } catch {
-        /* errors are the log's */
-      }
-    }
-    const stem = main.replace(/\.tex$/, '')
-    const read = (f: string) => {
-      try {
-        return readFileSync(join(dir, f))
-      } catch {
-        return null
-      }
-    }
-    const pdf = read(`${stem}.pdf`)
-    return { ok: !!pdf, pdf: pdf ? new Uint8Array(pdf) : null, log: read(`${stem}.log`)?.toString('latin1') ?? '', aux: read(`${stem}.aux`)?.toString('latin1') ?? null, bbl: null, ms: 1 }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-}
 /** the names of the destinations the paper's own compile's links name (as locate/dests.ts reads them: each link's `dest`), each
  *  one the document resolves */
 async function destNamesOf(pdf: Uint8Array): Promise<string[]> {
@@ -64,9 +27,9 @@ async function destNamesOf(pdf: Uint8Array): Promise<string[]> {
 async function keysAndNames(tex: string) {
   const files = new Map([['main.tex', new TextEncoder().encode(tex)]])
   const paper = openPaper(files)
-  const compiles: Compiled[] = []
-  const compile = async ({ main, overrides }: { main: string; overrides: Map<string, Uint8Array> }) => {
-    const c = compileIn(new Map([...files, ...overrides]), main)
+  const compiles: TexRun[] = []
+  const compile = async ({ main, rerun, overrides }: { main: string; rerun: boolean; overrides: Map<string, Uint8Array> }) => {
+    const c = await runPdflatex(new Map([...files, ...overrides]), rerun ? 3 : 1, main)
     compiles.push(c)
     return c
   }
@@ -85,7 +48,7 @@ async function keysAndNames(tex: string) {
     documentOptions: DOCUMENT_OPTIONS,
     made: { compiler: 'pdflatex', tree: '2025', front: 'today' },
   })
-  const own = compileIn(files)
+  const own = await runPdflatex(files)
   return {
     keys: instrument.units.filter((u) => u.kind === 'reference').map((u) => u.key),
     names: await destNamesOf(own.pdf!),
@@ -165,9 +128,9 @@ const textOf = (pieces: readonly unknown[]): string =>
 /** each reference unit's text pieces, and the characters of B's glyphs it owns, page by page in stream order */
 async function entriesOwned(files: Map<string, Uint8Array>) {
   const paper = openPaper(files)
-  const compiles: Compiled[] = []
-  const compile = async ({ main, overrides }: { main: string; overrides: Map<string, Uint8Array> }) => {
-    const c = compileIn(new Map([...files, ...overrides]), main)
+  const compiles: TexRun[] = []
+  const compile = async ({ main, rerun, overrides }: { main: string; rerun: boolean; overrides: Map<string, Uint8Array> }) => {
+    const c = await runPdflatex(new Map([...files, ...overrides]), rerun ? 3 : 1, main)
     compiles.push(c)
     return c
   }

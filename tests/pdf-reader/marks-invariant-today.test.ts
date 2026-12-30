@@ -1,13 +1,9 @@
 // @vitest-environment node
-import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import { markedOfPaper } from '../../packages/engine/src/compile/paper.ts'
 import { openPaper } from '../../packages/engine/src/compile/live.ts'
-import { compileImageRef } from '../../lab/pdf/spikes/compile-image.mjs'
+import { docker, runPdflatex } from './helpers/tex'
 
 // "The marks do not move the page": a marked original as the layout compile makes it (markedOfPaper: the probe, its answers to
 // the marking, the marked compile), against the paper compiled as it is, in the pinned TeX Live image, offline: every text item
@@ -17,23 +13,9 @@ import { compileImageRef } from '../../lab/pdf/spikes/compile-image.mjs'
 // word (TeX hyphenates no word a box follows, and one a mark's whatsit follows) — each in a narrow measure, so that some line
 // breaks in the word it is about
 
-const IMAGE = compileImageRef()
-const docker = spawnSync('docker', ['image', 'inspect', IMAGE], { stdio: 'ignore' }).status === 0
 type Request = { main: string; rerun: boolean; overrides: Map<string, Uint8Array> }
 /** a compile in the image: the paper's files and the request's, pdflatex once, or three times where it is rerun */
-const compiler = (files: Map<string, Uint8Array>) => async ({ main, rerun, overrides }: Request) => {
-  const dir = mkdtempSync(join(tmpdir(), 'axt-invariant-'))
-  try {
-    for (const [p, b] of [...files, ...overrides]) { mkdirSync(dirname(join(dir, p)), { recursive: true }); writeFileSync(join(dir, p), b) }
-    for (let pass = 0; pass < (rerun ? 3 : 1); pass++) {
-      try { execFileSync('docker', ['run', '--rm', '--network', 'none', '-v', `${dir}:/work`, '-w', '/work', IMAGE, 'pdflatex', '-interaction=nonstopmode', main], { stdio: 'pipe', timeout: 300_000 }) } catch { /* errors are the log's */ }
-    }
-    const read = (f: string) => { try { return readFileSync(join(dir, f)) } catch { return null } }
-    const stem = main.replace(/\.tex$/, '')
-    const pdf = read(`${stem}.pdf`)
-    return { ok: !!pdf, pdf: pdf ? new Uint8Array(pdf) : null, log: read(`${stem}.log`)?.toString('latin1') ?? '', aux: read(`${stem}.aux`)?.toString('utf8') ?? null, bbl: null, ms: 1 }
-  } finally { rmSync(dir, { recursive: true, force: true }) }
-}
+const compiler = (files: Map<string, Uint8Array>) => ({ main, rerun, overrides }: Request) => runPdflatex(new Map([...files, ...overrides]), rerun ? 3 : 1, main)
 /** every text item of a PDF, its text and its place, by page */
 const itemsOf = async (pdf: Uint8Array) => {
   const doc = await getDocument({ data: pdf.slice(), verbosity: 0 }).promise

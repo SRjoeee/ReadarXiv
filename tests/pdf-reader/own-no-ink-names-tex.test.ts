@@ -6,28 +6,19 @@
 // the unit drawn as the original. The prepare (packages/engine's one entry) runs here in the pinned TeX Live image, offline, over
 // a paper of our own, its own compile standing for arXiv's PDF; each such unit's member is then laid (the typesetter's layPage)
 // with a translation of our own, and its state read. Docker and the image are needed: without them the case is skipped.
-import { execFile, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { promisify } from 'node:util'
 import { deflateSync, inflateSync } from 'node:zlib'
 import * as PL from '@cantoo/pdf-lib'
 import type { OutPiece, Part, Piece, Placed, Row, Unit } from '@readarxiv/format'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { COMPILE_IMAGE, latexmkEngine, PLATFORM } from '../../lab/pdf/spikes/compile-image.mjs'
 import type { BundleObject } from '../../packages/engine/src/bundle/bundle.ts'
 import type { CompileRequest } from '../../packages/engine/src/compile/live.ts'
 import { prepare } from '../../packages/engine/src/prepare.ts'
 import { layPage } from '../../packages/typeset/src/lay/entry.ts'
 import { rulesFor } from '../../packages/typeset/src/rules-for.ts'
 import type { Metrics, Rows } from '../../packages/typeset/src/types.ts'
+import { docker, runLatexmk } from './helpers/tex'
 
-const run = promisify(execFile)
-const docker = spawnSync('docker', ['image', 'inspect', COMPILE_IMAGE], { stdio: 'ignore' }).status === 0
-/** every compile's date, the lab's (scripts/make-sample-bundle.mjs) */
-const EPOCH = 1791244800
 const enc = (s: string) => new TextEncoder().encode(s)
 
 /** the paper: three names of the marking's no-ink lists defined to print, each called inside a paragraph of its own */
@@ -101,41 +92,11 @@ const TABLES_STY = String.raw`\ProvidesPackage{ourtables}
 \newcommand{\ourtable}[1]{\setcounter{table}{#1}\def\label##1{\textdagger}}
 `
 
-/** one compile in the image: latexmk with pdflatex, `files` every file it left */
-async function compile(sources: Map<string, Uint8Array>, req: { rerun: boolean; files?: boolean; date?: number }) {
-  const dir = mkdtempSync(join(tmpdir(), 'axt-own-no-ink-'))
-  try {
-    for (const [path, bytes] of sources) {
-      mkdirSync(dirname(join(dir, path)), { recursive: true })
-      writeFileSync(join(dir, path), bytes)
-    }
-    const date = req.date ?? EPOCH
-    await run(
-      'docker',
-      ['run', '--rm', '--init', '--pull', 'never', ...PLATFORM, '--network', 'none', '-e', 'FORCE_SOURCE_DATE=1', '-e', `SOURCE_DATE_EPOCH=${date}`, '-v', `${dir}:/work`, '-w', '/work', COMPILE_IMAGE, 'timeout', '600', 'latexmk', ...latexmkEngine('pdflatex'), ...(req.rerun ? [] : ['-e', '$max_repeat=1']), '-interaction=nonstopmode', '-f', 'main.tex'],
-      { maxBuffer: 1 << 26 },
-    ).catch(() => {})
-    const pdf = existsSync(join(dir, 'main.pdf')) ? new Uint8Array(readFileSync(join(dir, 'main.pdf'))) : null
-    const log = existsSync(join(dir, 'main.log')) ? readFileSync(join(dir, 'main.log'), 'latin1') : ''
-    const left = req.files
-      ? new Map(
-          (readdirSync(dir, { recursive: true }) as string[])
-            .filter((p) => statSync(join(dir, p)).isFile() && !/\.(?:pdf|log|fls|fdb_latexmk)$/.test(p))
-            .map((p): [string, Uint8Array] => [p, new Uint8Array(readFileSync(join(dir, p)))]),
-        )
-      : null
-    return { ok: !!pdf?.length, pdf, log, ...(left ? { files: left } : {}) }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-}
-
 type Made = { units: Unit[]; parts: Part[] }
 /** the prepare over the paper: arXiv's PDF its own compile, every object it makes read back */
 async function prepared(tex: string, more: readonly [string, string][] = []): Promise<Made> {
   const files = new Map([['main.tex', enc(tex)], ...more.map(([f, t]): [string, Uint8Array] => [f, enc(t)])])
-  const A = (await compile(files, { rerun: true })).pdf
-  if (!A) throw new Error('the paper made no PDF')
+  const A = (await runLatexmk(files, { rerun: true })).pdf!
   const made: Made = { units: [], parts: [] }
   const end = await prepare(() => ({ files, original: A, stored: null }), {
     paper: { id: '2612.99992', version: 1 },
@@ -147,12 +108,7 @@ async function prepared(tex: string, more: readonly [string, string][] = []): Pr
     PL: PL as never,
     deflate: (b) => new Uint8Array(deflateSync(b)),
     inflate: (b, limit) => new Uint8Array(inflateSync(b, { maxOutputLength: limit + 1 })),
-    compile: async (q: CompileRequest) =>
-      compile(new Map([...files, ...q.overrides]), {
-        rerun: q.rerun,
-        ...(q.files ? { files: true } : {}),
-        ...(q.sourceDate !== undefined ? { date: q.sourceDate } : {}),
-      }),
+    compile: (q: CompileRequest) => runLatexmk(new Map([...files, ...q.overrides]), q),
     stage: () => {},
     units: async () => {},
     instrument: async () => {},

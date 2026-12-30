@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -10,7 +10,7 @@ import { classOf, INVISIBLE, LAYOUT_CLASSES, layoutMarking, MARK_CLASSES } from 
 import { openPaper, originalFiles } from '../../packages/engine/src/compile/live.ts'
 import { BREAK_HINTS, INK_FREE_LEAD, INK_FREE_SYMBOLS, INK_FREE_WORDS, inkFree } from '../../packages/engine/src/source/tex-kernel.ts'
 import { textless } from '../../packages/engine/src/source/arg-roles.ts'
-import { compileImageRef } from '../../lab/pdf/spikes/compile-image.mjs'
+import { docker, runPdflatex } from './helpers/tex'
 
 // The control sequences TeX and the kernel define to set no ink and to read nothing after them (rules/tex-kernel.mjs): one
 // table for the layout maker (no marks round one, and not a macro that may look ahead, so the placeholder after it keeps its
@@ -140,8 +140,6 @@ describe.skipIf(!pdflatex)('the table against pdflatex: an entry adds no ink and
 })
 
 // ---- a real compile in the pinned TeX Live image, offline: the marked original of a paper with "Fig.\@ \ref{a}"
-const IMAGE = compileImageRef()
-const docker = spawnSync('docker', ['image', 'inspect', IMAGE], { stdio: 'ignore' }).status === 0
 describe.skipIf(!docker)('the marked original, compiled in the pinned image', () => {
   it('"Fig.\\@ \\ref{a}" and "et al.\\@ \\cite{x}": 0 errors, and the \\ref\'s and the \\cite\'s destinations are in the PDF, the \\@\'s are not', async () => {
     const tex = String.raw`\documentclass{article}
@@ -158,20 +156,15 @@ Our method improves on Smith et al.\@ \cite{x} as Fig.\@ \ref{a} shows, and it r
     const files = originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES })
     const pieces = paper.units.flatMap((u, i) => (u.pieces as Piece[]).map((p, k) => ({ i, k, src: p.src })))
     const at = (src: string) => pieces.filter(p => p.src === src)
-    const dir = mkdtempSync(join(tmpdir(), 'axt-kernel-'))
-    try {
-      for (const [p, b] of files) { mkdirSync(join(dir, p, '..'), { recursive: true }); writeFileSync(join(dir, p), b) }
-      // (two passes: the first writes the aux that resolves the \ref and the \cite)
-      for (let pass = 0; pass < 2; pass++) execFileSync('docker', ['run', '--rm', '--network', 'none', '-v', `${dir}:/work`, '-w', '/work', IMAGE, 'pdflatex', '-interaction=nonstopmode', 'main.tex'], { stdio: 'pipe', timeout: 300_000 })
-      const log = readFileSync(join(dir, 'main.log'), 'latin1')
-      expect(log.match(/^! .*$/gm) ?? []).toEqual([])
-      const doc = await getDocument({ data: new Uint8Array(readFileSync(join(dir, 'main.pdf'))), verbosity: 0 }).promise
-      const all = await doc.getDestinations()
-      const dests = new Set(all instanceof Map ? all.keys() : Object.keys(all))
-      expect(at('\\@').length).toBe(2)
-      for (const p of at('\\ref{a}')) expect(dests.has(`axt-p${p.i}.${p.k}a`), `\\ref at ${p.i}.${p.k}`).toBe(true)
-      for (const p of at('\\cite{x}')) expect(dests.has(`axt-p${p.i}.${p.k}a`), `\\cite at ${p.i}.${p.k}`).toBe(true)
-      for (const p of at('\\@')) expect(dests.has(`axt-p${p.i}.${p.k}a`), `\\@ at ${p.i}.${p.k}`).toBe(false)
-    } finally { rmSync(dir, { recursive: true, force: true }) }
+    // (two passes: the first writes the aux that resolves the \ref and the \cite)
+    const { log, pdf } = await runPdflatex(files, 2)
+    expect(log.match(/^! .*$/gm) ?? []).toEqual([])
+    const doc = await getDocument({ data: pdf!, verbosity: 0 }).promise
+    const all = await doc.getDestinations()
+    const dests = new Set(all instanceof Map ? all.keys() : Object.keys(all))
+    expect(at('\\@').length).toBe(2)
+    for (const p of at('\\ref{a}')) expect(dests.has(`axt-p${p.i}.${p.k}a`), `\\ref at ${p.i}.${p.k}`).toBe(true)
+    for (const p of at('\\cite{x}')) expect(dests.has(`axt-p${p.i}.${p.k}a`), `\\cite at ${p.i}.${p.k}`).toBe(true)
+    for (const p of at('\\@')) expect(dests.has(`axt-p${p.i}.${p.k}a`), `\\@ at ${p.i}.${p.k}`).toBe(false)
   }, 600_000)
 })

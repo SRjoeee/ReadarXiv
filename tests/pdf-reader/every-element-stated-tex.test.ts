@@ -1,15 +1,11 @@
 // @vitest-environment node
-import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import { openPaper } from '../../packages/engine/src/compile/live.ts'
 import { markedOfPaper } from '../../packages/engine/src/compile/paper.ts'
 import { instrumentOf } from '../../packages/engine/src/instrument/instrument.ts'
-import { compileImageRef } from '../../lab/pdf/spikes/compile-image.mjs'
 import { DOCUMENT_OPTIONS } from './helpers/ocg-pdfs'
+import { docker, runPdflatex, type TexRun } from './helpers/tex'
 
 // An element the marking reads as setting no ink (marks.ts classOf null: INVISIBLE, textless) is stated empty by the instrument
 // (instrument/instrument.ts inklessPieces), whatever class the element carries: an `\index{…}` and a `\color[HTML]{…}` the
@@ -19,41 +15,7 @@ import { DOCUMENT_OPTIONS } from './helpers/ocg-pdfs'
 // own compile with them and without them setting the same text items in the same places (what "stated empty" claims: their
 // unit drawn with nothing in their place loses no ink of the original's)
 
-const IMAGE = compileImageRef()
-const docker = spawnSync('docker', ['image', 'inspect', IMAGE], { stdio: 'ignore' }).status === 0
-type Compiled = { ok: boolean; pdf: Uint8Array | null; log: string; aux: string | null; bbl: null; ms: number }
-type Request = { main: string; overrides: Map<string, Uint8Array> }
-/** a compile in the image: the files given, pdflatex three times */
-function compileIn(files: ReadonlyMap<string, Uint8Array>, main = 'main.tex', passes = 3): Compiled {
-  const dir = mkdtempSync(join(tmpdir(), 'axt-stated-'))
-  try {
-    for (const [p, b] of files) {
-      mkdirSync(dirname(join(dir, p)), { recursive: true })
-      writeFileSync(join(dir, p), b)
-    }
-    for (let pass = 0; pass < passes; pass++) {
-      // (each pass's PDF its own: one a pass that dies leaves behind is never read as the run's)
-      rmSync(join(dir, main.replace(/\.tex$/, '.pdf')), { force: true })
-      try {
-        execFileSync('docker', ['run', '--rm', '--network', 'none', '-v', `${dir}:/work`, '-w', '/work', IMAGE, 'pdflatex', '-interaction=nonstopmode', main], { stdio: 'pipe', timeout: 300_000 })
-      } catch {
-        /* errors are the log's */
-      }
-    }
-    const stem = main.replace(/\.tex$/, '')
-    const read = (f: string) => {
-      try {
-        return readFileSync(join(dir, f))
-      } catch {
-        return null
-      }
-    }
-    const pdf = read(`${stem}.pdf`)
-    return { ok: !!pdf, pdf: pdf ? new Uint8Array(pdf) : null, log: read(`${stem}.log`)?.toString('latin1') ?? '', aux: read(`${stem}.aux`)?.toString('latin1') ?? null, bbl: null, ms: 1 }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-}
+type Request = { main: string; rerun: boolean; overrides: Map<string, Uint8Array> }
 /** every text item of a PDF, its text and its place, by page */
 const itemsOf = async (pdf: Uint8Array) => {
   const doc = await getDocument({ data: pdf.slice(), verbosity: 0 }).promise
@@ -85,9 +47,9 @@ const WITHOUT = WITH.replace('\\index{entry!of ours}', '').replace('\\color[HTML
 async function stated(tex: string) {
   const files = new Map([['main.tex', enc(tex)]])
   const paper = openPaper(files)
-  const compiles: Compiled[] = []
-  const compile = async ({ main, overrides }: Request) => {
-    const c = compileIn(new Map([...files, ...overrides]), main)
+  const compiles: TexRun[] = []
+  const compile = async ({ main, rerun, overrides }: Request) => {
+    const c = await runPdflatex(new Map([...files, ...overrides]), rerun ? 3 : 1, main)
     compiles.push(c)
     return c
   }
@@ -126,8 +88,8 @@ describe.skipIf(!docker)('an element TeX sets no ink for, by the marking’s own
     expect(empty.has(where('\\index')!)).toBe(true)
     expect(empty.has(where('\\color[HTML]')!)).toBe(true)
     // (TeX's own: the paper's compile with them and without them sets the same text items in the same places)
-    const own = compileIn(files)
-    const bare = compileIn(new Map([['main.tex', enc(doc(WITHOUT))]]))
+    const own = await runPdflatex(files)
+    const bare = await runPdflatex(new Map([['main.tex', enc(doc(WITHOUT))]]))
     expect(own.ok && bare.ok).toBe(true)
     expect(await itemsOf(own.pdf!)).toEqual(await itemsOf(bare.pdf!))
   }, 900_000)
@@ -142,8 +104,8 @@ describe.skipIf(!docker)('an element TeX sets no ink for, by the marking’s own
     expect(where('\\index')).not.toBeNull()
     expect(empty.has(where('\\index')!)).toBe(false)
     // (TeX's own: the call sets a glyph, the dagger, which the text without it does not hold)
-    const withIt = compileIn(files)
-    const without = compileIn(new Map([['main.tex', enc(tex.replace('\\index{entry}', ''))]]))
+    const withIt = await runPdflatex(files)
+    const without = await runPdflatex(new Map([['main.tex', enc(tex.replace('\\index{entry}', ''))]]))
     expect(withIt.ok && without.ok).toBe(true)
     expect((await itemsOf(withIt.pdf!)).join(' ')).toContain('\u2020')
     expect((await itemsOf(without.pdf!)).join(' ')).not.toContain('\u2020')
