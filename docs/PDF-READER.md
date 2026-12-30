@@ -10721,7 +10721,7 @@ today's request.
   1 with asks that does not run through is asked again without them. The stored plan holds the `inkless` the marking read.
   No element is stated `silent` by them (§18.79).
 - **Text where nothing bounds the ink** (`marks.ts` readAskTexts; `MarkedOptions.told`, `Plan.told`, `PieceClass.told`;
-  `locate/geometry.ts`; the coordinator's ruling on the third cause, 2026-11-16, option 1): an inked paper's macro whose ink
+  `locate/place.ts`; the coordinator's ruling on the third cause, 2026-11-16, option 1): an inked paper's macro whose ink
   no point bounds — a paper's macro has no closing point; one glued to the word before it has no opening point either; one set
   after its unit's end point stands outside the unit's span — was not found, its unit left the original's (elsarticle's `\sep`:
   2610.38269v1's `networks\sep`, 2610.20848v1's last one before `\src`). Where the ask's listing states every glyph as itself
@@ -13688,18 +13688,27 @@ ends, with arXiv's count of pages and no error in its log:
 Laid, the unit's translation covers another sentence, draws what the page does not print, or erases ink no translation draws again.
 
 - **The rule** (`locate/place.ts` `readAsItsSource`): the letters and digits a unit's text takes on A, in A's order, are those its
-  text pieces write, whole and in order; between them stand a command's own letters or none (the symbol its source names; for a
-  macro, its text glyphs between its two points on B, or the text the probe saw it set). Letters are compared as `own/stream.ts`
-  `spellOf` reads them: a ligature is its letters; case, accents, hyphens, spaces and punctuation say nothing. A unit TeX set
-  turned is read the same, its turned glyphs its text (§18.113). Any other unit is not laid: `located` false, `cause`
-  `not its source's words`, after the ownership's verdict where it gave one (`marks: not its source's words`). No threshold, and no
-  case of its own for a class, a package or a kind of unit. A babel name's occurrences (`InstrumentUnit.name`)
+  text pieces write, whole and in order; between them stand a command's own letters, as the next bullet reads them. Letters are
+  compared as `own/stream.ts` `spellOf` reads them: a ligature is its letters; case, accents, hyphens, spaces and punctuation say
+  nothing. A unit TeX set turned is read the same, its turned glyphs its text (§18.113). Any other unit is not laid: `located`
+  false, `cause` `not its source's words`, after the ownership's verdict where it gave one (`marks: not its source's words`). No
+  threshold, and no case of its own for a class, a package or a kind of unit. A babel name's occurrences (`InstrumentUnit.name`)
   are read by their name, not here.
-- **A macro whose word is not there sets nothing there** (`Member.leftOut`, `El.text` ''). Its word stands elsewhere on the page
-  (turned beside the line, `\rotatebox{90}{never}` in a paper's macro; before the unit's start, as its label, `El.keep` stated
-  too) or nowhere. Drawn from the text the probe saw, "never" stood on the page twice, or once where arXiv's has none, and the
-  paragraphs of 2608.02496v1 p4 under their label "Proof." began with "Proof." again. Only of a macro the probe states a text
-  for: a command nothing states, its ink not found, leaves its unit the original's as before.
+- **What a command set there is read once** (`Member.sets`), and its element prints what was read (`work.ts` `stateSet`). So the
+  words taken off the page are the words the translation prints in the line, no more and no fewer. Read twice, once to hold the
+  unit to its words and once to state its elements, two macros of one word could be given it twice or not at all: "never" of
+  `\no\no`, one of them of no ink, was printed by neither.
+  - Where the page or the instrument says what TeX set for a command, that is it (`setFor`): ink of its own, or ink before the
+    unit's start (its label, `El.keep`), none of the text; a macro's glyphs between its two points, where they are the unit's
+    text; nothing, its points on one place or the instrument's `empty`.
+  - Of any other command, the text the probe or the ask saw it set (PieceClass.text, PieceClass.told) or the symbol its source
+    names is there or not, as the ink says. A macro whose word is not there prints nothing there: the word stands elsewhere on the
+    page (turned beside the line, `\rotatebox{90}{never}` in a paper's macro) or nowhere. Printed from the text the probe saw, it
+    would stand on the page twice, or once where arXiv's has none. A command nothing states, its ink not found, leaves its unit
+    the original's as before.
+  - Where the ink can be read two ways that print two lines (macros of "US" and "us", or of "1.0" and "10", one of the two there),
+    it does not say which, and the unit stays the original's: `cause` `its source's words two ways`. None of the 7,409 units
+    the lab kept whole records of is one.
 - **A glyph's letter is read off our compile**, from its partner on B, and off A only where it has none. The alignment pairs a
   glyph with the same glyph; its letter on A is what that file says, and a tool that rewrote the PDF can leave a ligature's code
   another character: 2509.02320v2 prints "modified" and its file reads "modiûed". Read off A, 32 of its 52 units were refused.

@@ -4160,6 +4160,17 @@ describe('an element’s ink is what TeX set for it', () => {
     const L = locate(ins, B, align(B, B))
     expect(L.members[0]).toMatchObject({ located: false, cause: 'element not found' })
     expect(L.members[1]).toMatchObject({ located: true })
+    // (a box of its own is its ink, whatever glyph no unit owns stands between its points)
+    const C = docOf([{ lines: ['Return *'], boxes: [[7, 1, 114, 690, 120, 710]] }])
+    const boxed = paraOf([text('Return '), el('1', '\\includegraphics{a}')], [['1', { cls: 'other' }]])
+    const own = ownedBy(C, [boxed], [[[0, T, -1]]], [[[0, E, 1]]])
+    own.glyphs[0]!.unit[7] = -1
+    own.glyphs[0]!.role[7] = 0
+    own.places = [
+      { unit: 0, piece: '1', page: 1, glyph: 7, end: false },
+      { unit: 0, piece: '1', page: 1, glyph: 8, end: true },
+    ]
+    expect(locate(own, C, align(C, C)).members[0]).toMatchObject({ located: true })
   })
 
   it("states the ownership's own verdict where it gave one, the unit refused all the same (its reason, no state)", () => {

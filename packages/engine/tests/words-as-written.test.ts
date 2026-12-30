@@ -8,8 +8,12 @@ import { describe, expect, it } from 'vitest'
 import { align } from '../src/align/align.ts'
 import type { Doc, DocTurned } from '../src/doc.ts'
 import { type Instrument, type InstrumentUnit, ownersOf, type PieceClass, ROLE } from '../src/instrument.ts'
+import { stateSet } from '../src/locate/work.ts'
 import { docOf } from './helpers/doc.ts'
 import { locate } from './helpers/locate.ts'
+
+/** the letter a file's font gives no reading of */
+const UNREAD = '\ue000'
 
 type Run = readonly [owner: number | null, text: string]
 type Page = readonly (readonly Run[])[]
@@ -48,7 +52,8 @@ const upright = (word: string): DocTurned[] =>
 
 /** `units` located on arXiv's pages from our compile's `B`: arXiv's lines `A` (our compile's where none are given), the letters
  *  its file names otherwise than TeX (`named`), the glyphs both set turned on the first page and the unit they are the text of
- *  (`turnedOf`, none where not given), and the two points of a command (`points`: unit, piece, first glyph, the glyph after its last) */
+ *  (`turnedOf`, none where not given), the two points of a command (`points`: unit, piece, first glyph, the glyph after its last), and
+ *  the commands TeX said set nothing (`empty`: unit, piece) */
 function located(
   units: InstrumentUnit[],
   B: readonly Page[],
@@ -58,12 +63,14 @@ function located(
     turned = [],
     turnedOf,
     points = [],
+    empty = [],
   }: {
     A?: string[][]
     named?: Record<string, string>
     turned?: DocTurned[]
     turnedOf?: number
     points?: readonly (readonly [unit: number, piece: string, from: number, to: number])[]
+    empty?: readonly { unit: number; piece: string }[]
   } = {},
 ) {
   const withTurned = (d: Doc): Doc => {
@@ -72,7 +79,11 @@ function located(
   }
   const ours = withTurned(docOf(B.map((page) => ({ lines: words(page) }))))
   const theirs = withTurned(docOf(A.map((lines) => ({ lines }))))
-  for (const pg of theirs.pages) for (const g of pg.glyphs) g.u = named[g.u] ?? g.u
+  for (const pg of theirs.pages)
+    for (const g of pg.glyphs) {
+      g.u = named[g.u] ?? g.u
+      if (g.u === UNREAD) g.nu = true
+    }
   const ins: Instrument = {
     ink: ours,
     units,
@@ -99,6 +110,7 @@ function located(
       { unit, piece, page: 1, glyph: from, end: false },
       { unit, piece, page: 1, glyph: to, end: true },
     ]),
+    empty: [...empty],
     tex: {},
     made: { compiler: 'pdflatex', tree: '2025', front: 'test' },
   }
@@ -252,6 +264,13 @@ describe('a unit whose ink says its source’s words is laid', () => {
     expect(L.covered(0)).toBe('We never agree.')
     expect(L.stated(0, '1')).toBe('never')
   })
+  it('a macro’s word between its two points, a letter of it unread in arXiv’s file: the word the probe saw', () => {
+    const cls: PieceClass = { cls: 'umacro', unknown: true, text: 'never' }
+    const it = unit('para', [text('We '), el('1', '\\no'), text(' agree.')], [['1', cls]])
+    const L = located([it], [[[[0, 'We never agree.']]]], { named: { v: UNREAD }, points: [[0, '1', 3, 8]] })
+    expect(L.covered(0)).toBe(`We ne${UNREAD}er agree.`)
+    expect(L.stated(0, '1')).toBe('never')
+  })
   it('a cell TeX set turned, all its text', () => {
     const cell = unit('cell', [text('Yes')])
     const L = located([cell], [[[[null, 'A line of the page.']]]], { turned: upright('Yes'), turnedOf: 0 })
@@ -274,7 +293,22 @@ describe('a unit whose ink says its source’s words is laid', () => {
     const whole = located([it], [[[[null, 'A line of the page.']]]], { turned: upright('Weagree.'), turnedOf: 0 })
     expect([whole.covered(0), whole.stated(0, '1')]).toEqual(['', ''])
     // (its word the unit's text: that word)
-    expect(located([it], [[[[0, 'We never agree.']]]]).stated(0, '1')).toBeUndefined()
+    expect(located([it], [[[[0, 'We never agree.']]]]).stated(0, '1')).toBe('never')
+  })
+  it('a cell TeX set turned, one of two macros of one word said to set nothing: the word is the other’s', () => {
+    const macro = (id: string): [string, PieceClass] => [id, { cls: 'umacro', unknown: true, text: 'Never' }]
+    const cell = unit('cell', [el('1', '\\no'), el('2', '\\no')], [macro('1'), macro('2')])
+    const page: Page[] = [[[[null, 'A line of the page.']]]]
+    const said = (piece: string) => {
+      const L = located([cell], page, { turned: upright('Never'), turnedOf: 0, empty: [{ unit: 0, piece }] })
+      return [L.stated(0, '1'), L.stated(0, '2')]
+    }
+    expect(said('2')).toEqual(['Never', ''])
+    expect(said('1')).toEqual(['', 'Never'])
+    // (its two points stand on one place of the level text, where a turned word is not: no word that it set nothing)
+    const one = unit('cell', [el('1', '\\no')], [macro('1')])
+    const L = located([one], page, { turned: upright('Never'), turnedOf: 0, points: [[0, '1', 0, 0]] })
+    expect(L.stated(0, '1')).toBe('Never')
   })
   it('a command whose text nothing states, its ink not found, is not said to set nothing', () => {
     // (the typesetter leaves such a unit the original's: a translation would lose the command's ink)
@@ -285,6 +319,17 @@ describe('a unit whose ink says its source’s words is laid', () => {
       ).stated(0, '1')
     expect(stated('\\no', { cls: 'umacro', unknown: true })).toBeUndefined()
     expect(stated('$\\alpha$', { cls: 'other', sym: ['α'] })).toBeUndefined()
+  })
+  it('a command before the unit’s start is kept with its label, but for a macro said to set nothing', () => {
+    const outside = (stated: string, set?: string) => {
+      const x: Parameters<typeof stateSet>[0] = { kind: 'other', ink: [] }
+      stateSet(x, stated, set, true)
+      return [x.keep, x.text]
+    }
+    expect(outside('umacro')).toEqual([1, undefined])
+    expect(outside('umacro', '')).toEqual([undefined, ''])
+    expect(outside('symbol', '')).toEqual([1, undefined])
+    expect(outside('space')).toEqual([1, undefined])
   })
   it('a symbol TeX’s table names, as text or as a formula’s ink', () => {
     const degrees = unit(

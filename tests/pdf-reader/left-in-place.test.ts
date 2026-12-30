@@ -1,8 +1,9 @@
 // @vitest-environment node
-// A macro's word is drawn in the translation only where the original's was in the paragraph's ink, and so is erased with it
-// (docs/PDF-READER.md §18.127). The marking's probe can state a word for a macro that TeX set elsewhere on the page (turned beside
-// the line) or nowhere: drawn from the probe's text, "never" would stand on the page twice, or once where arXiv's page has none.
-// Read from the instrument to the lines the typesetter draws, since each stage alone is right about what it is told.
+// The words of a paragraph's ink are the words its translation prints in the line, no more and no fewer (PDF-READER §18.127).
+// The marking's probe can state a word for a macro that TeX set elsewhere on the page (turned beside the line, before it as its
+// label) or nowhere: drawn from the probe's text, "never" would stand on the page twice, or once where arXiv's has none. And of
+// two macros of one word, the paragraph's ink can hold the one's and not the other's. Read from the instrument to the lines the
+// typesetter draws, since each stage alone is right about what it is told.
 import { type Piece, type Row, read, unitId } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import { align } from '../../packages/engine/src/align/align.ts'
@@ -22,22 +23,22 @@ const metrics: Metrics = {
   ink: () => [0.7, 0.2, 0],
 }
 const REST = ' agree that the old trees stand in rows of four behind the red house.'
-/** a paragraph of `before`, a paper's macro the probe saw set `word`, and REST; and its translation */
-const para = (before: string, word: string, translated: string): { unit: InstrumentUnit; row: Row } => {
-  const el = { t: 'el', id: '1', kind: 'macro', src: '\\m' }
-  const content = [...(before ? [{ t: 'text', s: before }] : []), el, { t: 'text', s: REST }] as Piece[]
+/** a paragraph of text and a paper's macros, each by its piece id, `word` what the probe saw each set; and its translation */
+function para(source: readonly (string | number)[], word: Record<number, string>, translated: readonly (string | number)[]) {
+  const pieces = (l: readonly (string | number)[], el: object) =>
+    l.map((x) => (typeof x === 'string' ? { t: 'text', s: x } : { t: 'el', id: String(x), ...el })) as Piece[]
+  const content = pieces(source, { kind: 'macro', src: '\\m' })
   const id = unitId('para', content)
-  return {
-    unit: { id, kind: 'para', content, classes: [['1', { cls: 'umacro', unknown: true, text: word }]] },
-    row: {
-      id,
-      ok: true,
-      by: 'test',
-      content: [...(before ? [{ t: 'text' as const, s: translated }] : []), { t: 'el', id: '1' }, { t: 'text', s: ' stimmen zu.' }],
-    },
+  const unit: InstrumentUnit = {
+    id,
+    kind: 'para',
+    content,
+    classes: Object.entries(word).map(([k, text]) => [k, { cls: 'umacro', unknown: true, text }]),
   }
+  return { unit, row: { id, ok: true, by: 'test', content: pieces(translated, {}) } as Row }
 }
-const never = para('We ', 'never', 'Wir ')
+const never = para(['We ', 1, REST], { 1: 'never' }, ['Wir ', 1, ' stimmen zu.'])
+const twice = para(['We ', 1, 2, REST], { 1: 'never', 2: 'never' }, ['Wir ', 1, ' ', 2, ' stimmen zu.'])
 
 /** a word set turned beside the line, no unit's ink */
 const upright = (word: string): DocTurned[] =>
@@ -61,10 +62,21 @@ const upright = (word: string): DocTurned[] =>
     form: false,
   }))
 
-/** what a reader sees of a page of one paragraph set as `line` with `turned` beside it, both files alike: the translated lines,
- *  and what the part leaves standing beside them, the label and the turned word. `label`: how many of the line's glyphs TeX set
- *  before the paragraph's start, its macro's */
-function read1(line: string, { of = never, turned = '', label = 0 } = {}) {
+type Stretch = readonly [from: number, to: number]
+interface Set1 {
+  of?: ReturnType<typeof para>
+  /** a word turned beside the line, no unit's */
+  turned?: string
+  /** how many of the line's glyphs TeX set before the paragraph's start, macro 1's */
+  label?: number
+  /** the line's glyphs that are a macro's own ink; a macro's two points (one it has no mark for, NaN); those TeX said set none */
+  own?: Record<number, Stretch>
+  points?: Record<number, Stretch>
+  empty?: readonly number[]
+}
+/** what a reader sees of a page of one paragraph set as `line`, both files alike: the translated lines, and what the part leaves
+ *  standing beside them, the label and the turned word */
+function read1(line: string, { of = never, turned = '', label = 0, own = {}, points = {}, empty = [] }: Set1 = {}) {
   const { unit, row } = of
   const page = (): Doc => {
     const d = docOf([{ lines: [line] }])
@@ -79,8 +91,16 @@ function read1(line: string, { of = never, turned = '', label = 0 } = {}) {
       const O = ownersOf(pg.glyphs.length)
       O.unit.fill(0)
       O.role.fill(ROLE.text).fill(ROLE.label, 0, label)
+      for (const [k, [from, to]] of Object.entries(own)) {
+        O.role.fill(ROLE.element, from, to)
+        O.piece.fill(Number(k), from, to)
+      }
       return O
     }),
+    places: Object.entries(points).flatMap(([piece, ends]) =>
+      ends.flatMap((glyph, q) => (Number.isNaN(glyph) ? [] : [{ unit: 0, piece, page: 1, glyph, end: q === 1 }])),
+    ),
+    empty: empty.map((k) => ({ unit: 0, piece: String(k) })),
     ...(label ? { outside: [{ unit: 0, piece: '1' }] } : {}),
     boxes: ink.pages.map((pg) => ownersOf(pg.kinds.length)),
     turned: ink.pages.map((pg) => ownersOf(pg.turned?.length ?? 0)),
@@ -110,10 +130,11 @@ function read1(line: string, { of = never, turned = '', label = 0 } = {}) {
       standing: (outside ? line.slice(0, label) : '') + (aside.every((g) => g === null) ? turned : ''),
     }
   }
-  throw new Error('no part')
+  // (the page has no part: it stays arXiv's, whole)
+  return { state: 'original', lines: [], standing: '' }
 }
 
-describe('a macro’s word, on the page once', () => {
+describe('a macro’s word stands on the page as often as arXiv’s sets it', () => {
   it('set turned beside the line: it stands there, and the translation does not print it again', () => {
     expect(read1(`We ${REST}`, { turned: 'never' })).toEqual({ state: 'laid', lines: ['Wir stimmen zu.'], standing: 'never' })
   })
@@ -121,10 +142,79 @@ describe('a macro’s word, on the page once', () => {
     expect(read1(`We ${REST}`)).toEqual({ state: 'laid', lines: ['Wir stimmen zu.'], standing: '' })
   })
   it('set before the paragraph’s start, as its label: it stands there, and the translation does not print it again', () => {
-    const of = para('', 'Proof.', '')
+    const of = para([1, REST], { 1: 'Proof.' }, [1, ' stimmen zu.'])
     expect(read1(`Proof.${REST}`, { of, label: 6 })).toEqual({ state: 'laid', lines: ['stimmen zu.'], standing: 'Proof.' })
   })
   it('set in the line: the translation prints it, in the place of the original’s', () => {
     expect(read1(`We never${REST}`)).toEqual({ state: 'laid', lines: ['Wir never stimmen zu.'], standing: '' })
+  })
+
+  // (two macros of one word, one after the other: the ink the paragraph takes holds one word or two, and says whose it is only
+  // where TeX's points or a macro's own ink do)
+  const once = `We never${REST}`
+  const both = `We never never${REST}`
+  it.each<[string, string, Set1, string]>([
+    ['its text holds one, and nothing was set at the second’s points', once, { points: { 2: [8, 8] } }, 'Wir never stimmen zu.'],
+    ['its text holds one, and TeX said the second sets nothing', once, { empty: [2] }, 'Wir never stimmen zu.'],
+    ['its text holds one, the second is ink of its own', both, { own: { 2: [9, 14] } }, 'Wir never never stimmen zu.'],
+    ['its text holds one, the first is ink of its own', both, { own: { 1: [3, 8] } }, 'Wir never never stimmen zu.'],
+    ['its text holds one, at the first’s points', once, { points: { 1: [3, 8] } }, 'Wir never stimmen zu.'],
+    ['its text holds one, at the second’s points', once, { points: { 2: [3, 8] } }, 'Wir never stimmen zu.'],
+    ['its text holds one, and nothing says whose: either way it reads the same', once, {}, 'Wir never stimmen zu.'],
+    ['its text holds none, the one is the first’s own ink', once, { own: { 1: [3, 8] } }, 'Wir never stimmen zu.'],
+    ['its text holds none, the one is the second’s own ink', once, { own: { 2: [3, 8] } }, 'Wir never stimmen zu.'],
+    ['its text holds both', both, {}, 'Wir never never stimmen zu.'],
+  ])('two macros of one word: %s', (_, line, how, seen) => {
+    const { state, lines } = read1(line, { of: twice, ...how })
+    expect([state, lines.join(' ').replace(/\s+/g, ' ')]).toEqual(['laid', seen])
+  })
+  it('two uses of one macro, the first glued to the word before it, only the second at a point of TeX’s', () => {
+    const of = para(
+      ['We test anti', 1, ' (', 3, ') tools help keep the other computers running smoothly in all conditions.'],
+      { 1: 'virus', 3: 'virus' },
+      ['Wir testen Anti', 1, ' (', 3, ') Systeme.'],
+    )
+    const line = 'We test antivirus (virus) tools help keep the other computers running smoothly in all conditions.'
+    const how = { own: { 3: [19, 24] as const }, points: { 3: [19, Number.NaN] as const } }
+    expect(read1(line, { of, ...how }).lines).toEqual(['Wir testen Antivirus (virus) Systeme.'])
+  })
+  it.each([
+    ['US', 'us'],
+    ['1.0', '10'],
+  ])('two macros of words spelt alike, %s and %s, one of them there: nothing says which, and the original stays', (a, b) => {
+    const of = para(['We ', 1, 2, REST], { 1: a, 2: b }, ['Wir ', 1, ' ', 2, ' stimmen zu.'])
+    expect(read1(`We ${a}${REST}`, { of }).lines).toEqual([])
+    expect(read1(`We ${a} ${b}${REST}`, { of }).lines).toEqual([`Wir ${a} ${b} stimmen zu.`])
+  })
+  it('two macros of one word with the source’s own words between: the ink says whose it is', () => {
+    const of = para(['We ', 1, ' say ', 2, REST], { 1: 'never', 2: 'never' }, ['Wir ', 1, ' sagen ', 2, ' ja.'])
+    expect(read1(`We say never${REST}`, { of }).lines).toEqual(['Wir sagen never ja.'])
+    expect(read1(`We never say${REST}`, { of }).lines).toEqual(['Wir never sagen ja.'])
+  })
+  it('wherever TeX set each of two macros’ words, the translation prints those it set, or the original stays', () => {
+    const ways = ['text', 'its text at its points', 'its own ink', 'nowhere', 'nowhere, TeX said'] as const
+    const kept: string[] = []
+    for (const [a, b] of [['never', 'never'], ['US', 'us'], ['never', 'often']] as const)
+      for (const one of ways)
+        for (const two of ways) {
+          let line = 'We '
+          const how = { own: {} as Record<number, Stretch>, points: {} as Record<number, Stretch>, empty: [] as number[] }
+          const printed: string[] = []
+          for (const [k, word, way] of [[1, a, one], [2, b, two]] as const) {
+            if (way === 'nowhere, TeX said') how.empty.push(k)
+            if (way.startsWith('nowhere')) continue
+            const at: Stretch = [line.length, line.length + word.length]
+            if (way === 'its own ink') how.own[k] = at
+            if (way === 'its text at its points') how.points[k] = at
+            line += `${word} `
+            printed.push(word)
+          }
+          const of = para(['We ', 1, 2, REST], { 1: a, 2: b }, ['Wir ', 1, ' ', 2, ' stimmen zu.'])
+          const said = read1(line.trimEnd() + REST, { of, ...how }).lines.join(' ').replace(/\s+/g, ' ')
+          if (said) expect([one, two, said]).toEqual([one, two, `Wir ${printed.map((x) => `${x} `).join('')}stimmen zu.`])
+          else kept.push(`${a} ${b}: ${one}, ${two}`)
+        }
+    // (two words spelt alike, one there, nothing on the page saying whose)
+    expect(kept).toEqual(['US us: text, nowhere', 'US us: nowhere, text'])
   })
 })
