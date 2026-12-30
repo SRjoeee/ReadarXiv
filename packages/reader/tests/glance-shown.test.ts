@@ -92,7 +92,6 @@ async function opened(content: string, bare = true, way = LEVEL) {
     showing: () => 'original',
     pixels: () => canvas,
     covering: () => has || null,
-    nearAt: () => 0,
     turn: async (_n: number, _key: string, _signal: AbortSignal, f: () => unknown) => f(),
     on: (type: string, f: (e: object) => void) => {
       if (type === 'area') heard.push(f)
@@ -126,6 +125,7 @@ async function opened(content: string, bare = true, way = LEVEL) {
   const deps = {
     root: document.createElement('div'),
     stack: stack as unknown as Stack,
+    scrolledAt: () => 0,
     doc: () => doc,
     ops: OPS,
     kit: { viewer: { TextLayerBuilder } } as never,

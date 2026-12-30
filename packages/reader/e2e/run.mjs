@@ -19967,6 +19967,94 @@ await check(
   },
 )
 
+await check(
+  "glance: its words are there to select once the panes stand, whatever moved them: the wheel over either pane, a page gone to, a zoom, another language, and an end no pane's own word tells of (the other pane taken up in the scroll); none are laid while the panes move (s7-long, never a final version)",
+  async () => {
+    const seg = indexOf['s7-long'].seg
+    modes[seg] = { kind: 'cannot', html: false }
+    standIn = { plan: () => 'file', log: [] }
+    try {
+      const { page, context, errors } = await newPage({ viewport: { width: 1280, height: 900 }, path: 'chrome.html' })
+      await page.evaluate(() => window.__c.open('s7-long', { site: true, narrow: 'shown', glance: true }))
+      await page.evaluate(glanceWatch)
+      await glanceHands(page).shows(1, 'G')
+      // (each layer as it comes: how long before it a pane last scrolled)
+      await page.evaluate(() => {
+        let at = Number.NEGATIVE_INFINITY
+        for (const id of ['left', 'right'])
+          document
+            .getElementById(id)
+            .addEventListener('scroll', () => (at = performance.now()), { capture: true, passive: true })
+        window.__after = []
+        new MutationObserver((all) => {
+          for (const { addedNodes } of all)
+            for (const x of addedNodes)
+              if (x.className === 'textLayer' && x.closest('[data-axt-glance]'))
+                window.__after.push(performance.now() - at)
+        }).observe(document.getElementById('right'), { childList: true, subtree: true })
+      })
+      /** every page in view read in its glance, its words over it; none of them that were there before (`anew`) */
+      const all = (what) =>
+        waitFor(page, () => {
+          const view = document.querySelector('#right').getBoundingClientRect()
+          const slots = [...document.querySelectorAll('#right .axt-slot')].filter((p) => {
+            const r = p.getBoundingClientRect()
+            return Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top) > 40
+          })
+          return (
+            slots.length > 0 &&
+            slots.every((p) => p.querySelector('[data-axt-glance]:not([inert]) > .textLayer:not([data-was])'))
+          )
+        }).catch(() => {
+          throw new Error(`no words after ${what}`)
+        })
+      const read = () =>
+        page.evaluate(() => {
+          for (const x of document.querySelectorAll('#right .textLayer')) x.dataset.was = ''
+        })
+      const over = async (id) => {
+        const { x, y } = await page.evaluate((k) => {
+          const r = document.getElementById(k).getBoundingClientRect()
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+        }, id)
+        await page.mouse.move(x, y)
+      }
+      const wheel = async (id, n) => {
+        await over(id)
+        for (let i = 0; i < n; i++) {
+          await page.mouse.wheel(0, 120)
+          await page.waitForTimeout(30)
+        }
+      }
+      const go = (x) => page.evaluate((k) => void window.__c.reader.do(k), x)
+      await all('the opening')
+      await wheel('right', 40)
+      await all('the wheel over the translation')
+      await wheel('left', 40)
+      await all('the wheel over the original')
+      await go({ do: 'page', side: 'right', page: 12 })
+      await all('a page gone to')
+      await wheel('right', 30)
+      await wheel('left', 2)
+      await all('the other pane taken up in the scroll')
+      await go({ do: 'zoomBy', factor: 1.25 })
+      await all('a zoom')
+      await read()
+      await go({ do: 'set', prefs: { target: 'fr' } })
+      await all('another language')
+      const after = await page.evaluate(() => window.__after.map(Math.round))
+      await context.close()
+      assert(after.length >= 6 && after.every((ms) => ms >= 150), `laid as the panes moved: ${after}`)
+      const other = errors.filter((e) => !/status of (404|429)/.test(e))
+      assert(!other.length, other.join('; '))
+      return { after }
+    } finally {
+      delete modes[seg]
+      standIn = null
+    }
+  },
+)
+
 for (const [where, before] of [
   ['made in this visit', false],
   ['made before it', true],

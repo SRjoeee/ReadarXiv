@@ -1141,7 +1141,7 @@ export function createComposer(o: ComposerOptions): Composer {
     const live = () => !ac.signal.aborted && !disposed && mine === gen && aheadOk()
     try {
       for (;;) {
-        await atRest(stack, clock, ac.signal)
+        await atRest(stack.nearAt, clock, ac.signal)
         if (!live() || viewBusy()) return
         const ms = aheadWindow().filter((q) => {
           const c = commits.get(q)

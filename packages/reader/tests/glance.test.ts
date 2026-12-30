@@ -290,7 +290,6 @@ function pane(pages = 3, unit = 1) {
     },
     pixels: (n: number) => (pixels && isOriginal(n) ? canvasOf(n) : null),
     covering: (n: number) => has.get(n)?.key ?? null,
-    nearAt: () => 0,
     showing: (n: number) => keys.get(n) ?? null,
     turn: async (_n: number, _key: string, _signal: AbortSignal, f: () => unknown) => f(),
     on: (type: string, f: (e: object) => void) => {
@@ -344,6 +343,7 @@ const FILE = fileOf('a')
 const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDeps => ({
   root: document.createElement('div'),
   stack: p.stack,
+  scrolledAt: () => 0,
   doc: () => FILE as never,
   ops: {} as never,
   kit: {} as never,

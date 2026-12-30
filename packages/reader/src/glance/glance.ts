@@ -136,6 +136,8 @@ export interface GlanceDeps {
   root: HTMLElement
   /** the right pane's slots */
   stack: Stack
+  /** when a pane last scrolled, by the browser's clock: the words of a glance are laid once both stand */
+  scrolledAt(): number
   /** the original, once open */
   doc(): PDFDocumentProxy | null
   /** PDF.js's names of what it draws, by which a drawn page's glyphs are read */
@@ -707,14 +709,14 @@ async function draw(
   await formulas(el, page, original, d, note, signal)
   // (its page gone meanwhile, and all it is told of: nothing more of it is begun)
   if (signal.aborted) return null
-  // (its words to select, copy and find, once its reader has it before them and the view is at rest: no picture waits for them, nor
-  // does the code of the first)
+  // (its words to select, copy and find, once its reader has it before them and the panes stand: no picture waits for them, nor does
+  // the code of the first)
   const off = d.stack.on('area', ({ n: of }) => {
     if (of !== n || !el.parentNode) return
     off()
     const words = async () => {
       const { wordsOn } = await import('./words.ts')
-      await atRest(d.stack, clock, signal)
+      await atRest(d.scrolledAt, clock, signal)
       // (none on a picture that is gone meanwhile, or on its way out, another in its place)
       if (signal.aborted || el.inert) return
       await wordsOn(el, { ...l, page, blocks }, vp, d, signal)

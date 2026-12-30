@@ -231,6 +231,7 @@ async function visit(o: Partial<GlanceDeps> = {}) {
   const g = glance({
     root: document.createElement('div'),
     stack,
+    scrolledAt: () => 0,
     doc: () => original as never,
     ops: {} as never,
     kit: {} as never,
@@ -837,6 +838,76 @@ describe('the words of a glance, its text layer', () => {
       v.g.dispose()
       if (what !== 'the end') await fadesEnd()
     }
+  })
+
+  describe('wait for the scroll to end', () => {
+    // (the stack's clock and the glance's are one, the browser's: both run by hand)
+    const pass = async (ms: number) => {
+      clock.tick(ms)
+      await vi.advanceTimersByTimeAsync(ms)
+      await settle()
+    }
+    /** a glance there, a pane scrolled as it came: `scrolls`, scrolled again now */
+    const scrolling = async () => {
+      let at = 0
+      const v = await wording({ scrolledAt: () => at })
+      await pass(1000)
+      const scrolls = () => {
+        at = performance.now()
+      }
+      scrolls()
+      v.last.ok('one')
+      await settle()
+      return scrolls
+    }
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }))
+    afterEach(() => void vi.useRealTimers())
+
+    it('however slow: none are made while a pane moves, the pages near it the same all the while', async () => {
+      const scrolls = await scrolling()
+      for (let i = 0; i < 20; i++) {
+        await pass(50)
+        scrolls()
+      }
+      expect([pictures(), laidWords()]).toEqual([['zh:one in 0'], []])
+      await pass(SETTLE_MS - 1)
+      expect(laidWords()).toEqual([])
+      // (and the turn after)
+      await pass(2)
+      expect([pictures(), laidWords()]).toEqual([['zh:one in 1'], ['p1.words']])
+    })
+
+    it('and for nothing else: made once the panes have stood, though pages go on coming near and none of them is drawn', async () => {
+      await scrolling()
+      holdDraws = true
+      for (let i = 0; i < 4; i++) {
+        near(1, ...(i % 2 ? [] : [2]))
+        await pass(50)
+      }
+      expect([pictures(), laidWords()]).toEqual([['zh:one in 1'], ['p1.words']])
+    })
+  })
+
+  it('stay on the picture they were selected in, the view scrolled, pages coming near and another picture ready for its place', async () => {
+    const v = await wording()
+    v.last.ok('one')
+    await settle()
+    clock.tick(0)
+    await settle()
+    const layer = pageOf().querySelector('.textLayer') as HTMLElement
+    document.getSelection()?.selectAllChildren(layer)
+    const picked = String(document.getSelection())
+    const stays = async () => {
+      await settle()
+      return [layer.isConnected && !layer.closest('[inert]'), String(document.getSelection()) === picked]
+    }
+    pageOf().parentElement?.parentElement?.dispatchEvent(new Event('scroll'))
+    near(1, 2)
+    near(1)
+    expect(await stays()).toEqual([true, true])
+    await v.choose({ lang: 'ja' })
+    v.last.ok('one')
+    expect(await stays()).toEqual([true, true])
   })
 })
 

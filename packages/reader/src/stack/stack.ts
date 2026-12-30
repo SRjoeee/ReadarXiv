@@ -469,11 +469,12 @@ export const selecting = (el?: Node): boolean => {
  *  comes near every half second or so, a fling's every tenth, as the scroll probe of PDF-READER §11.8 measured them (1,500 px/s,
  *  a fling of 2,600 px, on 1706.03762v7) */
 export const SETTLE_MS = 150
-/** a turn at background priority once the view is at rest, its near pages the same for SETTLE_MS, for what no picture waits for: the
- *  pages laid ahead, the words of a glance. Whether a page is being drawn is no part of it: one whose drawing is paused may stay so
- *  for good, and a reader is not to be without the words of the page beside it as long */
-export async function atRest(stack: Stack, clock: Clock, signal: AbortSignal): Promise<void> {
-  const left = () => stack.nearAt() + SETTLE_MS - clock.now()
+/** a turn at background priority once SETTLE_MS have passed since the view last moved, `movedAt`, for what no picture waits for: the
+ *  pages laid ahead, by when a page last came near (a steady scroll has time for them between two), and the words of a glance, by
+ *  when a pane last scrolled (none are selected while it does). Whether a page is being drawn is no part of it: one whose drawing is
+ *  paused may stay so for good, and a reader is not to be without the words of the page beside it as long */
+export async function atRest(movedAt: () => number, clock: Clock, signal: AbortSignal): Promise<void> {
+  const left = () => movedAt() + SETTLE_MS - clock.now()
   do {
     for (let ms = left(); ms > 0; ms = left()) await pause(clock, ms, signal)
     await backgroundTurn(clock, signal)

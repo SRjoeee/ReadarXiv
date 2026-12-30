@@ -1778,14 +1778,19 @@ reader meet one copy of each word, the one drawn. Before, what was selected ther
   from a baseline of its own was left out of its formula's copy, and a display narrower or further to the side than the line after
   it came after the paragraph's end. A block told whole at its first line put there what stands at the head of the next column (a
   figure's number, a formula) as well, past all the paragraph.
-- **When it is laid.** Once the page's glance is before its reader (the stack's `area`, told of a slot in view alone), when the pages
-  near the view have been the same for `SETTLE_MS`, in a turn of the main thread at background priority: the wait of what is laid
-  ahead (§11.8; `stack.ts` `atRest`), and no more. It does not wait for the pages beside it to be drawn, as a page laid ahead does:
-  PDF.js leaves a page scrolled past half drawn and takes it up again only as the reader turns back, so that a page's words might
-  have waited for good. The background's turn is what keeps it out of the way. No picture waits for it, nor does the code of the
-  first (a chunk of its own). Not as the pointer comes to the page: a search, a keyboard, a screen reader and a finger held down ask
-  for the words with no pointer before them. None is laid for a picture on its way out. It goes with its cover, by `releaseText`.
-  Should it fail, the glance stands without it.
+- **When it is laid.** Once the page's glance is before its reader (the stack's `area`, told of a slot in view alone), when neither
+  pane has scrolled for `SETTLE_MS`, in a turn of the main thread at background priority (`stack.ts` `atRest`), and no more: words
+  are selected on a view that stands. The near pages the same for that long, the wait of what is laid ahead (§11.8), are no such
+  word: a page of a slow scroll comes near every half second, and the words laid between two cost that scroll its frames
+  (2026-12-31, 52 pages at 1,300 px/s on a desktop: 10 of each touch a laying; frames past 16.7 ms 12, 14, 11 a round against 6,
+  6, 9 without the words). They go on changing, too, after the scroll has ended. The time is that of either pane's scroll events
+  (`panes.scrolledAt`), not the follower's word of a rest: that is told of the driver's own scroll alone, and never comes after a
+  page gone to, a click that levels the panes, or a scroll the other pane is taken up in. It does not wait for the pages beside it
+  to be drawn, as a page laid ahead does: PDF.js leaves a page scrolled past half drawn and takes it up again only as the reader
+  turns back, so that a page's words might have waited for good. No picture waits for it, nor does the code of the first (a chunk of
+  its own). Not as the pointer comes to the page: a search, a keyboard, a screen reader and a finger held down ask for the words
+  with no pointer before them. None is laid for a picture on its way out. It goes with its cover, by `releaseText`. Should it fail,
+  the glance stands without it.
 - **The page's change under a hand.** A page whose words are held or selected keeps its picture until they are let go (§11.8), one
   glance for a fuller one as well as for the final page.
 

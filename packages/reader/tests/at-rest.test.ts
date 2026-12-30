@@ -2,21 +2,21 @@
 // a glance.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { pause } from '../src/stack/clock.ts'
-import { atRest, SETTLE_MS, type Stack } from '../src/stack/stack.ts'
+import { atRest, SETTLE_MS } from '../src/stack/stack.ts'
 import { handClock } from './helpers/page-view.ts'
 
 const settle = () => new Promise((f) => setTimeout(f, 0))
 afterEach(() => vi.unstubAllGlobals())
 
-/** a view whose near pages last changed at `at`, the background turns asked given by the test */
+/** a view that last moved at `at`, the background turns asked given by the test */
 function view() {
   const clock = handClock()
   const v = { at: 0, turns: [] as (() => void)[], done: 'waits' }
   const postTask = (f: () => void) => new Promise<void>((ok) => v.turns.push(() => (f(), ok())))
   vi.stubGlobal('scheduler', { postTask })
   const ac = new AbortController()
-  const stack = { nearAt: () => v.at } as Stack
-  void atRest(stack, clock, ac.signal).then(
+  const at = () => v.at
+  void atRest(at, clock, ac.signal).then(
     () => (v.done = 'rests'),
     () => (v.done = 'given up'),
   )
@@ -34,7 +34,7 @@ function view() {
 }
 
 describe('the rest of the view', () => {
-  it('is a turn in the background once its near pages have been the same for a while, and another where they changed as that turn was waited for', async () => {
+  it('is a turn in the background once it has not moved for a while, and another where it moved as that turn was waited for', async () => {
     const v = view()
     await v.pass(SETTLE_MS - 10)
     expect([v.turns.length, v.done]).toEqual([0, 'waits'])

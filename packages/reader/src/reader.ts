@@ -634,6 +634,7 @@ export function openReader(
         glance = G.glance({
           root,
           stack: p.right,
+          scrolledAt: p.scrolledAt,
           doc: () => p.doc,
           ops: k.lib.OPS,
           kit: k,
