@@ -1,14 +1,10 @@
 // @vitest-environment node
-import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import { probeSamples, readMarkProbe, switchedOf } from '@/pdf-reader/engine/layout/marks.mjs'
 import { layoutMarksOfPaper } from '@/pdf-reader/engine/layout/paper.mjs'
 import { type Compiled, type CompileRequest, openPaper } from '@/pdf-reader/engine/pipeline/live.mjs'
-import { compileImageRef } from '../../lab/pdf/spikes/compile-image.mjs'
+import { docker, runPdflatex } from './helpers/tex'
 
 // The mark probe's code 4 in today's layout maker. The probe asks each of the paper's own macros that read nothing past their
 // arguments (probeSamples' `own`), and a paper that redefines a size command the way a conference style does
@@ -63,22 +59,8 @@ describe('the probe\'s code 4 (before a word: the opening mark alone) in today\'
   })
 })
 
-const IMAGE = compileImageRef()
-const docker = spawnSync('docker', ['image', 'inspect', IMAGE], { stdio: 'ignore' }).status === 0
 /** a compile in the pinned image: pdflatex once, or three times where it is rerun */
-const compiler = (files: Map<string, Uint8Array>) => async ({ main, rerun, overrides }: CompileRequest): Promise<Compiled> => {
-  const dir = mkdtempSync(join(tmpdir(), 'axt-probe-word-'))
-  try {
-    for (const [p, b] of [...files, ...overrides]) { mkdirSync(dirname(join(dir, p)), { recursive: true }); writeFileSync(join(dir, p), b) }
-    for (let pass = 0; pass < (rerun ? 3 : 1); pass++) {
-      try { execFileSync('docker', ['run', '--rm', '--network', 'none', '-v', `${dir}:/work`, '-w', '/work', IMAGE, 'pdflatex', '-interaction=nonstopmode', main], { stdio: 'pipe', timeout: 300_000 }) } catch { /* errors are TeX's, in its log */ }
-    }
-    const read = (f: string) => { try { return readFileSync(join(dir, f)) } catch { return null } }
-    const stem = main.replace(/\.tex$/, '')
-    const pdf = read(`${stem}.pdf`)
-    return { ok: !!pdf, pdf: pdf ? new Uint8Array(pdf) : null, log: read(`${stem}.log`)?.toString('latin1') ?? '' } as Compiled
-  } finally { rmSync(dir, { recursive: true, force: true }) }
-}
+const compiler = (files: Map<string, Uint8Array>) => ({ main, rerun, overrides }: CompileRequest) => runPdflatex(new Map([...files, ...overrides]), rerun ? 3 : 1, main)
 const open = async (bytes: Uint8Array) => {
   const task = getDocument({ data: bytes.slice(), verbosity: 0 })
   const doc = await task.promise

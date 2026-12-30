@@ -9,11 +9,6 @@
 // display is (Google's and Microsoft's wires the twin's byte for byte, its own marker, a break of the sentence, its stop where the
 // source sets one at its end). A paper's macro that sets no display (a text macro, an inline formula's macro) stays its marks'
 // class. Docker and the image are needed: without them the cases are skipped, as the marks' invariant is
-import { execFile, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { promisify } from 'node:util'
 import { deflateSync, inflateSync } from 'node:zlib'
 import * as PL from '@cantoo/pdf-lib'
 import { LINE_FLAG, type Part, type Piece, type Placed, type Unit } from '@readarxiv/format'
@@ -21,15 +16,11 @@ import { google, microsoft, unitInOf } from '@readarxiv/translate'
 import { scriptedFetch } from '@readarxiv/translate/testing'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { COMPILE_IMAGE, latexmkEngine, PLATFORM } from '../../lab/pdf/spikes/compile-image.mjs'
 import type { BundleObject } from '../../packages/engine/src/bundle/bundle.ts'
 import type { CompileRequest } from '../../packages/engine/src/compile/live.ts'
 import { prepare } from '../../packages/engine/src/prepare.ts'
+import { docker, runLatexmk } from './helpers/tex'
 
-const run = promisify(execFile)
-const docker = spawnSync('docker', ['image', 'inspect', COMPILE_IMAGE], { stdio: 'ignore' }).status === 0
-/** every compile's date, the lab's (scripts/make-sample-bundle.mjs) */
-const EPOCH = 1791244800
 const enc = (s: string) => new TextEncoder().encode(s)
 
 /** the paper, its displays written through its own macros (`macro`) or spelled as environments: the same page either way */
@@ -96,41 +87,11 @@ Then a new sentence starts after it.
 `
 }
 
-/** one compile in the image: latexmk with the paper's engine, `once` a pass alone, `files` every file it left */
-async function compile(sources: Map<string, Uint8Array>, req: { rerun: boolean; files?: boolean; date?: number }) {
-  const dir = mkdtempSync(join(tmpdir(), 'axt-display-tex-'))
-  try {
-    for (const [path, bytes] of sources) {
-      mkdirSync(dirname(join(dir, path)), { recursive: true })
-      writeFileSync(join(dir, path), bytes)
-    }
-    const date = req.date ?? EPOCH
-    await run(
-      'docker',
-      ['run', '--rm', '--init', '--pull', 'never', ...PLATFORM, '--network', 'none', '-e', 'FORCE_SOURCE_DATE=1', '-e', `SOURCE_DATE_EPOCH=${date}`, '-v', `${dir}:/work`, '-w', '/work', COMPILE_IMAGE, 'timeout', '600', 'latexmk', ...latexmkEngine('pdflatex'), ...(req.rerun ? [] : ['-e', '$max_repeat=1']), '-interaction=nonstopmode', '-f', 'main.tex'],
-      { maxBuffer: 1 << 26 },
-    ).catch(() => {})
-    const pdf = existsSync(join(dir, 'main.pdf')) ? new Uint8Array(readFileSync(join(dir, 'main.pdf'))) : null
-    const log = existsSync(join(dir, 'main.log')) ? readFileSync(join(dir, 'main.log'), 'latin1') : ''
-    const left = req.files
-      ? new Map(
-          (readdirSync(dir, { recursive: true }) as string[])
-            .filter((p) => statSync(join(dir, p)).isFile() && !/\.(?:pdf|log|fls|fdb_latexmk)$/.test(p))
-            .map((p): [string, Uint8Array] => [p, new Uint8Array(readFileSync(join(dir, p)))]),
-        )
-      : null
-    return { ok: !!pdf?.length, pdf, log, ...(left ? { files: left } : {}) }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-}
-
 type Made = { units: Unit[]; parts: Part[] }
 /** the prepare over a paper: arXiv's PDF its own compile, every object it makes read back */
 async function prepared(tex: string): Promise<Made> {
   const files = new Map([['main.tex', enc(tex)]])
-  const A = (await compile(files, { rerun: true })).pdf
-  if (!A) throw new Error('the paper made no PDF')
+  const A = (await runLatexmk(files, { rerun: true })).pdf!
   const made: Made = { units: [], parts: [] }
   const end = await prepare(() => ({ files, original: A, stored: null }), {
     paper: { id: '2612.99991', version: 1 },
@@ -142,12 +103,7 @@ async function prepared(tex: string): Promise<Made> {
     PL: PL as never,
     deflate: (b) => new Uint8Array(deflateSync(b)),
     inflate: (b, limit) => new Uint8Array(inflateSync(b, { maxOutputLength: limit + 1 })),
-    compile: async (q: CompileRequest) =>
-      compile(new Map([...files, ...q.overrides]), {
-        rerun: q.rerun,
-        ...(q.files ? { files: true } : {}),
-        ...(q.sourceDate !== undefined ? { date: q.sourceDate } : {}),
-      }),
+    compile: (q: CompileRequest) => runLatexmk(new Map([...files, ...q.overrides]), q),
     stage: () => {},
     units: async () => {},
     instrument: async () => {},
