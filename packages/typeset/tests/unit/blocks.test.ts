@@ -35,6 +35,20 @@ describe('U.blocks', () => {
     // (a kept region between them: two flows)
     expect(bs.map((b) => b.flow)).toEqual([0, 1])
   })
+  // (a table in the paragraph set out to the left of the text: its row stands where it is, and is no edge of the lines')
+  it('reads the text’s left edge from its own lines, not from a kept line left of them', () => {
+    const ls = [line(700, 72, 300, 0), line(688, 60, 300, 1), line(676, 72, 300, 2), line(664, 72, 240, 3)]
+    const bs = blocks(input(ls, { keep: new Set([rectKey(ls[1]![0])]) }))
+    expect(bs.map((b) => [b.B, b.x0, b.indent])).toEqual([
+      [[700], 72, 0],
+      [[676, 664], 72, 0],
+    ])
+  })
+  it('keeps a centred block’s middle where a kept line is wider than its text', () => {
+    const ls = [line(700, 120, 252, 0), line(688, 130, 242, 1), line(676, 72, 300, 2)]
+    const [b] = blocks(input(ls, { keep: new Set([rectKey(ls[2]![0])]), centred: true }))
+    expect([b!.x0, b!.x1]).toEqual([72, 300])
+  })
   it('closes a gap TeX’s \\lineskip rule opened to the block’s pitch (the even grid, 2026-10-29)', () => {
     expect(evenGridOf([700, 688, 673, 661], [false, true, false], 12)).toEqual([700, 688, 676, 664])
     const ls = [line(700, 72, 300, 0), line(688, 72, 300, 1), line(673, 72, 300, 2), line(661, 72, 300, 3)]

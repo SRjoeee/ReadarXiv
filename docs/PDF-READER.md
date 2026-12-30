@@ -14405,7 +14405,8 @@ refused whole papers whose foot, picture or list of references differed from arX
 
 - An element of a unit that TeX set as a paragraph of its own (a table inside a macro's long argument: one paragraph ends before
   its first glyph and one after its last, `Instrument.tex.paragraphEnds`), on lines of its own, keeps its rows where TeX set them
-  (`locate/artefacts.ts` `keepOwnParagraphs`). As a picture on the unit's lines it covered the text after it.
+  (`locate/artefacts.ts` `keepOwnParagraphs`). As a picture on the unit's lines it covered the text after it. Kept rows give the
+  text no left edge (`packages/typeset/src/unit/blocks.ts`): a table set out to the left took every line of its paragraph with it.
   A paragraph's end alone tells it: an element with an end on one side only (a table set first in a short caption) stays as it
   was. None of the lab's papers has one.
 - The skips at a unit's end are its last paragraph's. A unit that ends a paragraph before its last glyph takes the pitch of its
