@@ -13488,11 +13488,11 @@ has made them its own as often as not). It is now the kernel's own statement:
   none), the name is the paper's macro throughout (`ownLetters`): a coloured italic index `\i` stays a placeholder.
   The reader does not follow which definition is in force where (one in a group, a branch, after the call); a package of the
   tree that redefines a kernel symbol is not seen. The readers of a placeholder (the ownership, the marking's `READS_NOTHING`
-  and probe, the instrument's drawing, the letters rule, `source/text-symbols.ts` `TEXT_SYMBOLS`) read it by its source alone,
+  and probe, the instrument's drawing, the words rule, `source/text-symbols.ts` `TEXT_SYMBOLS`) read it by its source alone,
   the paper's definitions unknown to them: their table is the old one, unchanged, and holds no kernel name. Put in it, a paper's
   own `\i` was no longer asked of TeX, and the layer would have drawn ı where TeX set the paper's coloured i (one paper of the
   245, its probe moved: the first source measure); so a kernel name the source reader leaves a placeholder (the paper's own, or
-  a sign before a unit's first word) is read as before by every other reader. The letters rule reads that table (`locate/place.ts`
+  a sign before a unit's first word) is read as before by every other reader. The words rule reads that table (`locate/place.ts`
   read a copy of it, `source/tables.ts`, which now holds the generated table).
 
 **The source reader's review debts**, each its reviewer's probe as its test, each on the safe side (what cannot be read whole
@@ -13674,30 +13674,46 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   file, untouched); the typesetter's output for a member whose part states neither is byte for byte as before (`rules` absent,
   the stated face read only where `SpanAt.face` is).
 
-### 18.127 A unit whose missing letters TeX set apart stays the original's (the lead's ruling of 2026-12-08)
+### 18.127 A unit is laid only where its ink says its source's words (the coordinator's ruling of 2026-12-31)
 
-A paragraph with a word TeX set turned inside it (`\rotatebox{90}{behind}` in a sentence): no level line holds the word, and
-the ownership reads a unit with level text by its level glyphs alone (`own.ts` TURNED: "a unit with level text is read as
-before: the turned glyphs in its range are none of its"). Its spell check said so (`unhidden: 'spell'`, its level glyphs do
-not spell its source), but locate's letters rule refuses only MORE letters than the source writes ("fewer is TeX's"), so the
-unit was placed: its level text erased, its translation laid, and the turned word left standing where TeX set it, over the
-translated line. The word was drawn twice.
+TeX's points say where a unit stands on B. They do not say that our compile set the paper's words there. Nor does a compile that
+ends, with arXiv's count of pages and no error in its log:
 
-- **The rule** (`locate/place.ts` `setApart`, beside the letters rule; the ruling's general form, no case for turned text): a
-  level unit whose text holds fewer letters than its source writes, where its own text glyphs on B and the glyphs in its range
-  that no unit owns (level ones between its first glyph and its last; turned ones shown there, placed in the stream by the level
-  glyphs before them, `DocTurned.at`), taken together in stream order, spell EXACTLY the letters its source writes (letters as
-  the letters rule counts them, each in one case), and those no unit owns hold one letter at least, is not laid: `located`
-  false, `cause` `text set apart` (after the ownership's verdict where it gave one: `spell: text set apart`). TeX printed those
-  letters for the unit and nobody's ownership hides them; laid, the translation would stand beside them. It stays the
-  original's ("missing acceptable, wrong never").
-- **Not refused** (laid as before): a unit whose letters are all its own; one whose missing letters nothing in its range spells
-  (a word the class does not print, a ligature's reading); one whose range holds unowned glyphs that spell other letters (a
-  figure's turned axis title inside a paragraph's range); anything less than exact.
-- **What a reader sees**: the paragraph in English, as arXiv set it, its turned word with it. Laying such a unit with its turned
-  word kept as the original's ink in the translated line, or laid turned with its translation, are not built (the ruling's B2,
-  B3).
-- **Versions.** PIPELINE moves (a unit's state in a part); TRANSLATE and LAYOUT stay; no unit's content or id moves.
+- a class that prints a title short where it begins with a command, as our mark is: "We agree." for "We never agree.", with the
+  same sentence standing on arXiv's page already;
+- a table's cell whose points stood round half of its letters and two letters of a sentence on the page before
+  (1603.02754v3 p7 and p8);
+- the numbers a drawing's command takes read as text, `\put(0,65){(a)}` (2608.17448v1 p5 and p6).
+
+Laid, the unit's translation covers another sentence, draws what the page does not print, or erases ink no translation draws again.
+
+- **The rule** (`locate/place.ts` `saysItsSource`): the letters and digits a unit's text takes on A, in A's order, are those its
+  text pieces write, whole and in order; between them stand a command's own letters or none (the symbol its source names; a
+  macro's text glyphs between its two points on B; the text the probe saw it set). Letters are compared as `own/stream.ts`
+  `spellOf` reads them: a ligature is its letters; case, accents, hyphens, spaces and punctuation say nothing. Any other unit is
+  not laid: `located` false, `cause` `not its source's words`, after the ownership's verdict where it gave one
+  (`marks: not its source's words`). No threshold, and no case of its own for a class, a package or a kind of unit.
+- **A glyph's letter is read off our compile**, from its partner on B, and off A only where it has none. The alignment pairs a
+  glyph with the same glyph; its letter on A is what that file says, and a tool that rewrote the PDF can leave a ligature's code
+  another character: 2509.02320v2 prints "modified" and its file reads "modiûed". Read off A, 32 of its 52 units were refused.
+- **Nothing of the page is lost.** A unit not laid is in no group, so its ink stays, and its glyphs are free for the units made on
+  A (`ink.ts`), which read them as they stand.
+- **What it holds back that was laid before.** A unit that takes in a sign beside it, a page's number or a citation's: the
+  translation would erase it. A unit whose source holds words the page does not print (a field a bibliography style drops, the
+  `1=1` of a condition read as text). And a word with a glyph neither file gives a letter (2006.10256v1's "Stéfan"): the one case in
+  which the unit was right.
+- **Measured** (2026-12-31, 349 papers of the lab, 97,517 located units): 217 units of 38 papers say other words than their
+  source. In five papers a reader saw it: the two above, and 2312.01917v2 p21, 2303.08774v6 p33 and 2608.14763v1 p1, where ink was
+  erased and not drawn again. None is left. Three units a reader had in translation stay the original's.
+- **What it replaces**: two rules that counted. `text past its source` refused a unit with more letters than its source writes,
+  and passed one with fewer, which is how a wrong word got through. `text set apart` refused one whose missing letters stood in
+  its range, owned by nobody (a word turned by `\rotatebox{90}{…}`, drawn once in the translation and once over it). Both are this
+  rule's cases.
+- **Not here.** Why a unit was given other ink, which is the source reader's and the ownership's to put right.
+- **Versions.** PIPELINE, TRANSLATE and LAYOUT stay: no unit's content, cut or id moves, and no paper compiles again. The build
+  moves, so each stored prepare is made again at its paper's next open.
+
+Tests: `packages/engine/tests/words-as-written.test.ts`.
 
 ### 18.128 A group's fill and frame are drawn round its translation (the lead's ruling of 2026-12-08)
 

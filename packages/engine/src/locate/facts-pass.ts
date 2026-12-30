@@ -864,7 +864,7 @@ function readOpens(fx: FactsIndex, r: MemberReading): void {
       return undefined
     }
     // (the member's first placed word on B: an end before it is no point inside its text (PDF-READER §18.69): the glyphs
-    // before it are no word of the unit's source, a stop of the entry before that the unit's marks hold, its label set as text)
+    // before it are no word of the unit's source, a stop of the entry before that the unit's marks hold)
     let wordB = -1
     if (mem.wordAt)
       for (let c = mem.bFirst; c <= mem.bLast && wordB < 0; c++)

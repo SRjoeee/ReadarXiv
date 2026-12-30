@@ -2,7 +2,7 @@
 // 2, a mark between them changes the box TeX sets, or the macro's list ends with a character the next one may kern or join with
 // (`\=A\=T`: the A and the T kerned). The marking gives the second no mark of its own, so no point of TeX's parts its ink from the
 // first's; the first's opening point stopped at it ('open, an unmarked piece follows', LOST), the two glyphs were read as the
-// paragraph's text, the locate counted more letters than the source writes (`text past its source`) and the whole paragraph
+// paragraph's text, the locate found other words than its source's (`not its source's words`) and the whole paragraph
 // stayed the original's. The two are one ink: the first's opening point reads through the joined piece to the text after them,
 // and the joined piece sets nothing apart from it. The marked compile's stream as B ships it is written here (each glyph 5 pt
 // wide at 10 pt), in content of our own; the probe's answers as its log writes them.

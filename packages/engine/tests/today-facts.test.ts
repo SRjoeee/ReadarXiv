@@ -287,11 +287,8 @@ describe('a line pinned and its measure, as today’s reader reads them (RUN:155
         ],
       },
     ])
-    const cap: InstrumentUnit = {
-      id: unitId('caption', [text(`T9. ${'c'.repeat(37)}`)]),
-      kind: 'caption',
-      content: [text(`T9. ${'c'.repeat(37)}`)],
-    }
+    const words = [text('c'.repeat(37))]
+    const cap: InstrumentUnit = { id: unitId('caption', words), kind: 'caption', content: words }
     // (glyph j: each column's lines a paragraph of its own, then the caption's label and words)
     const own = (_: number, j: number): [number, number, number] =>
       j < 120 ? [Math.floor(j / 20) % 2, ROLE.text, -1] : j < 123 ? [2, ROLE.label, -1] : [2, ROLE.text, -1]

@@ -7,11 +7,12 @@ import type { Piece } from '@readarxiv/format'
 import { HUNK, hunkName } from '../align/align.ts'
 import { isPieceInk } from '../doc.ts'
 import { type PieceClass, ROLE } from '../instrument.ts'
+import { spellOf } from '../own/stream.ts'
 import { SOUL_TEXT } from '../source/latex-front.ts'
 import { symbolText } from '../source/text-symbols.ts'
 import { cutLines, isInk } from './lines.ts'
 import type { Claims, Ink } from './ownership.ts'
-import { eachBetweenPaired, INKED_CLASSES, lettersIn, type Member, ON_ROW, piecesOf, type Work } from './work.ts'
+import { eachBetweenPaired, INKED_CLASSES, type Member, ON_ROW, piecesOf, type Work } from './work.ts'
 
 export const empty = ({ members }: Work, u: number, kind: string, id: string): Member => ({
   ord: members.length,
@@ -115,91 +116,43 @@ function inlineGap(w: Work, pv: number, nx: number): boolean {
   }
   return true
 }
-/** the letters unit u's text may hold: those its text pieces write, and those of the pieces whose glyphs its ownership gives
- *  its text, as TeX's facts state them: a text symbol's character; a text macro's, its unit's text glyphs between its two
- *  points on B (the reading El.text takes), else the text the probe showed it sets */
-function writtenOf(w: Work, u: number): string[] {
+/**
+ * Whether `ink`, the letters and digits a unit's text takes on A in their order, is what unit u's source writes (PDF-READER
+ * §18.127): each text piece's words, whole and in order, and at each command the letters TeX set for it or none.
+ *
+ * TeX's points say where a unit stands, not that our compile set the paper's words there. A class can print a title that begins
+ * with a mark of ours short ("We agree." for "We never agree."), a cell's points can stand round a word of another line, the
+ * numbers a command takes can be read as text (`\put(0,65){(a)}`). The compile still ends, with arXiv's count of pages and often with
+ * no error: only the words tell. Laid, the translation would cover another sentence, print what the page does not, or erase ink that
+ * nothing draws again.
+ *
+ * What a command prints is no word of the source, so its letters may stand there or not (the ownership can give them to the element
+ * as its ink, and TeX can set none): the symbol its source names; the text glyphs between a macro's two points on B; the text the
+ * probe saw it set
+ */
+function saysItsSource(w: Work, u: number, ink: string): boolean {
   const { ins, placeSpan, unitB, roleB, gB } = w.ix
   const unit = ins.units[u]!
   const classes = new Map(unit.classes ?? [])
-  const out: string[] = []
-  // (appended one by one: a piece's letters are as many as its text holds, past any bound on a call's arguments)
-  const add = (to: string[], ls: readonly string[]) => {
-    for (const l of ls) to.push(l)
-  }
+  // (the places of `ink` the pieces read so far may end at: more than one once a command's letters could be there or not)
+  let ends = new Set([0])
+  const past = (t: string) => [...ends].filter((x) => ink.startsWith(t, x)).map((x) => x + t.length)
   const walk = (ps: readonly Piece[]) => {
     for (const p of ps) {
-      if (p.t === 'text') add(out, lettersOf(p.s))
+      if (p.t === 'text') ends = new Set(past(spellOf(p.s)))
       else if (p.t === 'span') walk(p.content)
       else if (p.t === 'el') {
         const c = classes.get(p.id)
-        add(out, lettersOf(symbolText(p.src) ?? c?.sym?.[0] ?? ''))
-        if (c?.cls !== 'macro' && c?.cls !== 'umacro') continue
-        const span = placeSpan.get(`${u}|${p.id}`)
-        const between: string[] = []
-        if (span)
-          for (let b = span[0]; b < span[1]; b++)
-            if (unitB[b] === u && roleB[b] === ROLE.text) add(between, lettersOf(gB(b).u))
-        add(out, between.length ? between : lettersOf(c.text ?? ''))
+        const [from, to] = placeSpan.get(`${u}|${p.id}`) ?? [0, 0]
+        let set = ''
+        for (let b = from; b < to; b++) if (unitB[b] === u && roleB[b] === ROLE.text) set += spellOf(gB(b).u)
+        const own = [set, spellOf(symbolText(p.src) ?? c?.sym?.[0] ?? ''), spellOf(c?.text ?? '')]
+        ends = new Set([...ends, ...own.flatMap(past)])
       }
     }
   }
   walk(unit.content)
-  return out
-}
-/** a text's letters as lettersIn counts them, each one character, in a case: what two spellings of one word share */
-const lettersOf = (t: string): string[] =>
-  (t.normalize('NFKD').match(/[\p{Lu}\p{Ll}\p{Lt}\p{Lo}]/gu) ?? []).map((c) => c.toLowerCase())
-
-/**
- * Whether the letters unit u's text misses are ink TeX set apart from its level text (docs/PDF-READER.md §18.127): its own text
- * glyphs on B (`list`, its text's and its loose elements', as the letters rule counts them) and the glyphs in its range that no
- * unit owns (level ones between its first glyph and its last; turned ones shown there, by the level glyphs before them), taken
- * together in stream order, spell exactly the letters its source writes (`written`), and those no unit owns hold one at least.
- * TeX printed them for the unit (a word set turned inside a paragraph, `\rotatebox{90}{…}`: no level line holds it, and the
- * ownership reads a unit with level text by its level glyphs alone, own.ts TURNED), and nobody's ownership hides them: laid,
- * the unit's translation would stand beside that ink, the text drawn twice. Anything less exact (another word there, a letter
- * the class does not print, a ligature's reading) is no such statement, and the unit is laid as before
- */
-function setApart(w: Work, u: number, list: readonly number[], written: readonly string[]): boolean {
-  const { ins, B, m, unitB, roleB, pieceB, gB } = w.ix
-  if (!list.length) return false
-  let lo = Number.POSITIVE_INFINITY,
-    hi = -1
-  for (const b of list) {
-    if (b < lo) lo = b
-    if (b > hi) hi = b
-  }
-  // (each glyph by its place in the stream: a level one at its index, a turned one just before the level glyph after it)
-  const seq: [at: number, turned: number, u: string, own: boolean][] = []
-  const mine = new Set(list)
-  for (let b = lo; b <= hi; b++) {
-    if (mine.has(b)) {
-      const role = roleB[b] as number
-      if (role === ROLE.label || (role === ROLE.element && (pieceB[b] as number) >= 0)) continue
-      seq.push([b, 1, gB(b).u ?? '', true])
-    } else if ((unitB[b] as number) < 0) seq.push([b, 1, gB(b).u ?? '', false])
-  }
-  B.pages.forEach((pg, p) => {
-    const T = pg.turned,
-      O = ins.turned?.[p]
-    if (!T?.length || !O) return
-    const o = m.offB[p] as number
-    if (o > hi || (m.offB[p + 1] as number) <= lo) return
-    T.forEach((t, j) => {
-      const at = o + t.at
-      if (at > lo && at <= hi && (O.unit[j] as number) < 0) seq.push([at, 0, t.u, false])
-    })
-  })
-  seq.sort((x, y) => x[0] - y[0] || x[1] - y[1])
-  let apart = 0
-  const spelled: string[] = []
-  for (const [, , ch, own] of seq) {
-    const ls = lettersOf(ch)
-    if (!own) apart += ls.length
-    for (const l of ls) spelled.push(l)
-  }
-  return apart > 0 && spelled.length === written.length && spelled.every((c, k) => c === written[k])
+  return ends.has(ink.length)
 }
 
 /** one placement of unit u from its B glyphs `list` and boxes `boxes` */
@@ -482,32 +435,23 @@ export function place(
         roleAt.delete(a)
       }
   }
-  // (its text no more letters than its source writes: TeX sets a text's letters as written, and the ownership gives a unit's
-  // text the glyphs of its text pieces, its text symbols and its text macros alone. Glyphs past them are another piece's
-  // ink read as the text, which its text group would erase and no translation draws again: 2608.25210v2 p7's Algorithm 1,
-  // its formulas' and keywords' glyphs claimed as its text (200 letters where its text pieces write 6), erased with its 21
-  // lines and one drawn. The unit stays the original's. A count, no threshold: fewer is TeX's (a ligature's one glyph
-  // for its letters, a word the class does not print), more is never. The reason states the ownership's verdict first where it
-  // gave one: a placeholder it could not delimit ('marks', its ink then left in the text's range) or glyphs that spell no source
-  // of the unit ('spell') came first, and this count is what they made. Never the bare verdict: a cause of 'marks' alone says
-  // TeX set no point of the unit and it owns no glyph of B (bundle.ts asks no row of it), which this unit's glyphs are not)
+  // (its text says its source's words, saysItsSource, or it stays the original's, its glyphs free to be read as they stand on the
+  // page. A glyph's letter is its partner's on B: the two are one glyph (align.ts), and B's is named by TeX's own fonts, where a tool
+  // that rewrote arXiv's file may have left a ligature's code another letter ("modiûed" for a printed "modified"). The reason states
+  // the ownership's verdict first where it gave one, never the bare 'marks': that says the unit owns no glyph of B, and bundle.ts asks
+  // no row of it)
+  const inOrder = sortedRoles.filter(([a]) => roleAt.has(a))
   if (name === undefined) {
-    let claimed = 0
-    for (const [a, [role, k]] of roleAt)
-      if (role !== ROLE.label && !(role === ROLE.element && k >= 0)) claimed += lettersIn(gA(a).u)
-    const written = writtenOf(w, u)
-    if (claimed > written.length) {
-      for (const [a] of unpaired) claims.hold(a)
-      mem.located = false
-      mem.cause = unit.why ? `${unit.why}: text past its source` : 'text past its source'
-      return mem
+    let said = ''
+    for (const [a, [role, k]] of inOrder) {
+      if (role === ROLE.label || (role === ROLE.element && k >= 0)) continue
+      const b = m.aToB[a] as number
+      said += spellOf((b >= 0 ? gB(b) : gA(a)).u)
     }
-    // (and fewer, where what it misses is ink TeX set apart for it that no unit owns, setApart: drawn again beside the
-    // translation; the unit stays the original's)
-    if (claimed < written.length && setApart(w, u, list, written)) {
+    if (!saysItsSource(w, u, said)) {
       for (const [a] of unpaired) claims.hold(a)
       mem.located = false
-      mem.cause = unit.why ? `${unit.why}: text set apart` : 'text set apart'
+      mem.cause = unit.why ? `${unit.why}: not its source's words` : "not its source's words"
       return mem
     }
   }
@@ -524,7 +468,7 @@ export function place(
     turnedEls: new Map<string, [number, number][]>(),
     turnedLabel: [] as [number, number][],
   } satisfies Ink
-  for (const [a, [role, k]] of [...roleAt].sort((x, y) => x[0] - y[0])) {
+  for (const [a, [role, k]] of inOrder) {
     if (role === ROLE.label) ink.label.push(a)
     else if (role === ROLE.element && k >= 0) {
       const id = String(k)
