@@ -60,7 +60,7 @@ vi.mock('../src/compile/paper.ts', async (real) => {
 })
 vi.mock('../src/instrument/instrument.ts', async (real) => {
   const m = await real<typeof import('../src/instrument/instrument.ts')>()
-  return { ...m, instrumentOf: vi.fn(async () => ({ instrument: {}, today: null })) }
+  return { ...m, instrumentOf: vi.fn(async () => ({ instrument: { ink: { pages: [{}] } }, today: null })) }
 })
 
 /** what locate is given by the back half (its options), each call's, read as it passes */
@@ -309,6 +309,50 @@ describe('a stored instrument is taken only for the original it was made with, a
     const unreadable = await run({ ...fresh.r.made, plan: enc.encode('{"front":"today","v":1}') })
     expect(unreadable.marked).toBe(1)
     expect(unreadable.notes).toContainEqual(['front', { stored: 'unreadable: compiled anew' }])
+  })
+})
+
+describe("our compile's PDF is counted itself, whatever its log says", () => {
+  const run = async (pages: number, original: number, more: Record<string, string> = {}) => {
+    vi.mocked(instrumentOf).mockResolvedValueOnce({
+      instrument: { ink: { pages: Array.from({ length: pages }, () => ({})) } },
+      today: null,
+    } as never)
+    const r = await prepareFront({
+      files: files({
+        'main.tex': '\\documentclass{article}\n\\begin{document}\nA paragraph.\n\\end{document}\n',
+        ...more,
+      }),
+      tree: '2025',
+      original: { pages: original, day: null, banner: '2025' },
+      stored: null,
+      compile: async () => ({ ok: false }),
+      units: async () => {},
+      stage: () => {},
+      note: () => {},
+      engines: ['pdflatex'],
+      pdfjs,
+      documentOptions: {},
+    })
+    return r.ok ? null : [r.why, r.detail]
+  }
+  test("a page fewer or more than arXiv's is refused", async () => {
+    expect(await run(3, 3)).toBeNull()
+    expect(await run(2, 3)).toEqual(['cannot-typeset', "our compile's PDF has 2 pages, arXiv's 3"])
+    expect(await run(4, 3)).toEqual(['cannot-typeset', "our compile's PDF has 4 pages, arXiv's 3"])
+  })
+  test("a package of several documents has ours among arXiv's pages, never past them", async () => {
+    const two = {
+      '00README.json': JSON.stringify({
+        sources: [
+          { usage: 'toplevel', filename: 'main.tex' },
+          { usage: 'toplevel', filename: 'supplement.tex' },
+        ],
+      }),
+      'supplement.tex': '\\documentclass{article}\n\\begin{document}\nMore.\n\\end{document}\n',
+    }
+    expect(await run(2, 3, two)).toBeNull()
+    expect(await run(4, 3, two)).toEqual(['cannot-typeset', "our compile's PDF has 4 pages, arXiv's 3"])
   })
 })
 

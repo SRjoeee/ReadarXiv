@@ -17,17 +17,12 @@ import { assign, BRACKET, field, type Located, type Member, ON_ROW, sameColumn, 
 export const SHARED_SEP = 3
 
 export function flowsAndTies(w: Work): void {
-  const { ins, B, NB, m, inkA, pageB, unitB, gA } = w.ix
+  const { ins, B, NB, m, inkA, pageB, unitB, gA, paraEnds: ends } = w.ix
   const { members, units } = w
   // ---- flows: a member whose first line is the one before's last line, on its baseline after its end (SHARED_SEP of its size at
   // most), in one paragraph of TeX's (no paragraph end of B's between the one's last glyph and the other's
   // first, where the instrument states them); a table's cell and a figure's text are set in boxes of their own, never in a
   // paragraph with another
-  const ends: number[] = []
-  ;(ins.tex.paragraphEnds ?? []).forEach((l, p) => {
-    for (const g of l) ends.push((m.offB[p] as number) + g)
-  })
-  ends.sort((x, y) => x - y)
   const endBetween = (lo: number, hi: number) => {
     let a = 0
     let b = ends.length

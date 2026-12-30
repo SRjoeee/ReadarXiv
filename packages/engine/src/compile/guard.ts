@@ -14,7 +14,6 @@ import { whyText } from '../instrument/format.ts'
 import { isMemoryError } from '../memory.ts'
 import { jobName, lastTexLog, latin1, latin1Bytes, texText } from '../source/latex-front.ts'
 import { texErrors, unitsAtErrors } from './tex-errors.ts'
-import { END_TEX } from './tex.ts'
 import { duplicatesIn, MARK_CS, withoutOurMarks } from '../marks/marks.ts'
 import type { Fsys, SourceUnit } from '../source/latex-front.ts'
 import type { TexError, UnitLines } from './tex-errors.ts'
@@ -353,7 +352,7 @@ const OURS_ON_LINE = new RegExp(String.raw`(?:\\leavevmode)?\\(?:${MARK_CS.join(
  * cut short inside our TeX (OURS_ON_LINE), the copy lost the start of it. cas-common's abstract (cas-sc, cas-dc) is one:
  * `\RenewDocumentEnvironment{abstract}{o}{…\verbatimwrite{\jobname.abs}}{\endverbatimwrite}`, read back by `\file_input:n`.
  * The look-ahead for its optional argument reads the body's first token before moreverb's \verbatimwrite makes every character
- * other, and the copy loses it where it is a control word: our line probe's name, its argument left as text, "4Scientific…" on
+ * other, and the copy loses it where it is a control word: a mark's name, its argument left as text, "4Scientific…" on
  * our page, the unit refused for that content of ours (2610.21084v1). The paper's own first word is a letter there, kept. A copy
  * of whole lines (comment.sty's, acmart's acks) loses none, and its marks stand; one that begins inside the paper's own text loses
  * the paper's on arXiv's page too. In the 88: cas-common's abstract alone; acmart's acks copied whole (2608.25210v2, 2610.22065v1)
@@ -626,6 +625,16 @@ export function contextUnits(
   }
   return out
 }
+
+/** AXT-END in the log where a pass comes to the end of the document: every compile carries it (live.ts), a message alone, which
+ *  changes nothing typeset. LaTeX's own \enddocument says it once the last page is out. A class with one of its own (aa.cls) never
+ *  comes to that hook: where the body begins with one, it is said at \end{document}, outside every group (standalone reads
+ *  another paper inside one) */
+export const END_TEX = String.raw`\let\axtkernelend\enddocument\AddToHook{enddocument/afterlastpage}{\message{^^JAXT-END^^J}}\AddToHook{begindocument/end}{\ifx\enddocument\axtkernelend\else\AddToHook{env/document/end}{\ifnum\currentgrouplevel=0 \message{^^JAXT-END^^J}\fi}\fi}
+`
+/** whether a compile's last pass reached the document's end (END_TEX): a compile that stopped short gives a PDF of what it set,
+ *  which the prepare takes for a failure (live.ts ranThrough) */
+export const completeLog = (log: string | null | undefined): boolean => /^AXT-END$/m.test(lastTexLog(log))
 
 /** the unmarked original: the paper's own files, its main one with graphicx's draft (the marked original's frames, which
  *  set no other place) and END_TEX (AXT-END, by which a compile ran through: live.ts ranThrough) on one line before its

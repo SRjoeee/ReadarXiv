@@ -55,16 +55,17 @@ const papers = {
     ),
 }
 const markedDigests = (paper: ReturnType<typeof openPaper>) =>
-  [...originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES })].map(([p, b]) => `${p} ${sha(b)}`)
+  [...originalFiles(paper, { layout: LAYOUT_CLASSES })].map(([p, b]) => `${p} ${sha(b)}`)
 
 /** the TeX and the marked sources at 7d8fad7c4 (this file's computation run there, before POINT_CLASSES); LAYOUT_TEX's and the
  *  marked sources' taken again where the gated marks became robust (marks.ts GATED_MARKS), and again where a box's first piece and
  *  a pended opening mark moved LAYOUT_TEX (\\axt@pmb, \\axt@pmv, PDF-READER §18.123); the points' too where the primitives they
  *  call took names of ours and a point became a \\special in every engine, and LAYOUT_TEX's alone where `\\/` is left to a
- *  paper that changed it (PDF-READER §18.134). The DVI forms' as they were */
+ *  paper that changed it (PDF-READER §18.134), and where a paragraph's end states its skips and the line probes went (§18.135). The
+ *  DVI forms' as they were */
 const AT_BASE = {
-  tex: { points: 'b305420d718b7c0e', layout: 'f1adf9b7c1a56507', dvi: '651ee0348d79c9fc' },
-  sources: { pdflatex: ['main.tex 177e2f443a20a94c'], latex: ['main.tex 0244315640eec2b1'] },
+  tex: { points: 'b88c8cfcae4d8b1f', layout: '1c7116890163260c', dvi: '651ee0348d79c9fc' },
+  sources: { pdflatex: ['main.tex 16e220e778607ac1'], latex: ['main.tex 793deaf6f03f75c7'] },
 }
 
 describe("no byte of the marked TeX moves (held at 7d8fad7c4, before the points' table)", () => {
@@ -166,8 +167,8 @@ describe('the reduced marked source (Q2): no TeX of an optional class, nothing e
   })
   it("originalFiles' `reduced`: the main file's layout marks reduced, its lines and every other file as they were; reducedFiles the same of any request's files", () => {
     for (const make of [papers.pdflatex, papers.latex]) {
-      const full = originalFiles(make(), { lines: true, layout: LAYOUT_CLASSES })
-      const reduced = originalFiles(make(), { lines: true, layout: LAYOUT_CLASSES, reduced: true })
+      const full = originalFiles(make(), { layout: LAYOUT_CLASSES })
+      const reduced = originalFiles(make(), { layout: LAYOUT_CLASSES, reduced: true })
       expect([...reduced.keys()]).toEqual([...full.keys()])
       const a = dec(full.get('main.tex')),
         b = dec(reduced.get('main.tex'))
@@ -180,8 +181,8 @@ describe('the reduced marked source (Q2): no TeX of an optional class, nothing e
       )
     }
     // (without `reduced`, or without layout marks, the bytes as they were)
-    expect(dec(originalFiles(papers.pdflatex(), { lines: true, reduced: true }).get('main.tex'))).toBe(
-      dec(originalFiles(papers.pdflatex(), { lines: true }).get('main.tex')),
+    expect(dec(originalFiles(papers.pdflatex(), { reduced: true }).get('main.tex'))).toBe(
+      dec(originalFiles(papers.pdflatex()).get('main.tex')),
     )
   })
 })

@@ -255,7 +255,7 @@ The gate judges by them where they and today's output differ.
    nearer, not worse, and the size or line count today's fault (the coordinator's call of 2026-11-09: today's last line on
    the page number, 2608.16117v1 p23 t86). The ruling it replaced recorded v2's line-budget differences on a unit today laid
    with a borrowed line as `ruling`; a sheet measured before it may show them. A known limit: a heading states no separation
-   (the marked compile's line probe, `AXT-LINES`, is not set at a heading's marks, nor at the front matter's or a caption
+   (the marked compile's skips, `AXT-SKIPS`, are not stated at a heading's marks, nor at the front matter's or a caption
    measured in a box alone), so v2 never borrows for one and shrinks it to its lines where today borrows (2608.16117v1 p4
    t12); stating it is new TeX and a recompile of the corpus, not done for one case.
    2026-11-12, the owner (the borrow made the default, the readiness sheet's question and his words of that afternoon): a

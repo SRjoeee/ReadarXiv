@@ -17,7 +17,7 @@ const doc = (body: string, pre = '') => `\\documentclass{article}\n${pre}\n\\beg
 const paper = (tex: string) => openPaper(new Map([['main.tex', enc(tex)]]))
 const textOf = (u: Unit) => u.pieces.filter(p => p.t === 'text').map(p => p.s).join('').replace(/\s+/g, ' ').trim()
 const texts = (tex: string) => (paper(tex).units as unknown as Unit[]).map(textOf)
-const marked = (tex: string) => new TextDecoder().decode(originalFiles(paper(tex), { lines: true }).get('main.tex'))
+const marked = (tex: string) => new TextDecoder().decode(originalFiles(paper(tex)).get('main.tex'))
 /** the source's braces, outside comments and escaped braces: the marked original's must be the source's */
 const balance = (tex: string) => [...tex.replace(/(^|[^\\])%.*$/gm, '$1').replace(/\\[{}]/g, '')].reduce((n, c) => n + (c === '{' ? 1 : c === '}' ? -1 : 0), 0)
 /** the body as the marked original has it, what the reader wrote around the paper's own source taken out */
@@ -122,7 +122,7 @@ describe('commands that set no ink are textless (the maker\'s and the layer\'s z
 describe('a wrapped babel name begins with a token that sets nothing', () => {
   it('a class\'s \\if over the name\'s first token reads \\relax, never the marks\' assignments (REVTeX\'s \\@if@empty\\@svsec over "Appendix A")', () => {
     // the marked original the maker compiles: the name's new text, as \\cs_set:Npx sets it, begins with \\relax
-    const head = new TextDecoder().decode(originalFiles(paper(doc('Words.')), { lines: true, layout: [...LAYOUT_CLASSES] }).get('main.tex'))
+    const head = new TextDecoder().decode(originalFiles(paper(doc('Words.')), { layout: [...LAYOUT_CLASSES] }).get('main.tex'))
     const at = head.indexOf('\\cs_set:Npx#1{')
     expect(at).toBeGreaterThan(0)
     const first = /^\\exp_not:N(\\[A-Za-z@:_]+)/.exec(head.slice(at + '\\cs_set:Npx#1{'.length))

@@ -7,7 +7,7 @@ export { DRAFT_OPTION, PIPELINE_VERSION, citationLines, keptFor, openPaper, orig
 // the versions a reader checks a bundle against
 export { PDFJS } from './pipeline/versions.mjs'
 // the front end, without the compile path's TeX (translate has the units' plain text, mt.mjs unitText)
-export { MARK_DEF, NO_ARG_COMMANDS, displayLetters, documentBounds, inMemory, inputencOf, jobName, lastTexLog, latin1, latin1Bytes, lineBreaks, loadProject, localizeNames, markUnits, normalizePath, patch, tableGrid } from './source/latex-front.mjs'
+export { MARK_DEF, NO_ARG_COMMANDS, displayLetters, documentBounds, inMemory, inputencOf, jobName, lastTexLog, latin1, latin1Bytes, loadProject, markUnits, normalizePath, patch, tableGrid } from './source/latex-front.mjs'
 export { analyze } from './source/paper-meta.mjs'
 export { gunzip, unpackSource, untar } from './source/tar.mjs'
 // a directory as a project (Node only)
@@ -52,5 +52,6 @@ export { cutBundle, needFrontier, partCutter, wholeCutter, wholeFrontier } from 
 export { DRAW_ARGS, DRAW_BYTES, DRAW_COORD, DRAW_DEST, DRAW_FALLBACK, DRAW_FONTS, DRAW_HELD_MAX, DRAW_ITEMS, DRAW_LINKS, DRAW_MAPPED, DRAW_MAPPED_CHAR, DRAW_NAME, DRAW_OVERLAID, DRAW_QUADS, DRAW_STRING, DRAW_STRINGS, DRAW_URL, DRAW_VALUES, DRAW_ZOOM, DrawRefusal, checkDraw, drawFontKey, drawInputsOf, wireOf } from './layer-proto/draw.mjs'
 export { drawDataOf } from './pipeline/draw-data.mjs'
 export { isMemoryError } from '@readarxiv/engine'
+export { completeLog } from './pipeline/typeset/tex.mjs'
 // the faces' coverage and metrics
 export { COVERAGE, COVERAGE_SOURCE, METRICS } from './rules/font-coverage.mjs'

@@ -1476,7 +1476,7 @@ export function boundedEmpty(
     // (the start point's piece as patch finds it, over the source's text as patch writes it)
     const start = S
       ? startOf(
-          P.map((q) => (q.t === 'text' && !q.tr && q.src !== undefined ? { ...q, s: q.src } : q)),
+          P.map((q) => (q.t === 'text' && q.src !== undefined ? { ...q, s: q.src } : q)),
           unit?.kind === 'cell',
         )[0]
       : -1
@@ -1855,7 +1855,7 @@ export function statedInkOf(
     // (the piece the start point stands before, as patch finds it over the source's text as patch writes it: boundedEmpty's)
     const start = S
       ? startOf(
-          P.map((q) => (q.t === 'text' && !q.tr && q.src !== undefined ? { ...q, s: q.src } : q)),
+          P.map((q) => (q.t === 'text' && q.src !== undefined ? { ...q, s: q.src } : q)),
           unit?.kind === 'cell',
         )[0]
       : -1
@@ -2273,7 +2273,7 @@ export function outsidePieces(
     const f = first.get(u)
     if (f && (f[0] < S[0] || (f[0] === S[0] && f[1] < S[1]))) return
     const start = startOf(
-      P.map((q) => (q.t === 'text' && !q.tr && q.src !== undefined ? { ...q, s: q.src } : q)),
+      P.map((q) => (q.t === 'text' && q.src !== undefined ? { ...q, s: q.src } : q)),
       unit?.kind === 'cell',
     )[0]
     for (let k = 0; k < start; k++) if (P[k]!.t === 'ph') out.push({ unit: u, piece: String(k) })
@@ -2795,7 +2795,7 @@ export async function instrumentOf({
   const paragraphEnds = read.pages.map(({ raw }) => (raw?.paraEnds ?? []).map((x) => x.glyph))
   // (each page's text frame as TeX shipped it: the bodies' statements in the log, LAYOUT_TEX's AXT-BODY, at their points)
   const frames = framesOf(pages, lastTexLog(log))
-  // (each unit's \baselineskip and \parskip where its paragraph ends, LINES_TEX's AXT-LINES: TeX's paragraph separation there)
+  // (each unit's \baselineskip and \parskip where its paragraph ends, LAYOUT_TEX's AXT-SKIPS: TeX's paragraph separation there)
   // (and \parskip's shrink where it is of points: TeX's least separation there)
   const skips = [...readSkips(lastTexLog(log))].map(([unit, [baselineskip, parskip, parskipShrink]]) => ({
     unit,

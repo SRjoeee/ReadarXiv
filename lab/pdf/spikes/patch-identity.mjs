@@ -14,7 +14,7 @@ for (const id of ids) {
   const src = join(root, 'data/corpus', id, 'src')
   let project
   try { project = loadProject(src, analyze(src).main) } catch (e) { bad.push([id, 'load ' + e.message]); continue }
-  const plain = patch(project, new Map()), marked = patch(project, new Map(), { mark: markUnits(project.units) })
+  const plain = patch(project), marked = patch(project, { mark: markUnits(project.units) })
   let same = true
   for (const [rel, bytes] of plain) {
     // comments inside a unit are dropped by any patch; the marks must add nothing else

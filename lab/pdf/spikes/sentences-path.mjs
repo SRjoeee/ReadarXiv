@@ -9,7 +9,7 @@
 //   `units` the paper's units sent (openPaper's, the kept ones left out); `cache` wire → { text, src, tgt } (the
 //   Microsoft answers spikes/highlight-sentences.mjs keeps, `src` and `tgt` its sentence lengths); `keep(i, pieces)`
 //   whether unit i's translation is the one its run typeset (its sentences are kept only then)
-import { verifyAlignment } from '../../../src/providers/alignment'
+import { verifyAlignment } from '../../../src/providers/compat/alignment'
 import { createMicrosoftProvider } from '../../../src/providers/microsoft'
 
 /** the background's answer to the reader's messages: its status, and each batch through the provider */

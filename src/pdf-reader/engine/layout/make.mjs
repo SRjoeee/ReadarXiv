@@ -445,7 +445,7 @@ function blank(units) {
     // (`undrawn`: the units placed on a page that is not drawable, the line check's: left the original's)
     units: { located: 0, total: units.length, byKind: {}, unplaced: 0, undrawn: 0 },
     ph: { marked: 0, found: 0, empty: 0, lost: 0, joined: 0, outside: 0, byKind: {}, unmarked: 0, symbols: 0, inferred: 0, why: {}, textTaken: 0, owned: 0, matched: 0, unmatched: 0, twice: 0, foreign: 0, shared: 0, texts: 0, heads: [0, 0] },
-    labels: {}, frames: { units: 0, split: 0, lineCountChecked: 0, lineCountEqual: 0 }, baselines: { first: [], last: [] },
+    labels: {}, frames: { units: 0, split: 0 }, baselines: { first: [], last: [] },
     names: { marked: 0, located: 0, runIn: 0, counters: 0, why: {} },
     // (the colour pieces of the units the file holds, and those whose run's fill TeX wrote: marks.mjs readColours)
     colours: { pieces: 0, evaluated: 0 },
@@ -730,7 +730,7 @@ export async function makerOf({ units, marks, base, OPS, paper, pdfjs, text = nu
   }
 
   // ---------------------------------------------------------------- the units located on the base page's tokens
-  let unitMarks = null, nameOf = null, carriedUnit = null, unplaced = null, linesTeX = null, alignTeX = null, anchors = null
+  let unitMarks = null, nameOf = null, carriedUnit = null, unplaced = null, alignTeX = null, anchors = null
   /** each unit's colour rows, [unit, k, 0xRRGGBB] by k rising (the marks file's `colours`: the fill TeX set each colour piece's
    *  run in), the file's `colours` for the units it holds */
   let coloursBy = null
@@ -825,7 +825,7 @@ export async function makerOf({ units, marks, base, OPS, paper, pdfjs, text = nu
       const own = [`${i}s`, `${i}e`].filter(k => unitMarks.has(k))
       if (own.length && (own.some(k => !carriedUnit.has(k)) || (own.length === 2 && !bounds.has(String(i))))) unplaced.add(i)
     }
-    linesTeX = new Map(marks.lines); alignTeX = new Map(marks.align ?? []); coloursBy = coloursOf(marks.colours)
+    alignTeX = new Map(marks.align ?? []); coloursBy = coloursOf(marks.colours)
     anchors = anchorUnits(doc, anchorTexts, { bounds, own: ownOfNames([...at].map(([nm, m]) => [nm, m.page]), units.length), floating: id => FLOATING.has(units[id]?.kind ?? ''), floatMatch, frame: frame ?? pageFrame, forward })
     stats.ms.anchor = now() - t
   }
@@ -1073,7 +1073,7 @@ export async function makerOf({ units, marks, base, OPS, paper, pdfjs, text = nu
   // own switch it was compiled with)
   const design = new Map()
   {
-    const { units: copies } = layoutMarking(units, marks.marking.classes, { lines: false, switches: marks.marking.switches, inkless: marks.marking.inkless, complete: marks.marking.complete, apart: marks.marking.apart })
+    const { units: copies } = layoutMarking(units, marks.marking.classes, { switches: marks.marking.switches, inkless: marks.marking.inkless, complete: marks.marking.complete, apart: marks.marking.apart })
     copies.forEach((c, i) => {
       for (const p of c.pieces) {
         // (a front matter unit's marks robust: \protect before each, marks.mjs layoutMarking; \axtpmd a carrier's opening mark)
@@ -2171,8 +2171,6 @@ export async function makerOf({ units, marks, base, OPS, paper, pdfjs, text = nu
     stats.units.byKind[u.kind][0]++
     stats.frames.units++
     if (out.splits) stats.frames.split++
-    const n = linesTeX.get(i)
-    if (n !== undefined && (u.kind === 'para' || u.kind === 'abstract') && !texts[i].lead && !texts[i].trail && !texts[i].inner) { stats.frames.lineCountChecked++; if (n === rows.length) stats.frames.lineCountEqual++ }
     if (S && S.page === rows[0].page && Math.abs(S.y - rows[0].base) < 0.5 * rows[0].size) stats.baselines.first.push(Math.abs(r2(rows[0].base) - S.y))
     if (E && E.page === rows.at(-1).page && Math.abs(E.y - rows.at(-1).base) < 0.5 * rows.at(-1).size) stats.baselines.last.push(Math.abs(r2(rows.at(-1).base) - E.y))
     return true
@@ -2419,7 +2417,7 @@ export async function makerOf({ units, marks, base, OPS, paper, pdfjs, text = nu
     // ---- the names in their order (the marks file's): each page's, each unit key's ([th]?<id>[se]), the babel names', the
     // draft frames'
     unitMarks = new Map(); nameOf = new Map(); startsOn = new Map()
-    carriedUnit = new Map(); unplaced = new Set(); linesTeX = new Map(marks.lines); alignTeX = new Map(marks.align ?? []); coloursBy = coloursOf(marks.colours); anchors = new Map()
+    carriedUnit = new Map(); unplaced = new Set(); alignTeX = new Map(marks.align ?? []); coloursBy = coloursOf(marks.colours); anchors = new Map()
     const byPage = pageIndex(doc), withWords = new Map(), oursOn = mh ? new Map() : pageIndex(ours), reach = reachIn(byPage), reachBack = reachBackIn(byPage)
     const byName = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)
     const listed = mh ? mh.named.filter(([, page]) => Number.isInteger(page) && page >= 1 && page <= M).sort(byName) : [...at].map(([nm, m]) => [nm, m.page, m.x, m.y])

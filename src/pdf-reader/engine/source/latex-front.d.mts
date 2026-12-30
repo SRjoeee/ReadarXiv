@@ -37,13 +37,12 @@ export declare function identifiersIn(s: string): [number, number][]
 export declare function identifierSource(src: string | undefined): boolean
 /** where a unit's start mark goes among its pieces, as patch writes it: [the piece, its cut], or [-1, 0] for none */
 export declare function startOf(pieces: readonly unknown[]): [number, number]
-/** the patched files (path → bytes): each unit's range replaced by its translated pieces, the rest untouched */
-/** what goes around a unit when it is written out (markUnits): `whole` puts it around all of the unit, inside the groups that open and close it */
-export type UnitMark = { start: string; end: string; before?: string; whole?: boolean; call?: string; callAt?: number } | null
-/** `spans`, where given, gets each top-level unit's byte range in the file as written, and each nested unit's inside it
- *  with the top-level unit it is written in (`outer`) and the length of what closes it there (`post`) */
-export declare function patch(project: { units: SourceUnit[] }, translated: Map<SourceUnit, unknown[]>, options?: { guardControlWords?: boolean; mark?: (unit: SourceUnit) => UnitMark; spans?: { file: string; unit: SourceUnit; from: number; to: number; post?: number; outer?: SourceUnit }[] | null; pastBegin?: boolean }): Map<string, Uint8Array>
-export declare function markUnits(units: SourceUnit[], translated?: Map<SourceUnit, unknown[]> | null): (unit: SourceUnit) => UnitMark
+/** what goes around a unit when it is written out (markUnits) */
+export type UnitMark = { start: string; end: string; call?: string; callAt?: number } | null
+/** the marked files (path → bytes): each unit's range with its marks, the rest untouched. `spans`, where given, gets each
+ *  top-level unit's byte range in the file as written, and each nested unit's inside it with the top-level unit it is written in (`outer`) and the length of what closes it there (`post`) */
+export declare function patch(project: { units: SourceUnit[] }, options?: { mark?: (unit: SourceUnit) => UnitMark; spans?: { file: string; unit: SourceUnit; from: number; to: number; post?: number; outer?: SourceUnit }[] | null }): Map<string, Uint8Array>
+export declare function markUnits(units: SourceUnit[]): (unit: SourceUnit) => UnitMark
 /** the front matter's units' marks in the layout compile alone: an author block's, a front unit's (not a heading, not one a macro only stores), its text no other's */
 /** whether a unit is of an author block: its names (kind author) or its places (kind affiliation) */
 export declare function inAuthorBlock(unit: { kind?: string } | null | undefined): boolean
@@ -51,11 +50,6 @@ export declare function frontMarks(units: readonly SourceUnit[]): (unit: SourceU
 /** where the marked compile states an author's call before a unit (its source offset in the unit's file): the command of an
  *  author block right after another's in the document, an \\and inside one; undefined where none */
 export declare function calledAt(unit: SourceUnit): number | undefined
-/** a style's abstract heading written out, made to go by \\abstractname */
-export declare function localizeNames(text: string): string
-/** a translation's pieces with its own line breaks: room to break in long code and formulas, a heading's forced break
- *  kept only where it parts a title from its subtitle */
-export declare function lineBreaks<P>(unit: { kind: string; title?: boolean }, pieces: P[]): P[]
 /** a compile's log as its last TeX pass wrote it: the browser compiler's joined log cut to that pass, a native .log as it is */
 export declare const lastTexLog: (log: string | null | undefined) => string
 /** the declarations that take no argument (\centering, \small, \quad …): a brace group after one is a group of its own */

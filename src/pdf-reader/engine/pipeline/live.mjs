@@ -15,8 +15,7 @@ export const withNames = paper => ({ ...paper, kept: nameCells(paper.units) })
 /** a paper's files (Map path → bytes) → today's paper (withNames over the package's openPaper) */
 export const openPaper = files => withNames(openSource(files))
 
-/** the lines of a compile's last TeX pass that the readings keep: each unit's lines and the document's end (typeset/tex.mjs
- *  readLines, completeLog), the letters it could not set */
+/** the lines of a compile's last TeX pass that the readings keep: what the marks say, the letters it could not set */
 const READ_LINE = /^(?:AXT-|Missing character: |! LaTeX Error: Unicode character )/
 /**
  * The marked original's readings: those lines of its log, its marks with every page's columns (`marks`, typeset/places.mjs

@@ -24,9 +24,9 @@ const paperOf = (more: Record<string, string> = {}) =>
 const TEX = 'This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2025) (preloaded format=pdflatex)\n'
 const PROBE_LOG = `${TEX}LAYOUT-PROBE 1 lineskip 1.0pt 0.0pt\n`
 const PROBE: Compiled = { ok: true, log: PROBE_LOG }
-const END = 'AXT-END\n'
 /** a log TeX wrote to the document's end, `body` before its end line */
-const logOf = (body = '', pages = 1) => `${TEX}${body}${END}Output written on main.pdf (${pages} pages, 999 bytes).\n`
+const logOf = (body = '', pages = 1) =>
+  `${TEX}${body}AXT-END\nOutput written on main.pdf (${pages} pages, 999 bytes).\n`
 const DAY = 1_760_531_400
 const files = (o: Record<string, string>) =>
   new Map(Object.entries(o).map(([p, t]): [string, Uint8Array] => [p, enc(t)]))
@@ -84,7 +84,7 @@ describe("without converge: today's requests and results, byte for byte (held at
   const marked = (pdf = DRAFT): Compiled => ({
     ok: true,
     pdf,
-    log: logOf('AXT-LINES 0 3 12.0pt 10\n'),
+    log: logOf('AXT-SKIPS 0 3pt 0.0pt\n'),
     files: files(WROTE),
     ms: 100,
   })
@@ -150,7 +150,7 @@ const P2 = enc('%PDF-1.7 pass 2'),
   P3 = enc('%PDF-1.7 pass 3'),
   FINAL = enc('%PDF-1.7 the final pass'),
   TODAY = enc("%PDF-1.7 today's compile")
-const LINES = 'AXT-LINES 0 3 12.0pt 10\n'
+const LINES = 'AXT-SKIPS 0 3pt 0.0pt\n'
 /** a draft's answer: TeX ran to the document's end, no PDF, the files it wrote */
 const draftOf = (o: Record<string, string>, log = logOf()): Compiled => ({
   ok: true,
@@ -257,7 +257,7 @@ describe("Q1 (converge): each pass reads what today's pass of the same number re
   })
 
   it('takes the first settled pass: one that wrote other files than it was given is compiled again in them', async () => {
-    const lines4 = logOf('AXT-LINES 0 4 12.0pt 10\n')
+    const lines4 = logOf('AXT-SKIPS 0 4pt 0.0pt\n')
     const t = await today(paperOf(), [todayOf({ 'main.aux': AUX2 }), finalOf()])
     const { asked, made } = await q1(paperOf(), [
       draftOf({ 'main.aux': AUX }),
@@ -271,13 +271,13 @@ describe("Q1 (converge): each pass reads what today's pass of the same number re
     const m = pdfOf(made)
     expect(m.pdf).toBe(P3)
     expect(m.base).toEqual({ pdf: P3, log: lastTexLog(lines4) })
-    expect(m.log).toContain('AXT-LINES 0 4 12.0pt 10')
+    expect(m.log).toContain('AXT-SKIPS 0 4pt 0.0pt')
     expect(m.cm).toEqual({ drafts: 1, marked: 2, settled: true })
   })
 
   it("stops at five TeX passes, then one full pass more over the fifth's files (today's final pass): B that pass's, the log the fifth's", async () => {
     const moving = (n: number) =>
-      fullOf({ 'main.aux': `\\relax \n\\newlabel{s}{{1}{${n}}}\n` }, P2, logOf(`AXT-LINES 0 ${n} 12.0pt 10\n`))
+      fullOf({ 'main.aux': `\\relax \n\\newlabel{s}{{1}{${n}}}\n` }, P2, logOf(`AXT-SKIPS 0 ${n}pt 0.0pt\n`))
     const { asked, made } = await q1(paperOf(), [
       draftOf({ 'main.aux': AUX }),
       moving(2),
@@ -295,7 +295,7 @@ describe("Q1 (converge): each pass reads what today's pass of the same number re
     expect(dec(last.overrides.get('main.tex'))).toBe(dec(fifth.overrides.get('main.tex')))
     const m = pdfOf(made)
     expect(m.base).toEqual({ pdf: FINAL, log: lastTexLog(logOf()) })
-    expect(m.log).toContain('AXT-LINES 0 5 12.0pt 10')
+    expect(m.log).toContain('AXT-SKIPS 0 5pt 0.0pt')
     expect(m.cm).toEqual({ drafts: 1, marked: 4, settled: false })
   })
 
@@ -370,7 +370,7 @@ describe("Q1's fallbacks: today's request and its final pass, judged as today's"
     Partial<MarkedCompileOptions>?,
   ][] = [
     ['pass 1 not ok (a limit)', [{ ...draftOf({ 'main.aux': AUX }), ok: false, error: 'limit cpu' }], 'draft-failed'],
-    ['pass 1 stopped short', [draftOf({ 'main.aux': AUX }, `${TEX}! Emergency stop.\n${END}`)], 'draft-failed'],
+    ['pass 1 stopped short', [draftOf({ 'main.aux': AUX }, `${TEX}! Emergency stop.\nAXT-END\n`)], 'draft-failed'],
     ['pass 1 short of AXT-END', [draftOf({ 'main.aux': AUX }, `${TEX}the log of a halted pass\n`)], 'draft-failed'],
     ['pass 1 returned no files', [{ ok: true, pdf: null, log: logOf() }], 'no-files'],
     [
@@ -448,7 +448,7 @@ describe("Q1's fallbacks: today's request and its final pass, judged as today's"
     const thrown = await q1(paperOf(), [draftOf({ 'main.aux': AUX }), new Error('the jail broke')])
     expect(thrown.made).toEqual({
       refused: 'compile',
-      why: 'the compile threw',
+      why: 'the compile threw: the jail broke',
       ms: { probe: expect.any(Number), compile: expect.any(Number) },
       cm: { drafts: 1, marked: 1, settled: false },
     })
@@ -521,13 +521,14 @@ describe("the probe's raw log, returned beside the answers read from it", () => 
  *  every request again where the gated marks became robust and their gates' TeX moved (marks.ts GATED_MARKS, PDF-READER §18.111),
  *  and again where a box's first piece and a pended opening mark moved LAYOUT_TEX (\\axt@pmb, \\axt@pmv, PDF-READER §18.123):
  *  and again where the primitives the marks call took names of ours (marks.ts OWN, PDF-READER §18.134), and
- *  where `\\/` and `\\@@italiccorr` are put in only where they are TeX's still (the same): every result as it was */
+ *  where `\\/` and `\\@@italiccorr` are put in only where they are TeX's still (the same): every result as it was. The
+ *  requests and the logs again where the line probes and the end mark went (PDF-READER §18.135) */
 const GOLDEN_AT_BASE: Record<string, unknown> = {
   'a paper: the probe, every pass, the final pass': {
-    asked: ['83bf32fa9ef90241', '4fed74eafb9b3918', '97224f1533543f1a'],
+    asked: ['2c629af5cd669021', '44e915523d908210', '6404ac14a26ac4ab'],
     made: {
       pdf: 'ba5627208b38c012',
-      log: 'ee997e55c8c8064b',
+      log: 'c80ab631f0c9c479',
       options: '5faa12ddb15d137d',
       base: {
         pdf: '545493fe6d654c8c',
@@ -539,10 +540,10 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'its bibliography shipped': {
-    asked: ['83bf32fa9ef90241', '93edfd5a6898319a', '97224f1533543f1a'],
+    asked: ['2c629af5cd669021', 'abd9e7297dc5e246', '6404ac14a26ac4ab'],
     made: {
       pdf: 'ba5627208b38c012',
-      log: 'ee997e55c8c8064b',
+      log: 'c80ab631f0c9c479',
       options: '5faa12ddb15d137d',
       base: {
         pdf: '545493fe6d654c8c',
@@ -554,10 +555,10 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'a mark printed: the guard compiles it again, the final pass over the second': {
-    asked: ['83bf32fa9ef90241', '4fed74eafb9b3918', 'c154c8a4fe7bd22f', 'bd3c2cb71e4725a7'],
+    asked: ['2c629af5cd669021', '44e915523d908210', 'a65ac3d3f2a1fe8a', 'c7105fda3f4597ac'],
     made: {
       pdf: 'bca44c74041aebf9',
-      log: 'ee997e55c8c8064b',
+      log: 'c80ab631f0c9c479',
       options: '5faa12ddb15d137d',
       base: {
         pdf: '545493fe6d654c8c',
@@ -574,10 +575,10 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'under latex: the driver output read': {
-    asked: ['3361ae1f90b69fb6', '6743c2c929405a14', '337e8caf975bb4ac'],
+    asked: ['43817c321f7cca13', '232a8e395a997023', 'dba3dc20fb58a91a'],
     made: {
       pdf: 'ba5627208b38c012',
-      log: 'ee997e55c8c8064b',
+      log: 'c80ab631f0c9c479',
       options: 'deee039e79c48b70',
       base: {
         pdf: '545493fe6d654c8c',
@@ -589,10 +590,10 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'no final pass asked': {
-    asked: ['83bf32fa9ef90241', '87489012fdec3623'],
+    asked: ['2c629af5cd669021', 'fd2c8f6b5bb50ec8'],
     made: {
       pdf: 'ba5627208b38c012',
-      log: 'ee997e55c8c8064b',
+      log: 'c80ab631f0c9c479',
       options: '5faa12ddb15d137d',
       base: null,
       guard: null,

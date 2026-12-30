@@ -1,7 +1,7 @@
 import * as PL from '@cantoo/pdf-lib'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
-import { auxUnits, braceBalance, compilerOfPdf, contextUnits, cutCopyUnits, errorCount, errorUnits, firstError, marksOutOfPlace, ownErrors, pagesOfLog, preambleUnits, tellsTwice, texLiveOf, texLiveOfPdf, unbalancedUnits, unmarkedFiles } from '../../packages/engine/src/compile/guard.ts'
+import { auxUnits, braceBalance, compilerOfPdf, contextUnits, cutCopyUnits, END_TEX, errorCount, errorUnits, firstError, marksOutOfPlace, ownErrors, pagesOfLog, preambleUnits, tellsTwice, texLiveOf, texLiveOfPdf, unbalancedUnits, unmarkedFiles } from '../../packages/engine/src/compile/guard.ts'
 import { WHY_MAX } from '../../packages/engine/src/instrument/format.ts'
 import { ALLOCATION_FAILED } from '@readarxiv/engine'
 import { inkSamples, LAYOUT_CLASSES, probeSamples, readInkProbe, readMarkProbe } from '../../packages/engine/src/marks/marks.ts'
@@ -25,14 +25,16 @@ const CITE = 'LAYOUT-PROBE 1 punct 0 22220000', REF = 'LAYOUT-PROBE 1 punct 1 00
 const PROBE_LOG = ['This is pdfTeX', CITE, REF, FOOTNOTE, 'LAYOUT-PROBE 1 lineskip 1.0pt 0.0pt', ''].join('\n')
 const PROBE: Compiled = { ok: true, log: PROBE_LOG }
 const TEX = 'This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2025) (preloaded format=pdflatex)\n'
-const END = 'AXT-END\n'
-const out = (pages: number) => `Output written on main.pdf (${pages} pages, 9999 bytes).\n`
+const out = (pages: number) => `AXT-END\nOutput written on main.pdf (${pages} pages, 9999 bytes).\n`
+const END = out(3)
 const PDF = enc('%PDF-1.7 the marked original'), PDF1 = enc('%PDF-1.7 the first again'), PDF2 = enc('%PDF-1.7 the second again'), UNMARKED = enc('%PDF-1.7 the paper alone')
-/** a compile that ran through: its banner, `body` (errors), AXT-END and its pages */
-const ran = (pdf: Uint8Array, body = '', pages = 3, more: Partial<Compiled> = {}): Compiled => ({ ok: true, pdf, log: `${TEX}${body}${END}${out(pages)}`, ...more })
+/** a compile that ran through: its banner, `body` (errors) and its pages */
+const ran = (pdf: Uint8Array, body = '', pages = 3, more: Partial<Compiled> = {}): Compiled => ({ ok: true, pdf, log: `${TEX}${body}${out(pages)}`, ...more })
 /** the same compile with its PDF written by its driver (XeTeX's .xdv made a PDF by xdvipdfmx): its log tells no destination of
  *  ours set twice, so a mark of ours in a file it wrote is out of place whatever else it shows (guard.mjs copiesOutOfPlace) */
 const viaDriver = (c: Compiled): Compiled => ({ ...c, log: (c.log ?? '').replace(/Output written on main\.pdf/, 'Output written on main.xdv') })
+/** the same compile stopped before the end of the document: TeX closes its log as ever, and END_TEX's line is not in it */
+const early = (c: Compiled): Compiled => ({ ...c, log: (c.log ?? '').replace('AXT-END\n', '') })
 /** a compile TeX ran that stopped short of the document's end */
 const stopped = (body: string): Compiled => ({ ok: true, pdf: PDF, log: `${TEX}${body}! Emergency stop.\n*** (job aborted, no legal \\end found)\n` })
 /** a compile's answer as written, typed as the host's (the guard reads only some of its fields) */
@@ -54,7 +56,7 @@ function compiler(answers: (Compiled | Error)[]) {
 function markedFiles(paper = paperOf(), o: { unmarked?: number[]; names?: boolean } = {}) {
   const switches = readMarkProbe(PROBE_LOG, probeSamples(paper.units)), inkless = readInkProbe(PROBE_LOG, inkSamples(paper.units))
   const spans: { lines?: () => UnitLines<SourceUnit>[]; skip?: number } = {}
-  const files = originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES, switches, inkless, ...(o.unmarked ? { unmarked: o.unmarked as unknown as ReadonlySet<number> } : {}), ...(o.names === false ? { names: false } : {}), spans })
+  const files = originalFiles(paper, { layout: LAYOUT_CLASSES, switches, inkless, ...(o.unmarked ? { unmarked: o.unmarked as unknown as ReadonlySet<number> } : {}), ...(o.names === false ? { names: false } : {}), spans })
   return { files, spans, paper }
 }
 /** an error TeX logs at a unit's line in the marked file, its place before `at` in that line's text */
@@ -143,9 +145,9 @@ describe('unbalancedUnits: before the compile, a unit whose writing changes its 
 
 describe('marksOutOfPlace and auxUnits: a mark of ours a compile wrote where no text is set', () => {
   it('passes a list entry\'s text and a label\'s title, which LaTeX writes a caption into by design', () => {
-    expect(marksOutOfPlace('\\@writefile{lof}{\\contentsline {figure}{\\numberline {1}{\\ignorespaces \\axtlines {14}\\leavevmode \\axtmark {14s}A caption.\\axtend {14e}}}{3}{figure.1}\\protected@file@percent }\n')).toEqual([])
-    expect(marksOutOfPlace('\\newlabel{fig:x}{{1}{3}{\\axtlines {14}\\textbf {\\leavevmode \\axtmark {14s}Title}\\axtend {14e}}{figure.1}{}}\n')).toEqual([])
-    expect(marksOutOfPlace('\\contentsline {section}{\\numberline {1}Intro\\footnote {\\axtlines {5}\\leavevmode \\axtmark {5s}A note.\\axtend {5e}}}{1}{section.1}%\n')).toEqual([])
+    expect(marksOutOfPlace('\\@writefile{lof}{\\contentsline {figure}{\\numberline {1}{\\ignorespaces \\leavevmode \\axtmark {14s}A caption.\\axtend {14e}}}{3}{figure.1}\\protected@file@percent }\n')).toEqual([])
+    expect(marksOutOfPlace('\\newlabel{fig:x}{{1}{3}{\\textbf {\\leavevmode \\axtmark {14s}Title}\\axtend {14e}}{figure.1}{}}\n')).toEqual([])
+    expect(marksOutOfPlace('\\contentsline {section}{\\numberline {1}Intro\\footnote {\\leavevmode \\axtmark {5s}A note.\\axtend {5e}}}{1}{section.1}%\n')).toEqual([])
     // (a babel name's marks are written through by design, anywhere)
     expect(marksOutOfPlace('\\@writefile{toc}{\\protect \\axtnma {contentsname}Contents\\protect \\axtnmb {contentsname}}\n% \\axtend {7e}\n')).toEqual([])
   })
@@ -192,25 +194,24 @@ describe('the preamble as the marked original writes it, read by the mark probe:
     expect(mp.text).toContain('\\title{\\axthmark{h0s}A Title\\axthmark{h0e}}')
     expect(mp.text).toContain('\\author{\\leavevmode\\axtmark{1s}Ann Lee\\axtend{1e}}')
     expect(mp.text).not.toContain('\\begin{document}')
-    // (the probe over it: the paper's own preamble in its place, the line probes inert, and its lines where `first` says)
-    const probe = new TextDecoder().decode(probeFiles(p, { marks: true, preamble: mp }).get('main.tex'))
+    // (the probe over it: the paper's own preamble in its place, and its lines where `first` says)
+    const probe = new TextDecoder().decode(probeFiles(p, { preamble: mp }).get('main.tex'))
     expect(probe).toContain(`${mp.text}`)
-    expect(probe).toContain('\\protected\\def\\axtlines#1{}')
     expect(probe.split('\n')[mp.first - 1]).toBe('\\documentclass{article}')
     expect(probe.split('\n')[mp.last - 1]).toBe('\\author{\\leavevmode\\axtmark{1s}Ann Lee\\axtend{1e}}')
-    expect(new TextDecoder().decode(probeFiles(p, { marks: true }).get('main.tex'))).not.toContain('\\axtmark{1s}')
+    expect(new TextDecoder().decode(probeFiles(p).get('main.tex'))).not.toContain('\\axtmark{1s}')
     // (under `latex`, the probe's head holds the DVI marks too: `first` counts them)
     const readme = JSON.stringify({ sources: [{ usage: 'toplevel', filename: 'main.tex' }], process: { compiler: 'latex' } })
     const dvi = paperOf(FRONT, [['00README.json', readme]]), dmp = markedPreamble(dvi)
     if (!dmp) throw new Error('no marked preamble')
-    expect(new TextDecoder().decode(probeFiles(dvi, { marks: true, preamble: dmp }).get('main.tex')).split('\n')[dmp.first - 1]).toBe('\\documentclass{article}')
+    expect(new TextDecoder().decode(probeFiles(dvi, { preamble: dmp }).get('main.tex')).split('\n')[dmp.first - 1]).toBe('\\documentclass{article}')
   })
 
   it('preambleUnits: an error on a line of the preamble whose text holds a mark of ours names its unit; no other', () => {
     const range = { first: 10, last: 20 }
     const csname = (line: number, at: string) => `! Missing \\endcsname inserted.\n<to be read again> \n                   \\unhbox \nl.${line} ${at}\n\n`
     expect(preambleUnits(csname(12, '...ode\\axtmark{1s}Ann Lee\\axtend{1e}}'), 5, range)).toEqual(new Set([1]))
-    expect(preambleUnits(csname(12, '\\author{\\axtlines{3}\\leavevmode'), 5, range)).toEqual(new Set([3]))
+    expect(preambleUnits(csname(12, '\\title{\\axthmark{h3s}A Ti'), 5, range)).toEqual(new Set([3]))
     // (past the preamble, a line of another file, no mark in its text, a unit past the paper's)
     expect(preambleUnits(csname(25, '\\axtmark{1s}Ann Lee'), 5, range)).toEqual(new Set())
     expect(preambleUnits(csname(12, '\\author{Ann Lee}'), 5, range)).toEqual(new Set())
@@ -230,16 +231,16 @@ describe('the preamble as the marked original writes it, read by the mark probe:
     if (!mp) throw new Error('no marked preamble')
     const line = mp.first + mp.text.split('\n').findIndex(l => l.includes('\\axtmark{1s}'))
     const err = `! Missing \\endcsname inserted.\n<to be read again> \n                   \\unhbox \nl.${line} ...ode\\axtmark{1s}Ann Lee\\axtend{1e}}\n\n`
-    const blamed = compiler([{ ok: false, log: `${PROBE_LOG.replace('This is pdfTeX', `${TEX}${err}`)}AXT-END\n` }, PROBE, ran(PDF, '', 3)])
+    const blamed = compiler([{ ok: false, log: `${PROBE_LOG.replace('This is pdfTeX', `${TEX}${err}`)}${END}` }, PROBE, ran(PDF, '', 3)])
     const made = await markedOfPaper(p, { final: false, compile: blamed.compile, pages: 3 })
     expect(made).toMatchObject({ pdf: PDF, guard: { extra: 0, unmarked: [1], names: true, failed: ['preamble'] } })
     expect(blamed.asked).toHaveLength(3)
     // (the first probe over the marked preamble, the second over the paper's own, whose answers are taken)
     expect(has(blamed.asked[0], '\\axtmark{1s}')).toBe(true)
-    expect(dec(blamed.asked[1]?.overrides.get('main.tex'))).toBe(dec(probeFiles(p, { marks: true }).get('main.tex')))
+    expect(dec(blamed.asked[1]?.overrides.get('main.tex'))).toBe(dec(probeFiles(p).get('main.tex')))
     expect([has(blamed.asked[2], '\\axtmark{1s}'), has(blamed.asked[2], '\\axthmark{h0s}')]).toEqual([false, true])
     // (a probe over the marked preamble that ran through with no error of ours there: its answers, one probe, every unit marked)
-    const clean = compiler([{ ok: false, log: `${PROBE_LOG}AXT-END\n` }, ran(PDF, '', 3)])
+    const clean = compiler([{ ok: false, log: `${PROBE_LOG}${END}` }, ran(PDF, '', 3)])
     expect(await markedOfPaper(p, { final: false, compile: clean.compile, pages: 3 })).toEqual({ pdf: PDF, log: expect.any(String), probeLog: expect.any(String), options: expect.any(Object), ms: expect.any(Object) })
     expect(clean.asked).toHaveLength(2)
     expect(has(clean.asked[1], '\\axtmark{1s}')).toBe(true)
@@ -291,7 +292,7 @@ describe('errorUnits: the units the marked compile\'s errors stand in', () => {
     expect([...files.keys()]).toEqual(['main.tex'])
     const text = dec(files.get('main.tex'))
     expect(text.split('\n').slice(1).join('\n')).toBe(SOURCE)
-    expect(text.split('\n')[0]).toMatch(/^\\PassOptionsToPackage\{draft\}\{graphicx\}.*AXT-END/)
+    expect(text.split('\n')[0]).toBe(`\\PassOptionsToPackage{draft}{graphicx}${END_TEX.trimEnd()}`)
     expect(text).not.toContain('\\axtmark')
   })
 })
@@ -332,7 +333,7 @@ describe('markedOfPaper: the checks after the marked compile, each remedy, and t
     // a class that writes an author's name into the aux and discards it sets it never: both the paper's, and TeX's own log, which
     // names every destination it set twice, names none)
     for (const aux of [
-      '\\enotez@note {1}{1}{0}{0}{0}{a}{\\axtlines {2}\\leavevmode \\axtmark {2s}Another paragraph of words.\\axtend {2e}}\n',
+      '\\enotez@note {1}{1}{0}{0}{0}{a}{\\leavevmode \\axtmark {2s}Another paragraph of words.\\axtend {2e}}\n',
       '\\jmlr@author{\\leavevmode \\axtmark {1s}We use\\axtend {1e}}{\\leavevmode \\axtmark {1s}We use\\axtend {1e}}\n',
     ]) {
       for (const answer of [ran(PDF, '', 3, { aux }), ran(PDF, '', 3, { files: new Map([['main.aux', enc(aux)]]) })]) {
@@ -359,7 +360,7 @@ describe('markedOfPaper: the checks after the marked compile, each remedy, and t
     expect([has(c.asked[2], '\\axtmark{2s}'), has(c.asked[2], '\\axtend{2e}'), has(c.asked[2], '\\axtmark{1s}')]).toEqual([false, false, true])
     // (one TeX set once there, the paper's own text read back from the file (enotez), stands, though the log names another set
     // twice: the units of the destinations it names alone)
-    const once = '\\enotez@note {1}{1}{0}{0}{0}{a}{\\axtlines {2}\\leavevmode \\axtmark {2s}Another paragraph of words.\\axtend {2e}}\n'
+    const once = '\\enotez@note {1}{1}{0}{0}{0}{a}{\\leavevmode \\axtmark {2s}Another paragraph of words.\\axtend {2e}}\n'
     const other = 'pdfTeX warning (ext4): destination with the same identifier (name{axt-h9e}) has been already used, duplicate ignored\n'
     const kept = compiler([PROBE, ran(PDF, other, 3, { aux: once })])
     expect(await markedOfPaper(paperOf(), { final: false, compile: kept.compile, pages: 3, textOf: unshown })).toEqual({ pdf: PDF, log: expect.any(String), probeLog: expect.any(String), options: expect.any(Object), ms: expect.any(Object) })
@@ -380,41 +381,40 @@ describe('markedOfPaper: the checks after the marked compile, each remedy, and t
       const compile = async (req: CompileRequest): Promise<Compiled> => {
         asked.push(req)
         if (asked.length === 1) return PROBE
-        return ran(asked.length === 2 ? PDF : PDF1, '', 3, { files: new Map([[`main.${ext}`, enc(copy(req))], ['main.log', enc('l.4 \\axtlines{0}\\leavevmode\\axtmark{0s}Sci')]]) })
+        return ran(asked.length === 2 ? PDF : PDF1, '', 3, { files: new Map([[`main.${ext}`, enc(copy(req))], ['main.log', enc('l.4 \\leavevmode\\axtmark{0s}Sci')]]) })
       }
       return { asked, compile }
     }
     const c = casCompiler(copyOf)
     expect(await markedOfPaper(paperOf(src), { final: false, compile: c.compile, pages: 3, textOf: unshown })).toMatchObject({ pdf: PDF1, guard: { extra: 1, unmarked: [0], names: true, failed: ['aux'] } })
     expect(c.asked).toHaveLength(3)
-    expect([has(c.asked[2], '\\axtmark{0s}'), has(c.asked[2], '\\axtlines{0}'), has(c.asked[2], '\\axtmark{1s}')]).toEqual([false, false, true])
+    expect([has(c.asked[2], '\\axtmark{0s}'), has(c.asked[2], '\\axtmark{1s}')]).toEqual([false, true])
     // (a copy of whole lines — comment.sty's, acmart's acks, 2608.25210v2 — and one that begins inside the paper's own text: they
     // stand)
     const whole = casCompiler(req => /\\begin\{abstract\}\n([\s\S]*?)\\end\{abstract\}/.exec(dec(req.overrides.get('main.tex')))?.[1] ?? '', 'cut')
     expect(await markedOfPaper(paperOf(src), { final: false, compile: whole.compile, pages: 3, textOf: unshown })).toMatchObject({ pdf: PDF })
     expect(whole.asked).toHaveLength(2)
-    const own = casCompiler(req => copyOf(req).replace(/^\{0\}\\leavevmode\\axtmark\{0s\}Sc/, ''))
+    const own = casCompiler(req => copyOf(req).replace(/^\\axtmark\{0s\}Sc/, ''))
     expect(await markedOfPaper(paperOf(src), { final: false, compile: own.compile, pages: 3, textOf: unshown })).toMatchObject({ pdf: PDF })
     expect(own.asked).toHaveLength(2)
   })
 
   it("cutCopyUnits: the units whose mark of ours a line a compile wrote begins inside, that line a copy of our source's", () => {
-    const ours = new Map([['main.tex', enc('\\begin{abstract}\n\\axtlines{4}\\leavevmode\\axtmark{4s}Scientific words.\\axtend{4e}\n\nText \\axtmark{6s}more.\\axtend{6e}\n')]])
+    const ours = new Map([['main.tex', enc('\\begin{abstract}\n\\leavevmode\\axtmark{4s}Scientific words.\\axtend{4e}\n\nText \\axtmark{6s}more.\\axtend{6e}\n')]])
     const wrote = (files: [string, string][]) => ({ files: new Map(files.map(([p, t]): [string, Uint8Array] => [p, enc(t)])) })
-    // (the probe's name lost, its argument left; the \\leavevmode before a start mark lost: both inside ours)
-    expect(cutCopyUnits(wrote([['x.abs', '{4}\\leavevmode\\axtmark{4s}Scientific words.\\axtend{4e}\n']]), ours, 9)).toEqual(new Set([4]))
+    // (the \\leavevmode before a start mark lost: inside ours)
     expect(cutCopyUnits(wrote([['x.abs', '\\axtmark{4s}Scientific words.\\axtend{4e}\n']]), ours, 9)).toEqual(new Set([4]))
     // (a whole line, one whose head is a suffix of the paper's own text, \\write's form (a space after the control word), a record
     // of the compile's own, and a unit past `count`: none)
-    expect(cutCopyUnits(wrote([['x.cut', '\\axtlines{4}\\leavevmode\\axtmark{4s}Scientific words.\\axtend{4e}\n'], ['y.cut', 'xt \\axtmark{6s}more.\\axtend{6e}\n']]), ours, 9)).toEqual(new Set())
-    expect(cutCopyUnits(wrote([['x.aux', '{4}\\leavevmode \\axtmark {4s}Scientific\n'], ['x.log', '{4}\\leavevmode\\axtmark{4s}Sci\n']]), ours, 9)).toEqual(new Set())
-    expect(cutCopyUnits(wrote([['x.abs', '{4}\\leavevmode\\axtmark{4s}Scientific words.\\axtend{4e}\n']]), ours, 4)).toEqual(new Set())
+    expect(cutCopyUnits(wrote([['x.cut', '\\leavevmode\\axtmark{4s}Scientific words.\\axtend{4e}\n'], ['y.cut', 'xt \\axtmark{6s}more.\\axtend{6e}\n']]), ours, 9)).toEqual(new Set())
+    expect(cutCopyUnits(wrote([['x.aux', '\\axtmark {4s}Scientific\n'], ['x.log', '\\axtmark{4s}Sci\n']]), ours, 9)).toEqual(new Set())
+    expect(cutCopyUnits(wrote([['x.abs', '\\axtmark{4s}Scientific words.\\axtend{4e}\n']]), ours, 4)).toEqual(new Set())
     // (no files given, or none written)
     expect(cutCopyUnits({}, ours, 9)).toEqual(new Set())
   })
 
   it('a mark a file holds stays out of place where the compile shows anything else, or its log cannot tell a destination set twice', async () => {
-    const aux = '\\enotez@note {1}{1}{0}{0}{0}{a}{\\axtlines {2}\\leavevmode \\axtmark {2s}Another paragraph of words.\\axtend {2e}}\n'
+    const aux = '\\enotez@note {1}{1}{0}{0}{0}{a}{\\leavevmode \\axtmark {2s}Another paragraph of words.\\axtend {2e}}\n'
     // (its PDF written by its driver: XeTeX's xdvipdfmx, the DVI driver latexmk runs, tell no log the host returns)
     const xe = compiler([PROBE, viaDriver(ran(PDF, '', 3, { aux })), ran(PDF1)])
     expect(await markedOfPaper(paperOf(), { final: false, compile: xe.compile, pages: 3 })).toMatchObject({ pdf: PDF1, guard: { extra: 1, unmarked: [2], names: true, failed: ['aux'] } })
@@ -455,7 +455,7 @@ describe('markedOfPaper: the checks after the marked compile, each remedy, and t
     // brace, in no unit, and the argument's context shows our start mark before the undefined name)
     const ctx = (place: string, rest: string) => `! Undefined control sequence.\n<argument> ...${place}\n${' '.repeat(place.length + 14)}${rest}\nl.7 }\n\n`
     const log = `${TEX}${ctx('vmode \\axtmark {1s}\\bfseriesYouqing ', 'Fang\\protect \\axtpmm {p1.3...')}${END}${out(3)}`
-    const c = compiler([PROBE, ran(PDF, log.slice(TEX.length, log.indexOf(END))), ran(UNMARKED), ran(PDF1)])
+    const c = compiler([PROBE, ran(PDF, log.slice(TEX.length, log.indexOf(out(3)))), ran(UNMARKED), ran(PDF1)])
     const made = await markedOfPaper(paperOf(), { compile: c.compile })
     expect(made).toMatchObject({ pdf: PDF1, guard: { extra: 2, unmarked: [1], names: true, failed: ['errors'] } })
     expect([has(c.asked[3], '\\axtmark{1s}'), has(c.asked[3], '\\axtmark{2s}'), has(c.asked[3], NAMES_OFF)]).toEqual([false, true, false])
@@ -601,6 +601,20 @@ describe('markedOfPaper: the checks after the marked compile, each remedy, and t
     const both = compiler([PROBE, ran(PDF, '', 3)])
     expect(await markedOfPaper(guessed, { final: false, compile: both.compile, pages: 4 })).toEqual({ pdf: PDF, log: expect.any(String), probeLog: expect.any(String), options: expect.any(Object), ms: expect.any(Object) })
     expect(both.asked).toHaveLength(2)
+  })
+})
+
+describe("markedOfPaper: a compile that does not come to the end of the document did not run through, however its log closes", () => {
+  it('the units its errors stand in and the name marks go, as after any that stopped', async () => {
+    const c = compiler([PROBE, early(ran(PDF)), ran(PDF1)])
+    expect(await markedOfPaper(paperOf(), { final: false, compile: c.compile, pages: 3 })).toMatchObject({ pdf: PDF1, guard: { extra: 1, unmarked: [], names: false, failed: ['ran'] } })
+  })
+
+  it("no remedy mends it: ours where the paper's own source comes to its end, the source's where it does not, and the refusal says so", async () => {
+    const ours = compiler([PROBE, early(ran(PDF)), early(ran(PDF1)), ran(UNMARKED)])
+    expect(await markedOfPaper(paperOf(), { compile: ours.compile, pages: 3 })).toMatchObject({ refused: 'marks', why: "the marked original does not run through, nor with the name marks off, where the paper's own source makes 3 pages" })
+    const its = compiler([PROBE, early(ran(PDF)), early(ran(PDF1)), early(ran(UNMARKED))])
+    expect(await markedOfPaper(paperOf(), { compile: its.compile, pages: 3 })).toMatchObject({ refused: 'compile', why: expect.stringMatching(/the paper's own source .*does not run through.*: TeX states no error, and stops before the end of the document/), own: { ran: false } })
   })
 })
 

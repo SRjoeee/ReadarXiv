@@ -93,11 +93,7 @@ const STEP_EM = 2
 const MEASURE_TOL = 0.5
 
 /** a block's lines by the measure TeX set each to, where it changed within the paragraph */
-export function measuresOf(
-  rects: readonly Rect[],
-  keep: ReadonlySet<string> | null = null,
-): Map<string, [number, number]> | null {
-  const lines = rects.filter((r) => !keep?.has(rectKey(r)))
+export function measuresOf(lines: readonly Rect[]): Map<string, [number, number]> | null {
   const n = lines.length
   if (n < 4) return null
   const em = median(lines.map((r) => (r[4] - r[2]) / 0.894))
@@ -220,13 +216,16 @@ function blocksOf2(i: BlocksInput): Raw[] {
   const whole: Raw[] = blocks.map((b, bi) => {
     const rs = b.rects
     const c = centred === true
-    const measures = c ? null : measuresOf(rs, keep)
+    // (the lines its text starts on: a kept one stands where it is, and a table set out to the left takes no line with it. A
+    // centred block's two edges are its middle, read together, as before)
+    const text = c ? rs : rs.filter((r) => !kept(r))
+    const measures = c ? null : measuresOf(text)
     // (the unit's first block, where TeX set its first line apart from the edge its later lines share, left of it (apartEdge;
     // §18.94, H1 and H2): its edge theirs, its first line's indent signed, that line starting where it starts. Not where its
     // measure changes again after the first line (measuresOf's runs: a wrapped figure's shape, by height, as before); its right
     // edge its rightmost line's whatever its first line)
     const edge = bi === 0 && i.apart && !c && !measures ? apartEdge(rs, kept, sizeOf, stated) : undefined
-    const x0 = edge ?? Math.min(...rs.map((r) => r[1]))
+    const x0 = edge ?? Math.min(...text.map((r) => r[1]))
     const x1 = Math.max(...rs.map((r) => r[3]))
     const top = Math.max(...rs.map((r) => r[4]))
     const bottom = Math.min(...rs.map((r) => r[2]))

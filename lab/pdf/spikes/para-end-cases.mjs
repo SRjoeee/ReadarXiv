@@ -82,11 +82,11 @@ const read = (name, ext) => {
 
 const files = new Map([['main.tex', new TextEncoder().encode(SRC)]])
 const paper = openPaper(files)
-write('probe', [...files, ...probeFiles(paper, { marks: true })])
+write('probe', [...files, ...probeFiles(paper)])
 compile([{ name: 'probe', passes: 1 }])
 const switches = readMarkProbe(read('probe', 'log')?.toString('latin1') ?? '', probeSamples(paper.units))
-write('v0', [...files, ...originalFiles(paper, { lines: true, transcode: false })])
-write('v1', [...files, ...originalFiles(paper, { lines: true, layout: MARK_CLASSES, switches })])
+write('v0', [...files, ...originalFiles(paper, { transcode: false })])
+write('v1', [...files, ...originalFiles(paper, { layout: MARK_CLASSES, switches })])
 compile([
   { name: 'v0', passes: 2 },
   { name: 'v1', passes: 2 },

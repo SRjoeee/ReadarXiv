@@ -23,7 +23,7 @@ const marked = (
   const files = new Map([['main.tex', enc(doc(body, pre, cls?.[0]))]])
   if (cls) files.set(`${cls[0]}.cls`, enc(cls[1]))
   const paper = openPaper(files)
-  const bytes = originalFiles(paper, { lines: true, layout: MARK_CLASSES, quiet }).get('main.tex')!
+  const bytes = originalFiles(paper, { layout: MARK_CLASSES, quiet }).get('main.tex')!
   const text = new TextDecoder('latin1').decode(bytes)
   return text.slice(text.indexOf('\\begin{document}'))
 }
@@ -122,11 +122,9 @@ describe('a piece inside an \\mbox or \\hbox of the call: its marks as anywhere,
 })
 
 describe('the unit’s own marks outside the call', () => {
-  it('a call that is its paragraph’s whole text: the line probe, the start mark and the end mark round it', () => {
+  it('a call that is its paragraph’s whole text: the start mark and the end mark round it', () => {
     const t = marked('\\hl{A whole paragraph of words.}')
-    expect(t).toMatch(
-      /\\axtlines\{(\d+)\}\\leavevmode\\axtmark\{\1s\}\\hl\{A whole paragraph of words\.\}\\axtend\{\1e\}/,
-    )
+    expect(t).toMatch(/\\leavevmode\\axtmark\{(\d+)s\}\\hl\{A whole paragraph of words\.\}\\axtend\{\1e\}/)
     expect(bareMarks(t)).toEqual([])
   })
   it('a call that begins its paragraph, a call that ends it', () => {

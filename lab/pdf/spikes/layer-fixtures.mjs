@@ -414,7 +414,7 @@ async function layoutOf(id, paper, dir) {
     // again where they differ (as spikes/layout-make.mjs did)
     let movers = MARKS.punctuationMovers(paper, '')
     for (let pass = 0; pass < 2 && !marksBytes; pass++) {
-      const marked = originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES, movesPunctuation: movers })
+      const marked = originalFiles(paper, { layout: LAYOUT_CLASSES, movesPunctuation: movers })
       const key = keyOf(marked)
       if ((marksBytes = cached(key))) break
       const c = await compiled(dir, key, withSource(marked), paper)

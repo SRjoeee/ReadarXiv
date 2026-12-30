@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PIPELINE_CARRIES } from '../../lab/pdf/spikes/carries.mjs'
-import { inMemory, loadProject, patch } from '@/pdf-reader/engine/source/latex-front.mjs'
+import { inMemory, loadProject } from '@/pdf-reader/engine/source/latex-front.mjs'
 import { cutsOf, formulaRuns, holdsUnbalanced, plainSource, plainTranslated, rehydrate, rehydrateTags, sentencesOf, serialize, serializeTags } from '@/pdf-reader/engine/translate/mt.mjs'
 
 // A formula the author split across inline formulas goes to the translator as one placeholder (mt.mjs formulaRuns): the
@@ -42,14 +42,6 @@ describe('the unit keeps its parts; the wire sends one marker for them', () => {
     expect('pieces' in t && joined(t.pieces).trim()).toBe('These are the equations of $\\{\\Phi_0$, $\\Phi_1$, $\\Phi_2\\}$, the three components \\cite{Teukolsky:1973ha}:')
     const loose = rehydrate('These are the equations of @a, the three components:', ser, true)
     expect('pieces' in loose && joined(loose.pieces)).toBe(joined(pieces))
-  })
-
-  it('written back, the run byte for byte between the translation\'s words', () => {
-    const p = project(SET)
-    const u = (p.units as { pieces: Piece[] }[])[0] as { pieces: Piece[] }
-    const r = rehydrate('These are the equations of @a#:', serialize(u)) as { pieces: Piece[] }
-    const out = new TextDecoder('latin1').decode(patch(p, new Map([[u, r.pieces]]) as never).get('main.tex'))
-    expect(out).toContain('These are the equations of $\\{\\Phi_0$, $\\Phi_1$, $\\Phi_2\\}$ \\cite{Teukolsky:1973ha}:')
   })
 })
 

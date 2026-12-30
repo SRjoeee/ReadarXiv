@@ -20,7 +20,6 @@ const markedOf = (cls: string, body: string) => {
   const log = samples.map((s, i) => (!s.ahead && s.front ? `LAYOUT-PROBE 1 punct ${i} ${'0'.repeat(8)}` : '')).join('\n')
   const tex = new TextDecoder('latin1').decode(
     originalFiles(paper, {
-      lines: true,
       layout: LAYOUT_CLASSES,
       switches: readMarkProbe(log, samples),
       apart: samples.flatMap((s) => (!s.ahead && s.front ? [s.src] : [])),

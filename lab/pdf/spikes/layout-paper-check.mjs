@@ -97,11 +97,11 @@ const opened = async bytes => {
  */
 async function referenceMarks(paper, source, at) {
   const withSource = marked => { const all = new Map(source); for (const [p, b] of marked) all.set(p, b); return all }
-  const probe = probeFiles(paper, { marks: true })
+  const probe = probeFiles(paper)
   const c0 = await kept(at, null, `probe-${keyOf(source, probe)}`, withSource(probe), paper, { once: true, bibtex: false }, false)
   const switches = readMarkProbe(c0?.log ?? '', probeSamples(paper.units, paper.project.complete))
   const { inkless, texts } = readInkAnswers(c0?.log ?? '', paper.units)
-  const marked = originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES, switches, ...(inkless ? { inkless } : {}) })
+  const marked = originalFiles(paper, { layout: LAYOUT_CLASSES, switches, ...(inkless ? { inkless } : {}) })
   const c = await kept(at, null, keyOf(source, marked), withSource(marked), paper, { once: false, bibtex: !paper.meta.bbl }, false)
   if (!c?.pdf) return null
   const task = open(c.pdf)

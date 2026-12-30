@@ -21,7 +21,7 @@ const text = (s: string): Piece => ({ t: 'text', s })
 const ph = (src: string): Piece => ({ t: 'ph', src })
 const unit = (pieces: Piece[]): SourceUnit => ({ kind: 'para', file: 'main.tex', start: 0, end: 0, pieces }) as SourceUnit
 const srcs = (u: SourceUnit | undefined) => ((u?.pieces ?? []) as Piece[]).map(p => (p.t === 'text' ? p.t : p.t === 'ph' ? `ph ${p.src}` : p.t))
-const marked = (pieces: Piece[]) => srcs(layoutMarking([unit(pieces)], MARK_CLASSES, { lines: false }).units[0])
+const marked = (pieces: Piece[]) => srcs(layoutMarking([unit(pieces)], MARK_CLASSES).units[0])
 /** every entry of the table, as a source */
 const MEMBERS = [...INK_FREE_SYMBOLS, ...INK_FREE_WORDS.map(w => `\\${w}`)]
 
@@ -153,7 +153,7 @@ Our method improves on Smith et al.\@ \cite{x} as Fig.\@ \ref{a} shows, and it r
 \end{document}
 `
     const paper = openPaper(new Map([['main.tex', new TextEncoder().encode(tex)]]))
-    const files = originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES })
+    const files = originalFiles(paper, { layout: LAYOUT_CLASSES })
     const pieces = paper.units.flatMap((u, i) => (u.pieces as Piece[]).map((p, k) => ({ i, k, src: p.src })))
     const at = (src: string) => pieces.filter(p => p.src === src)
     // (two passes: the first writes the aux that resolves the \ref and the \cite)

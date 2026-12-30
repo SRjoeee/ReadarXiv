@@ -44,7 +44,7 @@ const SOURCE = [
 const marked = () => {
   const paper = openPaper(new Map([['main.tex', enc(SOURCE)]]))
   const spans: Spans = {}
-  const files = originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES, spans })
+  const files = originalFiles(paper, { layout: LAYOUT_CLASSES, spans })
   const text = dec(files.get('main.tex'))
   /** the marked main file's line that holds `s`, and its number */
   const lineOf = (s: string) => {
@@ -65,7 +65,7 @@ describe("the marks our TeX writes beside a paper's own macros and calls, read a
       '\\axthpk{p2.2a}\\bert{} \\leavevmode\\axtmark{2s}is a model of words.\\axtend{2e}',
     )
     expect(lineOf('\\axttg{p').text).toBe(
-      '\\axtlines{3}\\leavevmode\\axtmark{3s}We read the words of Smith\\axtend{3e}\\axttg{p3.1g}\\etal',
+      '\\leavevmode\\axtmark{3s}We read the words of Smith\\axtend{3e}\\axttg{p3.1g}\\etal',
     )
     expect(lineOf('\\axtcall{5}').text).toBe(
       '\\author{\\leavevmode\\axtmark{1s}Ann Lee\\axtend{1e} \\axtcall{5}\\and \\leavevmode\\axtmark{5s}Bob Ray\\axtend{5e}}',

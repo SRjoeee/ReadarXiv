@@ -88,6 +88,8 @@ interface FactsInput {
   unitB: Int32Array
   roleB: Uint8Array
   pieceB: Int32Array
+  /** B's paragraph ends (work.ts Index.paraEnds) */
+  ends: readonly number[]
   /** the units the members are of: the instrument's, then those locate made on A (its ink units, kept blocks and figure texts) */
   units?: readonly InstrumentUnit[]
   /** the A pages whose lines' measures are TeX's frame (work.ts framesOnA): a measure there is the block's or its column's
@@ -118,6 +120,7 @@ interface FactsIndex {
   unitB: Int32Array
   roleB: Uint8Array
   pieceB: Int32Array
+  ends: readonly number[]
   units: readonly InstrumentUnit[]
   framed: ReadonlySet<number>
   painted: ReadonlyMap<number, readonly PaintedFrame[]>
@@ -132,8 +135,6 @@ interface FactsIndex {
   linesOn: Map<number, Line[]>
   /** a line's block: TeX's frame where it shipped the page's, else the measure of the page's or column's lines */
   blockOf: (l: Line) => [number, number]
-  /** B's paragraph ends, global, each glyph position once */
-  ends: number[]
   /** where TeX ended a line at a forced break (B's `kb<n>` points, DocMarks.breaks: STATEMENTS_TEX's BREAKS_TEX), global, in
    *  stream order: the glyph before which it stands */
   forced: number[]
@@ -167,6 +168,7 @@ function open({
   unitB,
   roleB,
   pieceB,
+  ends,
   units = ins.units,
   framed = new Set<number>(),
   painted = new Map(),
@@ -247,11 +249,6 @@ function open({
     if (framed.has(l[0]) || l[7] < l[2] - 0.01 || l[8] > l[3] + 0.01) return [l[7], l[8]]
     return hull.get(l[1] === 2 ? `${l[0]}|*` : `${l[0]}|${l[1]}`) ?? [l[2], l[3]]
   }
-  // (B's paragraph ends, globally, each glyph position once: two paragraphs TeX ended with nothing set between them, a box's last
-  // and the one around it, end at one position, one end there)
-  const ends = [
-    ...new Set((ins.tex.paragraphEnds ?? []).flatMap((l, p) => l.map((g) => (m.offB[p] as number) + g))),
-  ].sort((x, y) => x - y)
   // (where TeX ended a line at a forced break, globally: B's `kb<n>` points)
   const forced = ins.ink.pages
     .flatMap((pg, p) => (pg.marks?.breaks ?? []).map((x) => (m.offB[p] as number) + x.glyph))

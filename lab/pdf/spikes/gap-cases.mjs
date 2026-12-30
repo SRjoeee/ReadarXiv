@@ -3,9 +3,9 @@
 // each heading's \@startsection skips, AXT-SECT; the paper's float, caption and footnote separations, AXT-GLUE; read by
 // packages/engine/src/marks/channels.ts readHeads, readGlues, and \parskip's shrink by readSkips) under TeX: small documents of
 // our own, their units marked by hand as layoutMarking marks them (a heading `\axthmark{h<i>s}…\axthmark{h<i>e}` in its
-// argument, a paragraph `\axtlines{<i>}\leavevmode\axtmark{<i>s}…\axtend{<i>e}`), compiled in each pinned TeX Live year's image
+// argument, a paragraph `\leavevmode\axtmark{<i>s}…\axtend{<i>e}`), compiled in each pinned TeX Live year's image
 // under pdfLaTeX, XeLaTeX, LuaLaTeX and latex (its DVI made a PDF by dvipdfmx, with the DVI marks), twice: with the marked
-// original's head as today's reader writes it (MARK_DEF, LAYOUT_TEX, LINES_TEX: `base`) and with STATEMENTS_TEX after LAYOUT_TEX
+// original's head as today's reader writes it (MARK_DEF, LAYOUT_TEX: `base`) and with STATEMENTS_TEX after LAYOUT_TEX
 // (`new`). Held: (1) the two PDFs byte for byte (LuaTeX's trailer /ID masked; and an XMP packet's time stamps and InstanceID,
 // the clock's where a class writes its own packet, acmart's under XeLaTeX, with every glyph, box and point then equal one by one):
 // the statements set nothing, no glyph, box or point moves; (2) no TeX error; (3) each statement equals TeX's own reading where the document reads it (`\the`, what
@@ -29,7 +29,6 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pageInk } from '@readarxiv/engine'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { LINES_TEX } from '../../../packages/engine/src/compile/tex.ts'
 import { bracketsOf } from '../../../packages/engine/src/locate/gaps.ts'
 import { glueOf, readGlues, readHeads, readSkips, readWhole } from '../../../packages/engine/src/marks/channels.ts'
 import { DVI_LAYOUT_TEX, LAYOUT_TEX, STATEMENTS_TEX } from '../../../packages/engine/src/marks/marks.ts'
@@ -49,8 +48,8 @@ const OUT = resolve(arg('out') ?? join(tmpdir(), `gap-cases-${process.pid}`))
 const H = (i, cmd, title) =>
   `\\${cmd}` +
   String.raw`{\axthmark{h${i}s}${title}\axthmark{h${i}e}}\message{^^JAXT-SHOW h${i} v \the\lastskip^^J}\leavevmode\message{^^JAXT-SHOW h${i} h \the\lastskip^^J}`
-/** a paragraph unit `i` as layoutMarking marks it, with its line probe */
-const P = (i, text) => String.raw`\axtlines{${i}}\leavevmode\axtmark{${i}s}${text}\axtend{${i}e}` + '\n\n'
+/** a paragraph unit `i` as layoutMarking marks it */
+const P = (i, text) => String.raw`\leavevmode\axtmark{${i}s}${text}\axtend{${i}e}` + '\n\n'
 const WORDS = 'we show that the considerably larger model of a results in an experimental setting is'.split(' ')
 const prose = (n) => Array.from({ length: n }, (_, k) => WORDS[(k * 7) % WORDS.length]).join(' ')
 /** the separations GAPS_TEX states, each with the register TeX holds it in */
@@ -166,9 +165,9 @@ const CASES = {
 if (arg('only')) for (const k of Object.keys(CASES)) if (!arg('only').split(',').includes(k)) delete CASES[k]
 
 /** the head of the marked original under engine `e`, with the statements or without (`base`): MARK_DEF and LAYOUT_TEX each
- *  followed by its DVI marks under latex, the statements after LAYOUT_TEX, LINES_TEX last, as originalFiles orders them */
+ *  followed by its DVI marks under latex, the statements after LAYOUT_TEX, as originalFiles orders them */
 const headOf = (e, statements) =>
-  `${MARK_DEF}${e === 'latex' ? DVI_MARK_DEF : ''}${LAYOUT_TEX}${e === 'latex' ? DVI_LAYOUT_TEX : ''}${statements ? STATEMENTS_TEX : ''}${LINES_TEX}`
+  `${MARK_DEF}${e === 'latex' ? DVI_MARK_DEF : ''}${LAYOUT_TEX}${e === 'latex' ? DVI_LAYOUT_TEX : ''}${statements ? STATEMENTS_TEX : ''}`
 
 /** the float brackets' serials of a PDF (its points `fs<n>`, pageInk's), in serial order */
 async function floatSerials(file) {

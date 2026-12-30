@@ -4434,8 +4434,8 @@ PDF on the left, our Chinese typesetting on the right), investigator B's four pa
   each sentence apart: its wording changed in 77 of 83 units (median 4.6 % of characters); of eight pairs read, two
   better, three about even, three worse. The maintainer kept Google by sentence (2026-10-01). An LLM's path is unit
   tested with a fake model (merged, split or reordered sentences fall back to the paragraph) and was measured with the
-  maintainer's key on 2026-10-02 (OpenRouter, `deepseek/deepseek-v4-flash`, Chinese; `lab/pdf/spikes/highlight-sentences-tags.mjs`,
-  ENGINE=llm): on the four full papers, units marked directly, 1 227 of 1 233 markers back once and 482 of 502 units
+  maintainer's key on 2026-10-02 (OpenRouter, `deepseek/deepseek-v4-flash`, Chinese; `highlight-sentences-tags.mjs`, ENGINE=llm, a
+  script deleted on 2026-12-30): on the four full papers, units marked directly, 1 227 of 1 233 markers back once and 482 of 502 units
   of more than one sentence aligned (4 lost a marker, 16 a placeholder); on B's sample 75 of 81 marked directly, and as
   the reader sends them 68 of 81 — the service left unmarked the 10 whose marked text was over the LLM's 1 000-character
   batch cap (32 of the full papers' 502). Marked all the same since (`2ae0d235`, DESIGN §8.6): 79 of 81, those over the
@@ -5066,7 +5066,8 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'146'`: the entries of the main job's list are units beside another bibliography
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'147'`: `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set
+as a paragraph of its own keeps its rows, §18.135; 146 the entries of the main job's list are units beside another bibliography
 job's, §19.13, and a page whose form holds a source unit's text beside other ink is wrapped, its figures' text units, the figure
 units after it numbered on with them, §19.12; 145 a figure two pages paint, one form, is no page's figure units, and the
 figure units after it are numbered on without it, §19.12; 144 a call of soul's highlight, underline or strike whose argument soul sets
@@ -5550,6 +5551,12 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 147: the marks that broke papers (2026-12-30, `fix/marks-never-break`, on rebuild/v2 at 717b67bbe), no field added;
+  TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays by the coordinator's ruling. The
+  marks digest moves: every marked request is another (§18.135). Units: the keys and values of `\setkeys` and `\tikzstyle` are
+  text of none, so in a paper that calls them the source units after them are numbered on without them. Parts: an element TeX set
+  as a paragraph of its own inside its unit keeps its rows, as a display does; a unit TeX set in several paragraphs has its
+  lines' pitch read off its lines. Today's marks file states no line count of a unit (MARKS_SCHEMA 16), which nothing read.
 - 146: one round of three (2026-12-29, on rebuild/v2 at a76cf7343), no field added; TRANSLATE_VERSION stays 11 (no unit is
   serialised or a reply read otherwise), LAYOUT 53 stays (no source unit's cut moves). The marks digest moves: every marked request
   is another (§18.134).
@@ -5821,7 +5828,7 @@ foot under the page's top edge as LaTeX's `\@outputpage` ships it, an inch, `\vo
 675.27 pt for one twocolumn article on A4, whose flush-bottom column ends at 169.14, the page's top less it). A saved position
 was the other way: XeTeX measures it from the foot of a page of its shipped box where no `\pdfpageheight` is set (67 pt off),
 and the column box's own bottom is the main text's, over a column's footnotes and bottom floats, which then could never
-borrow. The separation: each unit's line probe (`AXT-LINES`) gains `\parskip` beside the `\baselineskip` it stated, both as
+borrow. The separation: each unit states its `\baselineskip` and its `\parskip` (`AXT-SKIPS`), both as
 the paragraph ends (the context's own: a list's `\parsep`); their natural sum. A unit TeX sets no paragraph for (a heading,
 the front matter's, a caption measured in a box alone) states none, and borrows nothing. The engine states, under each run of
 a member's lines (to its last line on a page or in a column, over a kept row of its own, over another's ink between two of
@@ -6433,7 +6440,7 @@ that kept the 12.24 gap the push was added to it, the third line fell past TeX's
 to 8.97 pt. TeX sets the line after a pushed one a `\baselineskip` under it, never the gap it opened for another line. The
 same reading took a gap over a display, up to 34 pt, for the pitch of a theorem or a paragraph whose other lines it split.
 
-The marked compile already stated each paragraph's `\baselineskip` (`AXT-LINES`, as the paragraph ends: the value TeX
+The marked compile already stated each paragraph's `\baselineskip` (`AXT-SKIPS`, as the paragraph ends: the value TeX
 appended its lines at), read into `Room.sep` alone. The engine now states it as the member's lead (`Placed.lead`, to a
 thousandth, with `lead` no longer in `read`) wherever none of the member's lines on a page stands nearer than it: TeX never
 sets two lines of a paragraph nearer, and a member whose lines do was set under another (read as before). A forced break's
@@ -10417,7 +10424,7 @@ the glue TeX sets at each kind of gap, and the part names, under each member, th
     one changed (its serial, B's `fs<n>`): a caption's skips inside the float's box, where a float sets them (the box's group
     closes first thing in `\@endfloatbox`), the separations once the box is closed (one a float sets inside its box no output
     routine reads).
-  - `\parskip`'s shrink: LINES_TEX already printed `\parskip` whole; readSkips reads its shrink.
+  - `\parskip`'s shrink: `AXT-SKIPS` prints `\parskip` whole; readSkips reads its shrink.
   - Which body brackets hold a whole page (`marks.ts` WHOLE_TEX, `AXT-WHOLE <n>`, readWhole; lane cm-fix, 2026-11-16): POINTS'
     `\@makecol` hook brackets each column's main list as the page builder broke it (`bs<n>` .. `be<n>`), before `\@makecol`
     sets the top list over it and the bottom list under it; where no `\@makecol` ran for a page (a class whose output routine is
@@ -12499,7 +12506,7 @@ expansion took off (all in this section's last item), and the rest are the holes
   title after `\appendix`, which the class throws away, the first of two `\title`s, longtable's `\endhead` of a table of one
   page, a `\footnote` in a float's caption): nothing is on the page to draw, but the unit is cut and asked. REVTeX 4.2 sets a
   note in the bibliography (3: the entry is its own unit). cas-common copies its abstract verbatim after a look-ahead that takes
-  our line probe, and the layout guard writes that unit as the paper's own (1, `compile/guard.ts` `cutCopyUnits`). (A class
+  our first mark, and the layout guard writes that unit as the paper's own (1, `compile/guard.ts` `cutCopyUnits`). (A class
   that stores a heading's argument by `\protected@edef` before setting it took the marks in it off, and one that changed its
   case renamed them: the next item.)
 - **A gated mark is robust in every expansion and kept out of every write** (`marks/marks.ts` GATED_MARKS, `gateTex`,
@@ -12529,7 +12536,7 @@ expansion took off (all in this section's last item), and the rest are the holes
   closing mark there expands to nothing; a first form that sent every name through `\lowercase` (a step that does not expand)
   left that space to be set, the line after such a display a space to the right (one paper of the lab's 245, 299 text items
   on 15 pages; a red test now holds the case). What a file holds of our marks is as before, byte for byte: a caption's own
-  `\axtmark` and `\axtend` and its `\axtlines` in its list entry's text (`compile/guard.ts` `inText`), a babel name's marks
+  `\axtmark` and `\axtend` in its list entry's text (`compile/guard.ts` `inText`), a babel name's marks
   (`NAME_MARK_FILE`), an author's call (`\axtcall`), and the gated marks a package writes unexpanded into a list entry's text
   (thmtools' list of theorems, a caption's colour); `\index` reads its own argument verbatim (`\@sanitize`). A package that
   writes a text it stored by `\protected@edef` with a `\write` of its own, not LaTeX's, would write a gated mark now; the
@@ -13410,8 +13417,8 @@ Rules of the marked compile, each read off TeX's own definition or TeX's own ans
   round it, `\hl{alpha \mbox{\axtpmm{p1.3a}$x$\axtpm{p1.3b}} words}`: the box round the formula is the one soul makes of it, so
   TeX sets what it set before. A piece inside an `\mbox` or `\hbox` of the argument keeps its marks as anywhere, inside the
   box. The unit's own marks stand outside the call: a start that falls inside a soul group goes before its outermost group's
-  open, `\leavevmode` with it, and an end after its close (`\axtlines{1}\leavevmode\axtmark{1s}\hl{A whole paragraph.}
-  \axtend{1e}`); the line probe goes where the unit begins, past leading white space alone, never inside a group. No carrier
+  open, `\leavevmode` with it, and an end after its close (`\leavevmode\axtmark{1s}\hl{A whole paragraph.}
+  \axtend{1e}`). No carrier
   (`\axtpmd`) stands in it: the call sets its ground or line before its first syllable, so nothing after it is first in the
   paragraph TeX resumes after a display. A closing mark the probe would move past the punctuation after its piece stays in
   the box with it: moved, it would stand bare after the box. That nothing else of ours can stand bare there holds by
@@ -14353,6 +14360,74 @@ colortbl, bm, nicematrix, tabu, sectsty, kotexutf; `\penalty` ulem; `\vskip` lis
 `\lastnodetype` kotexutf; `\parshape` wrapfig; `\special` and `\pdfliteral` varwidth. The native cases:
 `lab/pdf/spikes/layout-marks-cases.mjs`, `ONLY=shared`.
 
+### 18.135 What the marking writes, and when a compile is the paper (the coordinator's ruling of 2026-12-30)
+
+Fourteen papers arXiv compiles had no layer: the marked compile failed, or was refused, for something of ours. Each cause was
+taken out where it stood; no compile is tried again for them, and none has a rule of its own.
+
+**What the marking writes no more.**
+
+- **A probe before each paragraph** (`\axtlines`, which logged its line count and skips). A macro of the paper that reads what
+  comes next read the probe. Nothing used the count. The skips (`\baselineskip`, `\parskip`) are stated where the paragraph's
+  alignment already is, at the unit's end mark (`AXT-SKIPS`, `marks/channels.ts` `readSkips`). A unit TeX set twice at different
+  skips has none: no statement says which setting the page shows.
+- **A mark's inner name in a file LaTeX writes.** A heading's mark is a gate over an inner macro. A class that expands a title
+  before it writes it (a bookmark named by its title) left the gate behind and wrote the inner macro, which the next pass could
+  not read. What LaTeX writes now drops both names (`marks/marks.ts` `WRITES_TEX`).
+- **The last assignment of the column wrap.** It put `\@classz` back as it was before the preamble was built, and with it took
+  back the step a table package had just set there (arydshln's), so such a table did not compile. The group the preamble is built
+  in ends the wrap by itself.
+- **A generic hook on the paper's `\maketitle`.** LaTeX refuses one where the command is `\relax` as the document begins (a class
+  that has set its title by then) or cannot be read again, with an error in every compile, and the guard then asked whose it was.
+  The command is wrapped once instead, as a caption's maker is (`marks/marks.ts`, the `front` points), and `\protected`: a
+  template that stores `\maketitle` in an `\edef` before it runs it finds a command that does not expand there, as the paper's was.
+- **Braces round an optional argument that holds a `]`.** They kept a translation written back into the TeX from ending the
+  argument. No translation is written back since the reader draws on arXiv's page, and the braces hid the argument from macros that
+  look into it (`\twocolumn[…]`). The interface went with them: `patch` writes the paper's own text and the marks, no more.
+
+**When a compile is the paper.**
+
+- *Did it come to the paper's end?* TeX says so in the log of every compile, the probe's and the unmarked source's among them
+  (`compile/guard.ts` `END_TEX`, a message `AXT-END` that sets nothing; `completeLog`). LaTeX's own end of the document says it once
+  the last page is out. A class with an `\enddocument` of its own (aa.cls, some old journal classes) never comes to that hook, so
+  where the body begins with one, `\end{document}` says it as it is read, outside every group: standalone reads another paper, its
+  `\end{document}` with it, inside one. The command is compared as the body begins and not at `\end{document}`: docmute puts another
+  in its place while it reads a paper in. A pass whose log has no such line did not run through (`ranThrough`), with the emergency
+  stops, the hundredth errors and the full memories, and the guard's remedies are the ones of a pass that stopped at an error.
+- *Is the PDF handed on of the paper's length?* Its pages are counted as read (`front.ts`): another count than arXiv's is refused,
+  the final pass's PDF too, which no check of a log saw; a package of several documents may have ours shorter.
+
+What the first question cannot tell, each held by a test or by the count of 2026-12-30 over the lab's 821 papers:
+
+- a source that ends in `\stop` and never comes to `\end{document}` leaves the log a stopped compile leaves, and is refused, the
+  refusal saying that the paper's own source stops before the end of its document (none of the 821);
+- a class with an end of its own that reads another paper in by docmute and stops after it, on the last page: the other paper's
+  `\end{document}` stands outside every group and speaks for ours (none of the 821 loads docmute);
+- a stop inside such an end, after `\end{document}` was read.
+
+The question is TeX's to answer. On the page, a line that is missing at the end and a page foot that differs by one letter
+look the same: a reading of the last page let a stopped compile through where one line was missing, a table of one row in it, and
+refused whole papers whose foot, picture or list of references differed from arXiv's.
+
+**What the parts read of a unit of several paragraphs.**
+
+- An element of a unit that TeX set as a paragraph of its own (a table inside a macro's long argument: one paragraph ends before
+  its first glyph and one after its last, `Instrument.tex.paragraphEnds`), on lines of its own, keeps its rows where TeX set them
+  (`locate/artefacts.ts` `keepOwnParagraphs`). As a picture on the unit's lines it covered the text after it. Kept rows give the
+  text no left edge (`packages/typeset/src/unit/blocks.ts`): a table set out to the left took every line of its paragraph with it.
+  A paragraph's end alone tells it: an element with an end on one side only (a table set first in a short caption) stays as it
+  was. None of the lab's papers has one.
+- The skips at a unit's end are its last paragraph's. A unit that ends a paragraph before its last glyph takes the pitch of its
+  lines from its lines (`locate/geometry.ts`), and the skips for its distance to what follows alone.
+
+**Arguments that hold keys** (`source/arg-roles.ts` `CURATED`). LaTeXML's bindings give `\setkeys` without its last argument, and
+have no signature for `\tikzstyle{name}=[options]`; both read the keys as the paper's text and marked it. Their forms are stated in
+the table. A definition of the paper's own under either name goes before the table, as for every command.
+
+Tests: `tests/pdf-reader/document-end.test.ts`, `delivered-whole.test.ts`, `paragraphs-inside.test.ts`, `marks-robust.test.ts` (with TeX),
+`layout-guard.test.ts`, `call-arguments.test.ts`, `packages/engine/tests/front.test.ts`, `own-paragraphs.test.ts`,
+`packages/typeset/tests/unit/blocks.test.ts`.
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server
@@ -14532,7 +14607,7 @@ own), each part carrying its pages' cell rules (`rules`).
   The guard reads our marks by their names wherever TeX writes our source back — an error's line of input and the levels of
   context above it, a file a pass writes and reads back, a class's verbatim copy —, every reader by one list
   (`packages/engine/src/marks/marks.ts` `MARK_CS`): every control sequence of ours the marked source carries with a unit's
-  name, `\axtmark`, `\axtend`, `\axtlines`, `\axtpma`, `\axtpmm`, `\axtpm`, a head macro's `\axthpk`, a trailing macro's
+  name, `\axtmark`, `\axtend`, `\axtpma`, `\axtpmm`, `\axtpm`, a head macro's `\axthpk`, a trailing macro's
   `\axttg`, `\axthmark`, `\axtcolour`, an author's call `\axtcall` and backref's list `\axtbrname`;
   `packages/engine/tests/mirrors.test.ts` holds it to the marked original's TeX, every macro of ours that TeX defines either in
   it or naming no unit (the babel names' marks, read apart; the first pass's asks, which no pass the guard reads carries), and
@@ -14545,9 +14620,8 @@ own), each part carrying its pages' cell rules (`rules`).
   `packages/engine/tests/mirrors.test.ts` holds that the marked original, our marks taken out so, is the paper's own source). Each check holds for
   any paper:
   - *Before the compile, in the mark probe* (PIPELINE 43): where a unit of the main file stands in its preamble, the probe sets
-    the preamble as the marked original writes it (`live.mjs` `markedPreamble`: the layout marks and their line probes, every
-    class, no babel name wrapped, a unit whose writing unbalances its braces as the paper's own; `probeFiles` `preamble`, and
-    `\axtlines` a protected macro that sets nothing there), so that TeX reads our marks in the preamble where the marked compile
+    the preamble as the marked original writes it (`live.mjs` `markedPreamble`: the layout marks, every
+    class, no babel name wrapped, a unit whose writing unbalances its braces as the paper's own; `probeFiles` `preamble`), so that TeX reads our marks in the preamble where the marked compile
     will, a compile before it. The probe's TeX that defines the marks is the marked original's own (`live.ts` `marksTex`, handed
     over by `markedPreamble`): a preamble can hold a unit of any kind, a macro's definition that holds text among them, and an
     author's call `\axtcall` with it, which CALL_TEX defines where the marked compile loads it; without it in the probe, a class
@@ -14599,7 +14673,7 @@ own), each part carrying its pages' cell rules (`rules`).
     is one: `\RenewDocumentEnvironment{abstract}{o}{…\verbatimwrite{\jobname.abs}}{\endverbatimwrite}`, read back by
     `\file_input:n`; the look-ahead for its optional argument reads the body's first token before moreverb's `\verbatimwrite`
     makes every character other, and the copy loses it where it is a control word (TeX Live 2025, tried: a letter is kept,
-    `\relax` lost). Ours was the line probe's name, so that the copy read "{4}\leavevmode\axtmark{4s}…", our page set a "4"
+    `\relax` lost). Ours was the name of a line probe the marking wrote first until PIPELINE 147, so that the copy read "{4}\leavevmode\axtmark{4s}…", our page set a "4"
     before the abstract and the unit was refused for that content of ours, left English. Unmarked, the paragraph is the
     paper's own to the class (its first character a letter, kept), and its lines an ink unit's. A copy of whole lines stands:
     comment.sty's, acmart's acks (2608.25210v2, 2610.22065v1), whose marks TeX reads back where it sets the text; so does one
@@ -14673,7 +14747,7 @@ own), each part carrying its pages' cell rules (`rules`).
     line, and its base page is pixel for pixel the one the guard's attempt made. The other 214 sources' units are the same hash for hash,
     and its own after the four cells the same but for their pairs' numbers (`cache.mjs` `seedFrom` renumbers them).
   - *Nothing of ours where TeX reads an argument of the paper's* (PIPELINE 51, 2026-11-01). TeX reads a command's undelimited
-    argument as the next token or group wherever it stands, so a line probe (`\axtlines{n}`) or a mark written between two of
+    argument as the next token or group wherever it stands, so a mark (or the line probe of before PIPELINE 147) written between two of
     a command's arguments is that argument, and the group after it is set as text. 2610.37818v1 was refused whole: its
     `\IfFileExists{…}{\input{…}}{\figph{…}}`'s `\input` ended the walk's paragraph inside the second argument, the third began a
     unit at its brace, and TeX took the probe for the branch it drops and set the placeholder the paper never sets, with the
@@ -14846,7 +14920,8 @@ own), each part carrying its pages' cell rules (`rules`).
     sandbox runs the request above; the image holds latex, dvipdfmx and Ghostscript already.
 - **A compile that did not make the paper is a failed compile** (2026-10-19). A marked original
   that did not run through (`ranThrough` in `pipeline/live.mjs`, the one test the pass loop's passes use too:
-  its last pass stopped short — an emergency stop, a hundred errors, TeX's capacity — or never logged END_TEX's AXT-END)
+  its last pass stopped short — an emergency stop, a hundred errors, TeX's capacity — or never logged END_TEX's AXT-END,
+  §18.135)
   is the compile's refusal, whatever PDF it left, today's compile and the loop's fallback alike; so is one of fewer pages than
   arXiv's PDF, which the pass counts from the document or the marks it is given (`stats.layout` { refused: 'compile',
   why }), its unit marks dropped with it. 2610.20713 on TL2025 stopped at its hundredth error after 7 of 15 pages, and
@@ -15242,8 +15317,8 @@ the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12)
 - **No space of ours on the page.** The marks are invisible but where they stop a skip: LaTeX's `\begin` ends in
   `\ignorespaces`, and a unit's line probe written first after it set the space it skips (IEEEtran's abstract and keywords,
   run in after their dash: "Abstract — This", the abstract a line longer and 2608.19431's first two pages re-broken, 0.694 of
-  its lines in place). The marked original's probe goes past those spaces (`latex-front.mjs` `patch`, `pastBegin`), as it
-  went past a line environment's line end before; the translation's compile is left as it was.
+  its lines in place). The marking writes no line probe since PIPELINE 147 (§18.135); the unit's start mark stands at its first
+  word, past those spaces.
 - **No mark printed as text** (the guard's `text` evidence): a host's `textOf` reads each marked compile's text; a page that
   holds a mark of ours as TeX prints one (`markTextOf`: a mark macro's name and its braced name, `\axt@pma{p176.4a}`, in a
   monospace face or OT1 roman's quote and dashes; an address with `axt@` in it is none) leaves the units its marks name

@@ -2,13 +2,13 @@
 // by one implementation for every host, the server's and the extension's.
 //
 // The order, and why:
-//   1. the mark probe (live.ts probeFiles `marks`), compiled in one pass: its log holds the paper's own switch (TeX's
+//   1. the mark probe (live.ts probeFiles), compiled in one pass: its log holds the paper's own switch (TeX's
 //      answers to the mark probe, readMarkProbe), the macros that set no ink (readInkProbe), the text the others and the
 //      units' leads set (readInkTexts), whether each babel name's own text holds a lowercase letter (readNameProbe) and the paper's
 //      \lineskip and \lineskiplimit (readSkipProbe). Read from its log alone: the probe has no
 //      body and so no pages,
 //      and a compiler need not call that a success
-//   2. the marked original (live.ts originalFiles with `lines` and the layout marks of every class), marked with those
+//   2. the marked original (live.ts originalFiles with the layout marks of every class), marked with those
 //      answers, compiled in full: its marks are where each marked piece stands, so it must be marked as the instrument will
 //      read it (its files carry the switch). With `converge` (Q1, the pass loop: convergeThenMark
 //      below), one pass at a time, the first a draft and every later one the final pass's files in full, until a pass writes
@@ -33,11 +33,11 @@ import {
   reducedFiles,
   stoppedShort,
 } from './live.ts'
-import { completeLog } from './tex.ts'
 import { bundleUnitsOf } from '../instrument/units.ts'
 import { isMemoryError } from '../memory.ts'
 import {
   auxUnits,
+  completeLog,
   contextUnits,
   copiesOutOfPlace,
   cutCopyUnits,
@@ -394,7 +394,7 @@ export async function madeBibliography(
  * sources, `meta.toplevels`, at most arXiv's: the first file's pages are arXiv's first); no auxiliary file it wrote holds a
  * mark of ours where no text is set (auxUnits), unless TeX shows what it did with each (copiesOutOfPlace: the compile otherwise
  * the paper's, its log naming every destination set twice), and no file it wrote holds a class's verbatim copy of our source
- * cut inside a mark of ours (cutCopyUnits: cas-common's abstract, whose copy lost our line probe's name); its TeX errors are no more than the unmarked original's (an unmarked compile
+ * cut inside a mark of ours (cutCopyUnits: cas-common's abstract, whose copy lost a mark's name); its TeX errors are no more than the unmarked original's (an unmarked compile
  * only where it has any). A paper whose marked original passes costs no compile more. On a check that fails, the units the
  * evidence blames are left unmarked and the marked original compiled again, at most GUARD_EXTRA compiles in all, the
  * unmarked original's among them, none where `compileBudgetMs` (the host's budget across every compile of the paper, as
@@ -457,6 +457,8 @@ export async function markedOfPaper(
   }: MarkedCompileOptions,
 ): Promise<Marked> {
   const ms: Record<string, number> = {}
+  /** what a stage of ours threw, for the refusal it ends in */
+  let threw = ''
   /** a stage, timed; null where it fails or throws, but a failed allocation, which goes on as itself (the run's, never the paper's) */
   const stage = async <T>(name: string, run: () => Promise<T>): Promise<T | null> => {
     const t0 = performance.now()
@@ -464,6 +466,7 @@ export async function markedOfPaper(
       return await run()
     } catch (e) {
       if (isMemoryError(e)) throw e
+      threw = `: ${(e as { message?: unknown } | null)?.message ?? e}`
       return null
     } finally {
       ms[name] = Math.round(performance.now() - t0)
@@ -529,7 +532,7 @@ export async function markedOfPaper(
         engine,
         rerun: false,
         bibtex: false,
-        overrides: probeFiles(paper, { marks: true, ...(pre ? { preamble: pre } : {}) }),
+        overrides: probeFiles(paper, pre ? { preamble: pre } : {}),
       })
     let c: Compiled | null = await ask(preamble),
       blamed = new Set<number>()
@@ -562,7 +565,8 @@ export async function markedOfPaper(
       log,
     }
   })
-  if (!probe) return { refused: 'probe', ms }
+  if (!probe)
+    return { refused: 'probe', why: whyText(threw ? `the probe threw${threw}` : 'the probe left no log of TeX'), ms }
   // (the day the marked original and its final pass are compiled on: the host's, asked once; any failure of the host's but a
   // failed allocation leaves the compiles on the host's clock)
   if (sourceDate !== null && sourceDate !== undefined) {
@@ -605,7 +609,6 @@ export async function markedOfPaper(
    *  optional class's points) once a marked request died */
   const filesOf = (unmarked: ReadonlySet<number>, named: boolean, spans: Spans, plan: AskPlan | null = null) =>
     originalFiles(paper, {
-      lines: true,
       layout: LAYOUT_CLASSES,
       switches,
       inkless,
@@ -734,7 +737,7 @@ export async function markedOfPaper(
   if (!marked)
     return guarded({
       refused: 'compile',
-      why: 'the compile threw',
+      why: whyText(`the compile threw${threw}`),
       ms,
     })
   /** the unmarked original's verdict, once it was compiled (ownVerdict): a refusal names it, as `own` */
@@ -1055,7 +1058,7 @@ export async function markedOfPaper(
           why: `the ${engine} compile of the paper's own source ran no TeX${firstLine(u.c) ? `: ${firstLine(u.c)}` : ''}`,
         }
       const what = !u.ran ? 'does not run through' : `has ${u.pages} pages, arXiv's PDF ${N}`,
-        err = firstError(u.c.log),
+        err = firstError(u.c.log) ?? (u.ran ? null : 'TeX states no error, and stops before the end of the document'),
         said = err ? `: ${err}` : ''
       const ours = texLiveOf(u.c.log),
         declared = paper.meta.tlVersion ?? null,

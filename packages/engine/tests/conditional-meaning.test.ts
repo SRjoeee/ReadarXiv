@@ -25,7 +25,7 @@ function paperOf(body: string, preamble: string, cls = 'article') {
     ...aheadSamples(paper.units).flatMap((s) => [s.src, s.follows]),
   ]
   // (the probe as the prepare writes it: what follows its own \begin{document}, every section's samples)
-  const main = new TextDecoder('latin1').decode([...probeFiles(paper, { marks: true }).values()][0])
+  const main = new TextDecoder('latin1').decode([...probeFiles(paper).values()][0])
   const probe = main.slice(main.lastIndexOf('\\begin{document}'))
   return { text, prose, asked, probe }
 }
@@ -209,9 +209,7 @@ describe('the review round: a test of two characters, a macro meaning a conditio
         ],
       ]),
     )
-    const marked = new TextDecoder('latin1').decode(
-      [...originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES }).values()][0],
-    )
+    const marked = new TextDecoder('latin1').decode([...originalFiles(paper, { layout: LAYOUT_CLASSES }).values()][0])
     expect(marked).toMatch(/\\if aa/)
   })
   it('a macro meaning a conditional inside a written conditional inside the branch TeX sets: never the branch TeX skips', () => {

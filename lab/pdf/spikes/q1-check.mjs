@@ -6,7 +6,7 @@
 //   - B (the base page compiledOf takes) by SHA-256, and where they differ the first file the pass that made each was given
 //     that differs (both are asked with the same main file: today's final pass and the loop's settled pass);
 //   - every reading of the log the instrument makes (readAlign, readBoxAlign, readCellBoxes, readColours, readRefNames,
-//     readSkips, readSkipProbe), readLines, and the statements of ours in it (every AXT-* and LAYOUT-* line, in order);
+//     readSkips, readSkipProbe), and the statements of ours in it (every AXT-* and LAYOUT-* line, in order);
 //   - the instrument instrumentOf states over each side's B, log and options; the stored plan (plan.ts storedInstrumentOf);
 //     the guard's record; and the bundle the back half (prepare.ts) makes of each instrument and arXiv's PDF, object by object;
 //   - each side's TeX passes (the probe's among them) and TeX seconds (u+s of the process tree, real beside it), the
@@ -41,7 +41,6 @@ import { bibliographyKept, instrumentOf, isMemoryError, madeBibliography, marked
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { DRIVER_OUTPUT_MARK, textOfPdf } from '../../../packages/engine/src/compile/base.ts'
 import { DRAFT_OPTION, NO_DRIVER_GROUP, originalFiles } from '../../../packages/engine/src/compile/live.ts'
-import { readLines } from '../../../packages/engine/src/compile/tex.ts'
 import { sourceUnitsOf, unitsObjects } from '../../../packages/engine/src/front.ts'
 import { readAlign, readBoxAlign, readCellBoxes, readRefNames, readSkips } from '../../../packages/engine/src/marks/channels.ts'
 import { POINT_CLASSES, pointClassOf, readColours, readSkipProbe } from '../../../packages/engine/src/marks/marks.ts'
@@ -226,12 +225,12 @@ const passesOf = records => records.reduce((n, r) => n + r.passes, 0)
 const secondsOf = records => ({ us: Number(records.reduce((n, r) => n + r.us, 0).toFixed(2)), real: Number(records.reduce((n, r) => n + r.real, 0).toFixed(2)) })
 /** a value as text that names every Map, Set and byte array by its contents */
 const canon = v => JSON.stringify(v, (_k, x) => (x instanceof Map ? { map: [...x] } : x instanceof Set ? { set: [...x] } : ArrayBuffer.isView(x) ? { bytes: sha(Buffer.from(x.buffer, x.byteOffset, x.byteLength)) } : x))
-/** every reading of a log the instrument makes, readLines, and our statements in it */
+/** every reading of a log the instrument makes, and our statements in it */
 function readingsOf(log) {
   const l = lastTexLog(log)
   return {
     align: canon(readAlign(l)), boxAlign: canon(readBoxAlign(l)), cellBoxes: canon(readCellBoxes(l)), colours: canon(readColours(log)),
-    refNames: canon(readRefNames(l)), skips: canon(readSkips(l)), skipProbe: canon(readSkipProbe(log)), lines: canon(readLines(l)),
+    refNames: canon(readRefNames(l)), skips: canon(readSkips(l)), skipProbe: canon(readSkipProbe(log)),
     statements: canon((l.match(/^(?:AXT|LAYOUT)-[A-Z]+\b.*$/gm) ?? [])),
   }
 }
@@ -351,8 +350,8 @@ const qp1Rewrite = req => {
   if (nl < 0 || !(first === DRAFT_OPTION || first === NO_DRIVER_GROUP)) return req
   return { ...req, overrides: new Map(req.overrides).set(req.main, latin1Bytes(`${first}${HYPERREF_DRAFT}${t.slice(nl)}`)) }
 }
-/** option (ii): pass 1, the loop's draft, of the unmarked files (originalFiles with `lines`, the paper's own bytes: CM's drafts) */
-const unmarkedRewrite = paper => req => (req.draft && !req.rerun ? { ...req, overrides: originalFiles(paper, { lines: true, transcode: false }) } : req)
+/** option (ii): pass 1, the loop's draft, of the unmarked files (originalFiles with the plain marks, the paper's own bytes: CM's drafts) */
+const unmarkedRewrite = paper => req => (req.draft && !req.rerun ? { ...req, overrides: originalFiles(paper, { transcode: false }) } : req)
 
 // ---------------------------------------------------------------- the papers
 if (!LIST) throw new Error('--list=<tsv of id and folder> is required')

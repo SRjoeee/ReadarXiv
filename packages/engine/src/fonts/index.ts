@@ -22,7 +22,6 @@ export {
   type FontClass,
   faceFor,
   familyOfFonts,
-  familyOfProbe,
   isCjkFace,
   LETTER_SETS,
   ownSmallCaps,

@@ -98,7 +98,6 @@ export type InkAnswers = {
 }
 /** layoutMarking's options */
 export type MarkingOptions = {
-  lines?: boolean
   switches?: Switches | null
   inkless?: readonly string[] | null
   complete?: CompleteGiven | null
@@ -1765,12 +1764,11 @@ export function probeFactsOf(
   }
 }
 /** whether piece k of a unit stands inside the unit's own marks, as patch writes them: from its head's end to its last text,
- *  every piece of a unit marked whole (AUTHOR_WIDE) or of one with no text (no end mark). A look-ahead answer gives marks to a
- *  piece inside alone (layoutMarking) */
-function insideMarks(u: Unit, whole: boolean): (k: number) => boolean {
+ *  every piece of a unit with no text (no end mark). A look-ahead answer gives marks to a piece inside alone (layoutMarking) */
+function insideMarks(u: Unit): (k: number) => boolean {
   const headAt = headEnd(u.pieces, 0),
     lastAt = u.pieces.findLastIndex((p) => p.t === 'text' && /[^ \t\r\n]/.test(p.s))
-  return (k) => whole || lastAt < 0 || (k >= headAt && k <= lastAt)
+  return (k) => lastAt < 0 || (k >= headAt && k <= lastAt)
 }
 /**
  * The placeholders TeX answered no mark may stand before, by unit index and piece id: each one after a paper's macro, right after
@@ -1784,15 +1782,12 @@ function insideMarks(u: Unit, whole: boolean): (k: number) => boolean {
  */
 export function joinedPieces(said: Switches, units: readonly Unit[]): { unit: number; piece: string }[] {
   const front = frontMarks(units),
-    base = markUnits(units),
     out: { unit: number; piece: string }[] = []
   units.forEach((u, i) => {
     const pieces = u?.pieces ?? []
     if (!pieces.length) return
     const lead = front(u) ? ROBUST_LEAD : ''
-    // (the unit's own marks as layoutMarking's `own` reads them: a cell's and a heading's are never whole)
-    const um = u.kind === 'cell' || u.kind === 'heading' ? null : (front(u) ?? base(u)),
-      inside = insideMarks(u, !!um?.whole)
+    const inside = insideMarks(u)
     for (let q = 0; q < pieces.length; q++) {
       const pair = inside(q) ? pairOf(pieces, q) : null
       if (pair && said[aheadKey(pair[0].src, pair[1], (pieces[q] as PhPiece).src, lead)] === '2')
@@ -2192,10 +2187,10 @@ export function readMarkProbe(
  *   by the skips in force at its \par, not at the mark, so a paragraph's are read once it ends (a one-shot para/after hook
  *   set at the mark): `{\centering text}` and a blank line is set justified, the group closed before the paragraph ended.
  *   The paragraph is the next to end at the mark's group level or below, or one ending deeper inside ordinary groups (a
- *   list's \par, a font's group) whose groups close back to it in vertical mode, each followed by \aftergroup, as the
- *   lines probe's (source/latex-front.ts PARA_END_TEX): one ending inside a box, a note or a cell is one inside the unit, and the
- *   hook waits for the next. A paragraph a box's close ends (a \vbox, \vtop, \insert or \vcenter closed in horizontal mode)
- *   TeX ends itself, with no \par where LaTeX sets no \partokencontext (TeX Live 2023's LaTeX: elsarticle's abstract,
+ *   list's \par, a font's group) whose groups close back to it in vertical mode, each followed by \aftergroup: one ending
+ *   inside a box, a note or a cell is one inside the unit, and the hook waits for the next. A paragraph a box's close ends
+ *   (a \vbox, \vtop, \insert or \vcenter closed in horizontal mode) TeX ends itself, with no \par where LaTeX sets no
+ *   \partokencontext (TeX Live 2023's LaTeX: elsarticle's abstract,
  *   `\global\setbox\absbox=\vbox\bgroup … \egroup`), so no para/after hook runs for it: that box is watched where it closes
  *   (\aftergroup in the innermost box group, reached through ordinary groups as the paragraph goes on; none at the bottom
  *   level, where only a \par ends a paragraph), and where it closes before a \par has told the paragraph's skips, the skips
@@ -2525,10 +2520,12 @@ const ROWS: readonly (readonly [PointClass | null, string])[] = [
   // takes nothing back (1706.03762v7's \\begin{abstract} after a penalty already on the page: "You can't use \\unpenalty in
   // vertical mode"). One the environment sets in a box it keeps (elsarticle's \\absbox) is set in that box, where its heading
   // is; one whose environment keeps its text for the title block (acmart's, REVTeX's abstract) is disarmed where \\maketitle
-  // runs first. From \\begin{document} on, a count kept in a macro, while the gate is on)
+  // runs first, by a wrapper of ours: LaTeX hangs no generic hook on a \\maketitle that is \\relax once the document begins (a
+  // class that has set its title by then) nor on one it cannot read again, and says so in every compile; protected, as a class
+  // may store the command in an \\edef before it runs it. From \\begin{document} on, a count kept in a macro, while the gate is on)
   [
     'front',
-    '\\newif\\ifaxt@fmwait\\gdef\\axt@fm{0}\\def\\axt@fmpt{\\ifaxt@off\\else\\xdef\\axt@fm{\\the\\numexpr\\axt@fm+1\\relax}\\axt@point{fm\\axt@fm}\\fi}\\def\\axt@fmarm{\\ifhmode\\axt@fmpt\\else\\global\\axt@fmwaittrue\\fi}\\ifdefined\\AddToHook\\ifdefined\\IndentBox\\AddToHook{begindocument/end}{\\AddToHook{env/abstract/before}{\\axt@fmarm}\\AddToHook{env/keywords/before}{\\axt@fmarm}\\AddToHook{env/IEEEkeywords/before}{\\axt@fmarm}\\AddToHook{cmd/maketitle/before}{\\global\\axt@fmwaitfalse}\\AddToHook{para/begin}{\\ifaxt@fmwait\\global\\axt@fmwaitfalse\\axt@fmpt\\fi}}\\fi\\fi',
+    '\\newif\\ifaxt@fmwait\\gdef\\axt@fm{0}\\def\\axt@fmpt{\\ifaxt@off\\else\\xdef\\axt@fm{\\the\\numexpr\\axt@fm+1\\relax}\\axt@point{fm\\axt@fm}\\fi}\\def\\axt@fmarm{\\ifhmode\\axt@fmpt\\else\\global\\axt@fmwaittrue\\fi}\\ifdefined\\AddToHook\\ifdefined\\IndentBox\\AddToHook{begindocument/end}{\\AddToHook{env/abstract/before}{\\axt@fmarm}\\AddToHook{env/keywords/before}{\\axt@fmarm}\\AddToHook{env/IEEEkeywords/before}{\\axt@fmarm}\\@ifundefined{maketitle}{}{\\let\\axt@fmmt\\maketitle\\protected\\def\\maketitle{\\global\\axt@fmwaitfalse\\axt@fmmt}}\\AddToHook{para/begin}{\\ifaxt@fmwait\\global\\axt@fmwaitfalse\\axt@fmpt\\fi}}\\fi\\fi',
   ],
   // (each biblatex entry's start, `bi<n>` where \\printbibliography sets it: biblatex's per-entry hook, run after the list's \\item,
   // the entry's paragraph begun there first, so that a numeric style's label, which the \\item sets, stands before the point, a count
@@ -2760,9 +2757,9 @@ export function classNamesTex(texts: readonly string[]): string {
  *  unitOfMark: a unit's own `216s`, `2e`, `14`, a cell's `t…`, a heading's `h…`, a placeholder's or a footnote call's `p…` or
  *  `n…`, a colour piece's `c…`): the names the layout guard reads them by wherever TeX writes our source back — an error's line
  *  of input and its context in the log, a file a pass writes and reads back, a class's verbatim copy. \axtmark and \axtend
- *  MARK_DEF's (source/latex-front.ts), \axtlines LINES_TEX's (compile/tex.ts), \axtcall CALL_TEX's, the others LAYOUT_TEX's,
+ *  MARK_DEF's (source/latex-front.ts), \axtcall CALL_TEX's, the others LAYOUT_TEX's,
  *  layoutMarking's: every macro of a letters-only name the marked original's TeX defines but those that name no unit, held to
- *  them by tests/mirrors.test.ts: \axtskip and \axtendhook (MARK_DEF's glue and END_TEX's flag, never written), a babel name's
+ *  them by tests/mirrors.test.ts: \axtskip (MARK_DEF's glue, never written), a babel name's
  *  \axtnma and \axtnmb (written through by design: NAME_MARK_FILE; the guard reads them apart), and \axtask (the loop's first
  *  pass's, its argument a sample's index: taken out of every file that pass wrote, and never the pass the guard reads). The TeX's
  *  own lists are not made of it: each is what its place needs (UNMARK_CS, the PDF string's and the case change's), and the
@@ -2770,7 +2767,6 @@ export function classNamesTex(texts: readonly string[]): string {
 export const MARK_CS = [
   'axtmark',
   'axtend',
-  'axtlines',
   'axtpma',
   'axtpmm',
   'axtpmd',
@@ -2955,7 +2951,7 @@ const gateTex = (cs: string, inner: string): string =>
  */
 const WRITES_TEX = [
   `\\def\\axt@unw{${GATED_MARKS.filter(([cs]) => cs !== 'axtpmd')
-    .map(([cs]) => `\\let\\${cs}\\@gobble`)
+    .map(([cs, inner]) => `\\let\\${cs}\\@gobble\\let\\${inner}\\@gobble`)
     .join('')}}`,
   '\\long\\def\\axt@pwa#1#2#3{\\axt@pwsa{#1}{#2\\axt@unw}{#3}}\\long\\def\\axt@pwb#1#2#3{\\axt@pwsb{#1}{#2\\axt@unw}{#3}}\\long\\def\\axt@piw#1#2#3{\\axt@piws{#1}{#2\\axt@unw}{#3}}',
   '\\ifx\\protected@write\\axt@pwa\\else\\let\\axt@pwsa\\protected@write\\let\\protected@write\\axt@pwa\\fi',
@@ -2971,7 +2967,7 @@ const LAYOUT = [
   '\\def\\axt@put#1{\\axt@ic\\axt@mark{#1}\\ifaxt@sig\\vadjust{}\\fi}',
   '\\def\\axt@ift#1#2\\relax{\\if t#1\\expandafter\\@firstoftwo\\else\\expandafter\\@secondoftwo\\fi}',
   '\\def\\axt@ags{\\the\\gluestretchorder\\leftskip\\space\\the\\gluestretch\\leftskip\\space\\the\\gluestretchorder\\rightskip\\space\\the\\gluestretch\\rightskip\\space\\the\\gluestretchorder\\parfillskip\\space\\the\\gluestretch\\parfillskip}',
-  '\\def\\axt@agnow#1#2{\\message{^^JAXT-ALIGN #1 #2\\space\\axt@ags^^J}}\\def\\axt@agcap#1{\\expandafter\\xdef\\csname axt@ag@#1\\endcsname{\\axt@ags}}\\def\\axt@agmsg#1#2{\\ifcsname axt@agd@#2\\endcsname\\else\\expandafter\\gdef\\csname axt@agd@#2\\endcsname{}\\message{^^JAXT-ALIGN #1 p \\csname axt@ag@#2\\endcsname^^J}\\fi}',
+  '\\def\\axt@agnow#1#2{\\message{^^JAXT-ALIGN #1 #2\\space\\axt@ags^^J}}\\def\\axt@agcap#1{\\expandafter\\xdef\\csname axt@ag@#1\\endcsname{\\axt@ags}\\expandafter\\xdef\\csname axt@as@#1\\endcsname{\\the\\baselineskip\\space\\the\\parskip}}\\def\\axt@agmsg#1#2{\\ifcsname axt@agd@#2\\endcsname\\else\\expandafter\\gdef\\csname axt@agd@#2\\endcsname{}\\message{^^JAXT-ALIGN #1 p \\csname axt@ag@#2\\endcsname^^JAXT-SKIPS #1 \\csname axt@as@#2\\endcsname^^J}\\fi}',
   '\\def\\axt@agopen#1{\\ifcsname axt@agd@#1\\endcsname\\expandafter\\@gobble\\else\\expandafter\\@firstofone\\fi}\\gdef\\axt@agn{0}',
   '\\def\\axt@agplain{\\ifnum\\ifnum\\currentgrouptype=1 1\\else\\ifnum\\currentgrouptype=14 1\\else0\\fi\\fi=1 \\expandafter\\@firstoftwo\\else\\expandafter\\@secondoftwo\\fi}',
   '\\def\\axt@agbox{\\ifnum\\ifcase\\currentgrouptype 0\\or0\\or0\\or0\\or1\\or1\\or0\\or0\\or0\\or0\\or0\\or1\\or1\\else0\\fi=1 \\expandafter\\@firstoftwo\\else\\expandafter\\@secondoftwo\\fi}',
@@ -2990,7 +2986,7 @@ const LAYOUT = [
   '\\protected\\def\\axt@te#1{\\ifdefined\\axt@cc\\expandafter\\axt@tec\\axt@cc\\@nil{#1}\\fi\\ifdefined\\axt@uc\\expandafter\\axt@tel\\axt@uc\\@nil{#1}\\fi\\gdef\\axt@clvl{-1}}\\def\\axt@tec#1 #2\\@nil#3{\\ifnum#2=\\currentgrouplevel\\message{^^JAXT-CELL #1 #3^^J}\\axt@cellend{#1}\\fi}\\def\\axt@cellend#1{\\axt@colseen\\ifaxt@off\\else\\axt@dest{t#1x}\\fi}',
   '\\def\\axt@tel#1 #2\\@nil#3{\\ifnum#2=\\currentgrouplevel\\@for\\axt@x:=#1\\do{\\message{^^JAXT-CELL \\axt@x\\space#3^^J}}\\fi}',
   '\\def\\axt@ate{\\xdef\\@preamble{\\unexpanded\\expandafter{\\@preamble}\\axt@te{\\the\\@chnum}}}',
-  '\\def\\axt@czw{\\let\\axt@icol\\insert@column\\def\\insert@column{\\noexpand\\axt@cl\\axt@icol}\\axt@cz\\let\\insert@column\\axt@icol\\axt@ate}\\def\\axt@mkw#1{\\let\\axt@cz\\@classz\\let\\@classz\\axt@czw\\axt@mkp{#1}\\let\\@classz\\axt@cz}',
+  '\\def\\axt@czw{\\let\\axt@icol\\insert@column\\def\\insert@column{\\noexpand\\axt@cl\\axt@icol}\\axt@cz\\let\\insert@column\\axt@icol\\axt@ate}\\def\\axt@mkw#1{\\let\\axt@cz\\@classz\\let\\@classz\\axt@czw\\axt@mkp{#1}}',
   '\\ifdefined\\AddToHook\\AddToHook{begindocument/end}{\\let\\axt@mkp\\@mkpream\\def\\@mkpream#1{\\ifx\\@classz\\axt@czw\\expandafter\\axt@mkp\\else\\expandafter\\axt@mkw\\fi{#1}}}\\fi',
   '\\protected\\def\\axtmark#1{\\ifaxt@off\\axt@colseen\\else\\axt@align{#1}\\ifhmode\\axt@put{#1}\\else\\axt@mark{#1}\\fi\\fi}',
   // (put in once the document begins: calc keeps \\@@italiccorr, which must be a primitive, as its \\maxof when it loads; and each
@@ -3045,7 +3041,7 @@ export const LAYOUT_TEX_REDUCED = layoutTex(POINTS_TEX_REDUCED)
  * skip): messages to the log alone, by macros that set nothing, so that every glyph, box and point stays where it was (the TeX
  * gate's cases, lab/pdf/spikes/gap-cases.mjs). After LAYOUT_TEX, whose heading mark and float bracket it reads, and only where
  * its option asks (STATEMENTS_TEX): without it, the marked TeX is LAYOUT_TEX alone. Read by marks/channels.ts readHeads and
- * readGlues; \parskip's shrink needs no TeX (LINES_TEX prints \parskip whole: readSkips).
+ * readGlues; \parskip's shrink needs no TeX (AXT-SKIPS prints \parskip whole: readSkips).
  * - **A heading's skips** (`AXT-SECT h<i>s b <before>`, `a <after>`, `l <\baselineskip>`, `p <\parskip>`, each as TeX prints
  *   it). Once the document begins, LaTeX's \@startsection hands each heading's style, its sixth argument, which TeX executes right
  *   before the title in every path the kernel's \@sect, \@ssect and a run-in title's \@svsechd take, a macro first: it assigns
@@ -3163,7 +3159,7 @@ export function refKeysOf(units: readonly { pieces?: readonly Piece[] | undefine
 }
 /**
  * What the marked compile asks TeX about each of the paper's references (`keys`, refKeysOf's), written once the last page is out
- * (enddocument/afterlastpage, before END_TEX's AXT-END), when every label of the aux TeX read is defined and so is every name:
+ * (enddocument/afterlastpage), when every label of the aux TeX read is defined and so is every name:
  * the label's type, its anchor's (hyperref's, and the kernel's since LaTeX 2023, `{num}{page}{title}{anchor}{}`), the part before
  * its first full stop (`figure.caption.12`'s `figure`, `appendix.A`'s `appendix`: what hyperref's own \autoref reads), else
  * cleveref's (its `<key>@cref` label, `[type][…]…`) where it wrote one, as `AXT-REF <i> <type>`; then the
@@ -3432,7 +3428,7 @@ export function headEnd(pieces: readonly Piece[], from = 0): number {
   for (let k = from; k < pieces.length; k++) {
     const p = pieces[k]!
     if (p.t === 'text') {
-      const s = !p.tr && p.src !== undefined ? p.src : p.s
+      const s = p.src ?? p.s
       const w = /^[ \t\r\n]*(?=[^ \t\r\n])/.exec(s)
       if (!w) continue
       const prev = k > from ? pieces[k - 1] : null
@@ -3473,9 +3469,9 @@ function passedOver(pieces: readonly Piece[]): Set<number> {
 }
 
 /**
- * The units with their layout marks as pieces of their own — each unit copied, a footnote's call pointing at its note's
- * copy, the paper's units untouched — and each unit's mark for patch(): MARK_DEF's for a marked unit (with \axtlines
- * when `lines`), a cell's and a heading's own. `mark` takes a unit or its copy.
+ * The units with their layout marks as pieces of their own — each unit copied, a footnote's call pointing at its note's copy,
+ * the paper's units untouched — and each unit's mark for patch(): MARK_DEF's for a marked unit, a cell's and a heading's own.
+ * `mark` takes a unit or its copy.
  * A placeholder of a class in `classes`, at index k of unit i, in a unit with a mark, gets \axtpma{p<i>.<k>a} before it
  * (\axtpmm for an inline formula, set on the empty list after a display too) and \axtpm{p<i>.<k>b} after it (`n` for a
  * footnote's call), but where a mark would change what TeX does:
@@ -3504,7 +3500,7 @@ export function layoutMarking<U extends Unit>(
 export function layoutMarking(
   units: readonly Unit[],
   classes: readonly MarkClass[],
-  { lines = false, switches = null, inkless = null, complete = null, apart = null, quiet = null }: MarkingOptions = {},
+  { switches = null, inkless = null, complete = null, apart = null, quiet = null }: MarkingOptions = {},
 ): Marking {
   const on = new Set(classes)
   /** the sources TeX's display probe said open no display: the only pieces a carrier stands before (carrySamples) */
@@ -3602,15 +3598,14 @@ export function layoutMarking(
     // never shipped, and a title's end mark alone is set where TeX sets the title, its first occurrence the unit's where the
     // class sets it again (own/own.ts ownOf). Left with no mark, the title's ink had no group: 2610.22195v1 p1u0 stayed English)
     if (u.kind === 'heading') return { start: `\\axthmark{h${i}s}`, end: `\\axthmark{h${i}e}` }
-    // (the front matter's units: their unit marks, no line probe, which would act on the class's own paragraph)
+    // (the front matter's units: their unit marks)
     // (and an author's call the source states before it, source/latex-front.ts CALLED_AT: its point `<i>c`, CALL_TEX)
     const f = front(u)
     if (f) {
       const at = calledAt(u)
       return at === undefined ? f : { ...f, call: `\\axtcall{${i}}`, callAt: at }
     }
-    const m = base(u)
-    return m && lines ? { ...m, before: `\\axtlines{${i}}` } : m
+    return base(u)
   }
   const copies = units.map((u) => ({ ...u }))
   const copyOf = new Map(units.map((u, i) => [u, copies[i]]))
@@ -3622,11 +3617,10 @@ export function layoutMarking(
     // \thanks were LOST, their marks gone)
     const lead = front(u) ? ROBUST_LEAD : ''
     // (the pieces inside the unit's own marks, as patch writes them: from its head's end to its last text, every piece of a unit
-    // marked whole (AUTHOR_WIDE) or of one with no text (no end mark). A look-ahead answer gives marks to a piece inside alone: one past the end mark (2610.20848v1's
+    // with no text (no end mark). A look-ahead answer gives marks to a piece inside alone: one past the end mark (2610.20848v1's
     // keywords, `Radio astronomy\axtend{38e} \sep \src`) is no piece of the unit's ink, and its opening point there read the
     // whole line)
-    const um = own(u),
-      inside = insideMarks(u, !!um?.whole)
+    const inside = insideMarks(u)
     // (a piece that sets ink between the texts of a front unit — a name's mark in a unit of several names, `Ann Lee\\inst{1},
     // Bob Ray` — gets its closing mark before the next name's text where TeX's probe answered, for that call as it stands and
     // what follows it, that the mark changes nothing (frontSaid, probeSamples' `front`): a macro that reads what follows it,
@@ -4268,7 +4262,7 @@ export function headsOf(
   units: readonly { pieces?: readonly Piece[] | undefined }[],
   names: ReadonlySet<string>,
 ): (start: string) => Head | null {
-  const textOf = (p: TextPiece): string => (!p.tr && p.src !== undefined ? p.src : p.s) ?? ''
+  const textOf = (p: TextPiece): string => p.src ?? p.s
   return (start: string): Head | null => {
     const m = /^(\d+)s$/.exec(start),
       i = m ? Number(m[1]) : -1,

@@ -72,7 +72,7 @@ describe('fileStates: aux, toc, lof, lot and out', () => {
 
 describe('compareReadings: v1\'s readings against v0\'s, byte for byte but for the caption gate', () => {
   const units = [{ kind: 'para' }, { kind: 'caption' }, { kind: 'para' }, { kind: 'caption' }]
-  const r = (marks: [string, number, number, number][], log = 'AXT-LINES 0 3'): Readings => ({ log, cites: '', labels: '\\newlabel{x}{{1}{1}}', bbl: null, marks: { pages: 3, width: 612, height: 792, columns: [1, 1, 1], marks: new Map(marks.map(([n, page, x, y]) => [n, { page, x, y }])) } })
+  const r = (marks: [string, number, number, number][], log = 'AXT-ALIGN 0 p 0'): Readings => ({ log, cites: '', labels: '\\newlabel{x}{{1}{1}}', bbl: null, marks: { pages: 3, width: 612, height: 792, columns: [1, 1, 1], marks: new Map(marks.map(([n, page, x, y]) => [n, { page, x, y }])) } })
   const base: [string, number, number, number][] = [['0s', 1, 72, 700], ['0e', 1, 300, 650], ['1s', 0, 90, 600], ['1e', 0, 400, 600], ['2s', 2, 72, 700], ['3s', 0, 90, 580]]
   it('the same readings, whatever order the marks came in', () => {
     expect(compareReadings(r(base), r([...base].reverse()), units)).toEqual({ readings: 'same', captions: [] })
@@ -90,7 +90,7 @@ describe('compareReadings: v1\'s readings against v0\'s, byte for byte but for t
   it('any other mark, a line of the log or a reference changed: differs, naming the parts', () => {
     const moved = base.map(([n, p, x, y]): [string, number, number, number] => (n === '2s' ? [n, p, x, y - 12] : [n, p, x, y]))
     expect(compareReadings(r(base), r(moved), units)).toEqual({ readings: 'differs', captions: [], parts: ['marks 2s'] })
-    expect(compareReadings(r(base), r(base, 'AXT-LINES 0 4'), units)).toEqual({ readings: 'differs', captions: [], parts: ['log'] })
+    expect(compareReadings(r(base), r(base, 'AXT-ALIGN 0 p 1'), units)).toEqual({ readings: 'differs', captions: [], parts: ['log'] })
     expect(compareReadings(r(base), { ...r(base), cites: '\\bibcite{a}{1}' }, units).parts).toEqual(['cites'])
     // a caption's mark moved on the same page is no gate's doing
     const near = base.map(([n, p, x, y]): [string, number, number, number] => (n === '1s' ? [n, p, x, y - 3] : [n, p, x, y]))

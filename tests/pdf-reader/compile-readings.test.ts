@@ -45,7 +45,7 @@ describe('a compile that stopped short of the document\'s end', () => {
 describe('the original\'s files and where its units stand in them', () => {
   it("the original's files are the same bytes with its units' lines asked for and without; each unit found on its own lines", () => {
     const p = paper(), spans: NonNullable<NonNullable<Parameters<typeof originalFiles>[1]>['spans']> = {}
-    const plain = originalFiles(p, { lines: true }), withSpans = originalFiles(p, { lines: true, spans })
+    const plain = originalFiles(p), withSpans = originalFiles(p, { spans })
     expect([...withSpans].map(([f, b]) => [f, new TextDecoder('latin1').decode(b)])).toEqual([...plain].map(([f, b]) => [f, new TextDecoder('latin1').decode(b)]))
     const lines = new TextDecoder('latin1').decode(withSpans.get('main.tex')).split('\n'), found = spans.lines?.() ?? []
     expect(found.map(x => x.unit)).toEqual(p.units)

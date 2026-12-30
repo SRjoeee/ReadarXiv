@@ -15,13 +15,13 @@ export { PIPELINE_VERSION } from './versions.mjs'
  *  \\newcommand (as a \\providecommand), its conditionals on an undefined name whole, its \\@ifundefined, its own \\def and \\let
  *  set only where the name is undefined; '' where none */
 export declare function bblProvides(fsys: { list(): string[]; read(path: string): Uint8Array | null }, main: string): string
-/** the font probe; with `marks`, the layout marks' TeX and the mark probe; with `preamble` (markedPreamble's), its text in place
+/** the mark probe, with the layout marks' TeX; with `preamble` (markedPreamble's), its text in place
  *  of the paper's own preamble and the marked original's TeX that defines the marks in place of the probe's own */
-export declare function probeFiles(paper: Paper, options?: { marks?: boolean; preamble?: { text: string; marks: string } | null }): Map<string, Uint8Array>
+export declare function probeFiles(paper: Paper, options?: { preamble?: { text: string; marks: string } | null }): Map<string, Uint8Array>
 /** the main file's preamble as the marked original writes it, for the mark probe, with the marked original's TeX that defines
  *  the marks and its first and last lines in the probe's main file; null where no unit of the main file stands in its preamble */
 export declare function markedPreamble(paper: Paper, options?: { complete?: Complete | null }): { text: string; marks: string; first: number; last: number } | null
-/** the original with unit marks; with `lines`, each unit's lines in its log; `spans`, where
+/** the original with unit marks; `spans`, where
  *  given, gets `lines()`: each unit's lines and bytes in the files as written. `layout` null or absent: the bytes as at
  *  3cb5a733; else the units marked by layoutMarking (layout/marks.mjs) with those classes, and LAYOUT_TEX after MARK_DEF;
  *  `switches` (with `layout` only), the paper's own switch (readMarkProbe): marks off where TeX said they change what
@@ -30,7 +30,7 @@ export declare function markedPreamble(paper: Paper, options?: { complete?: Comp
  *  mark; `names` false, no babel name marked. `spans` gets `skip` too: the main file's head of ours, in bytes. `transcode`
  *  (default: on without `layout`, off with it): a Latin-1 family file that is not UTF-8 written as UTF-8 (on), or as the
  *  paper's own bytes under its own inputenc (off) */
-export declare function originalFiles(paper: Paper, options?: { lines?: boolean; spans?: { lines?: () => import('./tex-errors.mjs').UnitLines<SourceUnit>[]; skip?: number } | null; layout?: readonly import('../layout/marks.mjs').MarkClass[] | null; switches?: import('../layout/marks.mjs').Switches | null; inkless?: readonly string[] | null; complete?: import('../layout/marks.mjs').Complete | null; apart?: readonly string[] | null; unmarked?: Iterable<number> | null; names?: boolean; pastBegin?: boolean; transcode?: boolean }): Map<string, Uint8Array>
+export declare function originalFiles(paper: Paper, options?: { spans?: { lines?: () => import('./tex-errors.mjs').UnitLines<SourceUnit>[]; skip?: number } | null; layout?: readonly import('../layout/marks.mjs').MarkClass[] | null; switches?: import('../layout/marks.mjs').Switches | null; inkless?: readonly string[] | null; complete?: import('../layout/marks.mjs').Complete | null; apart?: readonly string[] | null; unmarked?: Iterable<number> | null; names?: boolean; transcode?: boolean }): Map<string, Uint8Array>
 /** the units a translation into `lang` leaves as they are */
 export declare function keptFor(paper: Paper, lang: string): Set<SourceUnit>
 /** whether a compile's last TeX pass stopped short of the document's end (a fatal error), whatever PDF it left: such a

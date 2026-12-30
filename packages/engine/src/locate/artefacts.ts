@@ -1,12 +1,13 @@
 // Phase 3 of locate (locate.ts): the artefacts (Rule 1, PDF-READER §18.22): a unit, or a group of one, whose text is set
-// wholly in a face of one pitch is kept as the original.
+// wholly in a face of one pitch is kept as the original (3); and the elements TeX set as paragraphs of their own, whose rows
+// stay (3b).
 // Reads: the index (A's faces of one pitch among it); the record's `members` and `units`.
 // Writes: `units` (a kept unit's flags; a unit whose groups of one pitch become elements, its content), `members` (a kept
 // member's flags; its rows), the ownership (a group's glyphs and boxes moved from its member's text and elements to the
 // element it becomes, `asElement`: no owner changes), `stats` (its artefacts' counts), `pitch` (assigned: the reading the
 // units made on A take, phase 4).
 import { type Piece, unitId } from '@readarxiv/format'
-import type { InstrumentUnit } from '../instrument.ts'
+import type { InstrumentUnit, PieceClass } from '../instrument.ts'
 import { textOf } from './facts.ts'
 import { groupLettersOf } from './group-style.ts'
 import { cutLines, isInk } from './lines.ts'
@@ -25,8 +26,15 @@ function texOf(list: readonly Piece[]): string {
   return out
 }
 
+/** whether TeX set a unit's ink on lines of its own: no other ink of the unit's (`others`) shares one with it */
+const onOwnLines = (w: Work, own: readonly number[], others: readonly number[]): boolean => {
+  const mine = new Set(own)
+  const all = [...others.filter((a) => !mine.has(a)), ...own].sort((a, b) => a - b)
+  return cutLines(all, w.ix.atA).every((l) => l.gs.every((a) => mine.has(a)) || !l.gs.some((a) => mine.has(a)))
+}
+
 export function keepArtefacts(w: Work, claims: Pick<Claims, 'asElement'>): void {
-  const { inkA, gA, atA, fixedFaces } = w.ix
+  const { inkA, gA, fixedFaces } = w.ix
   const { members, units, stats } = w
   // ---- artefacts (Rule 1, PDF-READER §18.22): a unit whose text is set wholly in a face of one
   // pitch, a typewriter's, is an artefact the paper presents exactly (code, a command, a prompt, JSON, an identifier, an OCR or
@@ -231,13 +239,8 @@ export function keepArtefacts(w: Work, claims: Pick<Claims, 'asElement'>): void 
       const classes = (unit.classes ?? []).filter(([id]) => !gone.has(id))
       for (const x of made) {
         const own = claims.asElement(mem, x.span.id, x.text, x.nested)
-        const mine = new Set(own)
-        const shares = cutLines(
-          [...others.filter((a) => !mine.has(a)), ...own].sort((a, b) => a - b),
-          atA,
-        ).some((l) => l.gs.some((a) => mine.has(a)) && l.gs.some((a) => !mine.has(a)))
         const copy = textOf(own.map(gA))
-        if (!shares) {
+        if (onOwnLines(w, own, others)) {
           mem.ownRows ??= new Set()
           mem.ownRows.add(x.span.id)
           classes.push([x.span.id, { cls: 'display', copy }])
@@ -257,4 +260,27 @@ export function keepArtefacts(w: Work, claims: Pick<Claims, 'asElement'>): void 
     }
   }
   assign(w, 'pitch', { artefacts, figureArtefact })
+}
+
+/** an element TeX set as a paragraph of its own inside its unit (a table a macro's argument holds), one of B's paragraphs ending
+ *  right before its first glyph and one right after its last (of those with a partner on B), on lines of its own: its rows stay
+ *  where TeX set them, in their own measure and frame, as a display's do. Drawn as a crop on the unit's lines, a table of many
+ *  rows stood over the text after it */
+export function keepOwnParagraphs(w: Work): void {
+  const { m, gA } = w.ix
+  const { members, units } = w
+  const ends = new Set(w.ix.paraEnds)
+  for (const mem of members) {
+    if (!mem.located || mem.fixed || mem.unit < 0 || mem.figure || mem.name !== undefined) continue
+    const unit = units[mem.unit]!
+    const classes = (unit.classes ?? []).map(([id, was]): [string, PieceClass] => {
+      const own = mem.els.get(id) ?? []
+      const on = own.map((a) => m.aToB[a] as number).filter((b) => b >= 0)
+      if (was.cls === 'display' || !ends.has(Math.min(...on)) || !ends.has(Math.max(...on) + 1)) return [id, was]
+      if (!onOwnLines(w, own, [...mem.text, ...[...mem.els.values()].flat()])) return [id, was]
+      mem.ownRows = new Set([...(mem.ownRows ?? []), id])
+      return [id, { cls: 'display', copy: was.copy ?? textOf(own.map(gA)) }]
+    })
+    if (mem.ownRows) units[mem.unit] = { ...unit, classes }
+  }
 }

@@ -16,7 +16,7 @@ const projectOf = (files: Record<string, string>) => loadProject(inMemory(new Ma
 const project = (tex: string) => projectOf({ 'main.tex': tex })
 /** each unit as [kind, the text the translator reads] */
 const read = (p: ReturnType<typeof project>) => (p.units as unknown as Unit[]).map(u => [u.kind, plainSource(u as never)])
-const untranslated = (p: ReturnType<typeof project>) => new TextDecoder().decode(patch(p, new Map()).get('main.tex'))
+const untranslated = (p: ReturnType<typeof project>) => new TextDecoder().decode(patch(p).get('main.tex'))
 
 describe('a heading takes a star, an optional short title and one title: a group after it is the text', () => {
   it('a stray { on the line after a heading, closed sections later, is walked as the body it holds (2610.31660v1)', () => {

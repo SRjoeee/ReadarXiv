@@ -3,6 +3,7 @@ import { documentBounds, inMemory, inputencOf, loadProject, markUnits, patch, ur
 import { openPaper, originalFiles, probeFiles } from '../../packages/engine/src/compile/live.ts'
 import { LAYOUT_CLASSES } from '../../packages/engine/src/marks/marks.ts'
 import { plainSource, seedFrom, sourceHash } from '../../packages/engine/tests/helpers/unit-harness.ts'
+import { namedUnits } from './helpers/named-units.ts'
 
 // The front end's round of 2026-10-06: every piece of typeset body text a unit, no TeX argument drawn as text (the
 // missing-units research: ResNet's appendix C, 37 of 117 papers missing some text)
@@ -18,8 +19,8 @@ const texts = (p: ReturnType<typeof project>) => units(p).map(textOf)
 const doc = (body: string, pre = '') => `\\documentclass{article}\n${pre}\n\\begin{document}\n${body}\n\\end{document}\n`
 /** every unit's words replaced by a mark of its own, the files as they are then typeset */
 const patched = (p: ReturnType<typeof project>, file = 'main.tex') => {
-  const translated = new Map(units(p).map((u, i) => [u, u.pieces.map(x => (x.t === 'text' ? { ...x, tr: true, s: `<T${i}>` } : x))]))
-  return new TextDecoder().decode(patch(p, translated as never, { mark: markUnits(p.units, translated as never) }).get(file))
+  const named = namedUnits(p)
+  return new TextDecoder().decode(patch(named, { mark: markUnits(named.units) }).get(file))
 }
 
 describe('the document as TeX finds it (documentBounds): a match of the raw text ended walks early or never began them', () => {
@@ -97,12 +98,9 @@ describe('the document as TeX finds it (documentBounds): a match of the raw text
     expect(texts(project(doc('Words.\n\\def\\stop#1\\end{document}\nMore words.')))).toEqual(['Words. More words.'])
     expect(texts(project(doc('Use \\verb|\\end{document}| to end.\n\nMore words.')))).toEqual(['Use to end.', 'More words.'])
   })
-  it('a front matter command in the middle of a paragraph keeps its call in the translation (re-review N1: \\note{…} was deleted)', () => {
-    // (the units written back translated, as patch writes them)
+  it('a front matter command in the middle of a paragraph keeps its call (re-review N1: \\note{…} was deleted)', () => {
     const written = (pre: string, body: string) => {
-      const paper = openPaper(new Map([['main.tex', enc(doc(body, pre))]]))
-      const tr = new Map((paper.units as unknown as Unit[]).map((u, i) => [u, u.pieces.map(x => (x.t === 'text' && /\S/.test(x.s ?? '') ? { ...x, tr: true, s: `<T${i}>` } : x))]))
-      const tex = new TextDecoder().decode(patch(paper.project as never, tr as never).get('main.tex'))
+      const tex = patched(project(doc(body, pre)))
       return tex.slice(tex.indexOf('\\begin{document}'))
     }
     // the paper's own macro, its argument handed to a command the table does not know
@@ -119,7 +117,7 @@ describe('the document as TeX finds it (documentBounds): a match of the raw text
     const paper = openPaper(new Map([['main.tex', enc('\\documentclass{article}\n% a comment: \\begin{document}\n\\begin{document}\nA paragraph of words.\n\\end{document}\n')]]))
     const probe = new TextDecoder().decode(probeFiles(paper).get('main.tex'))
     expect(probe).toContain('% a comment: \\begin{document}\n')
-    expect(probe.indexOf('AXT-FONTS')).toBeGreaterThan(probe.indexOf('% a comment'))
+    expect(probe.indexOf('LAYOUT-PROBE')).toBeGreaterThan(probe.indexOf('% a comment'))
   })
 })
 
@@ -199,7 +197,7 @@ describe('arguments as the role table reads them (arg-roles.mjs): a group no com
     expect(placeholder.start).toBeGreaterThan(third)
     expect(placeholder.end).toBeLessThan(tex.indexOf('\nAfter it.'))
     // (the command's arguments as the paper writes them, every file the marked original writes, and a translation's)
-    const marked = new TextDecoder().decode(originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+    const marked = new TextDecoder().decode(originalFiles(paper, { layout: LAYOUT_CLASSES }).get('main.tex'))
     expect(marked).toContain('\\IfFileExists{part.tex}{\\input{part}}{')
     expect(patched(project(doc(body), { 'part.tex': 'Inside the part.\n' }))).toContain('\\IfFileExists{part.tex}{\\input{part}}{')
   })
@@ -212,7 +210,7 @@ describe('arguments as the role table reads them (arg-roles.mjs): a group no com
     const files = new Map([['main.tex', enc(tex)], ['bioclass.cls', enc(cls)]])
     const paper = openPaper(files), all = paper.units as unknown as Unit[]
     expect(all.map(textOf)).toEqual(['received the degree in automation.', 'received the degree in engineering.', 'was born in 1962.'])
-    const marked = new TextDecoder().decode(originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+    const marked = new TextDecoder().decode(originalFiles(paper, { layout: LAYOUT_CLASSES }).get('main.tex'))
     expect(marked).toContain('[{\\includegraphics{a.png}}] {Ying Wang}')
     expect(marked).toContain('\\begin{bio}{Yue Ju}')
     expect(marked).toContain('\\begin{bios}{H\\r{a}kan}')
@@ -229,7 +227,7 @@ describe('arguments as the role table reads them (arg-roles.mjs): a group no com
     const body = '\\begin{tabular}{ll}\nA cell of words & another cell \\\\\n\\rowcolor{gray!15}[0pt][0pt]\n\\multicolumn{2}{l}{\\textit{A heading row of words}} \\\\\n\\end{tabular}'
     const paper = openPaper(new Map([['main.tex', enc(doc(body, '\\usepackage[table]{xcolor}'))]])), all = paper.units as unknown as Unit[]
     expect(all.map(textOf)).toEqual(['A cell of words', 'another cell', 'A heading row of words'])
-    const marked = new TextDecoder().decode(originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+    const marked = new TextDecoder().decode(originalFiles(paper, { layout: LAYOUT_CLASSES }).get('main.tex'))
     expect(marked).toContain('\\rowcolor{gray!15}[0pt][0pt]\n\\multicolumn{2}{l}{')
   })
   it('a comment\'s line end the walk passes over: the next line\'s indent TeX skips is not written back either, the units as they were (2608.30640v1, 2610.39617v1)', () => {
@@ -237,27 +235,27 @@ describe('arguments as the role table reads them (arg-roles.mjs): a group no com
     // stood where the line end was, a space TeX set where the paper has none: `hyphen-  ated`, `performance.    }`)
     const body = 'Some words here, a hyphen-%\n  ated word and \\emph{more}%\n   text after a group, written by \\LaTeX%\n written, then a figure {%\n    \\fbox{x} of words}.\n'
     const paper = openPaper(new Map([['main.tex', enc(doc(body))]])), all = paper.units as unknown as Unit[]
-    const marked = new TextDecoder().decode(originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+    const marked = new TextDecoder().decode(originalFiles(paper, { layout: LAYOUT_CLASSES }).get('main.tex'))
     expect(marked).toContain('a hyphen-ated word and \\emph{more}text after a group, written by \\axtpma')
     expect(marked).toMatch(/\\LaTeX(?:\\axtpm\{[^}]*\})? written, then a figure \{\\fbox\{x\} of words\}/)
     // (the units' pieces, and so their hashes and the translator's text, are the walk's as before: the indent is in them)
     expect(all.map(u => u.pieces.filter(p => p.t === 'text').map(p => p.s).join(''))[0]).toContain('hyphen-  ated')
   })
   it('…through every piece flush makes anew of it, and none left between a control word and a word (Devin and Codex on #552)', () => {
-    const marked = (body: string, pre = '') => new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(doc(body, pre))]])), { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+    const marked = (body: string, pre = '') => new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(doc(body, pre))]])), { layout: LAYOUT_CLASSES }).get('main.tex'))
     // (cut around an address, a letter joined to the word before the line end, a second comment line in between)
     expect(marked('Write to the alpha words%\n  test@example.com for more words.')).toMatch(/alpha words(?:\\axtpma\{[^}]*\})?test@example\.com/)
     expect(marked('Words of a caf\\\'e%\n  continued words here.')).toMatch(/caf\\'econtinued words here/)
     expect(marked('Set by \\LaTeX% first\n  % second\nwritten here, in words.')).toMatch(/\\LaTeX(?:\\axtpm\{[^}]*\})? written here/)
   })
   it('…but not in a paper that makes spaces active, where TeX reads the indent (CodeRabbit on #552)', () => {
-    const marked = (body: string, pre: string) => new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(doc(body, pre))]])), { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+    const marked = (body: string, pre: string) => new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(doc(body, pre))]])), { layout: LAYOUT_CLASSES }).get('main.tex'))
     for (const pre of ['\\newcommand{\\code}{\\obeyspaces}', '\\catcode`\\ =13 \\def {\\space}']) expect(marked('A hyphen-%\n  ated word of the paper.', pre)).toContain('hyphen-  ated')
   })
   it('…a control word met by an address or a word of letters past ASCII once its indent is gone; a class of active spaces too (Codex and CodeRabbit on #552)', () => {
-    const marked = (body: string, more: [string, string][] = [], cls = 'article') => new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(`\\documentclass{${cls}}\n\\begin{document}\n${body}\n\\end{document}\n`)], ...more.map(([f, t]): [string, Uint8Array] => [f, enc(t)])])), { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+    const marked = (body: string, more: [string, string][] = [], cls = 'article') => new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(`\\documentclass{${cls}}\n\\begin{document}\n${body}\n\\end{document}\n`)], ...more.map(([f, t]): [string, Uint8Array] => [f, enc(t)])])), { layout: LAYOUT_CLASSES }).get('main.tex'))
     // (written with no mark of ours too, where nothing else stands between them)
-    const plain = (body: string) => new TextDecoder().decode(patch(project(doc(body)), new Map()).get('main.tex'))
+    const plain = (body: string) => new TextDecoder().decode(patch(project(doc(body))).get('main.tex'))
     for (const write of [marked, plain]) {
       expect(write('Words set with \\bfseries%\n  test@example.com for more words.')).not.toContain('\\bfseriestest')
       expect(write('Words set with \\bfseries%\n  École normale words.')).not.toContain('\\bfseriesÉcole')
@@ -265,15 +263,15 @@ describe('arguments as the role table reads them (arg-roles.mjs): a group no com
     expect(marked('A hyphen-%\n  ated word of the paper.', [['custom.cls', '\\LoadClass{article}\\AtBeginDocument{\\obeyspaces}']], 'custom')).toContain('hyphen-  ated')
   })
   it('…a symbolic active space too, and a control word inside a joined piece keeps its end (Codex on #552)', () => {
-    const marked = (body: string, pre = '') => new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(doc(body, pre))]])), { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+    const marked = (body: string, pre = '') => new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(doc(body, pre))]])), { layout: LAYOUT_CLASSES }).get('main.tex'))
     expect(marked('A hyphen-%\n  ated word of the paper.', '\\catcode32=\\active\\def {\\space}')).toContain('hyphen-  ated')
     const pre = '\\newcommand{\\prefix}[1]{Foo#1}'
-    const plain = new TextDecoder().decode(patch(project(doc('Words with \\prefix\\L%\n  ukasz are here.', pre)), new Map()).get('main.tex'))
+    const plain = new TextDecoder().decode(patch(project(doc('Words with \\prefix\\L%\n  ukasz are here.', pre))).get('main.tex'))
     for (const out of [plain, marked('Words with \\prefix\\L%\n  ukasz are here.', pre)]) expect(out).not.toContain('\\Lukasz')
   })
   it('…and in an entry, cut around its year (Devin on #552)', () => {
     const tex = '\\documentclass{article}\n\\begin{document}\nText.\n\\begin{thebibliography}{1}\n\\bibitem{a} A. Author. Alpha words%\n  2020 nearby words of the title.\n\\end{thebibliography}\n\\end{document}\n'
-    const out = new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(tex)]])), { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+    const out = new TextDecoder().decode(originalFiles(openPaper(new Map([['main.tex', enc(tex)]])), { layout: LAYOUT_CLASSES }).get('main.tex'))
     expect(out.slice(out.indexOf('Alpha words'), out.indexOf('nearby'))).toMatch(/^Alpha words(?:\\axt\w+\{[^}]*\})*2020(?:\\axt\w+\{[^}]*\})* $/)
   })
   it('a control word the source ends with a comment before a word is ended by a space where a unit is written back (2610.40394v1\'s author block)', () => {
@@ -281,12 +279,10 @@ describe('arguments as the role table reads them (arg-roles.mjs): a group no com
     // gone from the base page, and the guard's two compiles found no unit to blame)
     const body = '\\author{%\n\\normalfont\\bfseries%\nYouqing Fang$^{1}$, \\authorcr\n\\bfseries%\nBin Liu$^{2}$}\n\\maketitle\nThe body of words.'
     const paper = openPaper(new Map([['main.tex', enc(doc(body, '\\providecommand\\authorcr{\\\\}'))]]))
-    const marked = new TextDecoder().decode(originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+    const marked = new TextDecoder().decode(originalFiles(paper, { layout: LAYOUT_CLASSES }).get('main.tex'))
     expect(marked).not.toMatch(/\\bfseries(?:Youqing|Bin)/)
     expect(marked).toMatch(/\\bfseries Youqing/)
     expect(marked).toMatch(/\\bfseries Bin/)
-    // (a translation's text after the control word keeps its empty group, which ends the name under XeTeX's letters too)
-    expect(patched(project(doc(body, '\\providecommand\\authorcr{\\\\}')))).not.toMatch(/\\bfseries<T/)
   })
   it('a group right after \\begin{env} is the body\'s where the environment takes none (2608.25304\'s proofs, 1810.04805\'s appendix title) or fewer (a tabular\'s first cell)', () => {
     expect(texts(project(doc('\\begin{proof}\n{Iterating and summing gives the bound.}\n\\end{proof}')))).toEqual(['Iterating and summing gives the bound.'])
@@ -560,12 +556,12 @@ describe('hyperref\'s \\texorpdfstring{TeX}{PDF}: its first argument is the text
   })
 })
 
-describe('a line of names a translation may widen goes into \\axtwide, but not one that ends a table\'s row', () => {
-  it('authblk\'s \\authorcr (2608.03994, its authors reached through the preamble\'s \\input): set in a box, it stopped TeX at \\maketitle', () => {
+describe('a line of names after a command that ends a table\'s row', () => {
+  it('authblk\'s \\authorcr (2608.03994, its authors reached through the preamble\'s \\input) stays before the names', () => {
     const p = project(doc('\\maketitle\nBody.', '\\author[1]{Christopher Schroeder}\n\\author[4]{\\authorcr Martin Potthast}'))
     const tex = patched(p)
-    expect(tex).toMatch(/\\author\[1\]\{\\axtwide\{<T0>\}\}/)
-    expect(tex).toMatch(/\\author\[4\]\{\\authorcr(?:\{\}| )<T1>\}/)
+    expect(tex).toMatch(/\\author\[1\]\{<T0>\}/)
+    expect(tex).toMatch(/\\author\[4\]\{\\authorcr ?<T1>\}/)
   })
 })
 
@@ -596,14 +592,6 @@ describe('a theorem\'s title is the reader\'s text (the coverage policy: 309 tit
     const p = project(doc('\\begin{theorem}[Convergence of the scheme]\nThe scheme converges.\n\\end{theorem}\n\\begin{proof}[Proof of Theorem~\\ref{t}]\nBy induction.\n\\end{proof}', '\\newtheorem{theorem}{Theorem}'))
     expect(units(p).map(u => [u.kind, textOf(u)])).toEqual([['heading', 'Convergence of the scheme'], ['theorem', 'The scheme converges.'], ['heading', 'Proof of Theorem'], ['theorem', 'By induction.']])
     expect(patched(p)).toContain('\\begin{theorem}[<T0>]')
-  })
-  it('a translated title holding a ] of its own goes in a group, its brackets not ended early (review M5); one without stays as it is', () => {
-    const p = project(doc('\\begin{theorem}[Convergence of the scheme]\nThe scheme converges.\n\\end{theorem}', '\\newtheorem{theorem}{Theorem}'))
-    const as = (s: string) => new Map(units(p).map(u => [u, u.pieces.map(x => (x.t === 'text' ? { ...x, tr: true, s: u.kind === 'heading' ? s : x.s } : x))]))
-    const write = (s: string) => new TextDecoder().decode(patch(p, as(s) as never).get('main.tex'))
-    expect(write('\u6536\u655b [\u89c1\u9644\u5f55]')).toContain('\\begin{theorem}[{\u6536\u655b [\u89c1\u9644\u5f55]}]')
-    expect(write('\u6536\u655b {[}\u89c1\u9644\u5f55{]}')).toContain('\\begin{theorem}[\u6536\u655b {[}\u89c1\u9644\u5f55{]}]')
-    expect(write('\u6536\u655b')).toContain('\\begin{theorem}[\u6536\u655b]')
   })
   it('a theorem defined in a package\'s file or by thmtools; keys in the brackets (thmtools\' name=…, label=…) stay', () => {
     expect(texts(project(doc('\\begin{claim}[A claim]\nWords.\n\\end{claim}'), { 'defs.sty': '\\declaretheorem{claim}' }))).toEqual(['A claim', 'Words.'])

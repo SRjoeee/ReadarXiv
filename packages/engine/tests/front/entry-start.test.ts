@@ -27,7 +27,7 @@ const startPiece = (u: { pieces: readonly Piece[] }) => {
 /** the marked main file, each unit's start and end marks markUnits' */
 const marked = (entries: string) => {
   const paper = paperOf(entries)
-  return dec(patch(paper.project as never, new Map(), { mark: markUnits(paper.units) }).get('main.tex')!)
+  return dec(patch(paper.project as never, { mark: markUnits(paper.units) }).get('main.tex')!)
 }
 
 const ACM = (key: string, year: string, title: string) =>

@@ -27,14 +27,14 @@ const markedOf = (code: string | null) => {
   // (its box begun apart from a word, as TeX answers for a call that opens with \textsuperscript: its opening mark may stand)
   const tex = new TextDecoder('latin1').decode(
     originalFiles(paper, {
-      lines: true,
       layout: LAYOUT_CLASSES,
       switches,
       apart: ['\\authmarkx{1}'],
       complete: paper.project.complete,
     }).get('main.tex'),
   )
-  return tex.slice(tex.indexOf('\\author'), tex.indexOf('\\maketitle'))
+  const from = tex.indexOf('\\author{')
+  return tex.slice(from, tex.indexOf('\\maketitle', from))
 }
 const closingAfter = (tex: string, src: string) => /^\\protect\\axtpm\{p\d+\.\d+b\}/.test(tex.slice(tex.indexOf(src) + src.length))
 
@@ -67,7 +67,7 @@ describe('F’s closing mark on TeX’s answer alone', () => {
       ]),
     )
     const tex = new TextDecoder('latin1').decode(
-      originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'),
+      originalFiles(paper, { layout: LAYOUT_CLASSES }).get('main.tex'),
     )
     expect(closingAfter(tex, '\\textsuperscript{2}')).toBe(false)
   })

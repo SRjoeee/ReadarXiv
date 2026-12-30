@@ -174,7 +174,8 @@ it serves, where each object goes.
    `packages/engine/src/compile/paper.ts`: the probe, the marks of `packages/engine/src/marks/marks.ts`, the guard of
    `packages/engine/src/compile/guard.ts`), or reads a stored instrument back where A's facts are the ones it was made for.
    What is stored of a compile is `plan.ts`'s (`storedInstrumentOf`). `instrumentOf`
-   (`packages/engine/src/instrument/instrument.ts`) then states the instrument over B.
+   (`packages/engine/src/instrument/instrument.ts`) then states the instrument over B, and B's pages are counted as read: another
+   count than A's is refused.
 3. The back half, `prepareBack`: A read once (`packages/engine/src/read.ts`), aligned with B, located, wrapped
    (`packages/engine/src/wrap/wrap.ts`) and cut into the bundle's objects, each handed to the host as it is made; then a tally.
    The prepare tells the host its stages as `PREPARE_STAGES` names them (`packages/format/src/doc.ts`).
@@ -259,6 +260,7 @@ a gate is named by its id there. The rows after them are this repository's own.
 | D: no unit drawn or laid at the frozen baseline (the released reader's output, recorded in the lab) is lost, but for the acceptance list | `prepare-diff`; `typeset-today`; the private repository's sweep against its staging server | |
 | Display: no page drawn worse than today's reader draws it, a difference only where nearer A | `display` (`lab/typeset/parity/`: both drawn beside A's page with the same rows) | |
 | I11: every box of a lit unit painted whole on both panes, as the reader's painter draws it | the reader gate's entry (`lab/typeset/gate-l1.mjs` with `--entry`, `lab/typeset/painted.mjs`), counted from its summary by `reader-parts` and `sentence-cover` (`lab/release-check/gates.mjs` `entryRunOf`: 0 the only passing value, never read from the run's exit); `packages/reader/tests/highlight-display-rows.test.ts`; `tests/lab/parity-paint-binds.test.ts` (the display gate's paint model the painter's outlines) | |
+| The PDF our compile hands on holds the paper: TeX came to the end of the document, and the pages are as many as arXiv's | `tests/pdf-reader/document-end.test.ts`, `delivered-whole.test.ts` (with TeX), `packages/engine/tests/front.test.ts` | |
 | A package imports only the packages `PACKAGES` allows, by entry; nothing of the extension | `scripts/check-boundary.mjs` (`pnpm lint`) | |
 | No file under `packages/` names an LLM gateway (its host or a `cf-aig-` header): the host gives the URL and the headers | `scripts/check-boundary.mjs` `gatewayNamesIn` (`pnpm lint`) | |
 | The core is platform-free; today's engine imports only what `ENGINE_ALLOW` and `ENGINE_PACKAGES` name | `scripts/check-boundary.mjs` | |

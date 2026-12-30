@@ -1,6 +1,6 @@
 // The reading of a PDF font's names by the table they are defined by, held once for the engine and the typesetter: a
-// PostScript name's design and class (a PDF's fonts: classifyFont, and the paper's body family they weigh for, familyOfFonts)
-// and an NFSS family name's text family (the TeX path's font probe: familyOfProbe). The engine's role table reads it
+// PostScript name's design and class (classifyFont), and the paper's body family they weigh for (familyOfFonts). The engine's
+// role table reads it
 // (packages/engine/src/fonts/font-roles.ts, which re-exports it at its old path) and so does the typesetter (typeset
 // breaker/font-names.ts, the paper's English family).
 // Imports nothing.
@@ -20,19 +20,15 @@ export interface FontClass {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The names. A design, its class, its PostScript names (a PDF font's, its subset tag stripped), and a text family's NFSS
-// family names (anchored, as \rmdefault and the rest hold them: the probe reads a paper's body family by them, and a name of
-// no text family, a sans's or a mono's among them, falls to the roman's, familyOfProbe). Computer Modern, cm-super, Latin
-// Modern and Libertine's names carry their series and shape in codes of their own and are read apart (computerModern,
+// The names. A design, its class, and its PostScript names (a PDF font's, its subset tag stripped). Computer Modern, cm-super,
+// Latin Modern and Libertine's names carry their series and shape in codes of their own and are read apart (computerModern,
 // latinModern, libertine); every other name's weight and slant come from its style words. Mono and sans before the text
 // families, so that DejaVu Sans Mono is mono.
 //
-// What a pattern decides is whether a name is one of its design's, and each name it holds is defined outside this table: an
-// NFSS family name is the one LaTeX's font selection holds for a family that a package's font definition files declare
-// (\DeclareFontFamily: psnfss's t1ptm.fd declares `ptm`) or that fontspec makes of an OpenType family; a PostScript name is
-// the name a font file gives itself (a Type 1 font's FontName, an OpenType font's name table ID 6), by which a PDF names the
+// What a pattern decides is whether a name is one of its design's, and each name it holds is defined outside this table: the
+// name a font file gives itself (a Type 1 font's FontName, an OpenType font's name table ID 6), by which a PDF names the
 // font. A name no paper of the corpus is set in takes each pattern's either side (tests/pdf-reader/font-roles.test.ts)
-const DESIGNS: readonly { design: Design; cls: FontClass['cls']; nfss?: RegExp; ps: RegExp; bold?: RegExp }[] = [
+const DESIGNS: readonly { design: Design; cls: FontClass['cls']; ps: RegExp; bold?: RegExp }[] = [
   // math: drawn as the layer's math face, set as the paper's math in TeX
   {
     design: 'cm',
@@ -71,38 +67,33 @@ const DESIGNS: readonly { design: Design; cls: FontClass['cls']; nfss?: RegExp; 
     ps: /^(?:LibertinusSans|LinBiolinum|LinuxBiolinum)/,
   },
   // text: the English families
-  { design: 'cm', cls: 'serif', nfss: /^(?:cmr|lmr|cmdh|lmdh|cmfib|cmfr)$/, ps: /^CMU(?:Serif|ClassicalSerif)/ },
+  { design: 'cm', cls: 'serif', ps: /^CMU(?:Serif|ClassicalSerif)/ },
   {
     design: 'times',
     cls: 'serif',
-    nfss: /^(?:ptm|qtm|ntx|txr|utm|ztm|Tempora|TeXGyreTermes|NimbusSerif)/,
     ps: /^(?:NimbusRomNo9L|NimbusRom|NimbusRoman|Times|TeXGyreTermes|Tempora|ztm-)/,
   },
   {
     design: 'libertine',
     cls: 'serif',
-    nfss: /^(?:LinuxLibertine|fxl|LibertinusSerif|Libertinus(?!Sans|Mono|Math))/,
     ps: /^(?:LibertinusSerif|LinLibertine|LinuxLibertine)/,
   },
   {
     design: 'palatino',
     cls: 'serif',
-    nfss: /^(?:ppl|qpl|npx|zpl|Domitian|TeXGyrePagella)/,
     ps: /^(?:URWPalladioL|Palatino|TeXGyrePagella|P052|Domitian|Palladio|BookAntiqua|Pazo(?!Math))/,
   },
   {
     design: 'charter',
     cls: 'serif',
-    nfss: /^(?:bch|mdbch|XCharter|Charter)/,
     ps: /^(?:XCharter|CharterBT|BitstreamCharter|Charter|CharisSIL)/,
   },
   {
     design: 'garamond',
     cls: 'serif',
-    nfss: /^(?:ebg|EBGaramond|ugm|mdugm|zgm|GaramondLibre|garamondx)/,
     ps: /^(?:EBGaramond|AGaramond|AdobeGaramond|Garamond|URWGaramond)/,
   },
-  { design: 'utopia', cls: 'serif', nfss: /^(?:put|mdput|fut|Erewhon|Utopia)/, ps: /^(?:Utopia|Erewhon)/ },
+  { design: 'utopia', cls: 'serif', ps: /^(?:Utopia|Erewhon)/ },
 ]
 /** the English families a paper's body is set in */
 export const ENGLISH_FAMILIES: readonly EnglishFamily[] = Object.freeze([
@@ -275,18 +266,6 @@ export function classifyFont(postScript: string): FontClass {
   if (row) return fontClass(row.cls, row.design, row.bold ? row.bold.test(name) : bold, italic, caps, true)
   const cls = MONO_WORD.test(name) ? 'mono' : SANS_WORD.test(name) ? 'sans' : MATH_WORD.test(name) ? 'math' : 'serif'
   return fontClass(cls, 'other', bold, italic, caps, false)
-}
-
-/** the paper's body family, from the font probe's NFSS names (latex-front.mjs FONT_PROBE): the body's where it is a text
- *  family, else the roman's (a paper whose body is set sans keeps its serif's weights); `other` for a name of no family */
-export function familyOfProbe(probe: { rm: string; sf: string; tt: string; body: string } | null): EnglishFamily {
-  if (!probe) return 'other'
-  for (const family of [probe.body, probe.rm]) {
-    const name = String(family ?? '')
-    const row = name.length <= NAME_MAX ? DESIGNS.find((d) => d.nfss?.test(name)) : null
-    if (row?.cls === 'serif') return row.design as EnglishFamily
-  }
-  return 'other'
 }
 
 /** the paper's body family, from the layout file's fonts weighted by the lines each sets: the text family that sets the

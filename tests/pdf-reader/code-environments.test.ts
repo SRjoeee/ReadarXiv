@@ -141,8 +141,8 @@ describe('an environment of the paper\'s own that opens a verbatim is read by li
     it(`${what}: an \\end{document} in its lines ends nothing, and nothing of the reader's goes on its \\end's line`, () => {
       const p = openPaper(new Map([['main.tex', enc(source(pre))]]))
       expect((p.units as unknown as Unit[]).map(textOf)).toEqual(['A paragraph before the block.', 'The paragraph after the block.'])
-      const tex = new TextDecoder().decode(originalFiles(p, { lines: true }).get('main.tex'))
-      expect(tex).toContain('\\end{fx}\n\\axtlines{1}\\leavevmode\\axtmark{1s}The paragraph after the block.')
+      const tex = new TextDecoder().decode(originalFiles(p).get('main.tex'))
+      expect(tex).toContain('\\end{fx}\n\\leavevmode\\axtmark{1s}The paragraph after the block.')
     })
   }
   it('a \\begin of one in a definition\'s body begins nothing where it is defined: the document after it is read whole', () => {

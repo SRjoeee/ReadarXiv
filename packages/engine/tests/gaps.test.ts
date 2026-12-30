@@ -38,7 +38,7 @@ function roomsOf(spec: PageSpec[], units: InstrumentUnit[], own: number[][], tex
   return L.members.map((m) => m.room)
 }
 const frames = [{ block: [72, 540] as [number, number], columns: [[72, 540]] as [number, number][], foot: 100 }]
-/** a paragraph's statement (AXT-LINES): \baselineskip 12, \parskip and its shrink */
+/** a paragraph's statement (AXT-SKIPS): \baselineskip 12, \parskip and its shrink */
 const para = (unit: number, parskip = 0, parskipShrink = 0) => ({ unit, baselineskip: 12, parskip, parskipShrink })
 /** a heading's statement (AXT-SECT): article's \section at 10 pt, signed as the class gives it */
 const section = (unit: number) => ({

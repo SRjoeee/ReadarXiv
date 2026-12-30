@@ -1,6 +1,6 @@
 // lab/pdf/spikes/layout-make.mjs
 // The layout maker on one paper (or several), end to end as the prepare will run it (Plan 8b, Tasks 6 and 6b): the
-// paper's own switch (TeX's answers to the mark probe, set in the font probe's compile: live.mjs probeFiles `marks`),
+// paper's own switch (TeX's answers to the mark probe, set in the mark probe's compile: live.mjs probeFiles),
 // its layout compile — its marked original with the layout marks of every class on and that switch (live.mjs
 // originalFiles with `layout`), compiled natively as the container compiles (latexmk in Docker's texlive/texlive:latest,
 // --network none, 2 CPUs, 3 GB, 600 s, the date pinned), cached by its files' hash —, its marks file (marks.mjs
@@ -94,7 +94,7 @@ for (const id of process.argv.slice(2).length ? process.argv.slice(2) : Object.k
     for (const [p, b] of [...all].sort((a, b) => (a[0] < b[0] ? -1 : 1))) hash.update(p).update(b)
     return hash.digest('hex').slice(0, 16)
   }
-  const samples = probeSamples(paper.units, paper.project.complete), probe = probeFiles(paper, { marks: true }), probeLog = join(dir, `probe-${keyOf(probe)}.log`)
+  const samples = probeSamples(paper.units, paper.project.complete), probe = probeFiles(paper), probeLog = join(dir, `probe-${keyOf(probe)}.log`)
   if (!existsSync(probeLog)) {
     const pdir = join(dir, 'probe')
     rmSync(pdir, { recursive: true, force: true })
@@ -113,7 +113,7 @@ for (const id of process.argv.slice(2).length ? process.argv.slice(2) : Object.k
     try { parseLayoutMarks(new Uint8Array(readFileSync(marksFile))); return true } catch { return false }
   }
   let compileMs = null
-  const marked = originalFiles(paper, { lines: true, layout: LAYOUT_CLASSES, switches, inkless })
+  const marked = originalFiles(paper, { layout: LAYOUT_CLASSES, switches, inkless })
   const key = keyOf(marked)
   if (!cached(key)) {
     rmSync(build, { recursive: true, force: true })

@@ -26,7 +26,7 @@ import type { Instrument } from '../instrument.ts'
 import { abstractTitles } from './abstract-titles.ts'
 import { END, TRAIL } from './facts.ts'
 import { factsOf } from './facts-pass.ts'
-import { keepArtefacts } from './artefacts.ts'
+import { keepArtefacts, keepOwnParagraphs } from './artefacts.ts'
 import { endMarks } from './end-marks.ts'
 import { frameTurned, holdTurned } from './turned-frames.ts'
 import { framesOnPage, type PaintedFrame } from './frames.ts'
@@ -159,7 +159,7 @@ function covers(segs: ArrayLike<number>, along: 0 | 1): boolean {
 
 // ---- the facts of each located member read off the page for the typesetter (facts-pass.ts)
 function facts(w: Work, owned: Owned): void {
-  const { ins, inkA, m, unitB, roleB, pieceB, pageA, framesA, paintedA } = w.ix
+  const { ins, inkA, m, unitB, roleB, pieceB, pageA, paraEnds, framesA, paintedA } = w.ix
   const { members, units } = w
   factsOf({
     ins,
@@ -171,6 +171,7 @@ function facts(w: Work, owned: Owned): void {
     unitB,
     roleB,
     pieceB,
+    ends: paraEnds,
     units,
     framed: new Set(framesA.keys()),
     painted: paintedA,
@@ -188,6 +189,7 @@ export function locate(ins: Instrument, inkA: Doc, m: Mapping, o: LocateOptions 
   const held = holdTurned(w) // 1b: the units TeX set turned held out of the page's readings, for their frames
   claimTrails(w, claims) // 2
   keepArtefacts(w, claims) // 3
+  keepOwnParagraphs(w) // 3b
   unitsMadeOnA(w, claims, o) // 4 (5, the units born on A, went with PIPELINE 135: page-units.ts)
   abstractTitles(w) // 4b
   lineGeometry(w, claims) // 6: reads an ownership still open

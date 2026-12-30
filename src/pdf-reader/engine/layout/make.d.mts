@@ -77,7 +77,7 @@ export interface LayoutStats {
   colours: { pieces: number; evaluated: number }
   /** by the unit's kind: the units with a label, of the located units whose start mark was carried to their first line */
   labels: Record<string, [found: number, units: number]>
-  frames: { units: number; split: number; lineCountChecked: number; lineCountEqual: number }
+  frames: { units: number; split: number }
   /** |baseline − TeX's start or end mark|, pt */
   baselines: { first: number[]; last: number[] }
   /** pages past OPS_CAP, STEPS_MAX, GLYPHS_PAGE or BOXES_CAP, or drawing in a state lost past STACK_MAX (ink.mjs): no ink */

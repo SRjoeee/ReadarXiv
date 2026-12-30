@@ -5,7 +5,7 @@ export { DRAFT_OPTION, PIPELINE_VERSION, citationLines, keptFor, openPaper, orig
 // the versions a reader checks a bundle against
 export { PDFJS } from './pipeline/versions.mjs'
 // the front end, without the compile path's TeX (translate has the units' plain text, mt.mjs unitText)
-export { MARK_DEF, NO_ARG_COMMANDS, displayLetters, documentBounds, inMemory, inputencOf, jobName, lastTexLog, latin1, latin1Bytes, lineBreaks, loadProject, localizeNames, markUnits, normalizePath, patch, tableGrid } from './source/latex-front.mjs'
+export { MARK_DEF, NO_ARG_COMMANDS, displayLetters, documentBounds, inMemory, inputencOf, jobName, lastTexLog, latin1, latin1Bytes, loadProject, markUnits, normalizePath, patch, tableGrid } from './source/latex-front.mjs'
 export { analyze } from './source/paper-meta.mjs'
 export { gunzip, unpackSource, untar } from './source/tar.mjs'
 // a directory as a project (Node only)
@@ -58,5 +58,6 @@ export { DRAW_ARGS, DRAW_BYTES, DRAW_COORD, DRAW_DEST, DRAW_FALLBACK, DRAW_FONTS
 export { drawDataOf } from './pipeline/draw-data.mjs'
 export type { Draw, DrawDest, DrawFont, DrawItem, DrawLink, DrawSource } from './layer-proto/draw.mjs'
 export { isMemoryError } from '@readarxiv/engine'
+export { completeLog } from './pipeline/typeset/tex.mjs'
 // the faces' coverage and metrics
 export { COVERAGE, COVERAGE_SOURCE, METRICS } from './rules/font-coverage.mjs'

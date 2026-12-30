@@ -25,7 +25,7 @@ const units = (p: ReturnType<typeof projectOf>) => p.units as unknown as Unit[]
 const texts = (p: ReturnType<typeof projectOf>) => units(p).map(u => plainSource(u as never))
 const doc = (body: string, pre = '') => `\\documentclass{article}\n${pre}\n\\begin{document}\n${body}\n\\end{document}\n`
 /** the main file written back with no unit translated */
-const untranslated = (p: ReturnType<typeof projectOf>) => patch(p, new Map()).get('main.tex')
+const untranslated = (p: ReturnType<typeof projectOf>) => patch(p).get('main.tex')
 
 describe('S1: a paper macro that sets words of its own is its expansion, never a wrapper of its argument', () => {
   it('\\newcommand{\\nb}[1]{Notebook~#1}: the call is "Notebook 4", one text with the call as its source (2610.21547)', () => {

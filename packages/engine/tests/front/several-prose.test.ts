@@ -21,7 +21,7 @@ const unitsOf = (preamble: string, body: string): Unit[] =>
   loadProject(inMemory(new Map([['main.tex', enc(doc(preamble, body))]])), 'main.tex', { tables: true }).units
 const marked = (preamble: string, body: string): string => {
   const out = new TextDecoder().decode(
-    originalFiles(openPaper(new Map([['main.tex', enc(doc(preamble, body))]])), { lines: true, layout: MARK_CLASSES }).get(
+    originalFiles(openPaper(new Map([['main.tex', enc(doc(preamble, body))]])), { layout: MARK_CLASSES }).get(
       'main.tex',
     )!,
   )
