@@ -24,7 +24,6 @@ import {
   displayPiece,
   followsOf,
   LAYOUT_TEX,
-  LAYOUT_TEX_REDUCED,
   layoutMarking,
   MARK_CLASSES,
   NAMES_TEX,
@@ -439,16 +438,7 @@ describe("the carrier's TeX takes no name the rest of a marked head has", () => 
   // (its scratch box and count were \axt@cc and \axt@uc, a cell's statement in LAYOUT_TEX: every marked cell of a paper with a
   // carrier then failed, "Forbidden control sequence found while scanning use of \axt@tec", 2307.16209v1 refused)
   it('each macro, register and switch CARRY_TEX defines is named nowhere else, but the two marks it wraps', () => {
-    const others = [
-      MARK_DEF,
-      DVI_MARK_DEF,
-      LAYOUT_TEX,
-      LAYOUT_TEX_REDUCED,
-      STATEMENTS_TEX,
-      ASK_TEX,
-      DVI_LAYOUT_TEX,
-      CALL_TEX,
-    ]
+    const others = [MARK_DEF, DVI_MARK_DEF, LAYOUT_TEX, STATEMENTS_TEX, ASK_TEX, DVI_LAYOUT_TEX, CALL_TEX]
     others.push(NAMES_TEX, classNamesTex(['\\begin{IEEEproof}']), refsTex(['key']))
     others.push(regionsTex(['verbatim', 'lstlisting'], ['codebody']))
     const defined = new Set(

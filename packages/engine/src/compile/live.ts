@@ -1,5 +1,5 @@
 // The paper's pipeline before any compile (docs/PDF-READER.md §19.3): a paper's files opened into its units (openPaper), and
-// the files the prepare compiles from them — the mark probe (probeFiles), the marked original (originalFiles, markedPreamble) —
+// the files the prepare compiles from them — the mark probe (probeFiles), the marked original (originalFiles) —
 // with the readings of a compile (ranThrough, stoppedShort, listsMissing, notFound). No translation is set by TeX here: the
 // layer draws the translation over our base page, and the web's rows hold it.
 import { analyze } from '../source/paper-meta.ts'
@@ -16,15 +16,11 @@ import {
   classNamesTex,
   DVI_LAYOUT_TEX,
   inkSamples,
-  LAYOUT_CLASSES,
   LAYOUT_TEX,
-  LAYOUT_TEX_REDUCED,
   layoutMarking,
   leadSamples,
   literalNames,
   markProbeTex,
-  POINTS_TEX,
-  POINTS_TEX_REDUCED,
   probeSamples,
   STATEMENTS_TEX,
   refKeysOf,
@@ -48,10 +44,9 @@ import {
   texFilesOf,
   texText,
 } from '../source/latex-front.ts'
-import { completeLog, END_TEX, unbalancedUnits } from './guard.ts'
+import { completeLog, END_TEX } from './guard.ts'
 import type { CompleteGiven, MarkClass, Switches } from '../marks/marks.ts'
 import type { Fsys, SourceUnit, UnitSpan } from '../source/latex-front.ts'
-import type { UnitLines } from './tex-errors.ts'
 
 /** a compile as the host answers it (the box's, the web runner's, the TeX page's): whether TeX ran, its PDF, the aux and .bbl of
  *  its last pass, its log, its time, its error, the hosts it asked of the network, its passes, the files it wrote, the host's
@@ -155,22 +150,22 @@ function withAsks(u: SourceUnit, asks: readonly { src: string; nth: number; ask:
   }
   return { ...u, pieces }
 }
-/** what originalFiles writes into `spans`: the main file's head of ours (`skip`), the TeX in that head that defines the marks
- *  (`marks`, marksTex), and each unit's lines and bytes, when asked */
-export type Spans = { skip?: number; marks?: string; lines?: () => UnitLines<SourceUnit>[] }
+/** a unit's lines (1-based) in a file a compile was given */
+export type UnitLines = { file: string; unit: SourceUnit; first: number; last: number }
+/** what originalFiles writes into `spans`: each unit's lines, when asked */
+export type Spans = { lines?: () => UnitLines[] }
 /**
  * The TeX that defines every mark the marking writes, as the marked original's head holds it and the mark probe over the marked
- * preamble takes it: MARK_DEF's unit marks, LAYOUT_TEX (`layout`, its full or reduced form) and the head's parts after it
- * (`then`: the statements, the asks), each followed by its DVI form under `latex` (`dvi`), CALL_TEX where a unit states an
+ * preamble takes it: MARK_DEF's unit marks, LAYOUT_TEX and the head's parts after it (`then`: the statements, the asks), each followed by its DVI form under `latex` (`dvi`), CALL_TEX where a unit states an
  * author's call (`called`), after LAYOUT_TEX whose \axt@set it uses, and CARRY_TEX where the marking writes a carrier, the
  * opening mark of a piece first in the paragraph TeX resumes after a display (`carried`), after LAYOUT_TEX whose marks it wraps,
  * its paragraph end (CARRY_END_TEX) before LAYOUT_TEX, so that it runs before every para/end hook of ours
  */
-const marksTex = (dvi: boolean, layout: string, called: boolean, then = '', carried = false): string =>
+const marksTex = (dvi: boolean, called: boolean, then = '', carried = false): string =>
   MARK_DEF +
   (dvi ? DVI_MARK_DEF : '') +
   (carried ? CARRY_END_TEX : '') +
-  layout +
+  LAYOUT_TEX +
   then +
   (dvi ? DVI_LAYOUT_TEX : '') +
   (called ? CALL_TEX : '') +
@@ -189,7 +184,6 @@ export type OriginalOptions = {
   unmarked?: ReadonlySet<number> | null
   names?: boolean
   transcode?: boolean
-  reduced?: boolean
   statements?: boolean
   /** with `layout`: the ink probe's asks where the document uses each sample (askPlan; the loop's first pass, compile/paper.ts
    *  markedOfPaper `asks`), ASK_TEX in the head; none, or none asked: the bytes as before */
@@ -445,10 +439,7 @@ const uncommentedTex = (t: string): string => t.replace(/(?<!\\)((?:\\\\)*)%[^\n
  *  `latex` (source/latex-front.ts dviEngine), each
  *  followed by its DVI marks (DVI_MARK_DEF, marks/marks.ts DVI_LAYOUT_TEX), so that the probe asks TeX about the marks the DVI
  *  compile sets */
-export function probeFiles(
-  paper: Paper,
-  { preamble = null }: { preamble?: { text: string; marks: string } | null } = {},
-): Map<string, Uint8Array> {
+export function probeFiles(paper: Paper): Map<string, Uint8Array> {
   const { fsys, project } = paper
   // (the main file as the front end reads it, its line ends TeX's: read raw, a lone-CR preamble's first comment hid its
   // \begin{document}, and the probe was the whole document and a second one)
@@ -459,74 +450,20 @@ export function probeFiles(
     [
       project.main,
       latin1Bytes(
-        `${probeHead(paper, preamble)}${END_TEX}${preamble !== null ? preamble.text : text.slice(0, at)}\\begin{document}${probe}\\end{document}\n`,
+        `${marksTex(dviEngine(paper.meta?.compiler), false)}${classNamesTex(texsOf(fsys))}${END_TEX}${text.slice(0, at)}\\begin{document}${probe}\\end{document}\n`,
       ),
     ],
   ])
 }
-/** the mark probe's head: the TeX that defines the marks (marksTex), the class names' wraps; over the marked preamble
- *  (`preamble`), the marked original's own marksTex, so that every mark that preamble carries is defined as the marked compile
- *  defines it */
-const probeHead = ({ fsys, meta }: Paper, preamble: { marks: string } | null): string =>
-  (preamble ? preamble.marks : marksTex(dviEngine(meta?.compiler), LAYOUT_TEX, false)) + classNamesTex(texsOf(fsys))
 /** the text of each of the paper's TeX files (a class's own name it calls: marks/marks.ts classNamesTex) */
 const texsOf = (fsys: Fsys): string[] =>
   fsys
     .list()
     .filter((p) => /\.(?:tex|ltx)$/i.test(p))
     .map((p) => latin1(fsys.read(p) ?? new Uint8Array()))
-/**
- * The paper's preamble as the marked original writes it, for the mark probe (probeFiles `preamble`): the main file's text up to its
- * \begin{document} with the layout marks (originalFiles `layout`), every class marked as no probe's
- * answer takes one off, `complete` as the marked original's, no babel name wrapped, a unit whose writing changes its file's brace
- * balance written as the paper's own (guard.ts unbalancedUnits) — so that TeX reads the units the preamble holds, marked,
- * where the marked compile will, before it: a class's command that reads its argument as data raises its errors at our marks
- * there (2610.37668v1's myarxiv `\author`, a name's initials taken through a `\csname`). With the TeX of the marked original's
- * head that defines the marks (`marks`: originalFiles' marksTex, which the probe takes for its own, so that every mark the
- * preamble carries is defined as in the marked compile, an author's call's CALL_TEX among them), the line of the probe's main
- * file it begins on (`first`: the probe's head before it) and its last (`last`). Null where no unit of the main file stands in
- * its preamble: the probe is the paper's own preamble's, byte for byte as before
- */
-export function markedPreamble(
-  paper: Paper,
-  { complete = null }: { complete?: CompleteGiven | null } = {},
-): { text: string; marks: string; first: number; last: number } | null {
-  const { project } = paper
-  // (no unit of the main file before its \begin{document} as the front end read it: nothing to write)
-  const own = project.files?.get(project.main)
-  if (typeof own === 'string') {
-    const end = beginDocument(own)
-    if (!project.units.some((u) => u.file === project.main && u.start < end)) return null
-  }
-  const write = (unmarked: ReadonlySet<number> | null) => {
-    const sp: Spans = {}
-    return {
-      files: originalFiles(paper, {
-        layout: LAYOUT_CLASSES,
-        complete,
-        names: false,
-        ...(unmarked?.size ? { unmarked } : {}),
-        spans: sp,
-      }),
-      sp,
-    }
-  }
-  let { files, sp } = write(null)
-  const balance = unbalancedUnits(paper, files, sp.lines!(), sp.skip!)
-  if (balance.units.size) ({ files, sp } = write(balance.units))
-  const text = latin1(files.get(project.main)!),
-    body = text.slice(sp.skip),
-    at = beginDocument(body)
-  if (!sp.lines!().some((x) => x.file === project.main && x.from !== undefined && x.from - sp.skip! < at)) return null
-  const preamble = body.slice(0, at),
-    marks = sp.marks!
-  const first = (probeHead(paper, { marks }) + END_TEX).split('\n').length
-  return { text: preamble, marks, first, last: first + preamble.replace(/\n$/, '').split('\n').length - 1 }
-}
-
 /** the original with unit marks, as its own engine sets it (images as frames change no place on the page). `spans`, an object, gets
- *  `lines()`: each unit's lines and bytes in the files as written ({ file, unit, first, last, from, to }), worked out when
- *  asked — where the paper's own errors stand (compile/guard.ts). With
+ *  `lines()`: each unit's lines in the files as written ({ file, unit, first, last }), worked out when
+ *  asked — where TeX's errors stand (compile/paper.ts). With
  *  `layout`, a list of classes (marks/marks.ts), the layout marks too: the units marked by layoutMarking, each
  *  placeholder of those classes and each cell and heading, and LAYOUT_TEX after MARK_DEF; `spans` names the paper's own
  *  units; `switches`, the paper's own switch (marks/marks.ts readMarkProbe: TeX's answers to the mark probe), the
@@ -535,7 +472,7 @@ export function markedPreamble(
  *  that read nothing past their arguments (marks/marks.ts completeCalled), and `apart`, those whose box TeX began with no
  *  character (readInkApart), as layoutMarking takes them; and a babel name a style
  *  writes literally wrapped as the macro's text is (marks/marks.ts literalNames). Without `layout`, the bytes as
- *  before. With `layout`, the layout guard's two remedies (compile/guard.ts): `unmarked`, unit indices each written as
+ *  before. With `layout`, what the second form leaves out (compile/paper.ts): `unmarked`, unit indices each written as
  *  the paper's own bytes (patch `asSource`: no mark, no layout mark, no span), and `names` false, no babel name marked
  *  (none wrapped literally, LAYOUT_TEX's \axt@nmall made \relax on LAYOUT_TEX's own line: NAMES_OFF).
  *  Neither given: the bytes as before. Under `latex` (source/latex-front.ts dviEngine: arXiv's DVI compiler), MARK_DEF and
@@ -546,11 +483,9 @@ export function markedPreamble(
  *  as every other file is. On, patch writes it as UTF-8, which only a translation of the source could have (this switches no
  *  inputenc option): 2610.20581's latin1 source, transcoded under its own inputenc, set each é as Ã© and each no-break
  *  space in math as a \\^ error, 74 errors and a page more than arXiv's. On by default without `layout`.
- *  `reduced` (with `layout`: a reduced marked compile, DESIGN §16's Q2): no TeX of an optional class of points
- *  (marks/marks.ts POINT_CLASSES, LAYOUT_TEX_REDUCED), on the one line it stands on, so that no line moves; without `layout` the
- *  bytes as before. `statements` (with `layout`: the prepare's marked compile, compiled.ts compiledOf): the
+ *  `statements` (with `layout`: the prepare's marked compile, compiled.ts compiledOf): the
  *  separations, measures, forced breaks and whole-page brackets of marks.ts STATEMENTS_TEX, right after the layout marks
- *  on their line, none in a reduced compile (they state no ownership and no text); off, the bytes as before */
+ *  on their line; off, the bytes as before */
 export function originalFiles(
   { fsys, project: read, meta }: Paper,
   {
@@ -564,7 +499,6 @@ export function originalFiles(
     unmarked = null,
     names = true,
     transcode = !layout,
-    reduced = false,
     statements = false,
     asks = null,
   }: OriginalOptions = {},
@@ -632,18 +566,11 @@ export function originalFiles(
   const dvi = dviEngine(meta?.compiler)
   // (with `layout`, each reference's item and its name asked of TeX at the document's end: marks.ts refsTex, none for a paper with
   // no reference, whose bytes stay as they were)
-  const marks = layout
-    ? marksTex(
-        dvi,
-        reduced ? LAYOUT_TEX_REDUCED : LAYOUT_TEX,
-        called,
-        (statements && !reduced ? STATEMENTS_TEX : '') + (asks?.asked.length ? ASK_TEX : ''),
-        carried,
-      )
-    : MARK_DEF + (dvi ? DVI_MARK_DEF : '')
   const head =
     DRAFT +
-    marks +
+    (layout
+      ? marksTex(dvi, called, (statements ? STATEMENTS_TEX : '') + (asks?.asked.length ? ASK_TEX : ''), carried)
+      : MARK_DEF + (dvi ? DVI_MARK_DEF : '')) +
     (layout
       ? (names ? classNamesTex(texsOf(fsys)) : NAMES_OFF) +
         regionsTex(project.codeEnvs, project.codeBodies) +
@@ -651,28 +578,7 @@ export function originalFiles(
       : '') +
     END_TEX
   out.set(project.main, latin1Bytes(head + latin1(out.get(project.main)!)))
-  // (`skip`: the main file's head of ours, before the paper's first byte; `marks`, the TeX in it that defines the marks)
-  if (spans) {
-    let found: UnitLines<SourceUnit>[] | null = null
-    spans.skip = head.length
-    spans.marks = marks
-    spans.lines = () => (found ??= unitLines(raw!, patched!, out, project.main, head.length))
-  }
-  return out
-}
-/** a marked request's files reduced (DESIGN §16's Q2; compile/paper.ts markedOfPaper `reduce`): its main file's points'
- *  TeX without the optional classes' (POINTS_TEX_REDUCED in POINTS_TEX's place) and without the statements after them (the bytes
- *  originalFiles `reduced` writes), every
- *  other file, the carried ones among them, as it is; a main file of no layout marks as it is */
-export function reducedFiles(files: ReadonlyMap<string, Uint8Array>, main: string): Map<string, Uint8Array> {
-  const out = new Map(files),
-    bytes = files.get(main)
-  if (bytes) {
-    const text = latin1(bytes).split(POINTS_TEX).join(POINTS_TEX_REDUCED)
-    // (and the statements after the layout marks, which state no ownership and no text: originalFiles writes none reduced)
-    const statements = LAYOUT_TEX_REDUCED + STATEMENTS_TEX
-    out.set(main, latin1Bytes(STATEMENTS_TEX ? text.split(statements).join(LAYOUT_TEX_REDUCED) : text))
-  }
+  if (spans) spans.lines = () => unitLines(raw!, patched!, out, project.main, head.length)
   return out
 }
 /** the babel names' marks off (originalFiles `names` false): NAMES_TEX's wrapper (\axt@nmall, which begindocument/end and
@@ -682,8 +588,7 @@ const NAMES_OFF = '\\makeatletter\\let\\axt@nmall\\relax\\makeatother'
 /**
  * Each unit's range as patch wrote it, found again in the file as written — this function's edits (the preamble's additions)
  * come after patch, and leave the units' bytes as they are —, in order from the last one's end, as the lines it stands on
- * (1-based) and its bytes: { file, unit, first, last, from, to }; a nested unit where it stands in the unit it is written in
- * (`outer`, found before it). The main file is searched past the TeX put before the paper (`skip` bytes); a unit not found
+ * (1-based): { file, unit, first, last }; a nested unit where it stands in the unit it is written in (`outer`, found before it). The main file is searched past the TeX put before the paper (`skip` bytes); a unit not found
  * again is left out
  */
 function unitLines(
@@ -692,10 +597,10 @@ function unitLines(
   out: ReadonlyMap<string, Uint8Array>,
   main: string,
   skip: number,
-): UnitLines<SourceUnit>[] {
+): UnitLines[] {
   const byFile = new Map<string, UnitSpan[]>()
   for (const x of raw) (byFile.get(x.file) ?? byFile.set(x.file, []).get(x.file)!).push(x)
-  const found: UnitLines<SourceUnit>[] = []
+  const found: UnitLines[] = []
   for (const [file, list] of byFile) {
     const was = latin1(patched.get(file)!),
       now = latin1(out.get(file) ?? patched.get(file)!)
@@ -719,16 +624,16 @@ function unitLines(
         const from = o.from + (x.from - o.was),
           to = from + (x.to - x.from),
           first = o.first + breaks(o.from, from)
-        found.push({ file, unit: x.unit, first, last: first + breaks(from, to - 1), from, to, post: x.post ?? 0 })
+        found.push({ file, unit: x.unit, first, last: first + breaks(from, to - 1) })
         continue
       }
       const bytes = was.slice(x.from, x.to),
         k = now.indexOf(bytes, cursor)
       if (k < 0 || !bytes) continue
       cursor = k + bytes.length
-      const at = { file, unit: x.unit, first: lineAt(k), last: lineAt(cursor - 1), from: k, to: cursor }
-      outers.set(x.unit, { from: k, was: x.from, first: at.first })
-      found.push(at)
+      const first = lineAt(k)
+      outers.set(x.unit, { from: k, was: x.from, first })
+      found.push({ file, unit: x.unit, first, last: lineAt(cursor - 1) })
     }
   }
   return found

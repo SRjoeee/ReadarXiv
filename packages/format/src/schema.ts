@@ -748,9 +748,8 @@ export const Head = z.object({
   // [document, site, count, its first reason] (the engine's warnings.ts RECOVER_SITES): the page or the font read as PDF.js
   // answered it. None where nothing was (the corpus's every paper)
   recovered: z.array(z.tuple([z.enum(['A', 'B']), z.string().max(32), int.min(1), z.string().max(200)])).optional(),
-  // the prepare's marked compile left the optional classes of points out (the engine's POINT_CLASSES; docs/PDF-READER.md §19.7): a
-  // marked request died where TeX said no error, and every one from it on was asked without them, so that the paragraph ends
-  // and alignment those points state were read off the page. Absent: every class (the corpus's every paper but such a one)
+  // the prepare's marked compile left the optional classes of points out, so that the paragraph ends and alignment those points
+  // state were read off the page. No engine writes it any more; a head made while one did still says it
   reduced: z.literal(true).optional(),
   // where each destination of the paper's links lands (Target), sorted by destination, each destination once; one that lands on
   // nothing a target kind covers is absent, and so is the field where none lands (a head made before states none: a reader then

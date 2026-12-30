@@ -418,7 +418,7 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
       expect((seen[2 + 2 * i] as unknown[])[1]).toBe(answers[i])
     }
   })
-  test("the host's bound on a compile's files reaches the front half, and the marked compile with it (Q1's carried files); none given, none", async () => {
+  test("the host's bound on a compile's files reaches the front half, and the marked compile with it ; none given, none", async () => {
     const A = await pdfOf(1, null)
     const bound = { count: 256, bytes: 8 * 2 ** 20 }
     const seen: unknown[] = []
@@ -447,9 +447,9 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
     })
     expect(r.ok).toBe(true)
     expect(vi.mocked(markedOfPaper).mock.calls.length).toBe(calls + 1)
-    expect(vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]).toMatchObject({ converge: true, filesBound: bound })
+    expect(vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]).toMatchObject({ filesBound: bound })
   })
-  test("option (i): the files the bibliography's pass wrote are carried into the marked compile's pass 1", async () => {
+  test("the files the bibliography's pass wrote are carried into the marked compile's first pass", async () => {
     const wrote = new Map([['main.aux', enc.encode('\\relax \n\\citation{a}\n')]])
     vi.mocked(madeBibliography).mockImplementationOnce(async (paper) => ({ paper, made: BBL, files: wrote, ms: 1 }))
     const r = await prepareFront({
@@ -467,34 +467,6 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
     })
     expect(r.ok).toBe(true)
     expect(vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]).toMatchObject({ carried: wrote })
-  })
-  test("Q2: a reduced marked compile's instrument says so in its `made`; one not reduced says nothing", async () => {
-    const input = (): FrontInput => ({
-      files: files({ 'main.tex': PAPER }),
-      tree: '2025',
-      original: { pages: 1, day: DAY, banner: '2025' },
-      stored: null,
-      compile: async () => ({ ok: false }),
-      units: async () => {},
-      stage: () => {},
-      note: () => {},
-      engines: ['pdflatex'],
-      pdfjs,
-      documentOptions: {},
-    })
-    const plain = await prepareFront(input())
-    expect(plain.ok && plain.instrument.made?.reduced).toBeFalsy()
-    vi.mocked(markedOfPaper).mockResolvedValueOnce({
-      pdf: new Uint8Array([1]),
-      log: 'the marked log',
-      options: structuredClone(OPTIONS) as never,
-      ms: { probe: 0, compile: 0 },
-      base: { pdf: new Uint8Array([37, 80, 68, 70]), log: '' },
-      probeLog: 'the probe log',
-      guard: { extra: 0, unmarked: [], names: true, failed: [], reduced: true },
-    })
-    const r = await prepareFront(input())
-    expect(r.ok && r.instrument.made.reduced).toBe(true)
   })
   test("a paper of another tree is answered with it before the front half runs; the source's own refusal and an unreadable A are reasons", async () => {
     const A = await pdfOf(1, null)
@@ -525,16 +497,16 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
     const A = await pdfOf(1, null)
     return prepare(() => ({ files: files({ 'main.tex': PAPER }), original: A, stored: null }), host(o))
   }
-  const FAILED = { ran: false, short: false, limit: null, tree: '2025' }
-  const TEXS = "the paper's own source (article) does not run through on TeX Live 2025: ! Undefined control sequence."
-  test("TeX's refusal of the paper's own source names the other served tree (`handover`), the verdict not in the end", async () => {
+  const FAILED = { ran: false, short: false, tree: '2025' }
+  const TEXS = 'on TeX Live 2025 the paper (article) does not run through: ! Undefined control sequence.'
+  test("TeX's refusal of the marked paper names the other served tree (`handover`), the verdict not in the end", async () => {
     expect(await refusedWith({ refused: 'compile', why: TEXS, own: FAILED, ms: {} })).toEqual({
       ok: false,
       why: 'cannot-typeset',
       detail: `the marked compile: compile: ${TEXS}`,
       handover: '2023',
     })
-    // (it ran through with another page count than arXiv's: fewer, or more where the base page is asked)
+    // (it ran through with another page count than arXiv's)
     for (const own of [
       { ...FAILED, ran: true, short: true },
       { ...FAILED, ran: true, long: true as const },
@@ -591,16 +563,9 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
     )
     expect(end).toEqual({ ok: false, why: 'cannot-typeset', detail: `the marked compile: compile: ${TEXS}` })
   })
-  test('none for ours (`marks`), a limit, a refusal thrown in the prepare, a failed allocation, a refusal with no verdict, one served tree', async () => {
+  test('none for a refusal with no verdict, one served tree, a refusal thrown in the prepare, a failed allocation', async () => {
     const none = (end: unknown) => expect(end).not.toHaveProperty('handover')
-    // (ours: the paper's own source made arXiv's pages here)
-    none(await refusedWith({ refused: 'marks', why: 'ours', own: { ...FAILED, ran: true }, ms: {} }))
-    // (a host's limit, said by the refusal or by its verdict)
-    none(
-      await refusedWith({ refused: 'compile', why: 'limit', limit: 'time', own: { ...FAILED, limit: 'time' }, ms: {} }),
-    )
-    none(await refusedWith({ refused: 'compile', why: 'budget', limit: 'budget', own: FAILED, ms: {} }))
-    // (the unmarked original not compiled: no verdict)
+    // (the marked files could not be written: no verdict)
     none(await refusedWith({ refused: 'compile', why: 'untold', ms: {} }))
     // (the host serves this tree alone)
     none(

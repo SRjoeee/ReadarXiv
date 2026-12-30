@@ -435,13 +435,14 @@ async function layoutOf(id, paper, dir) {
     const base8 = await base8Of()
     const compile = async req => {
       try {
-        // (the engine's first compile is the mark probe, latexmk's one pass; a later one-pass request the final pass, the paper's
-        // engine once with no bibliography step; every other the marked original's, every pass)
-        const probe = calls++ === 0, once = !probe && !req.rerun
+        // (the engine's first compile is the mark probe, latexmk's one pass; an engine that compiles the marked original pass by
+        // pass asks its first as a draft, BibTeX after it where the paper ships no .bbl; every other one-pass request is the paper's
+        // engine once; an engine of before asks the marked original with every pass, `rerun`)
+        const probe = calls++ === 0, bib = !!req.draft && !!req.bibtex, once = !probe && !bib && !req.rerun
         // (a latex final pass's cache holds the driver's output behind the host's line since the contract: a pass cached before it has no such log and would be refused `final`, so its name differs)
-        const name = `${probe ? 'probe-' : once ? 'final-' : ''}${keyOf(req.overrides)}${Number.isSafeInteger(req.sourceDate) ? `-d${req.sourceDate}` : ''}${once && paper.meta.compiler === 'latex' ? '-dm' : ''}`
-        const c = await compiled(dir, name, withSource(req.overrides), paper, { passes: probe ? 1 : null, once, sourceDate: req.sourceDate ?? null, files: !!req.files })
-        return c ? { ok: !!c.pdf?.length, pdf: c.pdf, log: c.log, ...(c.files ? { files: c.files } : {}) } : { ok: false, error: 'no log' }
+        const name = `${probe ? 'probe-' : bib ? 'bib-' : once ? 'final-' : ''}${keyOf(req.overrides)}${Number.isSafeInteger(req.sourceDate) ? `-d${req.sourceDate}` : ''}${once && paper.meta.compiler === 'latex' ? '-dm' : ''}`
+        const c = await compiled(dir, name, withSource(req.overrides), paper, { passes: probe ? 1 : null, once, bib, sourceDate: req.sourceDate ?? null, files: !!req.files })
+        return c ? { ok: bib || !!c.pdf?.length, pdf: c.pdf, log: c.log, ...(c.files ? { files: c.files } : {}) } : { ok: false, error: 'no log' }
       } catch (e) { fault = e; throw e }
     }
     const arxivTask = open(new Uint8Array(readFileSync(join(dir, 'arxiv.pdf'))))

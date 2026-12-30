@@ -187,7 +187,7 @@ export async function prepareFront(input: FrontInput): Promise<FrontResult> {
     tried: input.tried ?? null,
   })
   if (!c.ok) return c
-  const { paper, finalPdf, log, options, made, reduced, probeLog } = c
+  const { paper, finalPdf, log, options, made, probeLog } = c
   input.stage('units')
   // (the mark probe's log, the compile's or the stored one's, handed to its readers in the instrument: `probeLog`)
   const given = {
@@ -218,9 +218,5 @@ export async function prepareFront(input: FrontInput): Promise<FrontResult> {
       detail:
         'TeX sets no text of its own: the source states no unit, and its pages hold nothing but graphics it includes',
     }
-  // (a reduced marked compile's B holds no optional class's points: said in the instrument's `made`, which the head states)
-  const instrument = reduced
-    ? { ...r.instrument, made: { ...r.instrument.made, reduced: true as const } }
-    : r.instrument
-  return { ok: true, instrument, made }
+  return { ok: true, instrument: r.instrument, made }
 }

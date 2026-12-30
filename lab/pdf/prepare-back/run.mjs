@@ -99,8 +99,9 @@ async function compile(req) {
   return { ok: req.draft ? true : !!pdf?.length, pdf, log: readFileSync(join(dir, 'out.log'), 'latin1'), ...(files ? { files } : {}) }
 }
 const HOST_ENGINES = ['pdflatex', 'xelatex', 'lualatex', 'latex']
-/** what the box's jail leaves out of a compile's files (lab/pdf/spikes/cm-check.mjs's OUTPUTS): its outputs, the tools' logs */
-const OUTPUTS = /\.(?:pdf|xdv|dvi|log|blg|ilg|glg|fls|fdb_latexmk)$|\.synctex\.gz$/
+/** what the box's jail leaves out of a compile's files: its outputs, and the tools' logs but BibTeX's, which says whether it had a
+ *  database to read (PDF-READER §18.135) */
+const OUTPUTS = /\.(?:pdf|xdv|dvi|log|ilg|glg|fls|fdb_latexmk)$|\.synctex\.gz$/
 // (the box's bound on the files one compile gives back, which the marked compile's pass loop holds what it carries to: the
 // web's one answer's, 256 files and 8 MiB)
 const FILES_BOUND = { count: 256, bytes: 8 * 2 ** 20 }

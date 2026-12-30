@@ -1855,13 +1855,13 @@ export function urlPercents(text: string, file: string | null | undefined, scan:
  * urlPercents in a file of the body: an address read with `%` a character at the file's top level alone. Read in TeX's order
  * (comments, groups, an optional argument's brackets, \\verb, an environment read by lines passed over as TeX passes them), with
  * each address so read taken whole before what follows it is read, so that a group or a comment after it on its line is seen
- * as TeX sees it. A file whose \\fi closes no conditional the file opens (a command of the paper that opens one, \\def\\iffa
- * {\\iffalse}) cannot be read so: it is returned as it is
+ * as TeX sees it; a bibliography written there is read the same way by itself. A file whose \\fi closes no conditional the file
+ * opens (a command of the paper that opens one, \\def\\iffa{\\iffalse}) cannot be read so: it is returned as it is
  */
 function bodyPercents(
   text: string,
   { ifs = new Set(), lineEnvs = null, defined = null, skipEnvs = null }: PercentScan = {},
-) {
+): string {
   const n = text.length,
     out = text.split('')
   let changed = false,
@@ -1914,7 +1914,16 @@ function bodyPercents(
         // biome-ignore lint/suspicious/noNonNullAssertedOptionalChain: the group's own assertion (a pattern's group that takes part when it matches); the chain still gives none where there is no match
         env = m?.[1]!.trim()
       if (m && (isLineEnv(env!, lineEnvs) || SKIP_ENVS.test(env!) || skipEnvs?.has(env!))) {
-        i = endOfEnv(text, end + m[0].length, env!)[1] - 1
+        const from = end + m[0].length,
+          [to, after] = endOfEnv(text, from, env!)
+        // (but a bibliography, whose entries TeX reads as text: read by itself, so that nothing left open in it or round it hides an
+        // address in the other)
+        if (env === 'thebibliography') {
+          const inside = bodyPercents(text.slice(from, to), { ifs, lineEnvs, defined, skipEnvs })
+          for (let k = 0; k < inside.length; k++) out[from + k] = inside[k]!
+          changed ||= inside !== text.slice(from, to)
+        }
+        i = after - 1
         continue
       }
     }
@@ -10831,7 +10840,7 @@ export function patch(
     called.sort((a, b) => a[0] - b[0])
     // the bytes written so far, where `spans` is asked for: each top-level unit's range in the file as written, and each
     // unit nested in one, inside its range, with the top-level unit it is written in (`outer`), which a compile's error
-    // is located by (compile/tex-errors.ts)
+    // is located by (compile/paper.ts unitsAt)
     let size = 0
     const add = (...bytes: Uint8Array[]) => {
       parts.push(...bytes)

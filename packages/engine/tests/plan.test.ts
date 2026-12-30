@@ -21,7 +21,7 @@ const OPTIONS = {
 const PROBE_LOG = 'This is pdfTeX\nLAYOUT-PROBE 1 lineskip 1.0pt 0.0pt\n'
 
 describe('the stored plan, written and read back', () => {
-  test("a reduced marked compile's plan says so (Q2), and is read back so; a plan of another `reduced` is no plan", () => {
+  test('a plan once stored of a compile that left some marks out is no plan: the paper is compiled again', () => {
     const stored = storedInstrumentOf({
       finalPdf: B,
       log: LOG,
@@ -29,25 +29,10 @@ describe('the stored plan, written and read back', () => {
       options: OPTIONS,
       bbl: null,
       facts: FACTS,
-      reduced: true,
-    })
-    if (!stored) throw new Error('the writer kept no plan')
-    expect(JSON.parse(FROM_UTF8.decode(stored.plan))).toMatchObject({ reduced: true })
-    expect(planOf(stored)?.reduced).toBe(true)
-    const plain = storedInstrumentOf({
-      finalPdf: B,
-      log: LOG,
-      probeLog: PROBE_LOG,
-      options: OPTIONS,
-      bbl: null,
-      facts: FACTS,
-    })
-    expect(plain && planOf(plain)).not.toHaveProperty('reduced')
-    const other = {
-      ...stored,
-      plan: new TextEncoder().encode(FROM_UTF8.decode(stored.plan).replace('"reduced":true', '"reduced":false')),
-    }
-    expect(planOf(other)).toBe(null)
+    })!
+    expect(planOf(stored)).not.toBe(null)
+    const reduced = FROM_UTF8.decode(stored.plan).replace('"bbl"', '"reduced":true,"bbl"')
+    expect(planOf({ ...stored, plan: new TextEncoder().encode(reduced) })).toBe(null)
   })
   test('the reader reads what the writer wrote: each option, the .bbl and the facts; B and the log as given', () => {
     const stored = storedInstrumentOf({

@@ -20,11 +20,11 @@ const paperOf = (files: Record<string, string>) => openPaper(new Map(Object.entr
 const BBL = '\\begin{thebibliography}{1}\n\n\\bibitem{ba2016}\nJimmy~Lei Ba.\n\\newblock Layer normalization.\n\\newblock 2016.\n\n\\end{thebibliography}\n'
 const source = (more: Record<string, string> = {}) => paperOf({ 'main.tex': doc(BODY, PRE), 'refs.bib': BIB, ...more })
 /** a host's compile of the draft with BibTeX: TeX ran through (AXT-END), and the files the pass and BibTeX wrote */
-const host = (files: Record<string, string>, { ok = true, end = true, returned = true } = {}) => {
+const host = (files: Record<string, string>, { ok = true, end = true } = {}) => {
   const asked: CompileRequest[] = []
   const compile = async (req: CompileRequest) => {
     asked.push(req)
-    return { ok, log: end ? 'This is pdfTeX\nAXT-END\n' : 'This is pdfTeX\n', ...(returned ? { files: new Map(Object.entries(files).map(([k, v]) => [k, enc(v)])) } : {}) }
+    return { ok, log: end ? 'This is pdfTeX\nAXT-END\n' : 'This is pdfTeX\n', files: new Map(Object.entries(files).map(([k, v]) => [k, enc(v)])) }
   }
   return { asked, compile }
 }
@@ -105,8 +105,8 @@ describe('madeBibliography: the job\'s .bbl BibTeX makes in the prepare\'s first
     expect(again.meta.bbl).toBe(true)
     expect(new TextDecoder().decode(originalFiles(again, { layout: LAYOUT_CLASSES }).get('main.bbl'))).toContain(`\\leavevmode\\axtmark{${n}s}Jimmy`)
     const marked = host({})
-    await markedOfPaper(again, { compile: async req => { marked.asked.push(req); return { ok: false, log: '' } }, final: false })
-    expect(marked.asked.length).toBeGreaterThan(0)
+    await markedOfPaper(again, { compile: marked.compile })
+    expect(marked.asked.length).toBeGreaterThan(1)
     expect(marked.asked.every(q => q.bibtex === false)).toBe(true)
   })
   it('makes the entries where a class\'s own author command cut a unit no engine before cut: that unit before the entries, as every unit (2610.20967v1\'s spconf \\name)', async () => {
@@ -149,7 +149,6 @@ describe('madeBibliography: the job\'s .bbl BibTeX makes in the prepare\'s first
     const cases: [Parameters<typeof host>, string][] = [
       [[{ 'main.aux': AUX, 'main.bbl': BBL }, { ok: false }], 'compile'],
       [[{ 'main.aux': AUX, 'main.bbl': BBL }, { end: false }], 'compile'],
-      [[{ 'main.aux': AUX, 'main.bbl': BBL }, { returned: false }], 'no-files'],
       // (a job of biblatex's beside the main one's, which a one-pass request never runs BibTeX on)
       [[{ 'main-blx.bib': '@Comment{$ biblatex control file $}\n@Control{biblatex-control,\n}\n', 'main.aux': BLX, 'main1-blx.aux': `${BLX}\\citation{ba2016}\n`, 'main.bbl': '% $ biblatex auxiliary file $\n' }], 'aux-jobs'],
       // (chapterbib's: the main job's own aux names no .bib, so arXiv runs no BibTeX, whatever ours wrote)
@@ -196,9 +195,9 @@ describe('madeBibliography: the job\'s .bbl BibTeX makes in the prepare\'s first
     const other = await madeBibliography(source(), { compile: host({ 'main.aux': '\\citation{ba2016}\n\\bibdata{mainNotes,refs,other}\n', 'mainNotes.bib': '', 'main.bbl': BBL }).compile })
     expect(other).toMatchObject({ kept: 'bib-missing' })
   })
-  it('takes a host\'s throw for the pass\'s failure, and a host that runs no such compiler for none', async () => {
+  it('a host that fails is not the paper\'s: thrown on (packages/engine/tests/host-failure.test.ts); one that runs no such compiler makes none', async () => {
     const paper = source()
-    expect(await madeBibliography(paper, { compile: async () => { throw new Error('the jail is down') } })).toMatchObject({ kept: 'compile' })
+    await expect(madeBibliography(paper, { compile: async () => { throw new Error('the jail is down') } })).rejects.toThrow('the jail is down')
     expect(await madeBibliography(paper, { compile: host({}).compile, engines: ['xelatex'] })).toMatchObject({ kept: 'engine' })
   })
 })

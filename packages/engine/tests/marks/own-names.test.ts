@@ -8,7 +8,6 @@ import {
   CARRY_END_TEX,
   CARRY_TEX,
   LAYOUT_TEX,
-  LAYOUT_TEX_REDUCED,
   refsTex,
   regionsTex,
   STATEMENTS_TEX,
@@ -22,7 +21,6 @@ const SAVES = /\\let\\axt@@([a-z]+)\\\1(?![A-Za-z@])/g
 describe("the marks' TeX and the packages' names", () => {
   it.each([
     ['LAYOUT_TEX', LAYOUT_TEX],
-    ['LAYOUT_TEX_REDUCED', LAYOUT_TEX_REDUCED],
     ['STATEMENTS_TEX', STATEMENTS_TEX],
     ['CALL_TEX', CALL_TEX],
     ['CARRY_TEX', CARRY_TEX],

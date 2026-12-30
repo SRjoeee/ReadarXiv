@@ -17,7 +17,6 @@ export { anchorUnits, boundsFromMarks, floatMatches, inkEdges, lineRects, markWo
 export { leftSideOf } from './pipeline/left-side.mjs'
 export { checkOurBase, layerOfPaper, layoutRecordOf } from './pipeline/page-pass.mjs'
 export { leftOfPart, leftReach } from './pipeline/left-part.mjs'
-export { texErrors, unitsAtErrors } from './pipeline/tex-errors.mjs'
 // the layout file
 export { LABEL_KINDS, LAYOUT, LAYOUT_CAP, LAYOUT_DEPTH, LAYOUT_VALUES, LayoutRefusal, PAGE_TEXT_ALL, PAGE_TEXT_KINDS, PH_FLAG, PH_KINDS, TEXT_MAX, UNIT_FLAG, UNIT_KINDS, VERSION_MAX, checkLayout, encodeLayout, indexLayout, isPageText, isPaperId, parseLayout } from './layout/file.mjs'
 export { COORD_MAX, PAGES_MAX, PIECES_MAX, STRING_MAX, boundedJson, checkKeys, checkPages, checkViews, countValues, inView, isInteger, isNumber, isObject, isVersionToken, told, utf8Strict } from './layout/json.mjs'

@@ -5,10 +5,9 @@
 // the marked compile with its final pass, and what is stored of it (plan.ts storedInstrumentOf). A module of its own, so that a
 // host that keys the stored instrument by the code its compile side runs names it there, with plan.ts, and every value that
 // decides a stored byte is either this code's or one the host gives it (CompiledInput).
-import { bibliographyKept, madeBibliography, markedOfPaper, type OwnVerdict } from './compile/paper.ts'
+import { bibliographyKept, HostFailure, madeBibliography, markedOfPaper, type OwnVerdict } from './compile/paper.ts'
 import type { Compiled, CompileRequest, Paper } from './compile/live.ts'
-import { type PdfLike, textOfPdf } from './compile/base.ts'
-import { isMemoryError } from './memory.ts'
+import type { PdfLike } from './compile/base.ts'
 import {
   FROM_UTF8,
   type OriginalFacts,
@@ -47,7 +46,7 @@ export interface CompiledInput {
   /** the source's units handed out, of the paper as opened (with its .bbl): awaited before any compile of the marks */
   units(paper: Paper): Promise<void>
   /** the host's bound on the files one compile is given back to carry ({ count, bytes }: the box's one answer's), which the
-   *  marked compile's pass loop holds the files it carries to (paper.ts convergeThenMark `files-bound`); none: no bound */
+   *  marked compile's pass loop holds the files it carries to; none: no bound */
   filesBound?: { count: number; bytes: number } | null
   /** the served trees TeX refused this paper's own source on earlier in this prepare, in order (prepare.ts PrepareHost
    *  `tree.tried`): the marked compile's TeX refusal names them before this tree (paper.ts markedOfPaper `tried`); none: none */
@@ -56,7 +55,7 @@ export interface CompiledInput {
 /** the stored half's end: the paper as opened, B, its log and the marked compile's options (or the stored ones read back), and
  *  the five objects to store where TeX made them and their plan reads back, with the mark probe's raw log where the probe ran
  *  (`probeLog`, null where the stored objects were read back); or why the paper cannot be typeset, with the unmarked
- *  original's verdict (`own`, paper.ts OwnVerdict) where the marked compile's refusal names one and met no host's limit */
+ *  original's verdict (`own`, paper.ts OwnVerdict) where the marked compile's refusal names one */
 export type CompiledResult =
   | { ok: false; why: PrepareWhy; detail: string; own?: OwnVerdict }
   | {
@@ -67,32 +66,22 @@ export type CompiledResult =
       options: Record<string, unknown>
       made: StoredInstrument | null
       probeLog: string | null
-      /** the marked compile left the optional classes of points out (Q2, DESIGN §16), or a stored plan says it did */
-      reduced: boolean
     }
-
-/** each page's text of a compile's PDF (the layout guard's check), or null where PDF.js cannot read it */
-async function pagesTextOf(
-  pdf: Uint8Array,
-  pdfjs: PreparePdfJs,
-  options: Record<string, unknown>,
-): Promise<string[] | null> {
-  const task = pdfjs.getDocument({ ...options, data: pdf.slice() })
-  try {
-    return await textOfPdf(await task.promise)
-  } catch (e) {
-    if (isMemoryError(e)) throw e
-    return null
-  } finally {
-    await task.destroy().catch(() => {})
-  }
-}
 
 /** The stored half: the paper opened, its bibliography made where TeX must make it (or the .bbl the plan kept), the source's
  *  units handed out, and B with its log and options: the stored instrument's where one was given and taken (the facts of A the
  *  marked compile read, its page count, its day, its banner, the same), else the marked compile and its final pass with arXiv's
  *  day and page count, and the five objects to store */
 export async function compiledOf(input: CompiledInput): Promise<CompiledResult> {
+  try {
+    return await compiledWith(input)
+  } catch (e) {
+    // (the host's failure is no verdict on the paper: no tree is tried for it)
+    if (e instanceof HostFailure) return { ok: false, why: 'cannot-typeset', detail: e.message.slice(0, 500) }
+    throw e
+  }
+}
+async function compiledWith(input: CompiledInput): Promise<CompiledResult> {
   let paper = opened(input.files)
   const read = input.stored ? planOf(input.stored) : null
   const f = input.original
@@ -101,7 +90,7 @@ export async function compiledOf(input: CompiledInput): Promise<CompiledResult> 
   if (input.stored && !plan)
     input.note('front', { stored: read ? 'made with another original: compiled anew' : 'unreadable: compiled anew' })
   let bbl: { path: string; bytes: Uint8Array } | null = null
-  /** the files the bibliography's pass wrote, carried into the marked compile's pass 1 (option (i) of Q1) */
+  /** the files the bibliography's pass wrote, which the marked compile's first pass is given */
   let bibFiles: Map<string, Uint8Array> | null = null
   if (plan) {
     if (plan.bbl) {
@@ -125,9 +114,7 @@ export async function compiledOf(input: CompiledInput): Promise<CompiledResult> 
   let options: Record<string, unknown>
   let made: StoredInstrument | null = null
   let probeLog: string | null = null
-  let reduced = false
   if (plan && input.stored) {
-    reduced = !!plan.reduced
     finalPdf = input.stored['b.pdf']
     log = FROM_UTF8.decode(input.stored.log)
     // (an instrument stored before the probe's log was one of its objects has none)
@@ -143,22 +130,14 @@ export async function compiledOf(input: CompiledInput): Promise<CompiledResult> 
   } else {
     input.stage('compiling')
     const day = f.day
-    // (the marked compile as the pass loop, Q1: its first settled pass B and the log, one TeX pass fewer than a `rerun` request
-    // and its final pass; the files it carries held to the host's bound)
     const m = await markedOfPaper(paper, {
       compile: input.compile,
-      converge: true,
-      reduce: true,
-      statements: true,
-      asks: true,
       carried: bibFiles,
       filesBound: input.filesBound ?? null,
-      compileBudgetMs: null,
       engines: input.engines,
       tried: input.tried ?? null,
       pages: async () => f.pages,
       ...(day ? { sourceDate: day } : {}),
-      textOf: (pdf) => pagesTextOf(pdf, input.pdfjs, input.documentOptions),
     })
     if ('refused' in m)
       return {
@@ -166,24 +145,23 @@ export async function compiledOf(input: CompiledInput): Promise<CompiledResult> 
         why: 'cannot-typeset',
         detail: `the marked compile: ${m.refused}${m.why ? `: ${m.why}` : ''}`.slice(0, 500),
         // (the verdict a host's handover reads, prepare.ts; none where a host's limit stopped the compile, whatever it says)
-        ...(m.own && !m.limit ? { own: m.own } : {}),
+        ...(m.own ? { own: m.own } : {}),
       }
     const base = m.base
     // (the final pass's refusal: ours or the host's, never the paper's own source's, so it names no verdict)
-    if (!base || !('pdf' in base) || !(base.pdf instanceof Uint8Array))
+    if (!('pdf' in base))
       return {
         ok: false,
         why: 'cannot-typeset',
-        detail: `the final pass: ${base && 'refused' in base ? `refused: ${base.why ?? ''}` : 'none'}`.slice(0, 500),
+        detail: `the final pass: refused: ${base.why}`.slice(0, 500),
       }
     finalPdf = base.pdf
-    log = m.log ?? ''
-    options = m.options ?? {}
-    probeLog = m.probeLog ?? null
-    reduced = !!m.guard?.reduced
+    log = m.log
+    options = m.options
+    probeLog = m.probeLog
     // (a plan whose options do not read back as they are is not kept: a later prepare compiles again)
-    made = storedInstrumentOf({ finalPdf, log, probeLog: probeLog ?? '', options, bbl, facts: f, reduced })
+    made = storedInstrumentOf({ finalPdf, log, probeLog, options, bbl, facts: f })
     if (!made) input.note('front', { plan: "not kept: the probe's answers do not read back as they are" })
   }
-  return { ok: true, paper, finalPdf, log, options, made, probeLog, reduced }
+  return { ok: true, paper, finalPdf, log, options, made, probeLog }
 }
