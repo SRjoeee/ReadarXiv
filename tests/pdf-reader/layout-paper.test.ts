@@ -68,7 +68,7 @@ describe('markedOfPaper: the probe, then the marked original with its answers', 
     expect(c.asked).toHaveLength(2)
     // the probe: one pass, no BibTeX, the paper's main file and engine, the mark probe's files
     expect(c.asked[0]).toMatchObject({ main: 'main.tex', engine: 'pdflatex', rerun: false, bibtex: false })
-    expect(given(c.asked[0])).toEqual(text(probeFiles(paper, { marks: true })))
+    expect(given(c.asked[0])).toEqual(text(probeFiles(paper)))
     expect(given(c.asked[0])['main.tex']).toContain('LAYOUT-PROBE')
     // the original: every pass, BibTeX as the run asks it, lines and the layout marks of every class, the probe's switch and its inkless macros
     expect(c.asked[1]).toMatchObject({ main: 'main.tex', engine: 'pdflatex', rerun: true, bibtex: null })

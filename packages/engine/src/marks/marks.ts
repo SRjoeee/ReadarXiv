@@ -1765,12 +1765,11 @@ export function probeFactsOf(
   }
 }
 /** whether piece k of a unit stands inside the unit's own marks, as patch writes them: from its head's end to its last text,
- *  every piece of a unit marked whole (AUTHOR_WIDE) or of one with no text (no end mark). A look-ahead answer gives marks to a
- *  piece inside alone (layoutMarking) */
-function insideMarks(u: Unit, whole: boolean): (k: number) => boolean {
+ *  every piece of a unit with no text (no end mark). A look-ahead answer gives marks to a piece inside alone (layoutMarking) */
+function insideMarks(u: Unit): (k: number) => boolean {
   const headAt = headEnd(u.pieces, 0),
     lastAt = u.pieces.findLastIndex((p) => p.t === 'text' && /[^ \t\r\n]/.test(p.s))
-  return (k) => whole || lastAt < 0 || (k >= headAt && k <= lastAt)
+  return (k) => lastAt < 0 || (k >= headAt && k <= lastAt)
 }
 /**
  * The placeholders TeX answered no mark may stand before, by unit index and piece id: each one after a paper's macro, right after
@@ -1784,15 +1783,12 @@ function insideMarks(u: Unit, whole: boolean): (k: number) => boolean {
  */
 export function joinedPieces(said: Switches, units: readonly Unit[]): { unit: number; piece: string }[] {
   const front = frontMarks(units),
-    base = markUnits(units),
     out: { unit: number; piece: string }[] = []
   units.forEach((u, i) => {
     const pieces = u?.pieces ?? []
     if (!pieces.length) return
     const lead = front(u) ? ROBUST_LEAD : ''
-    // (the unit's own marks as layoutMarking's `own` reads them: a cell's and a heading's are never whole)
-    const um = u.kind === 'cell' || u.kind === 'heading' ? null : (front(u) ?? base(u)),
-      inside = insideMarks(u, !!um?.whole)
+    const inside = insideMarks(u)
     for (let q = 0; q < pieces.length; q++) {
       const pair = inside(q) ? pairOf(pieces, q) : null
       if (pair && said[aheadKey(pair[0].src, pair[1], (pieces[q] as PhPiece).src, lead)] === '2')
@@ -3432,7 +3428,7 @@ export function headEnd(pieces: readonly Piece[], from = 0): number {
   for (let k = from; k < pieces.length; k++) {
     const p = pieces[k]!
     if (p.t === 'text') {
-      const s = !p.tr && p.src !== undefined ? p.src : p.s
+      const s = p.src ?? p.s
       const w = /^[ \t\r\n]*(?=[^ \t\r\n])/.exec(s)
       if (!w) continue
       const prev = k > from ? pieces[k - 1] : null
@@ -3622,11 +3618,10 @@ export function layoutMarking(
     // \thanks were LOST, their marks gone)
     const lead = front(u) ? ROBUST_LEAD : ''
     // (the pieces inside the unit's own marks, as patch writes them: from its head's end to its last text, every piece of a unit
-    // marked whole (AUTHOR_WIDE) or of one with no text (no end mark). A look-ahead answer gives marks to a piece inside alone: one past the end mark (2610.20848v1's
+    // with no text (no end mark). A look-ahead answer gives marks to a piece inside alone: one past the end mark (2610.20848v1's
     // keywords, `Radio astronomy\axtend{38e} \sep \src`) is no piece of the unit's ink, and its opening point there read the
     // whole line)
-    const um = own(u),
-      inside = insideMarks(u, !!um?.whole)
+    const inside = insideMarks(u)
     // (a piece that sets ink between the texts of a front unit — a name's mark in a unit of several names, `Ann Lee\\inst{1},
     // Bob Ray` — gets its closing mark before the next name's text where TeX's probe answered, for that call as it stands and
     // what follows it, that the mark changes nothing (frontSaid, probeSamples' `front`): a macro that reads what follows it,
@@ -4268,7 +4263,7 @@ export function headsOf(
   units: readonly { pieces?: readonly Piece[] | undefined }[],
   names: ReadonlySet<string>,
 ): (start: string) => Head | null {
-  const textOf = (p: TextPiece): string => (!p.tr && p.src !== undefined ? p.src : p.s) ?? ''
+  const textOf = (p: TextPiece): string => p.src ?? p.s
   return (start: string): Head | null => {
     const m = /^(\d+)s$/.exec(start),
       i = m ? Number(m[1]) : -1,

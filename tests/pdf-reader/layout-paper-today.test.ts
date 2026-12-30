@@ -83,7 +83,7 @@ describe('layoutMarksOfPaper', () => {
     expect(c.asked).toHaveLength(2)
     // the probe: one pass, no BibTeX, the paper's main file and engine, the mark probe's files
     expect(c.asked[0]).toMatchObject({ main: 'main.tex', engine: 'pdflatex', rerun: false, bibtex: false })
-    expect(text(c.asked[0]?.overrides ?? new Map())).toEqual(text(probeFiles(paper, { marks: true })))
+    expect(text(c.asked[0]?.overrides ?? new Map())).toEqual(text(probeFiles(paper)))
     expect(text(c.asked[0]?.overrides ?? new Map())['main.tex']).toContain('LAYOUT-PROBE')
     // the original: every pass, BibTeX as the run asks it, lines and the layout marks of every class, the probe's switch and its inkless macros
     expect(c.asked[1]).toMatchObject({ main: 'main.tex', engine: 'pdflatex', rerun: true, bibtex: null })
@@ -327,7 +327,7 @@ describe('layoutMarksOfPaper without converge', () => {
       const made = await layoutMarksOfPaper(paper, { final: false, compile: c.compile, open: opener().open, OPS, ...(converge === undefined ? {} : { converge }) })
       expect(made).not.toHaveProperty('cm')
       expect(c.asked).toEqual([
-        { main: 'main.tex', engine: 'pdflatex', rerun: false, bibtex: false, overrides: probeFiles(paper, { marks: true }) },
+        { main: 'main.tex', engine: 'pdflatex', rerun: false, bibtex: false, overrides: probeFiles(paper) },
         { main: 'main.tex', engine: 'pdflatex', rerun: true, bibtex: null, overrides: markedFiles(paper) },
       ])
       // (no request carries CM's fields, not even as undefined)

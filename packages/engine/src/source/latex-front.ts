@@ -1,7 +1,8 @@
-// The front end: a LaTeX project → prose units with byte ranges and placeholders → the same project with each unit's
-// range replaced by its translation, everything else byte for byte. The approach the evidence favours (exp-freeze-2026-10-07:experiments/pdf-bilingual/REPORT.md §4 and the
-// second addendum): patch source ranges in place, mask math, citations, references and unknown commands, send whole
-// paragraphs. Not a parser: a scanner that knows which constructs carry prose and treats everything else as opaque.
+// The front end: a LaTeX project → prose units with byte ranges and placeholders → the same project with each unit's marks in
+// its range, everything else byte for byte. The approach the evidence favours
+// (exp-freeze-2026-10-07:experiments/pdf-bilingual/REPORT.md §4 and the second addendum): patch source ranges in place, mask
+// math, citations, references and unknown commands, send whole paragraphs. Not a parser: a scanner that knows which
+// constructs carry prose and treats everything else as opaque.
 // Runs the same in Node and in a browser: a project's files come as a file system of two
 // operations, Fsys's `list` and `read` (`inMemory` over its files in memory, or a caller's own), and bytes
 // are Uint8Arrays.
@@ -51,10 +52,10 @@ import type { Arg as RoleArg, ArgPaper, KeySet, Params } from './arg-roles.ts'
 // ---------------------------------------------------------------- the types of what the reader reads and makes
 /** a project's files: their names, and a file's bytes by its name (null for one it does not hold) */
 export type Fsys = { list(): string[]; read(path: string): Uint8Array | null }
-/** a unit's text: its bytes read latin1 (`s`; UTF-8 bytes where `tr`, a translation's), `src` the source's own where they
+/** a unit's text: its bytes read latin1 (`s`), `src` the source's own where they
  *  differ (an accent's letter, a file transcoded); `bared`, where an indent TeX skips stood before it (patch); `opens`, the
  *  layout compile's opening mark before it (marks/marks.ts) */
-export type TextPiece = { t: 'text'; s: string; src?: string; tr?: boolean; bared?: boolean; opens?: boolean }
+export type TextPiece = { t: 'text'; s: string; src?: string; bared?: boolean; opens?: boolean }
 /** what the unit keeps as the source writes it: a command, a formula, a group's edge. `brk`: a forced break of the unit's text,
  *  stated where the piece is made (phPiece) and read wherever a forced break is asked of it (forcedBreak); not enumerable, as an
  *  open piece's `sets` is, so that the unit's JSON, its hash and its marks are as they were. `closes`: where the display a paper's
@@ -294,8 +295,6 @@ type Macro = {
 type Beside = { space: [boolean, boolean]; par: [boolean, boolean] }
 /** a definition a bibliography's head makes (bibDefinitions) */
 type BibDef = { params: number; def: string; opt?: boolean }
-/** a table fitted to the line (patch's \\axtfit): its file and range, a tabular*'s body where \\axtstar measures it */
-type Fit = { file: WalkFile; start: number; end: number; star?: number }
 /** a text cell of a table's block (R4, noteBlocks): its units, or a cell of none that prints text */
 type BlockCell = { units: SourceUnit<WalkFile>[]; name?: undefined } | { name: true; units?: undefined }
 /** a conditional's branches (conditionalAt) */
@@ -322,7 +321,6 @@ type Ctx = {
   activeSpaces: boolean
   ownEnvs: Set<string>
   displayEnvs: Set<string>
-  fits: Fit[]
   lineEnvs: Set<string>
   /** the accents the paper defines anew, each with whether its definition takes an argument (ownAccents) */
   ownAccents: ReadonlyMap<string, boolean>
@@ -400,13 +398,11 @@ type TexScan = {
   ifValues?: ReadonlyMap<string, boolean> | null
 }
 /** what goes around a unit when it is written out (markUnits, frontMarks, the layout marks): its start and end marks, what acts on
- *  its paragraph before it (`before`), `whole` around all of it, inside the groups that open and close it, an author's call
- *  stated at `callAt` (CALLED_AT); null for none */
+ *  its paragraph before it (`before`), an author's call stated at `callAt` (CALLED_AT); null for none */
 export type UnitMark = {
   start: string
   end: string
   before?: string
-  whole?: boolean
   call?: string
   callAt?: number
 } | null
@@ -415,25 +411,20 @@ export type UnitMark = {
 export type UnitSpan = { file: string; unit: SourceUnit; from: number; to: number; post?: number; outer?: SourceUnit }
 /** a nested unit's range in the bytes its outer unit is written as (patch's render) */
 type Inner = { unit: SourceUnit; from: number; to: number; post: number }
-/** what patch reads of a project (loadProject's): its units and files, the files transcoded, the tables fitted, the environments
- *  read by lines */
+/** what patch reads of a project (loadProject's): its units and files, the files transcoded, the environments read by lines */
 type PatchProject = {
   units: readonly SourceUnit[]
   files: ReadonlyMap<string, string>
   transcode?: ReadonlySet<string> | null
-  fits?: readonly Fit[] | null
   lineEnvs?: ReadonlySet<string> | null
 }
 /** patch's options (patch) */
 type PatchOptions = {
-  guardControlWords?: boolean
   mark?: (u: SourceUnit) => UnitMark
   spans?: UnitSpan[] | null
   asSource?: ReadonlySet<SourceUnit> | null
   pastBegin?: boolean
 }
-/** the families a compile's log names for the roles (FONT_PROBE) */
-export type FontProbe = { rm: string; sf: string; tt: string; body: string }
 type PercentScan = {
   ifs?: ReadonlySet<string>
   lineEnvs?: ReadonlySet<string> | null
@@ -445,8 +436,8 @@ export function inMemory(map: ReadonlyMap<string, Uint8Array>): Fsys {
   return { list: () => [...map.keys()], read: (p) => map.get(p) ?? null }
 }
 /** a/./b/../c → a/c: a file as the package holds it (tar.ts untar names each so) and as TeX's file system has it,
- *  whatever spelling named it — one name for one file, so that a file written back replaces it rather than sitting
- *  beside it (2608.08350's \input{./sections/a.tex}: the compile set the English over the translation) */
+ *  whatever spelling named it — one name for one file, so that a file written with our marks replaces it rather than sitting
+ *  beside it (2608.08350's \input{./sections/a.tex}) */
 export const normalizePath = (p: string): string => {
   const out: string[] = []
   for (const seg of p.split('/')) {
@@ -467,9 +458,9 @@ export { latin1 }
  * at a CR or an LF and takes the LF of a CRLF with its CR, so a CR, an LF or a CRLF is one line's end, and a blank line
  * a paragraph's end whatever the editor wrote. Every rule of the front end reads lines by their LF: a CRLF source's
  * blank lines were none, and 2610.10069v1's introduction (ten paragraphs) and a whole proof (sixteen) were one unit
- * each. A file the front end writes back (patch: its units' marks and translations) is written from this text, with LF,
+ * each. A file the front end writes back (patch: its units' marks) is written from this text, with LF,
  * which TeX reads the same. Every other file is copied as it is, a class or a package the front end read among them;
- * the passes live.ts runs over such a copy (literalNames, stripPdftexOption, localizeNames) give the same text on its
+ * the pass live.ts runs over such a copy (literalNames) gives the same text on its
  * own line ends as on this one (the 12 CR files of 180 papers, measured 2026-10-20). So do the guard's brace balance and the
  * probe of the main file, which read through this too
  */
@@ -871,8 +862,8 @@ const FRONT_BOXES = new Set(['centerline'])
  *  walk (olderUnits' shadow, `boxesUnread`) read each as one placeholder, and the shadow reads them so: else the units an author
  *  block's rows are cut into are not `later`, and every unit after the block is numbered again (2010.11929v2) */
 const LINE_BOXES = new Set(['centerline', 'leftline', 'rightline'])
-/** IEEEtran's blocks, each a group of lines the class sets on its own in a cell of a table: a unit each, so that a
- *  line of names is fitted to its box alone (AUTHOR_WIDE), apart from the places' block and its line breaks; the block of
+/** IEEEtran's blocks, each a group of lines the class sets on its own in a cell of a table: a unit each, a
+ *  line of names apart from the places' block and its line breaks; the block of
  *  names (\\IEEEauthorblockN) every line of it names, the block of places (\\IEEEauthorblockA) every line places */
 const FRONT_LINES = new Map([
   ['IEEEauthorblockN', 'author'],
@@ -988,14 +979,12 @@ const SKIP_ENVS =
   /^(verbatim|Verbatim|lstlisting|minted|comment|tcblisting|tcboutputlisting|alltt|BVerbatim|LVerbatim|tikzpicture|pgfpicture|forest|array|algorithmic|algorithm2e|thebibliography|bibdiv|biblist|filecontents|picture|asy|pspicture|axis|circuitikz|xy|dot2tex|pythontex|sagesilent)\*?$/
 /**
  * Environments TeX reads line by line until a line that holds their \\end: the verbatim kind (the kernel's and
- * verbatim.sty's, fancyvrb's, listings', minted's, moreverb's), filecontents, those of the packages that write their
- * lines out (asy, dot2tex, pythontex, sagetex), and comment.sty's. Nothing of ours may follow their \\begin or their
- * \\end on its line (lineBound): comment.sty ends its environment only at a line that is its \\end and nothing more, and
- * skips the rest of its \\begin's line; verbatim.sty and fancyvrb drop what follows their \\end. 2608.16117's
- * `\\end{comment}\\axtlines{14}` kept its comment open to the end of its file: the marked original failed, and every
- * translation after it. Nor may one go into an argument (FIT_DEF's \\axtfit), which TeX reads whole before the
- * environment could read its lines. The paper's own (lineEnvsOf) are found in its files; acmart's comments
- * (\\specialcomment{acks}, \\excludecomment{CCSXML} …) are listed, since a paper need not ship the class
+ * verbatim.sty's, fancyvrb's, listings', minted's, moreverb's), filecontents, those of the packages that write their lines
+ * out (asy, dot2tex, pythontex, sagetex), and comment.sty's. Nothing of ours may follow their \\begin or their \\end on its
+ * line: comment.sty ends its environment only at a line that is its \\end and nothing more, and skips the rest of its
+ * \\begin's line; verbatim.sty and fancyvrb drop what follows their \\end. The paper's own (lineEnvsOf) are found in its
+ * files; acmart's comments (\\specialcomment{acks}, \\excludecomment{CCSXML} …) are listed, since a paper need not ship the
+ * class
  */
 const LINE_ENVS =
   /^(?:verbatim|Verbatim|BVerbatim|LVerbatim|SaveVerbatim|VerbatimOut|lstlisting|minted|comment|filecontents|tcblisting|tcboutputlisting|verbatimwrite|verbatimtab|boxedverbatim|asy|asydef|dot2tex|pythontex|pycode|pyblock|pyverbatim|sagesilent|sageblock|sagecommandline|acks|CCSXML|printonly|screenonly|anonsuppress)\*?$/
@@ -4556,8 +4545,7 @@ export function completeMacros(files: readonly { file?: string; text: string }[]
  * own arguments into that command's (`then`, the walker's: the call is walked as that command). 2106.10165's
  * \\newcommand{\\strangechapter}[1]{\\renewcommand{\\thechapter}{#1}\\chapter}, called as
  * \\strangechapter{$\\infty$}{The End of Training}: the chapter's title is the group after the call, which the walk took
- * for a paragraph of its own, and its line probe, written before the unit, came between \\chapter and its title: \\chapter
- * took \\axtlines for the title, and the book of 471 pages stopped TeX. Null where the body ends otherwise, in a
+ * for a paragraph of its own. Null where the body ends otherwise, in a
  * declaration that takes no argument (takesNone), or in a command's operand, which TeX does not run (\\string\\section)
  */
 function tailOf(body: string) {
@@ -4808,7 +4796,6 @@ function bodyPieces(macro: Macro, args: readonly string[] | null, file: WalkFile
   walk(body, 0, body.length, b, {
     ...ctx,
     called: null,
-    fits: [],
     skipped: {},
     ended: false,
     visit: () => {},
@@ -6407,7 +6394,6 @@ function probeBranch(s: string, from: number, to: number, b: Builder, ctx: Ctx):
     ...ctx,
     dry,
     called: (name, kind) => calls.push([name, kind]),
-    fits: [],
     bibliography: [],
     floats: sb.floats!,
     visit: () => {
@@ -7005,7 +6991,6 @@ function pairsOf(s: string, from: number, to: number, b: Builder, ctx: Ctx) {
     ...ctx,
     letters: false,
     called: null,
-    fits: [],
     bibliography: [],
     floats: new Set(),
     visit: () => {},
@@ -7045,7 +7030,6 @@ function soulRead(s: string, from: number, to: number, b: Builder, ctx: Ctx): bo
     ...ctx,
     dry: { b: sb, words: false, struct: false },
     called: null,
-    fits: [],
     bibliography: [],
     floats: sb.floats!,
     visit: () => {},
@@ -7092,7 +7076,6 @@ function olderUnits(s: string, from: number, to: number, b: Builder, ctx: Ctx): 
   const shadow: Ctx = {
     ...ctx,
     called: null,
-    fits: [],
     bibliography: [],
     floats: new Set(),
     visit: () => {},
@@ -8064,32 +8047,11 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
         b.kind = saved
         b.cellMode = savedCell
         noteBlocks(placeCells(b.units.slice(first), b.file, grid, table), grid, s, table, b, ctx)
-        // fitted to the line once translated (patch, FIT_DEF): a plain tabular, whose width is its columns'; a tabular*,
-        // set to a width it cannot shrink below, measured at its columns' width first (\\axtstar) — not one with a
-        // position argument, which \\axtstar does not read. tabularx and tabulary keep their width and read their own
-        // body, which they cannot inside an argument (2608.02991: "Missing \\endgroup inserted"); one that breaks across
-        // pages cannot be boxed; \\verb and the like cannot go into an argument either, nor an environment TeX reads by
-        // lines (LINE_ENVS: a row hidden in a comment). What stands in a TeX comment (`\\\\ % \\begin{comment} …`) TeX
-        // never reads, so it keeps the table fitted
-        const body = s.slice(i, afterEnd),
-          read = (m: RegExpExecArray) => comment(i + m.index) < 0
-        const verbatim =
-          [...body.matchAll(/\\(?:verb|lstinline|mintinline)(?![A-Za-z])/g)].some(read) ||
-          [...body.matchAll(/\\begin\s*\{([^}]+)\}/g)].some((m) => isLineEnv(m[1]!.trim(), ctx.lineEnvs) && read(m))
-        // (not one a paper's macro opens: its call is no \\begin the fit's box can take)
-        if (/^tabu(lar)?$/.test(env) && !verbatim && !opened) ctx.fits.push({ file: b.file, start: i, end: afterEnd })
-        if (
-          env === 'tabular*' &&
-          !verbatim &&
-          !opened &&
-          !/^\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}\s*\[/.test(s.slice(afterBegin).trimStart())
-        )
-          ctx.fits.push({ file: b.file, start: i, end: afterEnd, star: bodyEnd })
         i = afterEnd
         continue
       }
       // the paper's environment that begins a table in its begin code (tableWrapsOf): its own arguments as its definition takes
-      // them, its body the table's rows, each cell a unit placed in its grid. Never fitted: the table is in the definition
+      // them, its body the table's rows, each cell a unit placed in its grid.
       if (ctx.tableWraps?.has(env)) {
         if (!ctx.tables) {
           ctx.skipped[env] = (ctx.skipped[env] ?? 0) + 1
@@ -8127,7 +8089,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
         b.captype = undefined
       }
       if (SUB_FLOAT_ENVS.test(env) && typeof b.inFloat === 'string') b.captype = env
-      // (its units `bracketed`: written back in its brackets, a translation's own ] would end them, patch)
+      // (its units `bracketed`: in the brackets of the environment's optional argument)
       if (title) {
         const saved = b.kind,
           before = b.units.length
@@ -10366,7 +10328,6 @@ function readProject(
     activeSpaces: activeSpacesIn([...sources.map(sourceText), ...ownTexts]),
     ownEnvs: ownEnvsOf(ownTexts),
     displayEnvs: displayEnvsOf(definitions),
-    fits: [],
     lineEnvs,
     ownAccents: ownAccents(ownTexts),
     // (every text file of the paper's, a definition file it inputs or its .bbl as well as its TeX: a kernel name it defines in
@@ -10526,7 +10487,6 @@ function readProject(
     tableBlocks,
     texOrder,
     skipped,
-    fits: ctx.fits,
     lineEnvs,
     codeEnvs: codeEnvNames,
     codeBodies,
@@ -10535,142 +10495,6 @@ function readProject(
     complete: completeMacros(own),
     bibliography: ctx.bibliography,
   }
-}
-
-/** whether bytes of TeX hold a ] outside every group and not escaped: one that would close an optional argument */
-function closesBracket(bytes: Uint8Array) {
-  let depth = 0
-  for (let k = 0; k < bytes.length; k++) {
-    const c = bytes[k]
-    if (c === 0x5c) k++
-    else if (c === 0x7b) depth++
-    else if (c === 0x7d) depth--
-    else if (c === 0x5d && depth <= 0) return true
-  }
-  return false
-}
-
-/** the unit as the translator sees it: text with ⟦n⟧ for opaque pieces and ⟦n⟧…⟦/n⟧ for formatting pairs */
-export function unitText(u: { pieces: readonly SourcePiece<WalkFile>[] }): string {
-  let n = 0
-  return u.pieces
-    .map((p) =>
-      p.t === 'text'
-        ? p.s
-        : p.t === 'ph'
-          ? `⟦${++n}⟧`
-          : p.t === 'open'
-            ? `⟦b${p.id}⟧`
-            : p.t === 'close'
-              ? `⟦/b${p.id}⟧`
-              : `⟦f${++n}⟧`,
-    )
-    .join('')
-}
-
-// ---------------------------------------------------------------- pseudo-translation
-/**
- * Per target language, the length of a real translation in grapheme clusters per letter of the English it comes from,
- * and a sample text (one English sentence as Microsoft's free endpoint translates it). Measured 2026-09-22 over 48 prose units of
- * four papers of four document classes (parked/lab/spikes/lang-ratio.mjs; each language's quartiles lie within 10 %
- * of its ratio): a page count or a line break measured on the pseudo-translation stands for the real one's only if it
- * is as long and written like the language. The first ratios, guessed (zh 0.45, ja 0.55, de 1.15), were a third too
- * long for Chinese and a sixth too short for German.
- */
-const PSEUDO: Readonly<Record<string, { ratio: number; sample: string }>> = {
-  zh: {
-    ratio: 0.344,
-    sample:
-      '本文提出了一种新的数据分析方法，并验证了其在多个基准上的有效性;实验结果显示，该方法在准确性和效率上均优于现有工作。',
-  },
-  'zh-Hant': {
-    ratio: 0.348,
-    sample:
-      '本文提出一種新的數據分析方法，並驗證其在多項基準上的有效性;實驗結果顯示，該方法在準確度與效率上均優於現有工作。',
-  },
-  ja: {
-    ratio: 0.494,
-    sample:
-      '本論文は新しいデータ解析手法を提案し、その効果を複数のベンチマークで検証します。実験結果は、この手法が精度と効率の両面で既存の研究を上回っていることを示しています。',
-  },
-  ko: {
-    ratio: 0.578,
-    sample:
-      '이 논문은 데이터 분석 방법을 제안하고 여러 벤치마크에서 그 효과를 검증합니다; 실험 결과는 이 방법이 정확성과 효율성 모두에서 기존 연구보다 우수한 성능을 보였음을 보여줍니다.',
-  },
-  ar: {
-    ratio: 0.983,
-    sample:
-      'تقترح هذه الورقة طريقة جديدة لتحليل البيانات وتؤكد فعاليتها على عدة معايير؛ تظهر النتائج التجريبية أن الطريقة تتفوق على الأعمال الحالية من حيث الدقة والكفاءة.',
-  },
-  ru: {
-    ratio: 1.273,
-    sample:
-      'В данной статье предлагается новый метод анализа данных и подтверждается его эффективность на нескольких эталонах; Экспериментальные результаты показывают, что метод превосходит существующие работы как по точности, так и по эффективности.',
-  },
-  hi: {
-    ratio: 0.815,
-    sample:
-      'यह पत्र डेटा का विश्लेषण करने के लिए एक नई विधि का प्रस्ताव करता है और कई बेंचमार्क पर इसकी प्रभावशीलता की पुष्टि करता है; प्रायोगिक परिणाम बताते हैं कि विधि सटीकता और दक्षता दोनों में मौजूदा काम से बेहतर प्रदर्शन करती है।',
-  },
-  de: {
-    ratio: 1.403,
-    sample:
-      'Dieses Papier schlägt eine neue Methode zur Datenanalyse vor und überprüft deren Wirksamkeit auf mehreren Benchmarks; Die experimentellen Ergebnisse zeigen, dass die Methode bestehende Arbeit sowohl in Genauigkeit als auch Effizienz übertrifft.',
-  },
-  es: {
-    ratio: 1.378,
-    sample:
-      'Este artículo propone un nuevo método para analizar datos y verifica su efectividad en varios puntos de referencia; Los resultados experimentales muestran que el método supera al trabajo existente tanto en precisión como en eficiencia.',
-  },
-  fr: {
-    ratio: 1.422,
-    sample:
-      'Cet article propose une nouvelle méthode d’analyse des données et en vérifie l’efficacité sur plusieurs références ; Les résultats expérimentaux montrent que la méthode surpasse le travail existant en précision et en efficacité.',
-  },
-  pt: {
-    ratio: 1.297,
-    sample:
-      'Este artigo propõe um novo método para analisar dados e verifica sua eficácia em vários benchmarks; Os resultados experimentais mostram que o método supera o trabalho existente tanto em precisão quanto em eficiência.',
-  },
-  vi: {
-    ratio: 1.205,
-    sample:
-      'Bài báo này đề xuất một phương pháp mới để phân tích dữ liệu và xác minh hiệu quả của nó trên một số tiêu chuẩn; Kết quả thực nghiệm cho thấy phương pháp này vượt trội hơn các công trình hiện có về cả độ chính xác lẫn hiệu quả.',
-  },
-}
-const segmenter = new Intl.Segmenter('und', { granularity: 'grapheme' })
-const clusters = new Map<string, string[]>()
-/** a language's sample as grapheme clusters; a space-separated one ends with a space, so that it follows on from itself */
-const clustersOf = (lang: string) => {
-  if (!clusters.has(lang)) {
-    const { sample } = PSEUDO[lang]!
-    clusters.set(
-      lang,
-      Array.from(segmenter.segment(/\s/.test(sample) ? `${sample} ` : sample), (s) => s.segment),
-    )
-  }
-  return clusters.get(lang)!
-}
-/** the same pieces, text replaced by target-language text of similar length; placeholders in the same order. Filled by
- *  grapheme cluster, so a script whose letters combine (Devanagari's vowel signs) is never cut inside one */
-export function pseudoTranslate<F extends WalkFile>(
-  u: { pieces: readonly SourcePiece<F>[] },
-  lang: string,
-): SourcePiece<F>[] {
-  const { ratio } = PSEUDO[lang]!
-  const sample = clustersOf(lang)
-  let k = 0
-  return u.pieces.map((p) => {
-    if (p.t !== 'text') return p
-    const letters = (p.s.match(/\p{L}/gu) ?? []).length
-    if (!letters) return p
-    const n = Math.max(1, Math.round(letters * ratio))
-    let out = ''
-    for (let i = 0; i < n; i++, k++) out += sample[k % sample.length]
-    // keep the piece's leading and trailing whitespace: it separates the text from commands next to it
-    return { t: 'text', tr: true, s: p.s.match(/^\s*/)![0] + out + p.s.match(/\s*$/)![0] }
-  })
 }
 
 /**
@@ -10826,8 +10650,8 @@ function headStartOf(pieces: readonly SourcePiece<WalkFile>[]): [number, number]
   return [startAt, startCut]
 }
 
-/** the patched files as bytes (Map path → Uint8Array): each top-level unit's range replaced by its translated pieces, the rest untouched.
- *  Source text keeps its bytes (read as latin1); translated text is written as UTF-8.
+/** the patched files as bytes (Map path → Uint8Array): each top-level unit's range written as its pieces, its marks among
+ *  them, the rest untouched. Source text keeps its bytes (read as latin1).
  *  `mark(u)` → { start, end } or null: TeX inserted before the unit's first word and after the last character of
  *  its last text (before trailing space), so a PDF destination can record where the unit begins and ends on the page.
  *  Both sit in running text on purpose: after a display (\\]) a mark would open a line of its own, and after an
@@ -10849,8 +10673,8 @@ function writtenPieces(own: readonly SourcePiece[]): SourcePiece[] {
   const pieces: SourcePiece[] = []
   let bare = false
   for (const p of own.filter((x) => !(x.t === 'ph' && x.src === BACKREF_LIST))) {
-    const q = p.t === 'text' && !p.tr && p.src !== undefined ? { ...p, s: p.src } : p,
-      r = p.t === 'text' && !p.tr ? SKIPPED.get(p) : null
+    const q = p.t === 'text' && p.src !== undefined ? { ...p, s: p.src } : p,
+      r = p.t === 'text' ? SKIPPED.get(p) : null
     if (!r) {
       pieces.push(bare ? restated({ ...q, bared: true }, q) : q)
       bare = false
@@ -10874,19 +10698,16 @@ function writtenPieces(own: readonly SourcePiece[]): SourcePiece[] {
   return pieces
 }
 /**
- * What patch writes between a command's piece and the next so that its control word ends where the source ended it: `{}` before
- * a translation's text (XeTeX reads CJK characters as letters: \\method后 would be one control word); a space before the source's
- * own word, where a comment stood between them in the source, which ends the name and which the walk passes over
+ * What patch writes between a command's piece and the next so that its control word ends where the source ended it: a space before
+ * a word, where a comment stood between them in the source, which ends the name and which the walk passes over
  * (`\\bfseries%⏎Youqing`, written \\bfseriesYouqing, one undefined name: 2610.40394v1's author block, four TeX errors and its
  * names gone from the base page; TeX skips the space as it skipped the comment); and a space where an indent TeX skips was all
  * that stood between them (SKIPPED, `bared`): before an address a placeholder holds, and before a letter past ASCII, which XeTeX
  * and LuaTeX read as a letter of the name. Only there: a source that writes \\fooé itself has TeX read the name it reads
  */
-function controlWordGuard(p: SourcePiece, next: SourcePiece | undefined, guardControlWords: boolean): string {
+function controlWordGuard(p: SourcePiece, next: SourcePiece | undefined): string {
   const src = p.src ?? ''
-  if (guardControlWords && /\\[A-Za-z@]+\*?$/.test(src) && next?.t === 'text' && next.tr && /^[^\s{[]/.test(next.s))
-    return '{}'
-  if (/\\[A-Za-z@]+$/.test(src) && next?.t === 'text' && !next.tr && /^[A-Za-z@]/.test(next.s)) return ' '
+  if (/\\[A-Za-z@]+$/.test(src) && next?.t === 'text' && /^[A-Za-z@]/.test(next.s)) return ' '
   if (
     /\\[A-Za-z@]+$/.test(src) &&
     next?.bared &&
@@ -10907,14 +10728,13 @@ export function writtenSource(u: SourceUnit): string {
     const p = pieces[k]!
     if (p.t === 'nested') out += p.pre + writtenSource(p.unit) + p.post
     else if (p.t === 'text') out += p.s
-    else out += (p.src ?? '') + controlWordGuard(p, pieces[k + 1], true)
+    else out += (p.src ?? '') + controlWordGuard(p, pieces[k + 1])
   }
   return out
 }
 export function patch(
   project: PatchProject,
-  translated: ReadonlyMap<SourceUnit, readonly SourcePiece[]> /* Map unit -> pieces */,
-  { guardControlWords = true, mark, spans = null, asSource = null, pastBegin = false }: PatchOptions = {},
+  { mark, spans = null, asSource = null, pastBegin = false }: PatchOptions = {},
 ): Map<string, Uint8Array> {
   const out = new Map<string, Uint8Array>()
   const sourced = asSource?.size ? asSource : null
@@ -10922,7 +10742,7 @@ export function patch(
   // length of what closes it after it (its piece's `post`)
   const render = (u: SourceUnit, inner: Inner[] | null = null): Uint8Array => {
     const srcEnc = project.transcode?.has(u.file) ? 'utf8' : 'latin1'
-    const pieces = writtenPieces(translated.get(u) ?? u.pieces)
+    const pieces = writtenPieces(u.pieces)
     const m = mark?.(u)
     let [startAt, startCut] = m ? startOf(pieces, u.kind === 'cell') : [-1, 0]
     // the marks that open the piece the start mark goes before (a layout opening mark, marks/marks.ts layoutMarking's
@@ -10938,17 +10758,7 @@ export function patch(
           endAt = k
           break
         }
-    // a mark around the whole of a unit (AUTHOR_WIDE): from its first piece to its last, inside the groups that open
-    // and close it; a command at either end goes inside too
     let endAfter = false
-    if (m?.whole) {
-      const inside = (q: SourcePiece) =>
-        q.t !== 'open' && q.t !== 'close' && !(q.t === 'text' && !/[^ \t\r\n]/.test(q.s))
-      startAt = pieces.findIndex(inside)
-      startCut = pieces[startAt]?.t === 'text' ? /^[ \t\r\n]*/.exec(pieces[startAt]!.s!)![0].length : -1
-      endAt = pieces.findLastIndex(inside)
-      endAfter = endAt >= 0 && pieces[endAt]!.t !== 'text'
-    }
     // (no mark of the unit's own in a soul group's argument (soulOpen), which soul scans token by token: a start that falls
     // inside one goes before its outermost group's open, \\leavevmode with it, and an end after its close)
     if (m) {
@@ -10959,7 +10769,7 @@ export function patch(
       const tail = endAt >= 0 ? around(endAt) : undefined
       if (tail) [endAt, endAfter] = [tail[1], true]
     }
-    // what acts on the unit's paragraph as a whole — its leading, its line probe — goes where the unit begins, outside
+    // what acts on the unit's paragraph as a whole — its line probe — goes where the unit begins, outside
     // every group: inside a run-in label's (\\textbf{Label.}, a paper's \\nosection{…}), where the mark goes, an
     // assignment is undone when the label ends, and those paragraphs kept the paper's leading beside translated ones
     // at 1.3 times it (2608.06007). Where the line the unit begins on holds, before it, the \\begin or \\end of an
@@ -11013,10 +10823,9 @@ export function patch(
         continue
       }
       if (p.t === 'text') {
-        const enc = p.tr ? 'utf8' : srcEnc
         const beforeHere = !!m?.before && k === beforeAt && beforeCut >= 0
         if (!m || (k !== startAt && k !== endAt && !beforeHere)) {
-          parts.push(bytesOf(p.s, enc))
+          parts.push(bytesOf(p.s, srcEnc))
           continue
         }
         // in the order they stand: `before` at the end of the leading space, where the start mark goes too, and after it
@@ -11026,16 +10835,16 @@ export function patch(
           cuts.push([Math.max(startAt === k ? startCut : 0, p.s.replace(/[ \t\r\n]*$/, '').length), m.end])
         let at = 0
         for (const [c, tex] of cuts) {
-          parts.push(bytesOf(p.s.slice(at, c), enc), utf8Bytes(tex))
+          parts.push(bytesOf(p.s.slice(at, c), srcEnc), utf8Bytes(tex))
           at = c
         }
-        parts.push(bytesOf(p.s.slice(at), enc))
+        parts.push(bytesOf(p.s.slice(at), srcEnc))
         continue
       }
       if (k === startAt && startCut === -1) parts.push(utf8Bytes(m!.start))
       parts.push(bytesOf(p.src, srcEnc))
       if (k === endAt && endAfter) parts.push(utf8Bytes(m!.end))
-      const guard = controlWordGuard(p, pieces[k + 1], guardControlWords)
+      const guard = controlWordGuard(p, pieces[k + 1])
       if (guard) parts.push(utf8Bytes(guard))
     }
     if (m?.before && beforeAt === pieces.length && beforeCut === -1) parts.push(utf8Bytes(m.before))
@@ -11062,27 +10871,14 @@ export function patch(
     const us = (byFile.get(file) ?? []).sort((a, b) => a.start - b.start)
     const parts: Uint8Array[] = []
     const enc = project.transcode?.has(file) ? 'utf8' : 'latin1'
-    // a table with a translated cell goes into \\axtfit with its original, which sets it no wider than the wider of
-    // the line and the original (FIT_DEF)
-    const fits = (project.fits ?? []).filter(
-      (f) => f.file === file && us.some((u) => u.start >= f.start && u.end <= f.end && translated.has(u)),
-    )
-    // (a tabular* between \\axtstar and \\axtstarbody, which measure its body at its columns' width)
-    // (and an author's call the marked compile states, its unit's mark's `call` at `callAt`, in the text between two units: CALLED_AT)
+    // (an author's call the marked compile states, its unit's mark's `call` at `callAt`, in the text between two units: CALLED_AT)
     const called: [number, Uint8Array[]][] = mark
       ? us.flatMap((u): [number, Uint8Array[]][] => {
           const m = mark(u)
           return m?.call && Number.isInteger(m.callAt) ? [[m.callAt!, [utf8Bytes(m.call)]]] : []
         })
       : []
-    const inserts = [
-      ...fits.flatMap((f): [number, Uint8Array[]][] => [
-        [f.start, [utf8Bytes(f.star ? '\\axtfit{\\axtstar' : '\\axtfit{')]],
-        ...(f.star ? ([[f.star, [utf8Bytes('\\axtstarbody')]]] satisfies [number, Uint8Array[]][]) : []),
-        [f.end, [utf8Bytes('}{'), bytesOf(text.slice(f.start, f.end), enc), utf8Bytes('}')]],
-      ]),
-      ...called,
-    ].sort((a, b) => a[0] - b[0])
+    called.sort((a, b) => a[0] - b[0])
     // the bytes written so far, where `spans` is asked for: each top-level unit's range in the file as written, and each
     // unit nested in one, inside its range, with the top-level unit it is written in (`outer`), which a compile's error
     // is located by (compile/tex-errors.ts)
@@ -11092,7 +10888,7 @@ export function patch(
       if (spans) for (const b of bytes) size += b.length
     }
     const copy = (from: number, to: number) => {
-      for (const [pos, bytes] of inserts)
+      for (const [pos, bytes] of called)
         if (pos >= from && pos < to) {
           add(bytesOf(text.slice(from, pos), enc), ...bytes)
           from = pos
@@ -11108,16 +10904,11 @@ export function patch(
       for (const [pos, bytes] of called) if (pos === u.start) add(...bytes)
       const inner: Inner[] | null = spans && [],
         b = render(u, inner)
-      // a unit written back inside an optional argument's brackets (a theorem's title): a ] its translation holds outside
-      // any group would end them early (a translated "Convergence [see the appendix]"), so the unit goes in a group of its own
-      const group = u.bracketed && closesBracket(b)
-      if (group) add(utf8Bytes('{'))
       spans?.push(
         { file, unit: u, from: size, to: size + b.length },
         ...inner!.map((x) => ({ file, unit: x.unit, from: size + x.from, to: size + x.to, post: x.post, outer: u })),
       )
       add(b)
-      if (group) add(utf8Bytes('}'))
       at = u.end
     }
     copy(at, text.length + 1)
@@ -11138,176 +10929,6 @@ const END_MARK = [
   '\\protected\\def\\axtend#1{\\relax\\ifhmode\\ifnum\\lastnodetype=11 \\edef\\axtskip{\\the\\lastskip}\\unskip\\nobreak\\axtmark{#1}\\hskip\\axtskip\\relax%',
   '\\else\\axtmark{#1}\\fi\\else\\axtmark{#1}\\fi}',
 ]
-/**
- * A style's abstract heading written out (ICLR's \\centerline{\\large\\sc Abstract}) in place of \\abstractname, which
- * babel sets in the target's language: the word goes by \\abstractname, when it is defined, as the class's own
- * heading does (RT-1's stayed "ABSTRACT" over a translated abstract)
- */
-export function localizeNames(text: string): string {
-  let out = text
-  for (const m of [...text.matchAll(/\\(?:re)?newenvironment\*?\s*\{abstract\}\s*(?:\[[^\]]*\]\s*)*\{/g)].reverse()) {
-    const open = m.index + m[0].length - 1,
-      close = matchGroup(out, open)
-    if (close < 0) continue
-    const body = out
-      .slice(open, close)
-      .replace(
-        /(^|[^\\A-Za-z@])(Abstract|ABSTRACT)(?![A-Za-z])/g,
-        (x: string, pre: string) => `${pre}\\ifdefined\\abstractname\\abstractname\\else Abstract\\fi{}`,
-      )
-    out = out.slice(0, open) + body + out.slice(close)
-  }
-  return out
-}
-const FORCED_BREAK = /^\\(?:\\\*?(?:\s*\[[^\]]*\])?|newline|linebreak(?:\s*\[[^\]]*\])?)\s*$/
-/** a size or a vertical skip: size10.clo's \\tiny … \\Huge (latex.ltx's \\normalsize), latex.ltx's \\vspace, \\smallskip,
- *  \\medskip, \\bigskip, TeX's \\vskip */
-const OWN_LINE_AFTER =
-  /^\\(?:tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge|vspace|vskip|smallskip|medskip|bigskip)(?![A-Za-z])/
-const CJK_EDGE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]/u
-/**
- * A translation's line breaks as its own, not the paper's.
- * Room to break inside a long piece of code or an inline formula: after a slash (and after an underscore in code). A
- * path set in \\texttt or a formula like π₀Homeo(X)/π₀Homeo(D⁴) had no point to break at: the line ran past the margin,
- * or TeX set the whole paragraph loose around it (2608.06701's lib/ansible/plugins/callback/__init__.py, 2608.02785).
- * Short ones are left as they are.
- * No forced break in a title or a heading where the translation put it inside a phrase: the author put it where the
- * English line was to end (21 titles of the corpus's 123 papers, "The Missing Tensor Management\\ Layer"), and the engine
- * carried it to wherever its placeholder went — "张量管理\\层", a title of three lines once the first ran full
- * (2608.06007). One the translation keeps after a colon, a dash or a stop parts a title from its subtitle, and one
- * followed by a change of size or a vertical space begins a line of its own by design: both stay.
- * A title that takes two lines takes two of about the same length (\\axtbalance, BALANCE_DEF): set as it came, its
- * last line held one character (2608.06007). And it breaks between words: TeX breaks CJK text between any two
- * characters, and the balanced title's first line ended inside a two-character word
- */
-const HAN_KANA = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u
-/** a translated text piece of a title with its CJK words kept whole: \nobreak between the characters of each word the
- *  segmenter finds, so a line ends between words (Japanese by its kana, Chinese otherwise) */
-function wordsKept<F extends WalkFile>(p: SourcePiece<F>): SourcePiece<F>[] {
-  if (p.t !== 'text' || !p.tr || !HAN_KANA.test(p.s) || typeof Intl?.Segmenter !== 'function') return [p]
-  const out: SourcePiece<F>[] = []
-  let text = ''
-  for (const { segment, isWordLike } of new Intl.Segmenter(
-    /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(p.s) ? 'ja' : 'zh',
-    { granularity: 'word' },
-  ).segment(p.s)) {
-    const chars = [...segment]
-    if (!isWordLike || chars.length < 2 || !chars.every((c) => HAN_KANA.test(c))) {
-      text += segment
-      continue
-    }
-    chars.forEach((c, k) => {
-      text += c
-      if (k < chars.length - 1) {
-        out.push({ ...p, s: text }, { t: 'ph', src: '\\nobreak ' })
-        text = ''
-      }
-    })
-  }
-  if (text) out.push({ ...p, s: text })
-  return out
-}
-export function lineBreaks<F extends WalkFile>(
-  u: { kind: string; title?: boolean },
-  pieces: SourcePiece<F>[],
-): SourcePiece<F>[] {
-  if (u.title) pieces = [{ t: 'ph', src: '\\axtbalance ' }, ...pieces.flatMap(wordsKept)]
-  // a line of names too: where it is set as a paragraph (AUTHOR_WIDE), a name kept whole (2608.06701: "レ" over "イハネ")
-  else if (inAuthorBlock(u)) pieces = pieces.flatMap(wordsKept)
-  const before = (k: number) => {
-    for (let j = k - 1; j >= 0; j--) if (pieces[j]!.t !== 'text' || /\S/.test(pieces[j]!.s!)) return pieces[j]
-    return null
-  }
-  const after = (k: number) => {
-    for (let j = k + 1; j < pieces.length; j++)
-      if (pieces[j]!.t !== 'text' || /\S/.test(pieces[j]!.s!)) return pieces[j]
-    return null
-  }
-  return pieces.map((p, k) => {
-    if (p.t !== 'ph') return p
-    if (u.kind === 'heading' && FORCED_BREAK.test(p.src)) {
-      const prev = before(k),
-        next = after(k)
-      if (prev?.t === 'text' && /[:;.?!\u2013\u2014\u3002\uff01\uff1a\uff1b\uff1f]\s*$/.test(prev.s)) return p
-      if (next?.t === 'ph' && OWN_LINE_AFTER.test(next.src)) return p
-      const cjk =
-        (prev?.t === 'text' && CJK_EDGE.test(prev.s.trimEnd().slice(-1))) ||
-        (next?.t === 'text' && CJK_EDGE.test(next.s.trimStart().slice(0, 1)))
-      return { t: 'text', s: cjk ? '' : ' ', tr: true }
-    }
-    if (p.src.length < 24) return p
-    if (/^\$[^$]/.test(p.src) && p.src.endsWith('$') && p.src.includes('/'))
-      return { ...p, src: p.src.replace(/\/(?!\/)/g, '/\\allowbreak ') }
-    if (/^\\(?:texttt|path|code|verb)(?![A-Za-z])/.test(p.src) && !/^\\verb/.test(p.src))
-      return {
-        ...p,
-        src: p.src.replace(/\/(?=[^}])/g, '/\\allowbreak{}').replace(/\\_(?=[A-Za-z0-9])/g, '\\_\\allowbreak{}'),
-      }
-    return p
-  })
-}
-/** Before \\begin{document} of a translation: nothing past the page. A line TeX cannot fill within tolerance is set a
- *  little looser before it is let run past the margin: a translation breaks its lines elsewhere than the paper did,
- *  and a long inline formula it cannot break then stood out of the column (German 2608.02785: 11 lines over 5 pt, the
- *  original's 2). Paragraphs that set well are set as they were; one that needs it may be set loose throughout, which
- *  EVEN_SPACES and lineBreaks keep down. And a float the translation made taller than the page is set smaller, as a
- *  whole, to the page's height: LaTeX lets it run past the foot (RT-1's model card, a framed page of lists whose
- *  Chinese lines are spaced wider than the English ran over the page number, its last lines and caption lost). The
- *  scaling's rounding is taken back: a float a few sp taller than the page is never placed, and LaTeX stops with "Output
- *  loop---100 consecutive dead cycles" */
-export const NO_OVERFLOW = String.raw`\makeatletter\AtBeginDocument{\setlength\emergencystretch{2em}\let\axt@largefloat\@largefloatcheck
-\def\@largefloatcheck{\ifdim\dimexpr\ht\@currbox+\dp\@currbox\relax>\textheight\ifdefined\resizebox\axt@floatfit\else\axt@largefloat\fi\fi}}
-\def\axt@floatfit{\@latex@warning{Float set smaller to the page's height}\global\setbox\@currbox\vbox{\hbox to\wd\@currbox{\hss\resizebox*{!}{\textheight}{\box\@currbox}\hss}}%
-\ifdim\dimexpr\ht\@currbox+\dp\@currbox\relax>\textheight\ht\@currbox\dimexpr\textheight-\dp\@currbox\relax\fi}\makeatother
-`
-/** Before \\begin{document} of a translation set by pdfTeX: microtype, unless the paper loads it, whose font expansion
- *  evens the word spaces of a language whose words are longer than English's. German on the round's five papers, with
- *  NO_OVERFLOW and lineBreaks: loose lines (badness 1000 and over) 91 → 43, overfull ones 4 → 4. XeTeX expands no
- *  font, and CJK text breaks between any two characters */
-export const EVEN_SPACES = '\\makeatletter\\@ifpackageloaded{microtype}{}{\\usepackage{microtype}}\\makeatother\n'
-/** \axtfit{translated table}{original table}: the translation set no wider than the wider of the line and the
- *  original, scaled down when its translation made it wider (German in columns that do not wrap ran past the page:
- *  2608.06701's Table I); as it is when it fits, or when no \resizebox is loaded. The original's own width counts: a
- *  table its author let run past a narrow box (RT-1's model card, four p columns 13 cm wide in a minipage a third of
- *  the text wide) was scaled to that box's width, a third of its size and unreadable, although its translation was no
- *  wider than it. The original is set in a box that is never used, every LaTeX counter put back after it. Never boxed
- *  inside a threeparttable, which takes its tabular over to measure it: Springer Nature's class sets every table in
- *  one, and a box around the tabular left its environments unclosed (2608.02991: "Missing \endgroup inserted", 164
- *  errors). With \axtfitheighttrue (the geometry lock, which keeps every block in its original's box, as service H
- *  does, and the generic type) the translation is set no taller than the original either, and with \axt@fitmin never
- *  below that share of its own width: long German cells capped at a short original's height went to a sixth of their
- *  width. A translation narrower than its original keeps the original's width, the table in its middle, so that the
- *  paper's own scaling (adjustbox's max width, a \resizebox to the line) scales it as it scaled the original: a
- *  Japanese Table 9 of 2608.15761 narrower than its original escaped the 0.95 that one was scaled by and stood 5.6 %
- *  larger. The kept width goes into a paragraph as the table itself did (\leavevmode), or \centering has nothing to
- *  centre: a bare \hbox after a float's \label sat at the left margin, 2608.21180's Table 3 80 pt off its original.
- *  \axtstar … \axtstarbody around a tabular* (patch) sets it at its columns' width where that is wider than
- *  the width it was given, which \axtfit then scales back: Japanese Table 1 of 2608.05876 ran 38 pt into the next
- *  column. \axtwide{names} (AUTHOR_WIDE), in a box that does not wrap, sets a line wider than the line as a centred
- *  paragraph of the line's width, and anything else as it is. Goes first in the main file */
-/** \axtbalance, at the start of a translated title: its lines of about the same length. A skip that stretches without
- *  limit (\centering, \raggedright) lets TeX fill every line but the last and leave that one short; the same skips with
- *  a finite stretch (the page's width in all, halved when both sides stretch) and no \parfillskip make a short line
- *  cost more than two even ones. Justified text, whose skips do not stretch, is left as it is. Not for headings, whose
- *  text is set again in the table of contents, where \parfillskip draws the dotted line */
-export const BALANCE_DEF = String.raw`\protected\def\axtbalance{\ifnum\gluestretchorder\rightskip>0 \ifnum\gluestretchorder\leftskip>0 \leftskip=0pt plus .5\hsize\rightskip=0pt plus .5\hsize\else\rightskip=0pt plus \hsize\fi\parfillskip=0pt\relax\fi}
-`
-export const FIT_DEF = String.raw`\makeatletter\newsavebox\axt@fitbox\newsavebox\axt@widebox\newdimen\axt@fitwd\newdimen\axt@fitht\newdimen\axt@fittot\newdimen\axt@origwd\newdimen\axt@starwd\newif\ifaxtfitheight\def\axt@tpt{threeparttable}\def\axt@fitmin{0}
-\long\def\axtfit#1#2{\ifx\@currenvir\axt@tpt\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi{#1}{\axt@fit{#1}{#2}}}
-\def\axt@counters{\begingroup\def\@elt##1{\global\csname c@##1\endcsname\the\csname c@##1\endcsname\relax}\xdef\axt@countersback{\cl@@ckpt}\endgroup}
-\long\def\axt@fit#1#2{\axt@counters\sbox\axt@fitbox{#2}\axt@countersback\axt@origwd=\wd\axt@fitbox\axt@fitwd=\axt@origwd\ifdim\axt@fitwd<\linewidth\axt@fitwd=\linewidth\fi
-  \axt@fitht=\dimexpr\ht\axt@fitbox+\dp\axt@fitbox\relax\sbox\axt@fitbox{#1}\axt@fittot=\dimexpr\ht\axt@fitbox+\dp\axt@fitbox\relax
-  \ifaxtfitheight\ifdim\axt@fitht>\z@\ifdim\axt@fittot>\axt@fitht\axt@fittot=\dimexpr\wd\axt@fitbox*\axt@fitht/\axt@fittot\relax\ifdim\axt@fittot<\axt@fitmin\wd\axt@fitbox\axt@fittot=\axt@fitmin\wd\axt@fitbox\fi\ifdim\axt@fittot<\axt@fitwd\axt@fitwd=\axt@fittot\fi\fi\fi\fi
-  \ifdim\wd\axt@fitbox>\axt@fitwd\ifdefined\resizebox\sbox\axt@fitbox{\resizebox{\axt@fitwd}{!}{\usebox\axt@fitbox}}\fi\fi
-  \ifdim\wd\axt@fitbox<\axt@origwd\leavevmode\hbox to\axt@origwd{\hss\usebox\axt@fitbox\hss}\else\usebox\axt@fitbox\fi}
-\long\def\axtstar\begin#1#2#3#4\axtstarbody\end#5{\axt@counters\setbox\z@\hbox{\begin{tabular}{#3}#4\end{tabular}}\axt@countersback\axt@starwd=\wd\z@\ifdim\axt@starwd<#2\relax\axt@starwd=#2\relax\fi\begin{tabular*}{\axt@starwd}{#3}#4\end{tabular*}}
-\protected\long\def\axtwide#1{\let\axt@next\@firstofone\ifhmode\ifinner\let\axt@next\axt@wide\fi\fi\axt@next{#1}}
-\long\def\axt@wide#1{\axt@counters\sbox\axt@widebox{#1}\axt@countersback\ifdim\wd\axt@widebox>\linewidth\expandafter\axt@widepar\else\expandafter\@firstofone\fi{#1}}
-\long\def\axt@widepar#1{\parbox[t]{\dimexpr\linewidth-2\tabcolsep\relax}{\centering#1}}
-\AtBeginDocument{\ifdefined\pdfstringdefDisableCommands\pdfstringdefDisableCommands{\def\axtwide#1{#1}}\fi}
-\makeatother
-`
-
 /** \\axtmark{name}: a named destination axt-<name> where it stands (a unit's start and end, axt-<n>s and axt-<n>e). And on
  *  every page, axt-c<columns>-<k>: the columns its compile set it in, 1 or 2 — LaTeX's \\if@twocolumn (\\twocolumn,
  *  \\onecolumn), multicol's and the kernel's \\col@number, revtex's grid (ltxgrid's \\pagegrid@col: it keeps
@@ -11341,6 +10962,11 @@ export const dviEngine = (engine: string | null | undefined): boolean => engine 
  *  engine's files are byte for byte as before; one line, no comment, so that no line of the paper moves */
 export const DVI_MARK_DEF =
   '\\makeatletter\\def\\axt@dvidest#1{\\special{pdf:dest (axt-#1) [@thispage /XYZ @xpos @ypos null]}}\\let\\axt@pdfdest\\axt@dest\\def\\axt@dest#1{\\ifnum\\pdfoutput>0 \\axt@pdfdest{#1}\\else\\axt@dvidest{#1}\\fi}\\ifdefined\\AddToHook\\AddToHook{shipout/firstpage}{\\ifnum\\pdfoutput>0 \\else\\special{dvipdfmx:config C 0x0010}\\fi}\\fi\\makeatother'
+/** a forced break of a line of text, its star or its length with it */
+const FORCED_BREAK = /^\\(?:\\\*?(?:\s*\[[^\]]*\])?|newline|linebreak(?:\s*\[[^\]]*\])?)\s*$/
+// pieces that are always set on the line: inline formulas and references (latex.ltx's \ensuremath, \cite and \ref,
+// natbib.sty's \cite…, amsmath.sty's \eqref, hyperref.sty's \autoref, cleveref.sty's \cref and \Cref)
+const INLINE = /^(?:\$|\\\(|\\ensuremath|\\(?:cite[a-z]*|ref|eqref|autoref|[cC]ref)(?![A-Za-z]))/
 /**
  * The end of a unit's own paragraph, which the unit's leading, size and line probe act on (\axt@whenover{id}{at its
  * end}{at each level back}{at its level}). The unit began at a group level; its paragraph is the next to end at that
@@ -11362,65 +10988,24 @@ export const PARA_END_TEX = String.raw`\makeatletter
 \long\def\axt@overback#1#2#3#4#5{\ifnum\currentgrouplevel>#1 \axt@plain{#4\axt@ovafter{#1}{#2}{#3}{#4}{#5}}{\AddToHookNext{para/after}{\axt@over{#1}{#2}{#3}{#4}{#5}}}\else\ifnum\currentgrouplevel=#1 \ifhmode\AddToHookNext{para/after}{\axt@over{#1}{#2}{#3}{#4}{#5}}\else#5\fi\fi\fi}
 \makeatother
 `
-/**
- * \axtlead{name}, before a translated unit's start mark: the unit's own paragraph set at `leading`, TeX for the new
- * \baselineskip — `1.3\baselineskip` (the paper's spacing times the script's factor, scripts.mjs) or
- * `1.3\dimexpr\f@size pt\relax` (the font size times it, the geometry lock); a unit's own factor \axtlead@<name>,
- * when defined, multiplies the font size. The paper's leading comes back once that paragraph is over (PARA_END_TEX;
- * a footnote's paragraph ending first inside a unit, or a list opened right after one, left the unit's leading on the
- * English after it, down to the references: 2608.02163), and it is the leading before the unit's own size when one was
- * set just before (\axt@leadbefore, which the size hands over): read after it, the leading that came back was the
- * smaller size's, and the references after the last unit were set 0.9 as far apart (2608.05876 in Russian). No hook
- * from restricted horizontal mode, where a caption is measured in an \hbox before it is set.
- * With \axtfirstpapertrue (the geometry lock, where each unit stands where its original did) the space from the line
- * before to the unit's first line is the paper's, by \prevdepth, and only the unit's own lines are spaced at its
- * leading: every unit began 2 pt lower than its original (13 pt against RT-1's 11), which no padding can take back.
- * A display inside a unit is set at the paper's leading, as the displays between units are: it is the paper's math,
- * not translated text, and the unit's leading had spread an align's rows a quarter apart (14.9 pt to 18.5 pt).
- * Local, because a \linespread for the whole document also spread what stays English — references, tables, code,
- * algorithms — a third past the paper's (RT-1's references: 1.43 × the font size against 1.10)
- */
-export const unitLeadTex = (leading: string): string =>
-  PARA_END_TEX +
-  String.raw`\makeatletter
-\protected\def\axtlead#1{\ifhmode\ifinner\else\axt@lead{#1}\fi\else\axt@lead{#1}\fi}
-\def\axt@lead#1{\ifdefined\AddToHookNext\ifx\axt@leadbefore\relax\edef\axt@paperlead{\the\baselineskip}\else\let\axt@paperlead\axt@leadbefore\let\axt@leadbefore\relax\fi\edef\axt@tmp{\noexpand\axt@whenover{lead#1}{\baselineskip=\axt@paperlead\relax}{\baselineskip=\axt@paperlead\relax}{\baselineskip=\axt@paperlead\relax}}\axt@tmp\baselineskip=\ifcsname axtlead@#1\endcsname\csname axtlead@#1\endcsname\dimexpr\f@size pt\relax\else ` +
-  leading +
-  String.raw`\fi\relax\edef\axt@unitlead{\the\baselineskip}\ifaxtfirstpaper\ifvmode\ifdim\prevdepth>-1000pt\prevdepth=\dimexpr\prevdepth+\axt@unitlead-\axt@paperlead\relax\fi\fi\fi\fi}
-\let\axt@unitlead\relax
-\let\axt@leadbefore\relax
-\newif\ifaxtfirstpaper
-\def\axt@displaylead{\ifx\axt@unitlead\relax\else\ifdim\baselineskip=\axt@unitlead\relax\baselineskip=\axt@paperlead\relax\fi\fi}
-\AtBeginDocument{\everydisplay\expandafter{\the\everydisplay\axt@displaylead}}
-\makeatother
-`
-// pieces that are always set on the line: inline formulas and references (latex.ltx's \ensuremath, \cite and \ref,
-// natbib.sty's \cite…, amsmath.sty's \eqref, hyperref.sty's \autoref, cleveref.sty's \cref and \Cref)
-const INLINE = /^(?:\$|\\\(|\\ensuremath|\\(?:cite[a-z]*|ref|eqref|autoref|[cC]ref)(?![A-Za-z]))/
 /** marks for the units whose place a reader shows: not headings (their text is also typeset in running heads and
  *  tables of contents), not the author block's names, places and notes (typeset again in running heads and the
  *  PDF's metadata, compared by the class, kept as they are for some languages), not table cells, not the texts of a TikZ picture (set through the picture's own transformation,
  *  which a destination's position does not follow), not a macro's body called more than once (storedBodies: set where it is
  *  called, each time; one called once, `once`, is set once there and marked in its definition), not one TeX reads in math
  *  mode (inMath) */
-export const markUnits = (
-  units: readonly SourceUnit<WalkFile>[],
-  translated: ReadonlyMap<SourceUnit<WalkFile>, unknown> | null = null,
-): ((u: SourceUnit<WalkFile>) => UnitMark) => {
+export const markUnits = (units: readonly SourceUnit<WalkFile>[]): ((u: SourceUnit<WalkFile>) => UnitMark) => {
   const id = new Map(units.map((u, i) => [u, i]))
   return (u) =>
-    inAuthorBlock(u) && !u.held
-      ? translated?.has(u) && fitsWide(u)
-        ? AUTHOR_WIDE
-        : null
-      : u.kind === 'heading' ||
-          u.kind === 'cell' ||
-          u.kind === 'figure' ||
-          u.front ||
-          (u.stored && !u.once) ||
-          inMath(u)
-        ? null
-        : { start: `${START_LEAD}\\axtmark{${id.get(u)}s}`, end: `\\axtend{${id.get(u)}e}` }
+    (inAuthorBlock(u) && !u.held) ||
+    u.kind === 'heading' ||
+    u.kind === 'cell' ||
+    u.kind === 'figure' ||
+    u.front ||
+    (u.stored && !u.once) ||
+    inMath(u)
+      ? null
+      : { start: `${START_LEAD}\\axtmark{${id.get(u)}s}`, end: `\\axtend{${id.get(u)}e}` }
 }
 /** what a unit's start mark is written after, right before it and part of it: the paragraph begun first (`\leavevmode\axtmark{…s}`),
  *  so that the mark is set inside it whatever \everypar sets there (markUnits, frontMarks; a cell's, marks.ts layoutMarking) */
@@ -11431,8 +11016,7 @@ export const START_LEAD = '\\leavevmode'
  * TeX skips — and nothing proves a place in it lies between two whole operands. A mark is put only where the patch can
  * tell it stands between two of TeX's units — before a command and its arguments, after a whole argument, inside a
  * group — and in math a word's first letter may be an operand: \\bfm_\\leavevmode\\axtmark{…}1 gave "Missing {
- * inserted" (2310.20360), \\hat \\leavevmode x would take \\leavevmode for the accent's. So none goes into such a unit,
- * and neither does its leading or its line probe, which come with the mark
+ * inserted" (2310.20360), \\hat \\leavevmode x would take \\leavevmode for the accent's. So none goes into such a unit
  */
 const inMath = (u: SourceUnit<WalkFile>) => u.pieces.some((p) => p.t === 'ph' && (p.src === '_' || p.src === '^'))
 /** a unit's source as its pieces write it, its white space one space: what a class that compares two of its front matter's
@@ -11510,37 +11094,11 @@ export function frontMarks(units: readonly SourceUnit<WalkFile>[]): (u: SourceUn
   return (u) =>
     marked.has(u) ? { start: `${START_LEAD}\\axtmark{${id.get(u)}s}`, end: `\\axtend{${id.get(u)}e}` } : null
 }
-/** A translated line of names or places goes into \\axtwide (FIT_DEF), all of it — its marks, a \\IEEEauthorrefmark
- *  after the last name — inside the braces that hold it: in a box that does not wrap (a table's c column, where
- *  article and IEEEtran set their author blocks) a line the translation made wider than the page is set as a paragraph
- *  of the line's width instead (2608.06701: Japanese names ran 126 pt past the page). Not one that breaks its own lines
- *  or holds a note: \\axtwide sets its argument twice to measure it, and a \\thanks set twice is kept twice; nor one
- *  that holds \\and, which in article ends the table the names are set in, and cannot be set inside a box; nor any
- *  other row's end of a table's (authblk's \\authorcr: 2608.03994's authors, an \\author{\\authorcr …} in a box,
- *  stopped TeX at \\maketitle with a hundred "Missing } inserted") */
-const AUTHOR_WIDE: UnitMark = { start: '\\axtwide{', end: '}', whole: true }
-/** the breaks of a line or a row and the notes a wide unit cannot hold: latex.ltx's \\\\, \\newline, \\linebreak, \\thanks,
- *  \\footnote, \\footnotemark, \\tabularnewline; TeX's \\par, \\cr, \\crcr; article.cls's \\and, authblk.sty's \\authorcr; the
- *  conference styles' author separators \\And and \\AND (neurips_2026.sty's, iclr2026_conference.sty's, acl.sty's \\def) */
-const fitsWide = (u: SourceUnit<WalkFile>) =>
-  !u.pieces.some(
-    (p) =>
-      p.t === 'nested' ||
-      (p.t === 'ph' &&
-        /\\(?:\\|newline|linebreak|par|thanks|footnote|footnotemark|and|And|AND|authorcr|cr|crcr|tabularnewline)(?![A-Za-z@])|^\\\\/.test(
-          p.src ?? '',
-        )),
-  )
-
-/** Goes before \\begin{document} of the original's own compile: the log then says which font families the document set
- *  for its roles, however it set them (its class, a package, a conference style) */
-export const FONT_PROBE =
-  '\\AtEndDocument{\\typeout{AXT-FONTS rm=\\rmdefault;sf=\\sfdefault;tt=\\ttdefault;body=\\familydefault;}}\n'
 /** The TeX log of a compile's last pass. The browser's compiler (parked/tex-page/poc-site/tex.js) joins each step's log with its terminal
  *  output — `$ <command>`, then `LOG:` … `==` `STDOUT:` — and the terminal output repeats the errors; the last TeX step's
  *  log is taken, as the one that made the PDF, whatever the earlier passes' logs hold (BusyTeX's pipeline empties them
  *  as it runs). bibtex, biber, makeindex, xdvipdfmx and dvipdfmx (latex's driver) are no TeX passes. A native compile's .log is
- *  the last pass's already. Every reader of a compile's log lines takes it (compile/tex.ts readLines, the guard's, the
+ *  the last pass's already. Every reader of a compile's log lines takes it (the guard's, the
  *  instrument's): read whole, the echo invents a forced break before a
  *  pass's first unit */
 export const lastTexLog = (log: string | null | undefined): string => {
@@ -11549,72 +11107,3 @@ export const lastTexLog = (log: string | null | undefined): string => {
   // (TeX Live's programs that are no TeX pass: bibtex, biber, makeindex, xdvipdfmx, dvipdfmx)
   return steps.filter((m) => !/^(?:bibtex|biber|makeindex|x?dvipdfmx)/.test(m[1]!)).at(-1)?.[2] ?? ''
 }
-/** the roles' families from a log written with FONT_PROBE, or null */
-export function readFontProbe(log: string): FontProbe | null {
-  const m = /AXT-FONTS rm=([^;]*);sf=([^;]*);tt=([^;]*);body=([^;]*);/.exec(log.replace(/\n/g, ''))
-  return m ? { rm: m[1]!, sf: m[2]!, tt: m[3]!, body: m[4]! } : null
-}
-// the URW base-35 families by their NFSS names, and the OpenType fonts TeX Gyre made of them (the same designs and
-// metrics), by file name: XeTeX finds a font by name through fontconfig, which the browser's TeX does not have, and by
-// file name through its own file search. Computer Modern needs nothing: fontspec's default, Latin Modern, is its
-// OpenType form
-// (NFSS names of the same designs from other packages too: newtx and txfonts for Times, mathpazo and newpx for
-// Palatino)
-const GYRE: [RegExp, string][] = [
-  [/^(ptm|qtm|ntx|txr|Tempora)/, 'texgyretermes'],
-  [/^(phv|qhv|txss)/, 'texgyreheros'],
-  [/^(pcr|qcr|txtt)/, 'texgyrecursor'],
-  [/^(ppl|qpl|npx|zpl)/, 'texgyrepagella'],
-  [/^(pbk|qbk)/, 'texgyrebonum'],
-  [/^(pnc|qcs)/, 'texgyreschola'],
-  [/^(pag|qag)/, 'texgyreadventor'],
-]
-const GYRE_FACES =
-  '[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]'
-/** Goes after xeCJK (which loads fontspec, whose default face is Latin Modern): each role back in the document's own
- *  face where it has an OpenType form, so widths, line breaks and pages stay the original's */
-export function latinFontsFor(probe: FontProbe | null | undefined): string {
-  if (!probe) return ''
-  const face = (f: unknown) => GYRE.find(([re]) => re.test(String(f)))?.[1]
-  const out: string[] = []
-  if (face(probe.rm)) out.push(`\\setmainfont{${face(probe.rm)}}${GYRE_FACES}`)
-  if (face(probe.sf)) out.push(`\\setsansfont{${face(probe.sf)}}${GYRE_FACES}`)
-  if (face(probe.tt)) out.push(`\\setmonofont{${face(probe.tt)}}${GYRE_FACES}`)
-  return out.length ? `${out.join('\n')}\n` : ''
-}
-
-/** pdfTeX-only primitives that arXiv sources use outside any \\ifpdf, made harmless under XeTeX. Goes first in the main file */
-export const XETEX_SHIM = `${[
-  '\\ifdefined\\pdfoutput\\else\\newcount\\pdfoutput\\fi',
-  '\\ifdefined\\pdfminorversion\\else\\newcount\\pdfminorversion\\fi',
-  '\\ifdefined\\pdfcompresslevel\\else\\newcount\\pdfcompresslevel\\fi',
-  '\\ifdefined\\pdfobjcompresslevel\\else\\newcount\\pdfobjcompresslevel\\fi',
-  '\\ifdefined\\pdfsuppresswarningpagegroup\\else\\newcount\\pdfsuppresswarningpagegroup\\fi',
-  '\\ifdefined\\pdfinfo\\else\\long\\def\\pdfinfo#1{}\\fi',
-  '\\ifdefined\\pdfglyphtounicode\\else\\def\\pdfglyphtounicode#1#2{}\\fi',
-  '\\ifdefined\\pdfgentounicode\\else\\newcount\\pdfgentounicode\\fi',
-].join('\n')}\n`
-
-// ---------------------------------------------------------------- engine adaptation: rules for known incompatibilities
-/** Before \documentclass under XeTeX: what pdfTeX papers use that XeLaTeX lacks, and the engine guard of some templates */
-export const XETEX_SHIM_R1 = `${[
-  '\\providecommand\\DeclareUnicodeCharacter[2]{}', // inputenc's, not loaded under XeLaTeX
-  '\\RequirePackage{iftex}\\let\\RequirePDFTeX\\relax', // a template's "pdfTeX only" guard (AAAI 2027)
-].join('\n')}\n`
-/** Under XeTeX: a pdftex driver option names the wrong backend for hyperref, graphicx, color */
-export function stripPdftexOption(text: string): string {
-  return text.replace(
-    /\\(documentclass|usepackage|RequirePackage)\s*\[([^\]]*)\]/g,
-    (m: string, cmd: string, opts: string) => {
-      const kept = opts.split(',').filter((o) => o.trim() !== 'pdftex')
-      return kept.length === opts.split(',').length ? m : `\\${cmd}[${kept.join(',')}]`
-    },
-  )
-}
-/** Before \begin{document}, any engine: a template's "package X is forbidden" errors become warnings */
-export const FORBIDDEN_TO_WARNING = `${[
-  '\\makeatletter',
-  '\\let\\axt@PackageError\\PackageError',
-  '\\long\\def\\PackageError#1#2#3{\\in@{forbid}{#2}\\ifin@\\PackageWarning{#1}{#2}\\else\\in@{must not use}{#2}\\ifin@\\PackageWarning{#1}{#2}\\else\\axt@PackageError{#1}{#2}{#3}\\fi\\fi}',
-  '\\makeatother',
-].join('\n')}\n`

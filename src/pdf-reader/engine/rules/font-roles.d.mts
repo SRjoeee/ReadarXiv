@@ -4,9 +4,6 @@ export type Design = EnglishFamily | 'helvetica' | 'cmss' | 'courier' | 'cmtt' |
 /** a PDF font's class, weight, slant, small capitals and design, from its PostScript name (subset tag stripped) */
 export interface FontClass { cls: 'serif' | 'sans' | 'mono' | 'math'; bold: boolean; italic: boolean; caps: boolean; design: Design; known: boolean }
 export declare function classifyFont(postScript: string): FontClass
-/** the paper's body family: from the font probe's NFSS names (the TeX path), or from the layout file's fonts weighted by
- *  the lines each sets (the layer) — one table of names behind both */
-export declare function familyOfProbe(probe: { rm: string; sf: string; tt: string; body: string } | null): EnglishFamily
 export declare function familyOfFonts(names: readonly string[], weights: readonly number[]): EnglishFamily
 export type FaceId = string
 export interface Face {

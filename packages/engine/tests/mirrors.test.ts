@@ -168,7 +168,7 @@ describe('the marks our marked TeX defines (marks/marks.ts MARK_CS and UNMARK_CS
     const headOf = (paper: ReturnType<typeof paperOf>) => {
       const mp = markedPreamble(paper)
       if (!mp) throw new Error('no marked preamble')
-      const probe = dec(probeFiles(paper, { marks: true, preamble: mp }).get('main.tex'))
+      const probe = dec(probeFiles(paper, { preamble: mp }).get('main.tex'))
       return { mp, head: probe.slice(0, probe.indexOf(END_TEX)) }
     }
     const called = headOf(paperOf(MAIN))

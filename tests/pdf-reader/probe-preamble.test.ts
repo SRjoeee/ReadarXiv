@@ -41,7 +41,7 @@ describe.skipIf(!docker)('the mark probe over the marked preamble defines every 
       mp = markedPreamble(paper)
     if (!mp) throw new Error('no marked preamble')
     expect(mp.text).toContain('\\axtcall{')
-    const probe = await runPdflatex(new Map([...files, ...probeFiles(paper, { marks: true, preamble: mp })]), 1)
+    const probe = await runPdflatex(new Map([...files, ...probeFiles(paper, { preamble: mp })]), 1)
     const errors = errorsOf(probe.log)
     expect(errors).toEqual([expect.stringMatching(/^Undefined control sequence\. \| .*\\classownundefined$/)])
   })

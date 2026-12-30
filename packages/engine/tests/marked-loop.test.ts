@@ -524,7 +524,7 @@ describe("the probe's raw log, returned beside the answers read from it", () => 
  *  where `\\/` and `\\@@italiccorr` are put in only where they are TeX's still (the same): every result as it was */
 const GOLDEN_AT_BASE: Record<string, unknown> = {
   'a paper: the probe, every pass, the final pass': {
-    asked: ['83bf32fa9ef90241', '4fed74eafb9b3918', '97224f1533543f1a'],
+    asked: ['9dc10783bdd48483', '4fed74eafb9b3918', '97224f1533543f1a'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'ee997e55c8c8064b',
@@ -539,7 +539,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'its bibliography shipped': {
-    asked: ['83bf32fa9ef90241', '93edfd5a6898319a', '97224f1533543f1a'],
+    asked: ['9dc10783bdd48483', '93edfd5a6898319a', '97224f1533543f1a'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'ee997e55c8c8064b',
@@ -554,7 +554,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'a mark printed: the guard compiles it again, the final pass over the second': {
-    asked: ['83bf32fa9ef90241', '4fed74eafb9b3918', 'c154c8a4fe7bd22f', 'bd3c2cb71e4725a7'],
+    asked: ['9dc10783bdd48483', '4fed74eafb9b3918', 'c154c8a4fe7bd22f', 'bd3c2cb71e4725a7'],
     made: {
       pdf: 'bca44c74041aebf9',
       log: 'ee997e55c8c8064b',
@@ -574,7 +574,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'under latex: the driver output read': {
-    asked: ['3361ae1f90b69fb6', '6743c2c929405a14', '337e8caf975bb4ac'],
+    asked: ['34035863f581514a', '6743c2c929405a14', '337e8caf975bb4ac'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'ee997e55c8c8064b',
@@ -589,7 +589,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'no final pass asked': {
-    asked: ['83bf32fa9ef90241', '87489012fdec3623'],
+    asked: ['9dc10783bdd48483', '87489012fdec3623'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'ee997e55c8c8064b',

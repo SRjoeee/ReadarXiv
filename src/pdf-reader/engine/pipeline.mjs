@@ -7,7 +7,7 @@ export { DRAFT_OPTION, PIPELINE_VERSION, citationLines, keptFor, openPaper, orig
 // the versions a reader checks a bundle against
 export { PDFJS } from './pipeline/versions.mjs'
 // the front end, without the compile path's TeX (translate has the units' plain text, mt.mjs unitText)
-export { MARK_DEF, NO_ARG_COMMANDS, displayLetters, documentBounds, inMemory, inputencOf, jobName, lastTexLog, latin1, latin1Bytes, lineBreaks, loadProject, localizeNames, markUnits, normalizePath, patch, tableGrid } from './source/latex-front.mjs'
+export { MARK_DEF, NO_ARG_COMMANDS, displayLetters, documentBounds, inMemory, inputencOf, jobName, lastTexLog, latin1, latin1Bytes, loadProject, markUnits, normalizePath, patch, tableGrid } from './source/latex-front.mjs'
 export { analyze } from './source/paper-meta.mjs'
 export { gunzip, unpackSource, untar } from './source/tar.mjs'
 // a directory as a project (Node only)

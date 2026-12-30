@@ -24,8 +24,8 @@
 //   CJK_SLANT_DEG), in every CJK target alike; no Kai. GNU FreeFont's own Arabic, Indic and Thai glyphs are not taken for
 //   Tier 2: their styles are not one design.
 //
-// Also the names behind both renderers' reading of a paper's fonts: each design's NFSS family names (the TeX path's
-// font probe, familyOfProbe) and its PostScript names (a PDF's fonts, classifyFont and familyOfFonts), in one table.
+// Also the names behind both renderers' reading of a paper's fonts: each design's PostScript names (a PDF's fonts,
+// classifyFont and familyOfFonts), in one table.
 //
 // The website builds the faces it serves from this table (FACES, with font-coverage.ts).
 //
@@ -59,7 +59,6 @@ export {
   type FaceId,
   type FontClass,
   familyOfFonts,
-  familyOfProbe,
   isCjkFace,
   LETTER_SETS,
   ownSmallCaps,

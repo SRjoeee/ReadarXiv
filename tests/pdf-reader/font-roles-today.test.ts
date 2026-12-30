@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { COVERAGE } from '@/pdf-reader/engine/rules/font-coverage.mjs'
 import { canDraw } from '@/pdf-reader/engine/rules/font-draw.mjs'
-import { canDrawIn, classifyFont, type Design, FACES, type FaceId, type FontClass, faceFor, familyOfProbe } from '@/pdf-reader/engine/rules/font-roles.mjs'
+import { canDrawIn, classifyFont, type Design, FACES, type FaceId, type FontClass, faceFor } from '@/pdf-reader/engine/rules/font-roles.mjs'
 import { rolesFor } from './helpers/roles'
 
 const covers = (id: FaceId, cp: number) => {
@@ -228,12 +228,11 @@ describe('the fixes of the review', () => {
     for (const [name, bold, italic] of [['LinBiolinumT', false, false], ['LinBiolinumTB', true, false], ['LinBiolinumOI', false, true], ['LinBiolinumOBO', true, true]] as const) {
       expect(classifyFont(name), name).toMatchObject({ cls: 'sans', design: 'biolinum', bold, italic, known: true })
     }
-    expect(familyOfProbe({ rm: 'LinuxLibertineT-TLF', sf: 'LinuxBiolinumT-TLF', tt: 'cmtt', body: 'LinuxLibertineT-TLF' })).toBe('libertine')
     expect(faceFor(rolesFor('de', 'libertine'), run({ design: 'biolinum', cls: 'sans', bold: true }))).toBe('biolinum-bold')
     expect(faceFor(rolesFor('ru', 'libertine'), run({ design: 'biolinum', cls: 'sans', italic: true }))).toBe('biolinum-italic')
   })
 
-  it('M6: fallbacks of more than one hop; the probe\'s body before its roman', () => {
+  it('M6: fallbacks of more than one hop', () => {
     const tw = rolesFor('zh-TW', 'cm')
     // a character AR PL KaitiM Big5 lacks, drawn only two hops away
     let lacks = -1
@@ -242,9 +241,6 @@ describe('the fixes of the review', () => {
     const chain = { ...tw, fallbacks: { bkai00mp: ['lm-roman-regular'], 'lm-roman-regular': ['shs-sc-regular'] } }
     expect(canDraw(String.fromCodePoint(lacks), ['bkai00mp'], chain)).toBe(true)
     expect(canDraw(String.fromCodePoint(lacks), ['bkai00mp'], { ...chain, fallbacks: { bkai00mp: ['lm-roman-regular'] } })).toBe(false)
-    expect(familyOfProbe({ rm: 'cmr', sf: 'cmss', tt: 'cmtt', body: 'ptm' })).toBe('times')
-    // a body set sans keeps its roman's weights
-    expect(familyOfProbe({ rm: 'ptm', sf: 'phv', tt: 'pcr', body: 'phv' })).toBe('times')
   })
 
   it('the same glyphs and family as the English original, from the cleanest source of them (the maintainer\'s rule)', () => {

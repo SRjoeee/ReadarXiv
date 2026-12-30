@@ -35,7 +35,6 @@ import {
   documentBounds,
   DVI_MARK_DEF,
   dviEngine,
-  FONT_PROBE,
   inMemory,
   jobName,
   lastTexLog,
@@ -442,32 +441,28 @@ const LET = /\\let(?![A-Za-z@])\s*(\\(?!csname(?![A-Za-z@]))(?:[A-Za-z@]+|.))\s*
 /** a TeX source with its comments taken out as TeX reads them: from an unescaped `%` (an even number of backslashes before it) to
  *  its line's end, that line's end and the next line's leading blanks with it (TeX skips the blanks a line begins with) */
 const uncommentedTex = (t: string): string => t.replace(/(?<!\\)((?:\\\\)*)%[^\n]*(?:\n[ \t]*)?/g, '$1')
-/** the preamble alone, closed at once: its log names the document's font families; with `marks`, the layout marks' TeX
- *  (MARK_DEF, LAYOUT_TEX) first and, after \begin{document}, the mark probe
+/** the mark probe's file: the layout marks' TeX (MARK_DEF, LAYOUT_TEX), the preamble and, after \begin{document}, the mark probe
  *  (marks/marks.ts markProbeTex: what the paper's own citation and footnote commands do with a mark and with what
  *  follows them), whose answers (readMarkProbe, over `probeSamples(paper.units, paper.project.complete)`) are the paper's own switch, and what
  *  each of its macros sets (readInkProbe, over `inkSamples(paper.units)`; and its units' leads, last: leadSamples); under
  *  `latex` (source/latex-front.ts dviEngine), each
  *  followed by its DVI marks (DVI_MARK_DEF, marks/marks.ts DVI_LAYOUT_TEX), so that the probe asks TeX about the marks the DVI
- *  compile sets. Without it, the bytes as before */
+ *  compile sets */
 export function probeFiles(
   paper: Paper,
-  { marks = false, preamble = null }: { marks?: boolean; preamble?: { text: string; marks: string } | null } = {},
+  { preamble = null }: { preamble?: { text: string; marks: string } | null } = {},
 ): Map<string, Uint8Array> {
   const { fsys, project } = paper
   // (the main file as the front end reads it, its line ends TeX's: read raw, a lone-CR preamble's first comment hid its
   // \begin{document}, and the probe was the whole document and a second one)
   const text = texText(fsys.read(project.main)!)
   const at = beginDocument(text)
-  const head = marks ? probeHead(paper, preamble) : '',
-    probe = marks
-      ? `${bblProvides(fsys, project.main)}${markProbeTex(probeSamples(project.units, project.complete), inkSamples(project.units), leadSamples(project.units), carrySamples(project.units))}`
-      : ''
+  const probe = `${bblProvides(fsys, project.main)}${markProbeTex(probeSamples(project.units, project.complete), inkSamples(project.units), leadSamples(project.units), carrySamples(project.units))}`
   return new Map([
     [
       project.main,
       latin1Bytes(
-        `${head}${END_TEX}${marks && preamble !== null ? preamble.text : text.slice(0, at)}${FONT_PROBE}\\begin{document}${probe}\\end{document}\n`,
+        `${probeHead(paper, preamble)}${END_TEX}${preamble !== null ? preamble.text : text.slice(0, at)}\\begin{document}${probe}\\end{document}\n`,
       ),
     ],
   ])
@@ -623,7 +618,7 @@ export function originalFiles(
     const asSource = unmarked
       ? (new Set([...unmarked].map((i) => marked.units[i]).filter(Boolean)) as Set<SourceUnit>)
       : null
-    out = patch({ ...project, units: marked.units }, new Map(), { mark: marked.mark, spans: raw, asSource, pastBegin })
+    out = patch({ ...project, units: marked.units }, { mark: marked.mark, spans: raw, asSource, pastBegin })
     for (const x of raw ?? []) {
       x.unit = paperOf.get(x.unit) ?? x.unit
       if (x.outer) x.outer = paperOf.get(x.outer) ?? x.outer
@@ -645,7 +640,7 @@ export function originalFiles(
         if (wrapped !== text.slice(0, at)) out.set(path, latin1Bytes(wrapped + text.slice(at)))
       }
   } else {
-    out = patch(project, new Map(), {
+    out = patch(project, {
       mark: lines
         ? (u) => {
             const m = base(u)

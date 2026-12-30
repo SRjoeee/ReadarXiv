@@ -177,7 +177,7 @@ describe('layoutMarking', () => {
     // as patch writes them: each opening mark at or after its unit's start mark, or right before it
     const project = { main: 'main.tex', units: marked, files: new Map([['main.tex', '']]) }
     for (const [i, u] of marked.entries()) {
-      const out = new TextDecoder().decode(patch({ ...project, units: [u], files: new Map([['main.tex', 'x'.repeat(10)]]) } as never, new Map(), { mark: v => mark(v) }).get('main.tex'))
+      const out = new TextDecoder().decode(patch({ ...project, units: [u], files: new Map([['main.tex', 'x'.repeat(10)]]) } as never, { mark: v => mark(v) }).get('main.tex'))
       const start = mark(nth(units, i))?.start
       if (!start) continue
       const at = out.indexOf(start)
@@ -210,7 +210,7 @@ describe('layoutMarking', () => {
     expect(srcs(marked[5])).toEqual(['text', 'ph \\axttg{p5.1g}', 'ph \\showISSN{1}', 'ph \\urldef', 'ph \\tempurl'])
     expect(srcs(marked[6])).toEqual(['ph \\axthpk{p6.0a}', 'ph \\pagestyle{x}', 'text', 'ph \\bert', 'text'])
     // (as patch writes them: the head's point before the start mark, the trailing one after the end mark)
-    const write = (u: SourceUnit) => new TextDecoder().decode(patch({ main: 'main.tex', units: [u], files: new Map([['main.tex', 'x'.repeat(10)]]) } as never, new Map(), { mark: v => mark(v) }).get('main.tex'))
+    const write = (u: SourceUnit) => new TextDecoder().decode(patch({ main: 'main.tex', units: [u], files: new Map([['main.tex', 'x'.repeat(10)]]) } as never, { mark: v => mark(v) }).get('main.tex'))
     expect(write(nth(marked, 0))).toContain('\\axthpk{p0.0a}\\bert \\leavevmode\\axtmark{0s}is')
     expect(write(nth(marked, 1))).toContain('Tool Output\\axtend{1e}\\axttg{p1.1g}\\trajectoryMark{}')
   })
@@ -345,12 +345,12 @@ describe("IEEEtran's proof name, \\IEEEproofname, wrapped as babel's \\proofname
     const plain = dec(originalFiles(p, { lines: true, layout: LAYOUT_CLASSES, names: false }).get('main.tex'))
     expect(plain).not.toContain(WRAP)
     expect(main.split('\n').length).toBe(plain.split('\n').length)
-    expect(dec(probeFiles(p, { marks: true }).get('main.tex'))).toContain(WRAP)
+    expect(dec(probeFiles(p).get('main.tex'))).toContain(WRAP)
   })
   it("leaves a paper that does not call it as before: one that only names it in a comment, or none", () => {
     for (const body of ['Words.', 'Words.\n% \\begin{IEEEproof} kept for later\nMore words.']) {
       expect(dec(originalFiles(paper(body), { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))).not.toContain(WRAP)
-      expect(dec(probeFiles(paper(body), { marks: true }).get('main.tex'))).not.toContain(WRAP)
+      expect(dec(probeFiles(paper(body)).get('main.tex'))).not.toContain(WRAP)
     }
   })
 })
@@ -452,12 +452,10 @@ describe('the paper\'s own switch: TeX asked what a mark does before what follow
     expect(tex).not.toMatch(/\\write|\\immediate|AXT-/)
     expect(FOLLOWERS).toEqual(['.', ',', ';', ':', '!', '?', 'word', 'call'])
   })
-  it('probeFiles with `marks`: the marks\' TeX first and the probe after \\begin{document}; without it the bytes as before', () => {
+  it('probeFiles: the marks\' TeX first and the probe after \\begin{document}', () => {
     const p = paperIn('A claim \\cite{a}. Note\\footnote{The note.}.', '\\usepackage{cite}')
     const text = (m: Map<string, Uint8Array>) => new TextDecoder().decode(m.get('main.tex'))
-    expect(text(probeFiles(p, { marks: false }))).toBe(text(probeFiles(p)))
-    expect(text(probeFiles(p))).not.toContain('LAYOUT-PROBE')
-    const on = text(probeFiles(p, { marks: true }))
+    const on = text(probeFiles(p))
     expect(on.indexOf(LAYOUT_TEX)).toBeGreaterThan(0)
     expect(on.indexOf(LAYOUT_TEX)).toBeLessThan(on.indexOf('\\documentclass'))
     expect(on.indexOf('LAYOUT-PROBE 1 punct 0')).toBeGreaterThan(on.lastIndexOf('\\begin{document}'))
@@ -669,7 +667,7 @@ describe('what a paper\'s macro sets: TeX asked (the ink section), and LaTeX\'s 
   })
   it('probeFiles with the marks asks about the paper\'s macros after its citations', () => {
     const p = paperIn('A claim \\cite{a} and \\rule{0pt}{2ex} here.')
-    const text = new TextDecoder().decode(probeFiles(p, { marks: true }).get('main.tex'))
+    const text = new TextDecoder().decode(probeFiles(p).get('main.tex'))
     expect(text).toContain('LAYOUT-PROBE 1 ink-at 0')
     expect(text).toContain('\\hbox{\\rule{0pt}{2ex}}')
   })

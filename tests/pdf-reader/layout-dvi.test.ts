@@ -63,7 +63,7 @@ describe('the DVI marks', () => {
 
   it('a latex paper\'s files: the DVI marks after the marks\' own TeX, in the probe, the marked original and the unmarked one with lines', () => {
     const p = paperOf('latex')
-    const probe = main(probeFiles(p, { marks: true })), marked = main(layoutOf(p)), lined = main(originalFiles(p, { lines: true }))
+    const probe = main(probeFiles(p)), marked = main(layoutOf(p)), lined = main(originalFiles(p, { lines: true }))
     for (const t of [probe, marked]) {
       expect(t.indexOf(MARK_DEF + DVI_MARK_DEF + LAYOUT_TEX + DVI_LAYOUT_TEX)).toBeGreaterThanOrEqual(0)
       expect(t.indexOf(DVI_LAYOUT_TEX)).toBeLessThan(t.indexOf('\\documentclass'))
@@ -73,22 +73,19 @@ describe('the DVI marks', () => {
     // the name marks off: NAMES_OFF on the same line, after them
     const off = main(originalFiles(p, { lines: true, layout: LAYOUT_CLASSES, switches: SWITCHES, inkless: [], names: false }))
     expect(off).toContain(`${LAYOUT_TEX}${DVI_LAYOUT_TEX}\\makeatletter\\let\\axt@nmall\\relax\\makeatother`)
-    // nothing where no mark is: the plain probe, the original as at 3cb5a733's head
-    expect(main(probeFiles(p))).not.toContain('pdf:code')
-    expect(main(probeFiles(p))).not.toContain(DVI_MARK_DEF)
   })
 
   it('every other engine\'s files as before: a latex paper\'s, the DVI marks taken out, are a pdflatex paper\'s byte for byte', () => {
     const dvi = paperOf('latex')
     for (const compiler of ['pdflatex', 'xelatex', 'lualatex', null]) {
       const p = paperOf(compiler)
-      for (const t of texts(probeFiles(p, { marks: true }))) expect(t[1]).not.toContain(DVI_MARK_DEF)
+      for (const t of texts(probeFiles(p))) expect(t[1]).not.toContain(DVI_MARK_DEF)
       for (const t of texts(layoutOf(p))) { expect(t[1]).not.toContain(DVI_MARK_DEF); expect(t[1]).not.toContain(DVI_LAYOUT_TEX) }
       for (const t of texts(originalFiles(p, { lines: true }))) expect(t[1]).not.toContain(DVI_MARK_DEF)
     }
     // (the README is the only other file; the main file as the pdflatex paper's once the DVI marks are out)
     const plain = paperOf('pdflatex')
-    expect(withoutDvi(main(probeFiles(dvi, { marks: true })))).toBe(main(probeFiles(plain, { marks: true })))
+    expect(withoutDvi(main(probeFiles(dvi)))).toBe(main(probeFiles(plain)))
     expect(withoutDvi(main(layoutOf(dvi)))).toBe(main(layoutOf(plain)))
     expect(withoutDvi(main(originalFiles(dvi, { lines: true })))).toBe(main(originalFiles(plain, { lines: true })))
     expect(main(originalFiles(dvi))).toContain(DVI_MARK_DEF)

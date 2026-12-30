@@ -571,7 +571,7 @@ describe('the mark probe sets a .bbl\'s own definitions first (an elsarticle .bb
   const tex = '\\documentclass{article}\n\\begin{document}\nA word \\cite{a}.\n\\bibliographystyle{plain}\\bibliography{refs}\n\\end{document}\n'
   const bbl = '\\begin{thebibliography}{1}\n\\providecommand{\\url}[1]{\\texttt{#1}}\n\\providecommand{\\DOIprefix}{doi:}\n\\providecommand{\\doi}[1]{\\href{http://dx.doi.org/#1}{\\path{#1}}}\n\\expandafter\\ifx\\csname natexlab\\endcsname\\relax\\def\\natexlab#1{#1}\\fi\n\\bibitem{a} A. Author. A title. \\newblock \\DOIprefix\\doi{10.1/x}.\n\\end{thebibliography}\n'
   const enc = (t: string) => new TextEncoder().encode(t)
-  const probeOf = (files: [string, string][]) => new TextDecoder().decode(probeFiles(openPaper(new Map(files.map(([p, t]) => [p, enc(t)]))), { marks: true }).get('main.tex'))
+  const probeOf = (files: [string, string][]) => new TextDecoder().decode(probeFiles(openPaper(new Map(files.map(([p, t]) => [p, enc(t)])))).get('main.tex'))
   it('each \\providecommand before its first \\bibitem, whole, right after \\begin{document}: the probe\'s ink section then knows the entries\' macros', () => {
     expect(bblProvides(inMemory(new Map([['main.tex', enc(tex)], ['main.bbl', enc(bbl)]])), 'main.tex')).toBe('\\providecommand{\\url}[1]{\\texttt{#1}}\\providecommand{\\DOIprefix}{doi:}\\providecommand{\\doi}[1]{\\href{http://dx.doi.org/#1}{\\path{#1}}}\\expandafter\\ifx\\csname natexlab\\endcsname\\relax\\def\\natexlab#1{#1}\\fi')
     const probe = probeOf([['main.tex', tex], ['main.bbl', bbl]])

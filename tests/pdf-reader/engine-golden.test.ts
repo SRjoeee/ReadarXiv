@@ -13,6 +13,7 @@ import { inkSamples, LAYOUT_CLASSES, probeSamples, readInkProbe, readMarkProbe }
 import { keptFor, openPaper, originalFiles, probeFiles } from '@/pdf-reader/engine/pipeline/live.mjs'
 import { rehydrate, serialize, serializeTags, translateUnits } from '@/pdf-reader/engine/translate/mt.mjs'
 import { column, layoutOf } from './helpers/layout-of'
+import { namedUnits } from './helpers/named-units'
 
 // The reader's engine, locked by what it makes before its files move (Stage 5, Task 4): every output below is SHA-256
 // of a canonical JSON of what the engine gives for an input this repository holds and wrote itself (the sources that
@@ -185,17 +186,12 @@ describe('the files of a compile', () => {
     lock('compile-files', `${name}: the original with the layout compile's marks, lines, switches and inkless`, () => texts(originalFiles(paper(), { lines: true, layout: LAYOUT_CLASSES, switches: SWITCHES, inkless: INKLESS })))
     lock('compile-files', `${name}: the original with lines`, () => texts(originalFiles(paper(), { lines: true })))
     lock('compile-files', `${name}: the original as at 3cb5a733`, () => texts(originalFiles(paper())))
-    // (the width probe's case went with the typesetting rule, 2026-11-04: the two left are the bytes they were)
-    lock('compile-files', `${name}: the probes`, () => { const p = paper(); return [texts(probeFiles(p)), texts(probeFiles(p, { marks: true }))] })
+    lock('compile-files', `${name}: the probe`, () => texts(probeFiles(paper())))
     lock('compile-files', `${name}: what the probes read from a log`, () => {
       const p = paper()
       return { samples: probeSamples(p.units), ink: inkSamples(p.units), switches: readMarkProbe(PROBE_LOG, probeSamples(p.units)), inkless: readInkProbe(PROBE_LOG, inkSamples(p.units)) }
     })
-    lock('compile-files', `${name}: patch of every unit translated by the pseudo-translation`, () => {
-      const p = paper(), project = loadProject(p.fsys, p.project.main)
-      const done = new Map(project.units.map((u, i) => [u, u.pieces.map(x => ((x as { t: string }).t === 'text' ? { ...(x as object), tr: true, s: `<T${i}>` } : x))]))
-      return texts(patch(project, done as never))
-    })
+    lock('compile-files', `${name}: patch of every unit, each named by its place`, () => { const p = paper(); return texts(patch(namedUnits(loadProject(p.fsys, p.project.main) as never) as never)) })
   }
 })
 

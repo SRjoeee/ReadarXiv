@@ -142,24 +142,3 @@ describe('nothing of the reader\'s on a line an environment read by lines must h
     expect(text(originalFiles(p, { lines: true }))).toContain(`\\end{verbatim}\\axtlines{${i}} \\leavevmode\\axtmark{${i}s}Words`)
   })
 })
-
-describe('a table holding an environment read by lines is not fitted', () => {
-  const withTables = (tex: string) => loadProject(inMemory(new Map([['main.tex', enc(tex)]])), 'main.tex', { tables: true })
-  const fitted = (body: string) => {
-    const p = withTables(`${PREAMBLE}\n\\begin{document}\n${body}\n\\end{document}\n`), units = p.units as Unit[]
-    return new TextDecoder().decode(patch(p, translate(units) as Map<(typeof p.units)[number], SourcePiece[]>).get('main.tex')).includes('\\axtfit{')
-  }
-  it('\\axtfit takes the table as an argument, read before TeX could read the environment\'s lines: a comment, the paper\'s own, a verbatim kind', () => {
-    expect(fitted('\\begin{tabular}{l}\nA cell \\\\\n\\end{tabular}')).toBe(true)
-    expect(fitted('\\begin{tabular}{l}\nA cell \\\\\n\\begin{comment}\nA row hidden \\\\\n\\end{comment}\n\\end{tabular}')).toBe(false)
-    expect(fitted('\\begin{tabular}{l}\nA cell \\\\\n\\begin{hidden}\nA row hidden \\\\\n\\end{hidden}\n\\end{tabular}')).toBe(false)
-    expect(fitted('\\begin{tabular}{l}\nA cell \\\\\n\\begin{Verbatim}\nx\n\\end{Verbatim}\n\\end{tabular}')).toBe(false)
-    expect(fitted('\\DefineVerbatimEnvironment{Code*}{Verbatim}{}\n\\begin{tabular}{l}\nA cell \\\\\n\\begin{Code*}\nx\n\\end{Code*}\n\\end{tabular}')).toBe(false)
-  })
-  it('what stands in a TeX comment TeX never reads: the table stays fitted', () => {
-    expect(fitted('\\begin{tabular}{l}\nA cell \\\\ % \\begin{comment} was here once\n\\end{tabular}')).toBe(true)
-    expect(fitted('\\begin{tabular}{l}\nA cell \\\\% \\begin{verbatim}\n\\end{tabular}')).toBe(true)
-    expect(fitted('\\begin{tabular}{l}\nA cell % \\verb|x| was here once\n\\end{tabular}')).toBe(true)
-    expect(fitted('\\begin{tabular}{l}\nA cell of 5\\% \\begin{comment}\nA row hidden \\\\\n\\end{comment}\n\\end{tabular}')).toBe(false)
-  })
-})

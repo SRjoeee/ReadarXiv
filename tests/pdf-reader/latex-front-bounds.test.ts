@@ -17,8 +17,9 @@ import * as NOW from '../../packages/engine/src/source/latex-front.ts'
 import { takesNoArgument } from '../../packages/engine/src/source/tex-args.ts'
 import * as BEFORE from './helpers/latex-front-before.mjs'
 
-type Module = typeof BEFORE
-const now = NOW as Module
+type Before = typeof BEFORE
+type Module = Omit<Before, 'patch'> & { patch(project: Parameters<Before['patch']>[0], options: Parameters<Before['patch']>[2]): ReturnType<Before['patch']> }
+const now = NOW as unknown as Module
 
 /** a seeded generator (mulberry32) */
 function seeded(seed: number) {
@@ -176,6 +177,8 @@ function same(files: Map<string, Uint8Array>, label: string, tables = false) {
   // (one reading moved since that module, by design: a unit nested in a unit the walk drops is a unit of its own, PDF-READER
   // §18.111; the module before is held to everything else with that rule applied to what it gives)
   if ('value' in b) {
+    // (what set a translated table in its box, no field of this module's)
+    delete b.value.fits
     const held = new Set(b.value.units.flatMap((u) => u.pieces.flatMap((p) => ((p as { t?: string }).t === 'nested' ? [(p as { unit: unknown }).unit] : []))))
     for (const u of b.value.units) if (u.nested && !held.has(u)) delete u.nested
     // (and another: a direct call of a paper's macro is a pair round its argument only where its body sets beside its prose
@@ -229,11 +232,9 @@ function same(files: Map<string, Uint8Array>, label: string, tables = false) {
   const ua = a.value.units, ub = b.value.units
   expect(ua.map((u) => now.calledAt(u)), label).toEqual(ub.map((u) => BEFORE.calledAt(u)))
   const ma = now.markUnits(ua), mb = BEFORE.markUnits(ub), fa = now.frontMarks(ua), fb = BEFORE.frontMarks(ub)
-  expect(ua.map((u) => [ma(u), fa(u), now.startOf(u.pieces), now.unitText(u)]), label).toEqual(ub.map((u) => [mb(u), fb(u), BEFORE.startOf(u.pieces), BEFORE.unitText(u)]))
-  // (every other unit translated, as a pseudo-translation's text pieces: the patched files, marked)
-  const tr = (units: typeof ua) => new Map(units.filter((_, k) => k % 2 === 0).map((u) => [u, u.pieces.map((p) => ((p as { t?: string }).t === 'text' ? { t: 'text', tr: true, s: 'tr ' } : p))]))
-  const pa = outcome(() => now.patch(a.value, tr(ua), { mark: ma, spans: [] }))
-  const pb = outcome(() => BEFORE.patch(b.value, tr(ub), { mark: mb, spans: [] }))
+  expect(ua.map((u) => [ma(u), fa(u), now.startOf(u.pieces)]), label).toEqual(ub.map((u) => [mb(u), fb(u), BEFORE.startOf(u.pieces)]))
+  const pa = outcome(() => now.patch(a.value, { mark: ma, spans: [] }))
+  const pb = outcome(() => BEFORE.patch(b.value, new Map(), { mark: mb, spans: [] }))
   expect(pa, label).toEqual(pb)
   expect(outcome(() => now.texFilesOf(now.inMemory(files), 'main.tex')), label).toEqual(outcome(() => BEFORE.texFilesOf(BEFORE.inMemory(files), 'main.tex')))
   for (const [f, bytes] of files) {

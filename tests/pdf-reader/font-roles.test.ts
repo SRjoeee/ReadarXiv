@@ -1,16 +1,15 @@
 // The font role table (font-roles.mjs) and its generated coverage (font-coverage.mjs): a PDF font's class from its
-// PostScript name, a paper's English family from the TeX path's probe or the layout file's fonts (one table of names behind
+// PostScript name, a paper's English family from the layout file's fonts (one table of names behind
 // both), the faces each target draws in under the maintainer's rulings of 2026-10-06 (spec §1.3, §4.4) and of 2026-10-29 (a
 // CJK target's Regular and Bold beside every English family), and whether a text is drawable from the served faces alone.
 // No face is the reader's own: one rendering on every device
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { COVERAGE, COVERAGE_SOURCE, METRICS } from '../../packages/engine/src/fonts/font-coverage.ts'
-import { canDrawIn, classifyFont, type Design, FACES, type FaceId, type FontClass, faceFor, familyOfFonts, familyOfProbe } from '../../packages/engine/src/fonts/font-roles.ts'
+import { canDrawIn, classifyFont, type Design, FACES, type FaceId, type FontClass, faceFor, familyOfFonts } from '../../packages/engine/src/fonts/font-roles.ts'
 import { rolesFor } from './helpers/roles'
 
 const cls = (name: string) => { const c = classifyFont(name); return { cls: c.cls, bold: c.bold, italic: c.italic, caps: c.caps, design: c.design, known: c.known } }
-const probe = (rm: string) => ({ rm, sf: 'cmss', tt: 'cmtt', body: rm })
 
 describe('classifyFont', () => {
   it('each name\'s class', () => {
@@ -46,14 +45,7 @@ describe('classifyFont', () => {
 })
 
 describe('the family of a paper', () => {
-  it('by probe and by fonts', () => {
-    const rows: [string, string][] = [
-      ['cmr', 'cm'], ['ptm', 'times'], ['txr', 'times'], ['ntxtlf', 'times'], ['LinuxLibertineT-TLF', 'libertine'],
-      ['ppl', 'palatino'], ['zpl', 'palatino'], ['bch', 'charter'], ['XCharter-TLF', 'charter'], ['put', 'utopia'],
-      ['Erewhon-TLF', 'utopia'], ['ebg', 'garamond'], ['EBGaramond-TLF', 'garamond'], ['foo', 'other'],
-    ]
-    for (const [rm, family] of rows) expect(familyOfProbe(probe(rm)), rm).toBe(family)
-    expect(familyOfProbe(null)).toBe('other')
+  it('by its fonts', () => {
     expect(familyOfFonts(['CMR10', 'NimbusRomNo9L-Regu'], [10, 90])).toBe('times')
     expect(familyOfFonts(['CMR10', 'NimbusRomNo9L-Regu'], [90, 10])).toBe('cm')
   })
@@ -89,20 +81,6 @@ describe('the names no paper of the corpus is set in', () => {
     for (const [name, want] of rows) expect(cls(name), name).toMatchObject(want)
     // (and a name of none of them: a design of no table, its class by its words)
     expect(cls('Calluna-Regular')).toMatchObject({ cls: 'serif', design: 'other', known: false })
-  })
-
-  it('reads a probe\'s body by a text family\'s NFSS names, a mono or sans body keeping its roman\'s family', () => {
-    // (Courier (psnfss's pcr), Bera Mono (fvm), Latin Modern's typewriter (lmtt), Biolinum (libertine's LinuxBiolinumT-TLF): no
-    // text family's name, so the paper's family is its roman's; no name of theirs is a text family's)
-    const body = (b: string, rm: string) => ({ rm, sf: 'phv', tt: 'pcr', body: b })
-    expect(familyOfProbe(body('pcr', 'ptm'))).toBe('times')
-    expect(familyOfProbe(body('fvm', 'cmr'))).toBe('cm')
-    expect(familyOfProbe(body('lmtt', 'ppl'))).toBe('palatino')
-    expect(familyOfProbe(body('LinuxBiolinumT-TLF', 'LinuxLibertineT-TLF'))).toBe('libertine')
-    expect(familyOfProbe(body('foo', 'bar'))).toBe('other')
-    // (the mono and sans families' NFSS names, as their font definition files declare them: none is read as a text family)
-    const monoSans = ['pcr', 'qcr', 'txtt', 'ucr', 'zco', 'NimbusMono-TLF', 'TeXGyreCursor(0)', 'fvm', 'BeraSansMono', 'DejaVuSansMono-TLF', 'zi4', 'Inconsolata-TLF', 'cmtt', 'lmtt', 'cmvtt', 'phv', 'qhv', 'txss', 'uhv', 'zhv', 'NimbusSans-TLF', 'TeXGyreHeros(0)', 'cmss', 'lmss', 'LinuxBiolinumT-TLF', 'fxb', 'LibertinusSans-TLF']
-    for (const name of monoSans) expect(familyOfProbe(body(name, 'cmr')), name).toBe('cm')
   })
 
   it('reads small capitals and an unknown face\'s class by their words', () => {
@@ -457,15 +435,8 @@ describe('the fixes of the review, on the role table over the typesetter\'s CJK 
     for (const [name, bold, italic] of [['LinBiolinumT', false, false], ['LinBiolinumTB', true, false], ['LinBiolinumOI', false, true], ['LinBiolinumOBO', true, true]] as const) {
       expect(classifyFont(name), name).toMatchObject({ cls: 'sans', design: 'biolinum', bold, italic, known: true })
     }
-    expect(familyOfProbe({ rm: 'LinuxLibertineT-TLF', sf: 'LinuxBiolinumT-TLF', tt: 'cmtt', body: 'LinuxLibertineT-TLF' })).toBe('libertine')
     expect(faceFor(rolesFor('de', 'libertine'), run({ design: 'biolinum', cls: 'sans', bold: true }))).toBe('biolinum-bold')
     expect(faceFor(rolesFor('ru', 'libertine'), run({ design: 'biolinum', cls: 'sans', italic: true }))).toBe('biolinum-italic')
-  })
-
-  it('M6: the probe\'s body before its roman', () => {
-    expect(familyOfProbe({ rm: 'cmr', sf: 'cmss', tt: 'cmtt', body: 'ptm' })).toBe('times')
-    // a body set sans keeps its roman's weights
-    expect(familyOfProbe({ rm: 'ptm', sf: 'phv', tt: 'pcr', body: 'phv' })).toBe('times')
   })
 
   it('the same glyphs and family as the English original, from the cleanest source of them (the maintainer\'s rule)', () => {

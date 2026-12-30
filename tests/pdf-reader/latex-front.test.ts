@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { openPaper, originalFiles } from '../../packages/engine/src/compile/live.ts'
 import { piecesOf } from '../../packages/engine/src/instrument/instrument.ts'
 import { LAYOUT_CLASSES } from '../../packages/engine/src/marks/marks.ts'
-import { identifierSource, inMemory, lineBreaks, loadProject, localizeNames, markUnits, patch, type SourcePiece } from '../../packages/engine/src/source/latex-front.ts'
+import { identifierSource, inMemory, loadProject, markUnits, patch, type SourcePiece } from '../../packages/engine/src/source/latex-front.ts'
+import { namedUnits } from './helpers/named-units.ts'
 import { todayAnswers } from './helpers/today-answers.ts'
 
 /** today's wire of each unit the cases send (src/pdf-reader/engine/translate/mt.mjs serialize), recorded before the cut-over
@@ -24,8 +25,7 @@ describe('loadProject: a file \\input under another spelling is the file the sou
     const p = loadProject(files(), 'main.tex')
     const units = p.units as (Unit & { file: string })[]
     expect([...new Set(units.map(u => u.file))]).toEqual(['sections/a.tex', 'sections/b.tex'])
-    const translated = new Map(units.map((u, i) => [u, u.pieces.map(x => (x.t === 'text' ? { ...x, tr: true, s: `<T${i}>` } : x))]))
-    const out = patch(p, translated as Map<(typeof p.units)[number], SourcePiece[]>)
+    const out = patch(namedUnits(p))
     expect([...out.keys()].sort()).toEqual(['main.tex', 'sections/a.tex', 'sections/b.tex'])
     expect(new TextDecoder().decode(out.get('sections/a.tex'))).toContain('<T0>')
   })
@@ -50,8 +50,7 @@ describe('loadProject: a file named in another case is the one kpathsea opens (t
     expect(filesOf('\\input{c/x}', ['c/x.TEX'])).toEqual(['c/x.TEX'])
     // (written back under the package's name, which TeX opens)
     const p = loadProject(inMemory(new Map([['main.tex', enc('\\documentclass{article}\n\\begin{document}\n\\input{chapters/prompts}\n\\end{document}\n')], ['chapters/Prompts.tex', enc('Prose.\n')]])), 'main.tex')
-    const translated = new Map((p.units as Unit[]).map((u) => [u, u.pieces.map((x) => (x.t === 'text' ? { ...x, tr: true, s: '<T>' } : x))]))
-    expect([...patch(p, translated as Map<(typeof p.units)[number], SourcePiece[]>).keys()].sort()).toEqual(['chapters/Prompts.tex', 'main.tex'])
+    expect([...patch(p).keys()].sort()).toEqual(['chapters/Prompts.tex', 'main.tex'])
   })
   it('takes the name as given first, folds no directory, and reads none where two names fold alike', () => {
     expect(filesOf('\\input{c/prompts}', ['c/Prompts.tex', 'c/prompts.tex'])).toEqual(['c/prompts.tex'])
@@ -202,11 +201,7 @@ describe('loadProject: a file named through a macro is the one TeX reads, the ma
 const project = (tex: string) => loadProject(inMemory(new Map([['main.tex', new TextEncoder().encode(tex)]])), 'main.tex')
 const textOf = (u: Unit) => u.pieces.filter(p => p.t === 'text').map(p => p.s).join('')
 /** every unit's words replaced by a mark of its own, and the main file as it is then typeset */
-const patched = (p: ReturnType<typeof project>) => {
-  const units = p.units as Unit[]
-  const translated = new Map(units.map((u, i) => [u, u.pieces.map(x => (x.t === 'text' ? { ...x, tr: true, s: `<T${i}>` } : x))]))
-  return new TextDecoder().decode(patch(p, translated as Map<(typeof p.units)[number], SourcePiece[]>).get('main.tex'))
-}
+const patched = (p: ReturnType<typeof project>) => new TextDecoder().decode(patch(namedUnits(p)).get('main.tex'))
 
 describe('the front matter: its notes (1706.03762) and its names and places (the owner, 2026-09-28)', () => {
   const AUTHORS = '\\author{Alice\\thanks{Equal contribution. Listing order is random.}\\\\ Bob\\footnotemark[1] \\hspace{1mm}\\thanks{Work performed while at X.}}'
@@ -257,7 +252,7 @@ describe('the front matter: its notes (1706.03762) and its names and places (the
       const p = openPaper(new Map([['main.tex', new TextEncoder().encode(tex)]]))
       // (the affiliation's place where its unit was: what was one unit keeps its number, latex-front.mjs frontBlock)
       expect((p.units as unknown as Unit[]).map(u => textOf(u).trim()), where).toEqual(['Matthias Chung', 'Emory University', 'Words here.'])
-      const marked = new TextDecoder().decode(originalFiles(p, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))
+      const marked = new TextDecoder().decode(originalFiles(p, { layout: LAYOUT_CLASSES }).get('main.tex'))
       expect(marked, where).toContain('\\axtend{0e}}[orcid=0000-0001-7822-4539]\n\\cormark[1]')
       expect(marked, where).toMatch(/\\axtend\{1e\}\}\[type=edu\]/)
     }
@@ -284,7 +279,7 @@ describe('declarations that take no argument (2608.05876: five of eight tables s
     expect(units.filter(u => u.kind === 'cell').map(u => textOf(u).trim())).toEqual(['Frozen profile', 'Prompting only'])
     // the rule's optional width is still the rule's
     expect(units.some(u => /1pt/.test(textOf(u)))).toBe(false)
-    expect(patched(p)).toMatch(/\\centering\n\{\\small\n\\axtfit\{\\begin\{tabular\}\{ll\}\\toprule\[1pt\]<T\d+>&<T\d+>\\\\/)
+    expect(patched(p)).toMatch(/\\centering\n\{\\small\n\\begin\{tabular\}\{ll\}\\toprule\[1pt\]<T\d+>&<T\d+>\\\\/)
   })
 
   it('a size switch before a group in a paragraph: the group\'s words are the paragraph\'s', () => {
@@ -339,24 +334,12 @@ describe('the paper\'s own macros (2608.06007: its run-in headings \\nosection{�
   })
 })
 
-describe('a translated line of names that may not fit its box (2608.06701: Japanese names ran 126 pt past the page)', () => {
+describe('an address in an author block is no prose', () => {
   const IEEE = '\\documentclass[conference]{IEEEtran}\\author{\\IEEEauthorblockN{Alice Example\\IEEEauthorrefmark{1}, Bob Example\\IEEEauthorrefmark{2}}\n\\IEEEauthorblockA{Somewhere\\\\ Elsewhere}}\\begin{document}\\maketitle\nWords here.\\end{document}'
   const marked = (tex: string) => {
-    const p = project(tex)
-    const units = p.units as Unit[]
-    const translated = new Map(units.map((u, i) => [u, u.pieces.map(x => (x.t === 'text' ? { ...x, tr: true, s: `<T${i}>` } : x))]))
-    return new TextDecoder().decode(patch(p, translated as Map<(typeof p.units)[number], SourcePiece[]>, { mark: markUnits(p.units, translated as never) }).get('main.tex'))
+    const p = namedUnits(project(tex))
+    return new TextDecoder().decode(patch(p, { mark: markUnits(p.units) }).get('main.tex'))
   }
-
-  it('its names go into \\axtwide, their marks with them, the block\'s own braces around it', () => {
-    expect(marked(IEEE)).toMatch(/\\IEEEauthorblockN\{\\axtwide\{<T\d+>\\IEEEauthorrefmark\{1\}<T\d+>\\IEEEauthorrefmark\{2\}\}\}/)
-  })
-
-  it('a block that breaks its own lines, or holds a note, is left as it is: set twice to be measured, a note would be kept twice', () => {
-    const tex = marked(IEEE)
-    expect(tex).toMatch(/\\IEEEauthorblockA\{<T\d+>\\\\\s*<T\d+>\}/)
-    expect(marked('\\documentclass{article}\\author{Alice\\thanks{A note.}}\\begin{document}\\maketitle\nWords.\\end{document}')).not.toMatch(/\\axtwide\{[^}]*\\thanks/)
-  })
 
   it('an address is not prose: a list of names in escaped braces before @, and a plain e-mail, stay as they are', () => {
     const p = project(IEEE.replace('Somewhere\\\\ Elsewhere', 'Somewhere, \\{sl225, reyhaneh\\}@illinois.edu, or write to jatin@us.ibm.com today'))
@@ -391,16 +374,11 @@ describe('a translated line of names that may not fit its box (2608.06701: Japan
     expect(text).toContain('mAP@[.5, .95] at f(a, b)@example.org and (a, b) @example.org and [see 2]@')
   })
 
-  it('\\and is no unit\'s: article ends a table there, which cannot be set inside a box (2608.21180), so each author\'s block is its own', () => {
+  it('\\and is no unit\'s: each author\'s block is its own', () => {
     const tex = marked('\\documentclass{article}\\author{Alice Example \\and Bob Example}\\begin{document}\\maketitle\nWords.\\end{document}')
-    expect(tex).toMatch(/\\author\{\\axtwide\{<T\d+>\}\s*\\and\s*\\axtwide\{<T\d+>\}\}/)
-    expect(marked('\\documentclass{article}\\author{Alice Example \\And Bob Example}\\begin{document}\\maketitle\nWords.\\end{document}')).not.toMatch(/\\axtwide\{[^}]*\\And/)
+    expect(tex).toMatch(/\\author\{<T\d+>\s*\\and\s*<T\d+>\}/)
   })
 
-  it('nothing is wrapped where nothing is translated: the original compiles as the paper does', () => {
-    const p = project(IEEE)
-    expect(new TextDecoder().decode(patch(p, new Map(), { mark: markUnits(p.units) }).get('main.tex'))).not.toContain('\\axtwide')
-  })
 })
 
 describe('an identifier is not prose: a token of word characters joined by underscores is one placeholder, as the paper writes it', () => {
@@ -460,40 +438,7 @@ describe('an identifier is not prose: a token of word characters joined by under
   })
 })
 
-describe('what goes around the translation: tables fitted, notes the class compares, a heading written out', () => {
-  const withTables = (tex: string) => loadProject(inMemory(new Map([['main.tex', new TextEncoder().encode(tex)]])), 'main.tex', { tables: true })
-  const typeset = (p: ReturnType<typeof withTables>, pick: (u: Unit) => boolean) => {
-    const units = p.units as Unit[]
-    const translated = new Map(units.filter(pick).map((u, i) => [u, u.pieces.map(x => (x.t === 'text' ? { ...x, tr: true, s: `<T${i}>` } : x))]))
-    return new TextDecoder().decode(patch(p, translated as Map<(typeof p.units)[number], SourcePiece[]>).get('main.tex'))
-  }
-  const TABLES = '\\documentclass{article}\\begin{document}\n\\begin{tabular}{ll}\nFrozen profile & Prompting only \\\\\n\\end{tabular}\n\n\\begin{longtable}{l}\nA long cell \\\\\n\\end{longtable}\n\\end{document}'
-
-  it('a table with a translated cell goes into \\axtfit with its original, a table that breaks across pages does not (2608.06701, RT-1)', () => {
-    const tex = typeset(withTables(TABLES), () => true)
-    expect(tex).toMatch(/\\axtfit\{\\begin\{tabular\}\{ll\}[\s\S]*<T\d+>[\s\S]*\\end\{tabular\}\}\{\\begin\{tabular\}\{ll\}\nFrozen profile & Prompting only \\\\\n\\end\{tabular\}\}/)
-    expect(tex).not.toMatch(/\\axtfit\{\\begin\{longtable\}/)
-  })
-
-  it('a tabular* goes into \\axtfit too, its body measured at its natural width by \\axtstar (2608.05876\'s Table 1)', () => {
-    const tex = typeset(withTables('\\documentclass{article}\\begin{document}\n\\begin{tabular*}{\\linewidth}{@{}l@{\\extracolsep{\\fill}}r@{}}\nTrain & 105 \\\\\n\\end{tabular*}\n\\end{document}'), () => true)
-    expect(tex).toMatch(/\\axtfit\{\\axtstar\\begin\{tabular\*\}\{\\linewidth\}\{@\{\}l@\{\\extracolsep\{\\fill\}\}r@\{\}\}[\s\S]*<T\d+>[\s\S]*\\axtstarbody\\end\{tabular\*\}\}\{\\begin\{tabular\*\}\{\\linewidth\}[\s\S]*Train & 105[\s\S]*\\end\{tabular\*\}\}/)
-  })
-
-  it('a tabular* with a position argument is left as it is: \\axtstar reads the width and the columns alone', () => {
-    const tex = typeset(withTables('\\documentclass{article}\\begin{document}\n\\begin{tabular*}{\\linewidth}[t]{lr}\nTrain & 105 \\\\\n\\end{tabular*}\n\\end{document}'), () => true)
-    expect(tex).not.toContain('\\axtfit')
-  })
-
-  it('a table set to a width, or holding \\verb, is not boxed (2608.02991\'s tabularx)', () => {
-    const tex = typeset(withTables('\\documentclass{article}\\begin{document}\n\\begin{tabularx}{\\textwidth}{lX}\nFrozen profile & Prompting only \\\\\n\\end{tabularx}\n\n\\begin{tabular}{l}\nThe code \\verb|x| here \\\\\n\\end{tabular}\n\\end{document}'), () => true)
-    expect(tex).not.toContain('\\axtfit')
-  })
-
-  it('a table nothing of which is translated is left as it is', () => {
-    expect(typeset(withTables(TABLES), () => false)).not.toContain('\\axtfit')
-  })
-
+describe('the notes a class compares', () => {
   it('an author block\'s notes carry no mark, so a class that sets equal notes once still can (2608.06233)', () => {
     const p = project('\\documentclass{article}\\author{Alice\\thanks{Equal contribution.}\\and Bob\\thanks{Equal contribution.}}\\begin{document}\\maketitle\nWords of the paper.\\end{document}')
     const notes = (p.units as (Unit & { front?: boolean })[]).filter(u => u.kind === 'footnote')
@@ -508,55 +453,6 @@ describe('what goes around the translation: tables fitted, notes the class compa
     expect(notes.every(u => u.front)).toBe(true)
   })
 
-  it('a style\'s abstract heading written out goes by \\abstractname (RT-1\'s ICLR style)', () => {
-    const sty = '\\renewenvironment{abstract}{\\vskip.075in\\centerline{\\large\\sc Abstract}\\vspace{0.5ex}\\begin{quote}}{\\par\\end{quote}}'
-    const out = localizeNames(sty)
-    expect(out).toContain('\\centerline{\\large\\sc \\ifdefined\\abstractname\\abstractname\\else Abstract\\fi{}}')
-    expect(out).toContain('\\begin{quote}}{\\par\\end{quote}}')
-    // elsewhere the word is prose, and stays
-    expect(localizeNames('\\section{Abstract ideas}')).toBe('\\section{Abstract ideas}')
-  })
-})
-
-describe('a translation breaks its lines as its own', () => {
-  type P = SourcePiece
-  const text = (s: string): P => ({ t: 'text', s, tr: true })
-  const ph = (src: string): P => ({ t: 'ph', src })
-  const joined = (ps: P[]) => ps.map(p => (p.t === 'text' ? p.s : `[${p.src}]`)).join('')
-
-  it('a heading\'s forced break inside a phrase goes: nothing between CJK characters, a space between words (2608.06007)', () => {
-    expect(joined(lineBreaks({ kind: 'heading' }, [ph('\\sys'), text('：大型语言模型基础设施中缺失的张量管理'), ph('\\\\'), text('层')]))).toBe('[\\sys]：大型语言模型基础设施中缺失的张量管理层')
-    expect(joined(lineBreaks({ kind: 'heading' }, [text('Die fehlende Tensorverwaltungs'), ph('\\\\[0.2cm]'), text('schicht')]))).toBe('Die fehlende Tensorverwaltungs schicht')
-  })
-
-  it('one after a colon or a stop, or before a change of size, parts a title from its subtitle and stays', () => {
-    expect(joined(lineBreaks({ kind: 'heading' }, [text('弱法向双曲不变环面：'), ph('\\\\'), text(' 持久性与平均原理')]))).toBe('弱法向双曲不变环面：[\\\\] 持久性与平均原理')
-    expect(joined(lineBreaks({ kind: 'heading' }, [text('论文标题'), ph('\\\\'), text(' '), ph('\\large'), text('补充材料')]))).toBe('论文标题[\\\\] [\\large]补充材料')
-  })
-
-  it('a title is set in lines of about the same length; a heading is not, its text set again in the contents', () => {
-    expect(joined(lineBreaks({ kind: 'heading', title: true }, [text('A title')]))).toBe('[\\axtbalance ]A title')
-    expect(joined(lineBreaks({ kind: 'heading' }, [text('A heading')]))).toBe('A heading')
-  })
-
-  it('a title breaks between CJK words, never inside one (2608.06007: "基" over "础")', () => {
-    const set = joined(lineBreaks({ kind: 'heading', title: true }, [text('基础设施中的层')]))
-    expect(set).toContain('基[\\nobreak ]础')
-    expect(set).toContain('设[\\nobreak ]施')
-    expect(set).not.toContain('础[\\nobreak ]设')
-  })
-
-  it('a line of names breaks between names, never inside one (2608.06701: a katakana name split over two lines)', () => {
-    const set = joined(lineBreaks({ kind: 'author' }, [text('マーティン・ハーゼル、レイハネ・ジャバルヴァンド')]))
-    expect(set).toContain('レ[\\nobreak ]イ')
-    expect(set).not.toContain('、[\\nobreak ]レ')
-    expect(set).not.toContain('axtbalance')
-  })
-
-  it('a paragraph keeps its forced breaks; long code and formulas get room to break', () => {
-    expect(joined(lineBreaks({ kind: 'paragraph' }, [text('输入：'), ph('\\\\'), text('输出')]))).toBe('输入：[\\\\]输出')
-    expect(joined(lineBreaks({ kind: 'paragraph' }, [ph('\\texttt{lib/ansible/plugins/callback/__init\\_\\_.py}')]))).toContain('lib/\\allowbreak{}ansible/\\allowbreak{}')
-  })
 })
 
 describe('a citation is one placeholder, its notes and keys with it (2610.02069: apacite\'s key sent as prose broke TeX)', () => {
@@ -601,7 +497,7 @@ describe('an accent inside a word is the letter itself before translation, and t
   const doc = (body: string, defs = '') => project(`\\documentclass{article}${defs}\\begin{document}\n${body}\n\\end{document}`)
   /** a unit's words as the engine reads them: the wire, its text pieces' UTF-8 */
   const wire = (p: ReturnType<typeof project>) => (p.units as never[]).map(u => todayAnswer<{ wire: string }>('serialize', u).wire)
-  const source = (p: ReturnType<typeof project>) => new TextDecoder('latin1').decode(patch(p, new Map()).get('main.tex'))
+  const source = (p: ReturnType<typeof project>) => new TextDecoder('latin1').decode(patch(p).get('main.tex'))
 
   it('El Ni{\\~n}o, 2610.02069\'s unit 13 as it stands: one word on the wire, no marker inside it; written back byte for byte', () => {
     const body = 'Processes from days (e.g., convection) to years (e.g., the quasi-biennial oscillation and El Ni{\\~n}o southern oscillations), which act on many timescales.'
@@ -611,10 +507,10 @@ describe('an accent inside a word is the letter itself before translation, and t
     expect(source(p)).toContain(body)
     // the marks around a unit that ends in such a letter: the end mark after the accent's own bytes, not inside them
     const end = doc('The work of Poincar\\\'e')
-    expect(new TextDecoder('latin1').decode(patch(end, new Map(), { mark: markUnits(end.units) }).get('main.tex'))).toContain("\\leavevmode\\axtmark{0s}The work of Poincar\\'e\\axtend{0e}")
+    expect(new TextDecoder('latin1').decode(patch(end, { mark: markUnits(end.units) }).get('main.tex'))).toContain("\\leavevmode\\axtmark{0s}The work of Poincar\\'e\\axtend{0e}")
   })
 
-  it('every form of the ten accents, with braces or without, in its word; the translation sets the letter itself', () => {
+  it('every form of the ten accents, with braces or without, in its word', () => {
     const forms: [string, string][] = [
       ['Ni\\~no', 'Niño'], ['Ni\\~{n}o', 'Niño'], ['Ni{\\~n}o', 'Niño'], ['Ni{\\~{n}}o', 'Niño'], ['Poincar\\\'e', 'Poincaré'], ['Poincar\\\' e', 'Poincaré'],
       ['Mart\\\'\\i nez', 'Martínez'], ['Mart\\\'{\\i}nez', 'Martínez'], ['na\\"\\i{}ve', 'naïve'], ['Schr\\"odinger', 'Schrödinger'], ['G\\"{o}del', 'Gödel'],
@@ -626,11 +522,6 @@ describe('an accent inside a word is the letter itself before translation, and t
       expect(wire(p)).toEqual([`The work of ${word} matters.`])
       expect(source(p)).toContain(`The work of ${tex} matters.`)
     }
-    // translated, the unit's text is the translation's, the letter in it as UTF-8
-    const p = doc('The work of Poincar\\\'e matters.')
-    const u = (p.units as Unit[])[0] as Unit
-    const out = new TextDecoder().decode(patch(p, new Map([[u, [{ t: 'text', tr: true, s: 'Die Arbeit von Poincaré ist wichtig.' }]]]) as never).get('main.tex'))
-    expect(out).toContain('Die Arbeit von Poincaré ist wichtig.')
   })
 
   it('a placeholder still where the letter is none every strategy sets, the accent is none of the ten, or the paper defines the accent anew', () => {
@@ -650,7 +541,7 @@ describe('an accent inside a word is the letter itself before translation, and t
 describe('a letter command is the letter itself in its word: TeX\'s skipped spaces, an empty group and a group around it alone none of the wire (2010.11929v2: "Ł ukasz Kaiser")', () => {
   const doc = (body: string, defs = '') => project(`\\documentclass{article}${defs}\\begin{document}\n${body}\n\\end{document}`)
   const wire = (p: ReturnType<typeof project>) => (p.units as never[]).map(u => todayAnswer<{ wire: string }>('serialize', u).wire)
-  const source = (p: ReturnType<typeof project>) => new TextDecoder('latin1').decode(patch(p, new Map()).get('main.tex'))
+  const source = (p: ReturnType<typeof project>) => new TextDecoder('latin1').decode(patch(p).get('main.tex'))
 
   it('{\\L}ukasz, 2010.11929v2\'s entry as its .bbl writes it: one word on the wire, no marker beside it; written back byte for byte', () => {
     const body = 'Aidan~N Gomez, {\\L}ukasz Kaiser, and Illia Polosukhin. Attention is all you need.'
@@ -743,12 +634,12 @@ describe('a letter command is the letter itself in its word: TeX\'s skipped spac
 
   it('the layout compile\'s marks: a unit that opens with the letter has its start mark before its group, as the source writes it', () => {
     const p = doc('{\\L}ukasz Kaiser wrote it.')
-    const tex = new TextDecoder('latin1').decode(patch(p, new Map(), { mark: markUnits(p.units) }).get('main.tex'))
+    const tex = new TextDecoder('latin1').decode(patch(p, { mark: markUnits(p.units) }).get('main.tex'))
     expect(tex).toContain('\\leavevmode\\axtmark{0s}{\\L}ukasz Kaiser wrote it.\\axtend{0e}')
   })
 
   it('and a unit whose commands close a group right before its first word has its start mark before that word, where marks.mjs headEnd ends its head (2608.25210v2\'s `\\underline{\\code{…}}: …`, 2610.21477v1\'s cell, which had none)', () => {
-    const marked = (body: string, pre = '') => { const p = doc(body, pre); return new TextDecoder('latin1').decode(patch(p, new Map(), { mark: markUnits(p.units) }).get('main.tex')) }
+    const marked = (body: string, pre = '') => { const p = doc(body, pre); return new TextDecoder('latin1').decode(patch(p, { mark: markUnits(p.units) }).get('main.tex')) }
     const pre = '\\newcommand{\\code}[1]{\\texttt{\\small #1}}\n\\usepackage{xcolor}'
     expect(marked('\\noindent\\underline{\\code{LLM-provenance-prompt}}: the placeholders are here.', pre)).toContain('\\underline{\\code{LLM-provenance-prompt}}\\leavevmode\\axtmark{0s}: the placeholders are here.\\axtend{0e}')
     // (two groups closed, the space after them set before the mark, as after a command passed over)
@@ -764,7 +655,7 @@ describe('a character TeX writes escaped is a character of the text, its source 
   // (a placeholder, it went out as a marker and came back where Microsoft split the term, "R&D" as "D … R&"; as text the
   // translator reads the term, and a reply sets "96%" glued as the paper does: Microsoft's Chinese and Japanese, 2026-11-11)
   const doc = (body: string, defs = '') => project(`\\documentclass{article}${defs}\\begin{document}\n${body}\n\\end{document}`)
-  const source = (p: ReturnType<typeof project>) => new TextDecoder('latin1').decode(patch(p, new Map()).get('main.tex'))
+  const source = (p: ReturnType<typeof project>) => new TextDecoder('latin1').decode(patch(p).get('main.tex'))
   const kept = (p: ReturnType<typeof project>) => (p.units as Unit[]).flatMap(u => u.pieces.filter(x => x.t === 'ph').map(x => (x as { src?: string }).src))
 
   it('each is its character in its word, no placeholder, and written back byte for byte: TeX skips the spaces after a control word, not after a control symbol', () => {
@@ -799,7 +690,7 @@ describe('a character TeX writes escaped is a character of the text, its source 
 
 describe('what a command prints as characters is characters: \\enquote\'s quotation marks (the coordinator\'s ruling of 2026-11-11)', () => {
   const doc = (body: string, pre = '') => project(`\\documentclass{article}${pre}\\begin{document}\n${body}\n\\end{document}`)
-  const source = (p: ReturnType<typeof project>) => new TextDecoder('latin1').decode(patch(p, new Map()).get('main.tex'))
+  const source = (p: ReturnType<typeof project>) => new TextDecoder('latin1').decode(patch(p).get('main.tex'))
   const unitsOf = (p: ReturnType<typeof project>) => p.units as Unit[]
   const bib = (entry: string) => `Text.\n\\begin{thebibliography}{1}\n\\bibitem{a} ${entry}\n\\end{thebibliography}`
   /** a unit's text as UTF-8 (the front end holds a source's text as its UTF-8 bytes in a Latin-1 view) */
@@ -842,7 +733,7 @@ describe("a link with no address is its argument: REVTeX's \\href@noop {} {…} 
   const HEAD = '\\makeatletter\n\\providecommand \\enquote  [1]{``#1\'\'}%\n\\providecommand \\href@noop [0]{\\@secondoftwo}%\n\\providecommand \\bibinfo  [0]{\\@secondoftwo}%\n\\providecommand \\bibfield  [0]{\\@secondoftwo}%\n\\makeatother\n'
   const bbl = (entry: string) => `\\documentclass{revtex4-2}\\begin{document}\nText.\n\\begin{thebibliography}{2}%\n${HEAD}\\bibitem [{A}]{a}\\BibitemOpen\n  ${entry}\\BibitemShut {NoStop}%\n\\end{thebibliography}\n\\end{document}`
   const said = (u: Unit) => new TextDecoder().decode(Uint8Array.from([...textOf(u)].map(c => c.charCodeAt(0))))
-  const source = (p: ReturnType<typeof project>) => new TextDecoder('latin1').decode(patch(p, new Map()).get('main.tex'))
+  const source = (p: ReturnType<typeof project>) => new TextDecoder('latin1').decode(patch(p).get('main.tex'))
   it('an entry\'s journal part is its text, its groups as they set it, and nothing to link: a pair that sets its argument alone', () => {
     const entry = '\\bibfield  {author} {\\bibinfo {author} {\\bibfnamefont {D.~M.}\\ \\bibnamefont {Sussman}},\\ }\\href@noop {} {\\bibfield  {journal} {\\bibinfo  {journal} {SoftwareX}\\ }\\textbf {\\bibinfo {volume} {6}},\\ \\bibinfo {pages} {16} (\\bibinfo {year} {2017})}'
     const p = project(bbl(entry))
@@ -867,7 +758,7 @@ describe("a link with no address is its argument: REVTeX's \\href@noop {} {…} 
 describe("a quoted argument holding a declaration keeps the group that scopes it (Codex's review of B8, 2026-11-11)", () => {
   const doc = (body: string, pre = '') => project(`\\documentclass{article}${pre}\\begin{document}\n${body}\n\\end{document}`)
   const shape = (p: ReturnType<typeof project>) => ((p.units as Unit[])[0]!.pieces as { t: string; s?: string; src?: string }[]).map(x => [x.t, x.t === 'text' ? new TextDecoder().decode(Uint8Array.from([...(x.s ?? '')].map(c => c.charCodeAt(0)))).trim() : x.src])
-  const source = (p: ReturnType<typeof project>) => new TextDecoder('latin1').decode(patch(p, new Map()).get('main.tex'))
+  const source = (p: ReturnType<typeof project>) => new TextDecoder('latin1').decode(patch(p).get('main.tex'))
   it("csquotes' `\\enquote{\\bfseries bold words}` (Codex's own input): the marks text, the switch inside its group", () => {
     const p = doc('Say \\enquote{\\bfseries bold words} normally.', '\\usepackage{csquotes}')
     expect(shape(p)).toEqual([['text', 'Say \u201c'], ['open', '{'], ['ph', '\\bfseries'], ['text', 'bold words'], ['close', '}'], ['text', '\u201d normally.']])
@@ -975,12 +866,11 @@ describe('patch: where each unit is written', () => {
   const enc = (s: string) => new TextEncoder().encode(s)
   const SRC = '\\documentclass{article}\n\\begin{document}\n\\section{Intro}\nA paragraph with a note.\\footnote{The note itself, in a few words.} And more words after it.\n\nA second paragraph of words.\n\\end{document}\n'
   it('one span per top-level unit, in file order, its bytes the unit as written; a footnote inside its paragraph\'s; the bytes the same with spans and without', () => {
-    const p = loadProject(inMemory(new Map([['main.tex', enc(SRC)]])), 'main.tex')
+    const p = namedUnits(loadProject(inMemory(new Map([['main.tex', enc(SRC)]])), 'main.tex'))
     const units = p.units as (Unit & { nested?: boolean })[]
-    const translated = new Map(units.map((u, i) => [u, u.pieces.map(x => (x.t === 'text' ? { ...x, tr: true, s: `<T${i}>` } : x))])) as Map<(typeof p.units)[number], SourcePiece[]>
     const all: { file: string; unit: (typeof p.units)[number]; from: number; to: number; outer?: (typeof p.units)[number] }[] = []
-    const out = patch(p, translated, { spans: all })
-    expect(out.get('main.tex')).toEqual(patch(p, translated).get('main.tex'))
+    const out = patch(p, { spans: all })
+    expect(out.get('main.tex')).toEqual(patch(p).get('main.tex'))
     const spans = all.filter(x => !x.outer)
     expect(spans.map(x => x.unit)).toEqual(units.filter(u => !u.nested))
     expect(spans.every((x, k) => x.file === 'main.tex' && x.from < x.to && (k === 0 || x.from >= (spans[k - 1] as { to: number }).to))).toBe(true)
@@ -1001,15 +891,15 @@ describe('patch: where each unit is written', () => {
 // What the marked originals insert — a unit's start and end marks, its line probe, the layout's marks — goes only where
 // the patch can tell it stands between two of TeX's units: before a command and the arguments TeX reads for it, after a
 // whole argument, inside a group (a title's braces). A paper's macro whose body ends in a command reads that command's
-// arguments after its own (2106.10165: \axtlines between \strangechapter{$\infty$} and the title \chapter took, a book
+// arguments after its own (2106.10165: a probe between \strangechapter{$\infty$} and the title \chapter took, a book
 // of 471 pages that stopped TeX), and math the walker reads as prose has operands a mark would split (2310.20360:
 // \bfm_\leavevmode\axtmark{…}1, "Missing { inserted")
 describe('nothing is inserted inside a call or between a subscript and its operand (2106.10165, 2310.20360)', () => {
   const enc = (s: string) => new TextEncoder().encode(s)
   const paperOf = (defs: string, body: string, cls = 'book') => openPaper(new Map([['main.tex', enc(`\\documentclass{${cls}}\n${defs}\n\\begin{document}\n${body}\n\\end{document}\n`)]]))
   const dec = (b: Uint8Array | undefined) => new TextDecoder('latin1').decode(b)
-  /** the main file of the marked original as the run makes it: unmarked of the layout (lines), and with its marks */
-  const marked = (p: ReturnType<typeof paperOf>) => [dec(originalFiles(p, { lines: true }).get('main.tex')), dec(originalFiles(p, { lines: true, layout: LAYOUT_CLASSES }).get('main.tex'))]
+  /** the main file of the marked original: with the units' marks alone, and with the layout's */
+  const marked = (p: ReturnType<typeof paperOf>) => [dec(originalFiles(p).get('main.tex')), dec(originalFiles(p, { layout: LAYOUT_CLASSES }).get('main.tex'))]
   const units = (p: ReturnType<typeof paperOf>) => (p.units as (Unit & { depth?: number })[]).map(u => [u.kind, textOf(u).trim(), ...(u.depth === undefined ? [] : [u.depth])])
   const BOOK = '\\newcommand{\\strangechapter}[1]{\\renewcommand{\\thechapter}{#1}\\chapter}'
   const CHAPTER = 'Words of the chapter before it.\n\n\\strangechapter{$\\infty$}{The End of Training}\\label{ch:eot}\n\\index{end of training}\n\nThe first paragraph of the last chapter.'
@@ -1020,9 +910,9 @@ describe('nothing is inserted inside a call or between a subscript and its opera
     const [u, l] = marked(p)
     expect(u).toContain('\\strangechapter{$\\infty$}{The End of Training}\\label{ch:eot}')
     expect(l).toContain('\\strangechapter{$\\infty$}{\\axthmark{h1s}The End of Training\\axthmark{h1e}}\\label{ch:eot}')
-    // the units around it keep their marks and their line probes
-    expect(u).toMatch(/\\axtlines\{0\}\s*\\leavevmode\\axtmark\{0s\}Words/)
-    expect(u).toMatch(/\\axtlines\{2\}\\leavevmode\\axtmark\{2s\}The first/)
+    // the units around it keep their marks
+    expect(u).toMatch(/\\leavevmode\\axtmark\{0s\}Words/)
+    expect(u).toMatch(/\\leavevmode\\axtmark\{2s\}The first/)
   })
 
   it('a wrapper with two arguments before the title, with an optional one and the heading\'s own, a starred heading, braces inside the title', () => {
@@ -1043,33 +933,26 @@ describe('nothing is inserted inside a call or between a subscript and its opera
     }
   })
 
-  it('in a translation too: the title translated as a heading, the call as it stands before it', () => {
-    const p = paperOf(BOOK, CHAPTER)
-    const all = p.units as Unit[]
-    const out = dec(patch(p.project, new Map(all.map((u, i) => [u, u.pieces.map(x => (x.t === 'text' ? { ...x, tr: true, s: `<T${i}>` } : x))])) as Map<(typeof p.units)[number], SourcePiece[]>).get('main.tex'))
-    expect(out).toContain('\\strangechapter{$\\infty$}{<T1>}\\label{ch:eot}')
+  it('the title a heading\'s words, the call as it stands before it', () => {
+    expect(dec(patch(namedUnits(paperOf(BOOK, CHAPTER).project)).get('main.tex'))).toContain('\\strangechapter{$\\infty$}{<T1>}\\label{ch:eot}')
   })
 
-  it('a unit that begins right after an environment\'s \\begin{…} has its line probe after the space \\begin skips (IEEEtran\'s abstract and keywords, run in after their dash: 2608.19431)', () => {
+  it('a unit that begins right after an environment\'s \\begin{…} has its start mark after the space \\begin skips (IEEEtran\'s abstract and keywords, run in after their dash: 2608.19431)', () => {
     const p = paperOf('', '\\begin{abstract}\nThis paper investigates a thing.\n\\end{abstract}\n\n\\begin{IEEEkeywords} Integrated sensing.\n\\end{IEEEkeywords}\n\n\\begin{quote}[x]\n  Quoted words.\n\\end{quote}\n\nA paragraph.\n', 'article')
     expect(units(p).map(u => u[1])).toEqual(['This paper investigates a thing.', 'Integrated sensing.', 'Quoted words.', 'A paragraph.'])
-    // (the layout compile's, our base page; the live path's original, marked(p)[0], keeps the probe where it was: the pin)
-    for (const text of marked(p).slice(1)) {
+    for (const text of marked(p)) {
       // (LaTeX's \\begin ends in \\ignorespaces: a command of ours before the space stopped it, and the space was set after the dash)
-      expect(text).toMatch(/\\begin\{abstract\}\n\\axtlines\{0\}(?:\\leavevmode\\axtmark\{0s\})?This/)
-      expect(text).toMatch(/\\begin\{IEEEkeywords\} \\axtlines\{1\}(?:\\leavevmode\\axtmark\{1s\})?Integrated/)
-      expect(text).not.toMatch(/\\begin\{(?:abstract|IEEEkeywords)\}\\axtlines/)
-      // (a paragraph after a blank line keeps its probe where it begins, as before)
-      expect(text).toMatch(/\n\n\\axtlines\{3\}(?:\\leavevmode\\axtmark\{3s\})?A paragraph/)
+      expect(text).toMatch(/\\begin\{abstract\}\n\\leavevmode\\axtmark\{0s\}This/)
+      expect(text).toMatch(/\\begin\{IEEEkeywords\} \\leavevmode\\axtmark\{1s\}Integrated/)
+      expect(text).toMatch(/\n\n\\leavevmode\\axtmark\{3s\}A paragraph/)
     }
-    expect(marked(p)[0]).toContain('\\begin{abstract}\\axtlines{0}')
   })
 
   it('a call followed by no argument, or a macro that ends in a command that takes none or one the walk does not know, is read as before', () => {
     const p = paperOf(`${BOOK}\\newcommand{\\bfx}[1]{\\textbf{#1}\\relax}\\newcommand{\\sys}[1]{\\textsc{#1}\\xspace}`, '\\strangechapter{$\\infty$}\n\nA paragraph after it.\n\n\\bfx{Bold} {words after} end, \\sys{Name} {words too} end.')
     // (\\sys's call one placeholder: \\xspace reads what follows the call, no table's, PDF-READER §18.129)
     expect(units(p)).toEqual([['para', 'A paragraph after it.'], ['para', 'Bold words after end,  words too end.']])
-    expect(marked(p)[0]).toContain('\\strangechapter{$\\infty$}\n\n\\axtlines{0}')
+    expect(marked(p)[0]).toContain('\\strangechapter{$\\infty$}\n\n\\leavevmode')
   })
 
   it('a single token after the call is the argument TeX takes for the command it ends in (\\chapter X, \\chapter\\name): it stays with the call, whether the call\'s own argument was walked apart, kept with it or walked in a pair', () => {
@@ -1085,7 +968,7 @@ describe('nothing is inserted inside a call or between a subscript and its opera
     for (const text of marked(p)) {
       for (const call of ['\\strangechapter{7}X', '\\strangechapter{$\\infty$}\\Title', '\\plain{3}Y', '\\lead{Name}Z', '\\sys{Name} words']) expect(text).toContain(call)
       // (the layout compile's head point, \\axthpk, stands before the whole call: none of ours between the call and the token it takes)
-      expect(text.replace(/\\axthpk\{[^{}]*\}/g, '')).toContain('\\axtlines{3}\\plain{3}Y')
+      expect(text.replace(/\\axthpk\{[^{}]*\}/g, '')).toContain('\n\n\\plain{3}Y')
     }
     expect(marked(p)[1]).toContain('\\axthpk{p3.0a}\\plain{3}Y')
   })

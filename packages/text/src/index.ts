@@ -10,7 +10,6 @@ export {
   type EnglishFamily,
   type FontClass,
   familyOfFonts,
-  familyOfProbe,
 } from './font-classes.ts'
 export {
   ALPHABETS,

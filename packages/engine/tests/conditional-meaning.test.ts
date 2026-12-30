@@ -25,7 +25,7 @@ function paperOf(body: string, preamble: string, cls = 'article') {
     ...aheadSamples(paper.units).flatMap((s) => [s.src, s.follows]),
   ]
   // (the probe as the prepare writes it: what follows its own \begin{document}, every section's samples)
-  const main = new TextDecoder('latin1').decode([...probeFiles(paper, { marks: true }).values()][0])
+  const main = new TextDecoder('latin1').decode([...probeFiles(paper).values()][0])
   const probe = main.slice(main.lastIndexOf('\\begin{document}'))
   return { text, prose, asked, probe }
 }
