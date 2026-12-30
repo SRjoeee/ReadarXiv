@@ -18,7 +18,7 @@
 // and fails where one differs.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { verifyAlignment } from '../../../src/providers/alignment'
+import { verifyAlignment } from '../../../src/providers/compat/alignment'
 import { plainTranslated, rehydrate, sentencesOf, serialize } from '../../../src/pdf-reader/engine/translate/mt.mjs'
 import { unpackSource } from '../../../src/pdf-reader/engine/source/tar.mjs'
 import { runPaper, samePieces } from './highlight-runs.mjs'
