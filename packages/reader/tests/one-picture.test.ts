@@ -831,7 +831,7 @@ describe('the words of a glance, its text layer', () => {
 
   describe('over the original’s own', () => {
     /** arXiv's text layer, as PDF.js lays it over the page the glance lies on; and whether the sheet has it out of the page, by the
-     *  selector of its one rule */
+     *  selector of its one rule (`ruleOf`) */
     const original = () => {
       const page = Object.assign(document.createElement('div'), { className: 'page' })
       const layer = Object.assign(document.createElement('div'), { className: 'textLayer', tabIndex: 0 })
@@ -840,8 +840,9 @@ describe('the words of a glance, its text layer', () => {
       pageOf().querySelector('.axt-slot-view')?.append(page)
       return layer
     }
-    const rule = /^([^{}\n]*\.page > \.textLayer) \{ display: none; \}$/m.exec(READER_CSS)?.[1] ?? 'none'
-    const hidden = () => !!document.querySelector(rule)
+    const ruleOf = (what: string) =>
+      new RegExp(`^([^{}\\n]*\\.page > \\.textLayer) \\{ ${what}: none; \\}$`, 'm').exec(READER_CSS)?.[1] ?? 'none'
+    const hidden = () => !!document.querySelector(ruleOf('display'))
     const turn = async () => {
       clock.tick(0)
       await settle()
@@ -903,41 +904,17 @@ describe('the words of a glance, its text layer', () => {
       expect([pictures()[0], document.activeElement === pageOf()]).toEqual(['ja:one in 0', true])
     })
 
-    it('wait while its reader has it in hand, and come once they let go', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
-      try {
-        const v = await wording()
-        const pass = async (ms: number) => {
-          await vi.advanceTimersByTimeAsync(ms)
-          await turn()
-        }
-        const layer = original()
-        await pass(1000)
-        v.last.ok('one')
-        await settle()
-        document.getSelection()?.selectAllChildren(layer)
-        for (let i = 0; i < 4; i++) await pass(SETTLE_MS)
-        expect([pictures(), hidden(), String(document.getSelection())]).toEqual([
-          ['zh:one in 0'],
-          false,
-          'Its own words.',
-        ])
-        document.getSelection()?.removeAllRanges()
-        await pass(SETTLE_MS)
-        await pass(SETTLE_MS)
-        expect([pictures(), hidden()]).toEqual([['zh:one in 1'], true])
-      } finally {
-        vi.useRealTimers()
-      }
-    })
-
-    it('come under a selection that goes on into a page with none of the original’s on it, a copy of the left’s: it finds them there', async () => {
+    it('come though words of it are selected: they cannot be seen under the glance, which takes them from the pointer as it is there', async () => {
       const v = await wording()
+      const layer = original()
+      const pointer = () => !!document.querySelector(ruleOf('pointer-events'))
+      expect(pointer()).toBe(false)
       v.last.ok('one')
       await settle()
-      document.getSelection()?.selectAllChildren(pageOf().parentElement as Element)
+      expect([pictures(), pointer(), hidden()]).toEqual([['zh:one in 0'], true, false])
+      document.getSelection()?.selectAllChildren(layer)
       await turn()
-      expect([pictures(), laidWords()]).toEqual([['zh:one in 1'], ['p1.words']])
+      expect([pictures(), hidden()]).toEqual([['zh:one in 1'], true])
     })
   })
 

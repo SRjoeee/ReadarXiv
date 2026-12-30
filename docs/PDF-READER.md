@@ -1794,10 +1794,11 @@ and a screen reader meet one copy of each word, the one drawn. Before, what was 
   view, and has them as any page. None is laid for a picture on its way out. It goes with its cover, by `releaseText`.
 - **Until it is there, the page's own.** arXiv's text layer goes out of the page in the task the glance's is put in, and not before
   (`data-axt-glance="words"`, `styles.ts`): until then, and for good where the glance's cannot be laid or its code cannot be had, a
-  search and a screen reader have what they had before there was one, and so they have between one glance's words and the next's.
-  While its reader has arXiv's words in hand, pressed or selected, the glance's wait for them to let go; the focus, had it been in
-  them, goes to the page's region, as it does where a final page takes a glance's place. Side by side there may be none under a
-  glance: a page of the right shown as a copy of the left's has no text layer of its own.
+  search and a screen reader have what they had before there was one, and so they have between one glance's words and the next's. The
+  pointer has none of it from the moment a glance is over it: nobody can see those words, and a reader who drags over the
+  translation before its own are there would hold them, and take what they copy for it. The focus, had it been in them, goes to the
+  page's region, as it does where a final page takes a glance's place. Side by side there may be none under a glance: a page of the
+  right shown as a copy of the left's has no text layer of its own.
 - **The page's change under a hand.** A page whose words are held or selected keeps its picture until they are let go (§11.8), one
   glance for a fuller one as well as for the final page.
 

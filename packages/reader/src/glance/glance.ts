@@ -92,7 +92,7 @@ import { decidedFor } from '../compose/text-rendering.ts'
 import type { Kit } from '../pdfjs/kit.ts'
 import { backoff, SAID_MS } from '../session/machine.ts'
 import { type Clock, ownedClock } from '../stack/clock.ts'
-import { atRest, type CoverContent, inHand, type Stack } from '../stack/stack.ts'
+import { atRest, type CoverContent, type Stack } from '../stack/stack.ts'
 import { BARE_SCALE, type Box, bareOf, legible, onto, redrawn, seenAt } from './glyphs.ts'
 import { between, type Block, blocksOfPage, partOf, widened } from './read.ts'
 import type { L } from './table.ts'
@@ -712,25 +712,23 @@ async function draw(
   // (its words to select, copy and find, once its reader has it before them and the panes stand: no picture waits for them, nor does
   // the code of the first)
   let begun = false
-  const words = async (slot: Element) => {
+  const words = async () => {
     const { wordsOn } = await import('./words.ts')
-    // (nor while the original's, which they take the place of, are in their reader's hand)
-    const theirs = () => slot.querySelector('.page > .textLayer')
-    await atRest(() => (inHand(theirs()) ? clock.now() : d.scrolledAt()), clock, signal)
+    await atRest(d.scrolledAt, clock, signal)
     // (none on a picture on its way out, another in its place; one scrolled past is told of again as it comes back)
     begun = !el.inert && d.stack.inView(n)
     if (!begun) return
     await wordsOn(el, { ...l, page, blocks }, vp, d, signal)
     if (signal.aborted) return
     // (the original's go out of the page with this, styles.ts, and not before; the focus, had they it, to the page itself)
-    if (theirs()?.contains(document.activeElement)) d.stack.focus(n)
+    if (el.parentNode?.querySelector('.page > .textLayer')?.contains(document.activeElement)) d.stack.focus(n)
     el.dataset.axtGlance = 'words'
     note('words')
   }
   const off = d.stack.on('area', ({ n: of }) => {
-    if (begun || of !== n || el.inert || !el.parentElement) return
+    if (begun || of !== n || el.inert || !el.parentNode) return
     begun = true
-    words(el.parentElement).catch(() => signal.aborted || note('words.failed'))
+    words().catch(() => signal.aborted || note('words.failed'))
   })
   signal.addEventListener('abort', off)
   // (a part of what there is: the rest comes next, on its ground)

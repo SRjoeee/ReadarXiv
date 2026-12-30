@@ -20091,7 +20091,7 @@ for (const [when, come] of [
   ['where its words never come', false],
 ])
   await check(
-    `glance: ${when} the page keeps arXiv's own to find, to read and to select${come ? '; they go as its words are there, the focus they had to the page' : ', the focus with them'} (s7-long, the translation alone, never a final version)`,
+    `glance: ${when} the page keeps arXiv's own to find and to read, none of them to a drag over the translation, which hides them${come ? '; they go as its words are there, however often its reader has tried, the focus they had to the page, and the next drag selects the translation' : ', and the focus stays with them'} (s7-long, the translation alone, never a final version)`,
     async () => {
       const seg = indexOf['s7-long'].seg
       modes[seg] = { kind: 'cannot', html: false }
@@ -20122,6 +20122,23 @@ for (const [when, come] of [
           !!document.querySelector('#right .axt-slot .axt-slot-view .textLayer span') &&
           !!document.querySelector('#right .axt-slot [data-axt-glance]:not([inert])')
         await waitFor(page, theirs)
+        /** a drag along a line of the translation drawn on page 1, pressed, moved and let go: what is selected after it */
+        const drag = async () => {
+          const [x0, x1, y] = await page.evaluate(() => {
+            const pane = document.querySelector('#right').getBoundingClientRect()
+            const drawn = [...document.querySelectorAll('#right .axt-slot [data-axt-glance] > svg text')]
+            const boxes = drawn.map((t) => t.getBoundingClientRect())
+            const { left, right, top, bottom } = boxes.find((b) => b.width > 150 && b.top > pane.top + 60)
+            return [left + 4, right - 4, (top + bottom) / 2]
+          })
+          await page.mouse.move(x0, y)
+          await page.mouse.down()
+          await page.mouse.move(x1, y, { steps: 6 })
+          await page.mouse.up()
+          await frames(page)
+          return page.evaluate(() => String(getSelection()).trim())
+        }
+        const tried = [await drag(), await drag()]
         await page.evaluate(() => document.querySelector('#right .axt-slot .axt-slot-view .textLayer').focus())
         await page.waitForTimeout(800)
         const before = await read()
@@ -20129,12 +20146,19 @@ for (const [when, come] of [
         if (come) await waitFor(page, () => !!document.querySelector('#right .axt-slot [data-axt-glance] > .textLayer'))
         else await page.waitForTimeout(800)
         const after = await read()
+        const last = await drag()
+        const { picked, paint } = await page.evaluate(glancePicked, 1)
         await context.close()
+        assert(!tried.join(''), `selected with none to be seen: ${JSON.stringify(tried)}`)
+        assert(
+          come ? last.length > 8 && last === picked.trim() && paint?.line : !last,
+          `the last drag: "${last}", ${JSON.stringify(paint)}`,
+        )
         assert(before === "arXiv's,words", `before: ${before}`)
         assert(after === (come ? 'its own,page' : "arXiv's,words"), `after: ${after}`)
         const other = errors.filter((e) => !/status of (404|429)/.test(e) && (come || !/words-|ERR_FAILED/.test(e)))
         assert(!other.length, other.join('; '))
-        return { before, after }
+        return { before, after, last }
       } finally {
         delete modes[seg]
         standIn = null
