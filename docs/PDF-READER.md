@@ -4434,8 +4434,8 @@ PDF on the left, our Chinese typesetting on the right), investigator B's four pa
   each sentence apart: its wording changed in 77 of 83 units (median 4.6 % of characters); of eight pairs read, two
   better, three about even, three worse. The maintainer kept Google by sentence (2026-10-01). An LLM's path is unit
   tested with a fake model (merged, split or reordered sentences fall back to the paragraph) and was measured with the
-  maintainer's key on 2026-10-02 (OpenRouter, `deepseek/deepseek-v4-flash`, Chinese; `lab/pdf/spikes/highlight-sentences-tags.mjs`,
-  ENGINE=llm): on the four full papers, units marked directly, 1 227 of 1 233 markers back once and 482 of 502 units
+  maintainer's key on 2026-10-02 (OpenRouter, `deepseek/deepseek-v4-flash`, Chinese; `highlight-sentences-tags.mjs`, ENGINE=llm, a
+  script deleted on 2026-12-30): on the four full papers, units marked directly, 1 227 of 1 233 markers back once and 482 of 502 units
   of more than one sentence aligned (4 lost a marker, 16 a placeholder); on B's sample 75 of 81 marked directly, and as
   the reader sends them 68 of 81 — the service left unmarked the 10 whose marked text was over the LLM's 1 000-character
   batch cap (32 of the full papers' 502). Marked all the same since (`2ae0d235`, DESIGN §8.6): 79 of 81, those over the
