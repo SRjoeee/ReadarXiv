@@ -194,6 +194,11 @@ const CURATED: Readonly<Record<string, string>> = {
   bibliography: '{n',
   addbibresource: '[k{n',
   hypersetup: '{k',
+  // (keyval's \setkeys{family}{keys} and xkeyval's \setkeys*[prefix]{families}[skipped]{keys}: LaTeXML's forms of both end
+  // before the keys, which were read as the paper's text)
+  setkeys: '*s[n{n[n{k',
+  // (\tikzstyle{name}=[options], which LaTeXML's tikz reads in code)
+  tikzstyle: '{n?s[k',
   captionsetup: '[n{k',
   setlist: '[n{k',
   sisetup: '{k',

@@ -15,7 +15,7 @@ const doc = (body: string) => `\\documentclass{article}\n\\begin{document}\n${bo
 const paper = (body: string) => openPaper(new Map([['main.tex', enc(doc(body))]]))
 const textOf = (u: Unit) => u.pieces.filter(p => p.t === 'text').map(p => p.s).join('').replace(/\s+/g, ' ').trim()
 const texts = (body: string) => (paper(body).units as unknown as Unit[]).map(textOf)
-const marked = (body: string) => new TextDecoder().decode(originalFiles(paper(body), { lines: true }).get('main.tex'))
+const marked = (body: string) => new TextDecoder().decode(originalFiles(paper(body)).get('main.tex'))
 /** the reader's insertions where TeX would take them for an argument, or inside a name: none may stand there */
 const misplaced = (tex: string) => [
   ...tex.matchAll(/\\(?:begin|end|label|ref|eqref|cite[a-z]*|includegraphics|input)\*?\s*(?:\[[^\]]*\])*\{[^{}]*\\(?:axt|leavevmode)/g),
@@ -52,6 +52,24 @@ describe('the reader writes nothing between a command and its arguments', () => 
       expect(tex, call).toContain(`${call}{\\leavevmode\\axtmark{0s}Raised words`)
       expect(texts(body), call).toEqual(['Raised words open the paragraph and the paragraph goes on.'])
     }
+  })
+})
+
+describe('keys and values a command takes are no text of the paper', () => {
+  const keyval = '\\usepackage{graphicx,xkeyval,tikz}\n'
+  const read = (body: string, pre = keyval) =>
+    (openPaper(new Map([['main.tex', enc(doc(body).replace('\\begin{document}', `${pre}\\begin{document}`))]])).units as unknown as Unit[]).map(textOf)
+  it('\\setkeys, in keyval\'s form and in every optional part of xkeyval\'s', () => {
+    for (const call of ['{Gin}{width=.86\\linewidth}', '*{Gin}{width=.86\\linewidth}', '[KV]{Gin,Box}[scale]{width=.86\\linewidth, clip}'])
+      expect(read(`Words before the figure.\n\n{\\setkeys${call} Words of the figure's note.}`), call).toEqual(['Words before the figure.', 'Words of the figure\'s note.'])
+  })
+  it('\\tikzstyle\'s options, a space around its `=` or none', () => {
+    for (const eq of ['=', ' = '])
+      expect(read(`\\tikzstyle{box}${eq}[draw, fill=white, minimum width=20em]\nWords after the style.`), eq).toEqual(['Words after the style.'])
+  })
+  it('a macro of the paper\'s own by the name is read by its own definition', () => {
+    const own = '\\newcommand{\\setkeys}[1]{\\textbf{#1}}\n'
+    expect(read('\\setkeys{These words} are set in the paper.', own)).toEqual(['These words are set in the paper.'])
   })
 })
 
