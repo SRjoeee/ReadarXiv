@@ -206,15 +206,15 @@ export const stoppedShort = (log: string | null | undefined): boolean =>
   /^(?:! Emergency stop\.|! TeX capacity exceeded, sorry|\(That makes 100 errors; please try again\.\)|! This can't happen|! I can't go on meeting you like this)/m.test(
     lastTexLog(log),
   )
-
 /**
  * Whether a compile ran through, the one test of a compile's success wherever a PDF or a log of it is taken (the marked
- * original and the pass loop's passes, compile/paper.ts): TeX ran (`ok`), and its last pass did not stop short (stoppedShort)
- * and came to its own end (completeLog). A pass killed on the way writes no such line, whatever the compiler made of it: a
- * TeX page that took a halted pass's status for a success gave 2610.02069's final as the 18 pages set before the halt, its
- * bibliography empty, every citation "(?, ?)", and the run stored it as whole; a marked original taken on its PDF alone gave
- * 2610.20713's layout from the 7 pages of 15 TL2025 set before its hundredth error. Whether it gave a PDF is the caller's to
- * ask: a draft gives none; and whether it came to the paper's end is the guard's (guard.ts reachedEnd)
+ * original and the pass loop's passes, compile/paper.ts): TeX ran (`ok`), and its last pass
+ * neither stopped short (stoppedShort) nor ended before the document's end — every compile carries END_TEX, and only a
+ * pass that comes to it logs it (completeLog). A pass halted at a TeX error writes no such line, whatever the
+ * compiler made of it: a TeX page that took a halted pass's status for a success gave 2610.02069's final as the 18 pages
+ * set before the halt, its bibliography empty, every citation "(?, ?)", and the run stored it as whole; a
+ * marked original taken on its PDF alone gave 2610.20713's layout from the 7 pages of 15 TL2025 set before its hundredth
+ * error. Whether it gave a PDF is the caller's to ask: a draft gives none
  */
 export const ranThrough = (c: Compiled | null | undefined): boolean =>
   !!c?.ok && !stoppedShort(c.log) && completeLog(c.log)
@@ -459,7 +459,7 @@ export function probeFiles(
     [
       project.main,
       latin1Bytes(
-        `${probeHead(paper, preamble)}\n${preamble !== null ? preamble.text : text.slice(0, at)}\\begin{document}${probe}\\end{document}\n`,
+        `${probeHead(paper, preamble)}${END_TEX}${preamble !== null ? preamble.text : text.slice(0, at)}\\begin{document}${probe}\\end{document}\n`,
       ),
     ],
   ])
@@ -520,7 +520,7 @@ export function markedPreamble(
   if (!sp.lines!().some((x) => x.file === project.main && x.from !== undefined && x.from - sp.skip! < at)) return null
   const preamble = body.slice(0, at),
     marks = sp.marks!
-  const first = `${probeHead(paper, { marks })}\n`.split('\n').length
+  const first = (probeHead(paper, { marks }) + END_TEX).split('\n').length
   return { text: preamble, marks, first, last: first + preamble.replace(/\n$/, '').split('\n').length - 1 }
 }
 
@@ -626,10 +626,7 @@ export function originalFiles(
         if (wrapped !== text.slice(0, at)) out.set(path, latin1Bytes(wrapped + text.slice(at)))
       }
   } else {
-    out = patch(project, {
-      mark: base,
-      spans: raw,
-    })
+    out = patch(project, { mark: base, spans: raw })
     patched = spans ? new Map(out) : null
   }
   const dvi = dviEngine(meta?.compiler)

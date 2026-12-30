@@ -24,7 +24,7 @@ const paperOf = (more: Record<string, string> = {}) =>
 const TEX = 'This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2025) (preloaded format=pdflatex)\n'
 const PROBE_LOG = `${TEX}LAYOUT-PROBE 1 lineskip 1.0pt 0.0pt\n`
 const PROBE: Compiled = { ok: true, log: PROBE_LOG }
-/** a log TeX wrote to its closing lines, `body` before them */
+/** a log TeX wrote to the document's end, `body` before its end line */
 const logOf = (body = '', pages = 1) =>
   `${TEX}${body}AXT-END\nOutput written on main.pdf (${pages} pages, 999 bytes).\n`
 const DAY = 1_760_531_400
@@ -370,12 +370,8 @@ describe("Q1's fallbacks: today's request and its final pass, judged as today's"
     Partial<MarkedCompileOptions>?,
   ][] = [
     ['pass 1 not ok (a limit)', [{ ...draftOf({ 'main.aux': AUX }), ok: false, error: 'limit cpu' }], 'draft-failed'],
-    ['pass 1 stopped short', [draftOf({ 'main.aux': AUX }, `${TEX}! Emergency stop.\n`)], 'draft-failed'],
-    [
-      "pass 1 short of TeX's closing lines",
-      [draftOf({ 'main.aux': AUX }, `${TEX}the log of a halted pass\n`)],
-      'draft-failed',
-    ],
+    ['pass 1 stopped short', [draftOf({ 'main.aux': AUX }, `${TEX}! Emergency stop.\nAXT-END\n`)], 'draft-failed'],
+    ['pass 1 short of AXT-END', [draftOf({ 'main.aux': AUX }, `${TEX}the log of a halted pass\n`)], 'draft-failed'],
     ['pass 1 returned no files', [{ ok: true, pdf: null, log: logOf() }], 'no-files'],
     [
       "a job of biblatex's beside the main one's (refsections under BibTeX)",
@@ -529,7 +525,7 @@ describe("the probe's raw log, returned beside the answers read from it", () => 
  *  requests and the logs again where the line probes and the end mark went (PDF-READER §18.135) */
 const GOLDEN_AT_BASE: Record<string, unknown> = {
   'a paper: the probe, every pass, the final pass': {
-    asked: ['74a0533df8f8bc3d', '646379decc726b00', 'ec7340e509eab5fc'],
+    asked: ['9a2e31705fb2ed0c', '44716b7e6004ad99', '4bbba2c7ef9bd608'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'c80ab631f0c9c479',
@@ -544,7 +540,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'its bibliography shipped': {
-    asked: ['74a0533df8f8bc3d', 'f59dd9bd0bff62e3', 'ec7340e509eab5fc'],
+    asked: ['9a2e31705fb2ed0c', 'd883f069801c8f46', '4bbba2c7ef9bd608'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'c80ab631f0c9c479',
@@ -559,7 +555,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'a mark printed: the guard compiles it again, the final pass over the second': {
-    asked: ['74a0533df8f8bc3d', '646379decc726b00', '2adf80d7950943ce', '03c037245e3e8752'],
+    asked: ['9a2e31705fb2ed0c', '44716b7e6004ad99', '7b1bac82ac1fa9e7', '73169d6bf918aa41'],
     made: {
       pdf: 'bca44c74041aebf9',
       log: 'c80ab631f0c9c479',
@@ -579,7 +575,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'under latex: the driver output read': {
-    asked: ['cee23c32e6ae95b4', 'c5e4eedea22fa879', '8ed7423ed84000cd'],
+    asked: ['fb75e11be95de437', 'c25da3afa841292c', 'e6e7f468588f863e'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'c80ab631f0c9c479',
@@ -594,7 +590,7 @@ const GOLDEN_AT_BASE: Record<string, unknown> = {
     },
   },
   'no final pass asked': {
-    asked: ['74a0533df8f8bc3d', '5327923cac0e2061'],
+    asked: ['9a2e31705fb2ed0c', '098ae31f74640cc6'],
     made: {
       pdf: 'ba5627208b38c012',
       log: 'c80ab631f0c9c479',

@@ -18,12 +18,12 @@ const BIB = '@article{ba2016, author={Jimmy Lei Ba}, title={Layer normalization}
 const BBL = '\\begin{thebibliography}{1}\n\n\\bibitem{ba2016}\nJimmy~Lei Ba.\n\\newblock Layer normalization.\n\\newblock 2016.\n\n\\end{thebibliography}\n'
 const paperOf = (files: Record<string, string>) => openPaper(new Map(Object.entries(files).map(([k, v]) => [k, enc(v)])))
 const source = (more: Record<string, string> = {}) => paperOf({ 'main.tex': doc(BODY, PRE), 'refs.bib': BIB, ...more })
-/** a host's compile of the draft with BibTeX: TeX ran through, and the files the pass and BibTeX wrote */
+/** a host's compile of the draft with BibTeX: TeX ran through (AXT-END), and the files the pass and BibTeX wrote */
 const host = (files: Record<string, string>, { ok = true, end = true, returned = true } = {}) => {
   const asked: CompileRequest[] = []
   const compile = async (req: CompileRequest) => {
     asked.push(req)
-    return { ok, log: end ? 'This is pdfTeX\nNo pages of output.\n' : 'This is pdfTeX\n', ...(returned ? { files: new Map(Object.entries(files).map(([k, v]) => [k, enc(v)])) } : {}) }
+    return { ok, log: end ? 'This is pdfTeX\nAXT-END\n' : 'This is pdfTeX\n', ...(returned ? { files: new Map(Object.entries(files).map(([k, v]) => [k, enc(v)])) } : {}) }
   }
   return { asked, compile }
 }
@@ -75,7 +75,7 @@ describe('madeBibliography: the job\'s .bbl BibTeX makes in the prepare\'s first
     expect(asked).toHaveLength(1)
     expect(asked[0]).toMatchObject({ main: 'main.tex', engine: 'pdflatex', rerun: false, bibtex: true, draft: true, files: true })
     // (the unmarked original: the paper's own main file with graphicx's draft and the end marker, nothing else of ours)
-    expect(new TextDecoder().decode(asked[0]!.overrides.get('main.tex'))).toMatch(/^\\PassOptionsToPackage\{draft\}\{graphicx\}\\AddToHook\{enddocument\/afterlastpage\}.*AXT-END.*\n\\documentclass/)
+    expect(new TextDecoder().decode(asked[0]!.overrides.get('main.tex'))).toMatch(/^\\PassOptionsToPackage\{draft\}\{graphicx\}.*AXT-END/)
     if (!('paper' in r)) throw new Error('no paper')
     const again = r.paper, n = paper.units.length
     // (every unit before the entries and every name after them the bundle's as before, byte for byte; the entry after them)

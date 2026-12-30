@@ -4,6 +4,7 @@
 import * as PL from '@cantoo/pdf-lib'
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
+import { END_TEX } from '../src/compile/guard.ts'
 import { markedPreamble, openPaper, originalFiles, probeFiles, type Spans } from '../src/compile/live.ts'
 import { QUIET_NAMES } from '../src/ink.ts'
 import {
@@ -57,6 +58,7 @@ describe('the marks our marked TeX defines (marks/marks.ts MARK_CS and UNMARK_CS
   /** the macros of a letters-only name the marked original's TeX defines that name no unit, so none of MARK_CS: why each */
   const NOT_MARKS: Record<string, string> = {
     axtskip: "MARK_DEF's \\axtend's own: the glue it takes off, defined where it is used, never written into a source",
+    axtkernelend: "END_TEX's copy of LaTeX's own \\enddocument, asked as the body begins, never written into a source",
     axtnma:
       "a babel name's start mark, no unit's name: written through by design (NAME_MARK_FILE), read apart (guard.ts NAME_MARK), taken out with ours (withoutOurMarks)",
     axtnmb: "a babel name's end mark: as \\axtnma",
@@ -69,6 +71,7 @@ describe('the marks our marked TeX defines (marks/marks.ts MARK_CS and UNMARK_CS
     const ours = defined(
       MARK_DEF,
       DVI_MARK_DEF,
+      END_TEX,
       LAYOUT_TEX,
       STATEMENTS_TEX,
       ASK_TEX,
@@ -165,7 +168,7 @@ describe('the marks our marked TeX defines (marks/marks.ts MARK_CS and UNMARK_CS
       const mp = markedPreamble(paper)
       if (!mp) throw new Error('no marked preamble')
       const probe = dec(probeFiles(paper, { preamble: mp }).get('main.tex'))
-      return { mp, head: probe.slice(0, probe.indexOf('\\documentclass')) }
+      return { mp, head: probe.slice(0, probe.indexOf(END_TEX)) }
     }
     const called = headOf(paperOf(MAIN))
     const carried = new Set([...called.mp.text.matchAll(/\\(axt[a-z]+)(?![a-z@])/g)].map((m) => m[1]))

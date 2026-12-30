@@ -66,9 +66,9 @@ export interface OwnVerdict { ran: boolean; short: boolean; long?: true; limit: 
 /** the layout guard's record (layout/guard.mjs, markedOfPaper), where it did anything: the compiles it asked past the marked
  *  original's (`extra`, GUARD_EXTRA at most, the unmarked original's among them), the units left the paper's own, whether
  *  the babel names stayed marked, the checks the marked original failed ('preamble' and 'braces' before its compile: TeX's errors
- *  at our marks where the mark probe read the marked preamble, a unit's writing against its braces; 'ran', 'pages', 'end', 'aux',
- *  'text', 'errors' after), and why a check was left as it stood (`judged`) */
-export interface GuardRecord { extra: number; unmarked: number[]; names: boolean; failed: ('preamble' | 'braces' | 'ran' | 'pages' | 'end' | 'aux' | 'text' | 'errors')[]; judged?: string }
+ *  at our marks where the mark probe read the marked preamble, a unit's writing against its braces; 'ran', 'pages', 'aux', 'text',
+ *  'errors' after), and why a check was left as it stood (`judged`) */
+export interface GuardRecord { extra: number; unmarked: number[]; names: boolean; failed: ('preamble' | 'braces' | 'ran' | 'pages' | 'aux' | 'text' | 'errors')[]; judged?: string }
 /** why a paper's marked original is refused: its probe (no log); TeX's own ('compile': the paper's own source does not make
  *  arXiv's pages here, a host's limit, a compile that threw or ran no TeX, or a fault nothing told the guard was ours;
  *  'texlive', as 'compile' with the paper declaring another TeX Live year than the box's; 'engine', a compiler the host does
@@ -127,7 +127,7 @@ export declare function handoverOf(own: OwnVerdict | null | undefined, o: { decl
  * and `unitMarks`, the unit marks the left is anchored by (null: by its text alone). `ms` times each stage. A stage that fails
  * gives { refused } naming it, with the times of the stages that ran: the probe where its compile gave no log, the
  * compile where the original's gave no PDF or did not run through (live.mjs ranThrough: stopped short, or its last pass
- * short of TeX's closing lines; today's compile and the loop's fallback alike), the marks where `open` or the reading failed.
+ * short of AXT-END; today's compile and the loop's fallback alike), the marks where `open` or the reading failed.
  * `open` is called once, on the original's PDF, and its `close` is called whatever the reading did. The compile and the PDF opening are the caller's
  * (a native TeX Live and PDF.js in Node, the TeX page and a worker in a browser): this module imports neither. Never throws but a failed allocation, as markedOfPaper.
  * Without `converge` (the default), the original is one compile with every pass (`rerun`). With it (Q1, the pass loop), the

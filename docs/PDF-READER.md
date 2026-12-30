@@ -14384,23 +14384,27 @@ taken out where it stood; no compile is tried again for them, and none has a rul
   argument. No translation is written back since the reader draws on arXiv's page, and the braces hid the argument from macros that
   look into it (`\twocolumn[…]`). The interface went with them: `patch` writes the paper's own text and the marks, no more.
 
-**When a compile is the paper.** Three questions, asked apart:
+**When a compile is the paper.**
 
-- *Did the pass run?* TeX's closing lines say so (`compile/guard.ts` `completeLog`: "Output written on", "No pages of output", or
-  the memory statistics), with no emergency stop, hundredth error or full memory before them (`ranThrough`). It is what the guard
-  and the pass loop ask of each pass.
-- *Did it come to the paper's end?* LaTeX's own end of the document writes a line to the log once the last page is out
-  (`compile/guard.ts` `END_TEX`, `reachedEnd`; it sets nothing). A compile with the line came to the end, and nothing more is
-  asked. One without it is judged as an error of TeX's is, by the paper's own source with no mark of ours: where that writes no
-  such line either (a class that brings an `\enddocument` of its own, a source that ends in `\stop`), it is the paper's way to end;
-  where it does, our marks stopped the compile, and the guard takes marks off as for any other failure, or refuses the paper.
-  Where the paper's own source does not compile here, nothing is known, and the paper is refused. The final pass is judged by the
-  same answer (`compile/paper.ts` `ended`). It costs a paper without the line one compile. What it cannot see: marks that stop a
-  paper on the page its own end stands on, where that end is not LaTeX's.
+- *Did it come to the paper's end?* TeX says so in the log of every compile, the probe's and the unmarked source's among them
+  (`compile/guard.ts` `END_TEX`, a message `AXT-END` that sets nothing; `completeLog`). LaTeX's own end of the document says it once
+  the last page is out. A class with an `\enddocument` of its own (aa.cls, some old journal classes) never comes to that hook, so
+  where the body begins with one, `\end{document}` says it as it is read, outside every group: standalone reads another paper, its
+  `\end{document}` with it, inside one. The command is compared as the body begins and not at `\end{document}`: docmute puts another
+  in its place while it reads a paper in. A pass whose log has no such line did not run through (`ranThrough`), with the emergency
+  stops, the hundredth errors and the full memories, and the guard's remedies are the ones of a pass that stopped at an error.
 - *Is the PDF handed on of the paper's length?* Its pages are counted as read (`front.ts`): another count than arXiv's is refused,
   the final pass's PDF too, which no check of a log saw; a package of several documents may have ours shorter.
 
-The second question is TeX's to answer. On the page, a line that is missing at the end and a page foot that differs by one letter
+What the first question cannot tell, each held by a test or by the count of 2026-12-30 over the lab's 821 papers:
+
+- a source that ends in `\stop` and never comes to `\end{document}` leaves the log a stopped compile leaves, and is refused, the
+  refusal saying that the paper's own source stops before the end of its document (none of the 821);
+- a class with an end of its own that reads another paper in by docmute and stops after it, on the last page: the other paper's
+  `\end{document}` stands outside every group and speaks for ours (none of the 821 loads docmute);
+- a stop inside such an end, after `\end{document}` was read.
+
+The question is TeX's to answer. On the page, a line that is missing at the end and a page foot that differs by one letter
 look the same: a reading of the last page let a stopped compile through where one line was missing, a table of one row in it, and
 refused whole papers whose foot, picture or list of references differed from arXiv's.
 
@@ -14419,7 +14423,7 @@ refused whole papers whose foot, picture or list of references differed from arX
 have no signature for `\tikzstyle{name}=[options]`; both read the keys as the paper's text and marked it. Their forms are stated in
 the table. A definition of the paper's own under either name goes before the table, as for every command.
 
-Tests: `tests/pdf-reader/delivered-whole.test.ts`, `paragraphs-inside.test.ts`, `marks-robust.test.ts` (with TeX),
+Tests: `tests/pdf-reader/document-end.test.ts`, `delivered-whole.test.ts`, `paragraphs-inside.test.ts`, `marks-robust.test.ts` (with TeX),
 `layout-guard.test.ts`, `call-arguments.test.ts`, `packages/engine/tests/front.test.ts`, `own-paragraphs.test.ts`,
 `packages/typeset/tests/unit/blocks.test.ts`.
 
@@ -14685,7 +14689,7 @@ own), each part carrying its pages' cell rules (`rules`).
     middle author centred), and 2610.22065v1's centred title, read justified (now centred); no line of either moves. A mark read
     back where no text is set (a `\csname`, a number, a key) raises an error, and every unit stays out of place as before
     (2610.21201's etoc depth tags); its TeX errors are no more than the unmarked
-    original's (the paper's own files and graphicx's draft alone), which is compiled only where the marked one has
+    original's (the paper's own files, graphicx's draft and END_TEX alone), which is compiled only where the marked one has
     any. A paper whose marked original passes costs no compile more and its marked original and layout are as before: the
     gate pack's 32 outputs byte for byte, the sample's bundle but its pipeline token.
   - *Remedies*, at most two compiles more in all, the unmarked original's among them, none past the host's compile budget
@@ -14915,7 +14919,7 @@ own), each part carrying its pages' cell rules (`rules`).
     sandbox runs the request above; the image holds latex, dvipdfmx and Ghostscript already.
 - **A compile that did not make the paper is a failed compile** (2026-10-19). A marked original
   that did not run through (`ranThrough` in `pipeline/live.mjs`, the one test the pass loop's passes use too:
-  its last pass stopped short — an emergency stop, a hundred errors, TeX's capacity — or never logged TeX's closing lines,
+  its last pass stopped short — an emergency stop, a hundred errors, TeX's capacity — or never logged END_TEX's AXT-END,
   §18.135)
   is the compile's refusal, whatever PDF it left, today's compile and the loop's fallback alike; so is one of fewer pages than
   arXiv's PDF, which the pass counts from the document or the marks it is given (`stats.layout` { refused: 'compile',

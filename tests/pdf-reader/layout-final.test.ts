@@ -63,7 +63,7 @@ describe('the final pass', () => {
   it('asks the marked compile for its files, then one pass of the paper\'s compiler over them: the draft line the drivers\' hooks, no BibTeX', async () => {
     const c = compiler([PROBE, marked(), finalAnswer()])
     const made = await markedOfPaper(paperOf(), { compile: c.compile })
-    expect(made).toMatchObject({ pdf: DRAFT, base: { pdf: FINAL, log: expect.stringContaining('Output written on main.pdf') }, ms: { final: expect.any(Number) } })
+    expect(made).toMatchObject({ pdf: DRAFT, base: { pdf: FINAL, log: expect.stringContaining('AXT-END') }, ms: { final: expect.any(Number) } })
     expect(c.asked).toHaveLength(3)
     const [, m, f] = c.asked as [CompileRequest, CompileRequest, CompileRequest]
     expect(m).toMatchObject({ rerun: true, files: true })
@@ -184,15 +184,6 @@ describe('the final pass', () => {
     const off = compiler([PROBE, marked()])
     expect(await markedOfPaper(paperOf(), { compile: off.compile, final: false })).not.toHaveProperty('base')
     expect(off.asked[1]?.files).toBeUndefined()
-  })
-
-  it("is judged by the end the marked compile was: LaTeX's own, or the one the paper's own source makes", async () => {
-    const early = (c: Compiled): Compiled => ({ ...c, log: (c.log ?? '').replace('AXT-END\n', '') })
-    // (a class that ends the run in the full pass alone, graphicx no longer a draft)
-    const stops = compiler([PROBE, marked(), early(finalAnswer())])
-    expect(baseOf(await markedOfPaper(paperOf(), { compile: stops.compile }))).toEqual({ refused: 'final', why: 'the final pass ends before the paper does' })
-    const own = compiler([PROBE, early(marked()), early(marked(AGAIN)), early(finalAnswer())])
-    expect(baseOf(await markedOfPaper(paperOf(), { compile: own.compile }))).toMatchObject({ pdf: FINAL })
   })
 
   it('every compile after the probe is made on the day given (asked once, after the probe), the final pass too', async () => {

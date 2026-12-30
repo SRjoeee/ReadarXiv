@@ -64,12 +64,9 @@ describe('markedOfPaper: a throw of the guard\'s own is no refusal', () => {
       const c = compiler([PROBE, ran])
       expect(await markedOfPaper(paperOf(), { compile: c.compile })).toMatchObject({ pdf: PDF })
       expect(c.asked).toHaveLength(2)
-      // (nor one that ends before LaTeX's end of the document, whose way to end nothing told)
-      const early = compiler([PROBE, { ...ran, log: (ran.log ?? '').replace('AXT-END\n', '') }])
-      expect(await markedOfPaper(paperOf(), { compile: early.compile })).toMatchObject({ refused: 'compile' })
       // (one that did not run through: the auxiliary files are read of the remedy's compile, which did, and throw there)
       const d = compiler([PROBE, stopped, ran])
-      expect(await markedOfPaper(paperOf(), { compile: d.compile })).toMatchObject({ refused: 'compile', why: 'the marked original did not run through to the paper\'s end; the layout guard failed: the check broke' })
+      expect(await markedOfPaper(paperOf(), { compile: d.compile })).toMatchObject({ refused: 'compile', why: 'the marked original did not run through; the layout guard failed: the check broke' })
     } finally { fault.at = null }
   })
 

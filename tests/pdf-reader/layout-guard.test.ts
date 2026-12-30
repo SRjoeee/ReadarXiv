@@ -1,7 +1,7 @@
 import * as PL from '@cantoo/pdf-lib'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
-import { auxUnits, braceBalance, compilerOfPdf, contextUnits, cutCopyUnits, errorCount, errorUnits, firstError, marksOutOfPlace, ownErrors, pagesOfLog, preambleUnits, tellsTwice, texLiveOf, texLiveOfPdf, unbalancedUnits, unmarkedFiles } from '../../packages/engine/src/compile/guard.ts'
+import { auxUnits, braceBalance, compilerOfPdf, contextUnits, cutCopyUnits, END_TEX, errorCount, errorUnits, firstError, marksOutOfPlace, ownErrors, pagesOfLog, preambleUnits, tellsTwice, texLiveOf, texLiveOfPdf, unbalancedUnits, unmarkedFiles } from '../../packages/engine/src/compile/guard.ts'
 import { WHY_MAX } from '../../packages/engine/src/instrument/format.ts'
 import { ALLOCATION_FAILED } from '@readarxiv/engine'
 import { inkSamples, LAYOUT_CLASSES, probeSamples, readInkProbe, readMarkProbe } from '../../packages/engine/src/marks/marks.ts'
@@ -33,7 +33,7 @@ const ran = (pdf: Uint8Array, body = '', pages = 3, more: Partial<Compiled> = {}
 /** the same compile with its PDF written by its driver (XeTeX's .xdv made a PDF by xdvipdfmx): its log tells no destination of
  *  ours set twice, so a mark of ours in a file it wrote is out of place whatever else it shows (guard.mjs copiesOutOfPlace) */
 const viaDriver = (c: Compiled): Compiled => ({ ...c, log: (c.log ?? '').replace(/Output written on main\.pdf/, 'Output written on main.xdv') })
-/** the same compile ended before LaTeX's own end of the document: TeX closes its log as ever, and END_TEX's line is not in it */
+/** the same compile stopped before the end of the document: TeX closes its log as ever, and END_TEX's line is not in it */
 const early = (c: Compiled): Compiled => ({ ...c, log: (c.log ?? '').replace('AXT-END\n', '') })
 /** a compile TeX ran that stopped short of the document's end */
 const stopped = (body: string): Compiled => ({ ok: true, pdf: PDF, log: `${TEX}${body}! Emergency stop.\n*** (job aborted, no legal \\end found)\n` })
@@ -292,7 +292,7 @@ describe('errorUnits: the units the marked compile\'s errors stand in', () => {
     expect([...files.keys()]).toEqual(['main.tex'])
     const text = dec(files.get('main.tex'))
     expect(text.split('\n').slice(1).join('\n')).toBe(SOURCE)
-    expect(text.split('\n')[0]).toBe('\\PassOptionsToPackage{draft}{graphicx}\\AddToHook{enddocument/afterlastpage}{\\message{^^JAXT-END^^J}}')
+    expect(text.split('\n')[0]).toBe(`\\PassOptionsToPackage{draft}{graphicx}${END_TEX.trimEnd()}`)
     expect(text).not.toContain('\\axtmark')
   })
 })
@@ -481,7 +481,7 @@ describe('markedOfPaper: the checks after the marked compile, each remedy, and t
   it('errors no more than the unmarked original\'s are the paper\'s own: the marked original stands, one compile more', async () => {
     const e = errorAt(2, 'paragraph')
     const c = compiler([PROBE, ran(PDF, e.log), ran(UNMARKED, e.log)])
-    expect(await markedOfPaper(paperOf(), { compile: c.compile })).toMatchObject({ pdf: PDF, guard: { extra: 1, unmarked: [], names: true, failed: ['errors'], judged: 'the paper\'s own source does the same' } })
+    expect(await markedOfPaper(paperOf(), { compile: c.compile })).toMatchObject({ pdf: PDF, guard: { extra: 1, unmarked: [], names: true, failed: ['errors'], judged: 'its errors are the paper\'s own' } })
     expect(c.asked).toHaveLength(3)
   })
 
@@ -604,43 +604,17 @@ describe('markedOfPaper: the checks after the marked compile, each remedy, and t
   })
 })
 
-describe("markedOfPaper: a compile that does not come to LaTeX's end of the document is asked of the paper's own source", () => {
-  it("the paper's own source does not come to it either (a class's end of its own, \\stop): its way to end, one compile more", async () => {
-    const c = compiler([PROBE, early(ran(PDF)), early(ran(UNMARKED)), early(ran(PDF1))])
-    // (and the final pass, asked the same, ends as they do)
-    expect(await markedOfPaper(paperOf(), { compile: c.compile, pages: 3 })).toMatchObject({ pdf: PDF, guard: { extra: 1, unmarked: [], names: true, failed: ['end'], judged: "the paper's own source does the same" } })
-    expect(has(c.asked[2], '\\axtmark')).toBe(false)
+describe("markedOfPaper: a compile that does not come to the end of the document did not run through, however its log closes", () => {
+  it('the units its errors stand in and the name marks go, as after any that stopped', async () => {
+    const c = compiler([PROBE, early(ran(PDF)), ran(PDF1)])
+    expect(await markedOfPaper(paperOf(), { final: false, compile: c.compile, pages: 3 })).toMatchObject({ pdf: PDF1, guard: { extra: 1, unmarked: [], names: false, failed: ['ran'] } })
   })
 
-  it("the paper's own source comes to it: our marks stopped it, refused where no remedy mends it", async () => {
-    const c = compiler([PROBE, early(ran(PDF)), ran(UNMARKED), early(ran(PDF1))])
-    expect(await markedOfPaper(paperOf(), { compile: c.compile, pages: 3 })).toMatchObject({ refused: 'marks', why: "the marked original ends before the paper does, nor with the name marks off, where the paper's own source makes 3 pages", guard: { extra: 2, failed: ['end'] } })
-    expect(c.asked).toHaveLength(4)
-    const mended = compiler([PROBE, early(ran(PDF)), ran(UNMARKED), ran(PDF1)])
-    expect(await markedOfPaper(paperOf(), { compile: mended.compile, pages: 3 })).toMatchObject({ pdf: PDF1, guard: { extra: 2, names: false, failed: ['end'] } })
-  })
-
-  it('on fewer pages than arXiv\'s: a remedy that makes them and ends early is judged the same way', async () => {
-    const fewer = early(ran(PDF, '', 2))
-    const c = compiler([PROBE, fewer, early(ran(PDF1)), ran(UNMARKED)])
-    expect(await markedOfPaper(paperOf(), { compile: c.compile, pages: 3 })).toMatchObject({ refused: 'marks', guard: { extra: 2, failed: ['pages', 'end'] } })
-    const own = compiler([PROBE, fewer, early(ran(PDF1)), early(ran(UNMARKED))])
-    expect(await markedOfPaper(paperOf(), { compile: own.compile, pages: 3 })).toMatchObject({ pdf: PDF1, guard: { extra: 2, names: false } })
-  })
-
-  it("nothing is known where the paper's own source does not compile here, or was not compiled: refused", async () => {
-    const fails = compiler([PROBE, early(ran(PDF)), stopped('! Undefined control sequence.\nl.3 x\n')])
-    expect(await markedOfPaper(paperOf(), { compile: fails.compile, pages: 3 })).toMatchObject({ refused: 'compile', why: expect.stringContaining("the paper's own source (article) does not run through"), own: { ran: false } })
-    const timed = (c: Compiled, ms: number): Compiled => ({ ...c, ms })
-    const thin = compiler([timed(PROBE, 10), timed(early(ran(PDF)), 100)])
-    expect(await markedOfPaper(paperOf(), { compile: thin.compile, compileBudgetMs: 160 })).toMatchObject({ refused: 'compile', limit: 'budget', why: expect.stringContaining("the paper's own source was not compiled") })
-    expect(thin.asked).toHaveLength(2)
-  })
-
-  it('a paper whose marked original comes to it asks nothing more', async () => {
-    const c = compiler([PROBE, ran(PDF)])
-    expect(await markedOfPaper(paperOf(), { final: false, compile: c.compile, pages: 3 })).not.toHaveProperty('guard')
-    expect(c.asked).toHaveLength(2)
+  it("no remedy mends it: ours where the paper's own source comes to its end, the source's where it does not, and the refusal says so", async () => {
+    const ours = compiler([PROBE, early(ran(PDF)), early(ran(PDF1)), ran(UNMARKED)])
+    expect(await markedOfPaper(paperOf(), { compile: ours.compile, pages: 3 })).toMatchObject({ refused: 'marks', why: "the marked original does not run through, nor with the name marks off, where the paper's own source makes 3 pages" })
+    const its = compiler([PROBE, early(ran(PDF)), early(ran(PDF1)), early(ran(UNMARKED))])
+    expect(await markedOfPaper(paperOf(), { compile: its.compile, pages: 3 })).toMatchObject({ refused: 'compile', why: expect.stringMatching(/the paper's own source .*does not run through.*: TeX states no error, and stops before the end of the document/), own: { ran: false } })
   })
 })
 

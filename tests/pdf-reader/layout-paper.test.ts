@@ -42,7 +42,7 @@ function compiler(answers: (Compiled | Error)[]) {
     },
   }
 }
-/** the line TeX closes a pass's log with */
+/** how a pass that came to the document's end closes its log (END_TEX's AXT-END) */
 const END = 'AXT-END\nOutput written on main.pdf (3 pages, 1000 bytes).\n'
 /** the marked original's answer: its PDF and a log whose last pass ran to the document's end */
 const original = (log = END): Compiled => ({ ok: true, pdf: PDF, log })
@@ -142,14 +142,14 @@ describe('markedOfPaper: the probe and the marked compile, the reading left to t
     expect(made).not.toHaveProperty('cm')
   })
 
-  it('takes no marked original that did not run through: stopped short or without TeX\'s closing lines, today\'s compile and CM\'s fallback alike', async () => {
-    // 2610.20713 on TL2025: a hundred errors, the PDF of the 7 pages of 15 set before them
+  it('takes no marked original that did not run through: stopped short or short of AXT-END, today\'s compile and CM\'s fallback alike', async () => {
+    // 2610.20713 on TL2025: a hundred errors, the PDF of the 7 pages of 15 set before them, no AXT-END
     const HUNDRED = '! Extra alignment tab has been changed to \\cr.\n(That makes 100 errors; please try again.) \nOutput written on main.xdv (7 pages, 540996 bytes).\n'
     const STOP = '! File ended while scanning use of \\next.\n! Emergency stop.\n*** (job aborted, no legal \\end found)\n\nOutput written on main.xdv (2 pages, 88144 bytes).\n'
     const short = [
       ['a hundred errors', `${TEX}${HUNDRED}`, '! Extra alignment tab has been changed to \\cr.'],
       ['an emergency stop in the last pass, an earlier one complete', stepped(`${TEX}${END}`, `${TEX}${STOP}`), '! File ended while scanning use of \\next.'],
-      ['a last pass halted before TeX\'s closing lines, an earlier one complete', stepped(`${TEX}${END}`, `${TEX}! Missing $ inserted.\n`), '! Missing $ inserted.'],
+      ['a last pass halted short of AXT-END, an earlier one complete', stepped(`${TEX}${END}`, `${TEX}! Missing $ inserted.\n`), '! Missing $ inserted.'],
     ] as const
     // (the guard: nothing blamed, the name marks off, the same failure; the unmarked original runs through, so it is ours)
     const ms = { probe: expect.any(Number), compile: expect.any(Number), guard: expect.any(Number) }

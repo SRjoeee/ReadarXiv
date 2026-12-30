@@ -5,8 +5,8 @@ import { paragraphPlaced, placedHolding, prepareWhole, unitHolding } from './hel
 
 // The PDF our compile delivers holds the whole paper, or the prepare refuses it: a run that ends early leaves no error, a log that
 // closes as any does and, where it ends on the last page, arXiv's page count; what it did not set was read as one text, a table and a
-// formula in it. LaTeX's own end of the document tells such a run, and the paper's own source tells one whose end is its own. Here a
-// package of ours ends the run where the title it stored is not the one it expects, which our marks make it; every paper is ours,
+// formula in it. TeX says whether a run came to the end of its document (tests/pdf-reader/document-end.test.ts). Here a package of
+// ours ends the run where the title it stored is not the one it expects, which our marks make it; every paper is ours,
 // TeX runs in the pinned image, and arXiv's PDF is the paper's own compile but where a test says otherwise
 
 const CHECK = String.raw`\ProvidesPackage{local}
@@ -37,7 +37,9 @@ const endOf = async (sources: Record<string, string>) => {
   const m = await prepareWhole(sources)
   return 'ok' in m.end && m.end.ok ? 'made' : 'why' in m.end ? `${m.end.why}: ${m.end.detail}` : JSON.stringify(m.end)
 }
-const SHORT = /ends before the paper does.*where the paper's own source makes \d+ pages/
+/** the paper's own source comes to no end of its document here */
+const NO_END = /the paper's own source .*does not run through.*: TeX states no error, and stops before the end of the document/
+const SHORT = /does not run through.*where the paper's own source makes \d+ pages/
 
 describe.skipIf(!docker)('a compile that ends early is refused, however its log closes', () => {
   const TABLE = '\\begin{tabular}{ll}\nAlpha & Failure \\\\\nBeta & Success \\\\\n\\end{tabular}\n'
@@ -52,9 +54,18 @@ describe.skipIf(!docker)('a compile that ends early is refused, however its log 
     // (what is missing stands on the line it stopped in: a table of one row, a formula)
     ['before a row of four cells on its line', paper(`${RESULTS.repeat(3)}\n\nComparison:\\checkhere{} \\begin{tabular}{|l|r|l|r|}\\hline TRUE & 1.50 & FALSE & 6.01\\\\\\hline\\end{tabular}.\n`)],
     ['before a row of three cells on its line', paper(`${RESULTS.repeat(3)}\n\nCase:\\checkhere{} \\begin{tabular}{|l|l|l|}\\hline FALSE & TRUE & NO CHANGE\\\\\\hline\\end{tabular}.\n`)],
+    ['before the words that limit a statement', paper(`${RESULTS.repeat(3)}\n\nThe treatment helps every patient\\checkhere{} only under the conditions stated above.\n`)],
+    ['before the references', paper(`${RESULTS.repeat(3)}\n\n\\checktitle\n\\begin{thebibliography}{9}\n\\bibitem{a} A. Author. A study of samples. 2020.\n\\end{thebibliography}\n`)],
     ['before a formula on its line', paper(`${RESULTS.repeat(3)}\n\nThus\\checkhere{} $\\mathrm{disease\\ free}\\ne\\mathrm{disease}$ in this table.\n`)],
   ])('%s', async (_, sources) => {
     expect(await endOf(sources)).toMatch(SHORT)
+  }, 300_000)
+
+  // (the paper's own source stops too, its figures frames: whose fault it is nothing tells, and the paper is not made)
+  it.concurrent('nor where the paper itself ends early with its figures not drawn', async () => {
+    const stops = `${CHECK}\\def\\endhere{\\ifGin@draft\\expandafter\\stop\\fi}\n`
+    const body = `${RESULTS.repeat(3)}\n\nComparison:\\checkhere{} \\begin{tabular}{|l|r|l|r|}\\hline TRUE & 1.50 & FALSE & 6.01\\\\\\hline\\end{tabular}.\n\\endhere\n`
+    expect(await endOf({ 'main.tex': doc(body), 'local.sty': stops })).toMatch(NO_END)
   }, 300_000)
 
   it.concurrent('and the same paper that runs to its end is made', async () => {
@@ -94,17 +105,44 @@ describe.skipIf(!docker)("a whole paper is made where arXiv's last page is not o
 })
 
 describe.skipIf(!docker)('a paper whose own class or file ends the document is whole', () => {
+  const body = `${RESULTS.repeat(3)}\n\n${REST}${FINAL.repeat(2)}\n`
+  const ending = (pre: string, text = body) => ({ 'main.tex': doc(text).replace('\\begin{document}', `${pre}\n\\begin{document}`), 'local.sty': CHECK })
   it.concurrent.each([
     // (LaTeX's own end never runs, nor any hook of it)
-    ['a class with an end of its own', String.raw`\makeatletter\def\enddocument{\par\vfil\penalty-\@M\csname @@end\endcsname}\makeatother`],
-    ["\\stop at the document's end", String.raw`\AtEndDocument{\clearpage\stop}`],
-    ['a page of its own after the last', String.raw`\AtEndDocument{\clearpage A closing page of the class.}`],
-  ])('%s', async (_, pre) => {
-    const body = `${RESULTS.repeat(3)}\n\n${REST}${FINAL.repeat(2)}\n`
-    const m = await prepareWhole({ 'main.tex': doc(body).replace('\\begin{document}', `${pre}\n\\begin{document}`), 'local.sty': CHECK })
+    ['a class with an end of its own', 3, String.raw`\makeatletter\def\enddocument{\par\vfil\penalty-\@M\csname @@end\endcsname}\makeatother`],
+    // (LaTeX's end writes the number of pages into the .aux and this one does not: the pass after the draft is not the last)
+    ["an end of its own where the figures are drawn, LaTeX's where they are not", 4, String.raw`\makeatletter\ifGin@draft\else\def\enddocument{\clearpage\@@end}\fi\makeatother`],
+    ['a page of its own after the last', 3, String.raw`\AtEndDocument{\clearpage A closing page of the class.}`],
+  ])('%s', async (_, compiles, pre) => {
+    const m = await prepareWhole(ending(pre))
     expect('ok' in m.end && m.end.ok ? 'made' : m.end).toBe('made')
+    // (nothing is compiled for it)
+    expect(m.asked).toHaveLength(compiles)
     expect(placedHolding(m, FINAL.trim()).map(([page]) => page)).toEqual([1])
     expect(paragraphPlaced(m, 'The final statement', 'the remaining assumptions.')).toBe(true)
+  }, 300_000)
+
+  // (it never comes to an \end{document}: a stop of the paper's and one of our marks leave the same log)
+  it.concurrent.each([
+    ["\\stop at the document's end", ending(String.raw`\AtEndDocument{\clearpage\stop}`)],
+    ['\\stop in its text, on the last of two pages', ending('', `${RESULTS.repeat(3)}\n\n\\clearpage\n${FINAL.repeat(2)}\\stop\n`)],
+  ])('%s is not told from a stop of ours, and the refusal says where it is', async (_, sources) => {
+    expect(await endOf(sources)).toMatch(NO_END)
+  }, 300_000)
+})
+
+// (a package that compares the name of the references with the one it knew says an error and stops where our name marks changed it:
+// the first remedy takes the name marks off with the unit the error stands in)
+describe.skipIf(!docker)('a paper our marks stop is made once they are off', () => {
+  it.concurrent.each([
+    ['an error of the package\'s own', '\\PackageError{names}{Unexpected name}{}'],
+    ['a command nothing defines', '\\undefinedhere'],
+  ])('%s', async (_, error) => {
+    const names = `\\ProvidesPackage{names}\n\\let\\savedname\\refname\n\\def\\checklabel{\\let\\act\\relax\\ifx\\refname\\savedname\\else${error}\\let\\act\\stop\\fi\\act}\n`
+    const text = `${RESULTS.repeat(3)}\n\nInterpret these results under the usual conditions only if the label is unchanged.\\checklabel{} All observations are valid.\n\n${FINAL.repeat(2)}\n`
+    const m = await prepareWhole({ 'main.tex': `\\documentclass{article}\n\\usepackage{names}\n\\begin{document}\n${text}\\end{document}\n`, 'names.sty': names })
+    expect('ok' in m.end && m.end.ok ? 'made' : m.end).toBe('made')
+    expect(paragraphPlaced(m, 'Interpret these results', 'All observations are valid.')).toBe(true)
   }, 300_000)
 })
 

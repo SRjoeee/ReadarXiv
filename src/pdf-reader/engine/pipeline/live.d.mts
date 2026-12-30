@@ -42,7 +42,7 @@ export declare const DRAFT_OPTION: string
 export declare const NO_DRIVER_GROUP: string
 export declare const stoppedShort: (log: string | null | undefined) => boolean
 /** whether a compile ran through, the one test of a compile's success: `ok`, and its last TeX pass neither stopped short
- *  (stoppedShort) nor ended before TeX's closing lines (completeLog). Whether it gave a PDF is the caller's to ask */
+ *  (stoppedShort) nor ended before END_TEX's AXT-END (completeLog). Whether it gave a PDF is the caller's to ask */
 export declare const ranThrough: (c: Compiled | null | undefined) => boolean
 /** whether a pass set a contents list from nothing: one its aux writes whose file the pass did not find ("No file
  *  <job>.<ext>."); `main`, the project's main file */

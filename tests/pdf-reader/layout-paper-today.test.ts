@@ -58,7 +58,7 @@ function compiler(answers: (Compiled | Error)[]) {
     },
   }
 }
-/** the marked original's answer: its PDF and a log whose last pass ran to TeX's closing lines (live.mjs ranThrough) */
+/** the marked original's answer: its PDF and a log whose last pass ran to the document's end (END_TEX's AXT-END: live.mjs ranThrough) */
 const END = 'AXT-END\nOutput written on main.pdf (3 pages, 1000 bytes).\n'
 const original = (log = END): Compiled => ({ ok: true, pdf: PDF, log })
 
@@ -271,14 +271,14 @@ describe('markedOfPaper: the probe and the marked compile, the reading left to t
     expect(read.unitMarks).toEqual(whole.unitMarks)
   })
 
-  it('takes no marked original that did not run through: stopped short or short of TeX\'s closing lines, today\'s compile and CM\'s fallback alike', async () => {
-    // 2610.20713 on TL2025: a hundred errors, the PDF of the 7 pages of 15 set before them
+  it('takes no marked original that did not run through: stopped short or short of AXT-END, today\'s compile and CM\'s fallback alike', async () => {
+    // 2610.20713 on TL2025: a hundred errors, the PDF of the 7 pages of 15 set before them, no AXT-END
     const HUNDRED = '! Extra alignment tab has been changed to \\cr.\n(That makes 100 errors; please try again.) \nOutput written on main.xdv (7 pages, 540996 bytes).\n'
     const STOP = '! File ended while scanning use of \\next.\n! Emergency stop.\n*** (job aborted, no legal \\end found)\n\nOutput written on main.xdv (2 pages, 88144 bytes).\n'
     const short = [
       ['a hundred errors', `${TEX}${HUNDRED}`, '! Extra alignment tab has been changed to \\cr.'],
       ['an emergency stop in the last pass, an earlier one complete', stepped(`${TEX}${END}`, `${TEX}${STOP}`), '! File ended while scanning use of \\next.'],
-      ['a last pass halted short of TeX\'s closing lines, an earlier one complete', stepped(`${TEX}${END}`, `${TEX}! Missing $ inserted.\n`), '! Missing $ inserted.'],
+      ['a last pass halted short of AXT-END, an earlier one complete', stepped(`${TEX}${END}`, `${TEX}! Missing $ inserted.\n`), '! Missing $ inserted.'],
     ] as const
     // (the guard: nothing blamed, the name marks off, the same failure; the unmarked original runs through, so it is ours)
     const ms = { probe: expect.any(Number), compile: expect.any(Number), guard: expect.any(Number) }

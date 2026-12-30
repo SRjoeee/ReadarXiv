@@ -65,7 +65,7 @@ const markedDigests = (paper: ReturnType<typeof openPaper>) =>
  *  DVI forms' as they were */
 const AT_BASE = {
   tex: { points: '7ebee888cf918686', layout: 'e084e4e138d58a9e', dvi: '651ee0348d79c9fc' },
-  sources: { pdflatex: ['main.tex ce8de791b543135a'], latex: ['main.tex b6043218f2bfc7e5'] },
+  sources: { pdflatex: ['main.tex fabbd701eeca558e'], latex: ['main.tex ffc5e2e7a0feb15a'] },
 }
 
 describe("no byte of the marked TeX moves (held at 7d8fad7c4, before the points' table)", () => {
