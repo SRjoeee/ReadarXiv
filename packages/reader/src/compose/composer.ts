@@ -44,7 +44,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { GLANCE } from '../glance/built.ts'
 import type { ClassName } from '../prefs.ts'
 import type { Kit } from '../pdfjs/kit.ts'
-import type { Clock } from '../stack/clock.ts'
+import { backgroundTurn, type Clock } from '../stack/clock.ts'
 import { onOf } from '../listeners.ts'
 import { type DetailArea, type Drawn, type PageContent, PDF_TO_CSS, type SlotAt, type Stack } from '../stack/stack.ts'
 import { kindShown, sameClasses } from './classes.ts'
@@ -1145,21 +1145,6 @@ export function createComposer(o: ComposerOptions): Composer {
         { once: true },
       )
     })
-  /** a turn of the main thread at background priority (scheduler.postTask's, once nothing of a higher priority waits; a task
-   *  where the browser has no scheduler): not an idle callback, which Chromium gives no page while the reader scrolls */
-  const backgroundTurn = (signal: AbortSignal) =>
-    new Promise<void>((ok, no) => {
-      if (signal.aborted) return no(signal.reason)
-      const S = (globalThis as { scheduler?: { postTask?: (f: () => void, o: unknown) => Promise<unknown> } }).scheduler
-      if (typeof S?.postTask === 'function') S.postTask(ok, { priority: 'background', signal }).catch(no)
-      else {
-        const t = clock.later(() => ok(), 0)
-        signal.addEventListener('abort', () => {
-          clock.clear(t)
-          no(signal.reason)
-        })
-      }
-    })
   async function layAhead() {
     const ac = new AbortController(),
       mine = gen
@@ -1169,7 +1154,7 @@ export function createComposer(o: ComposerOptions): Composer {
       for (;;) {
         for (let wait = nearAt + AHEAD_SETTLE_MS - clock.now(); wait > 0; wait = nearAt + AHEAD_SETTLE_MS - clock.now())
           await later(wait, ac.signal)
-        await backgroundTurn(ac.signal)
+        await backgroundTurn(clock, ac.signal)
         if (!live() || viewBusy()) return
         const ms = aheadWindow().filter((q) => {
           const c = commits.get(q)
@@ -1197,7 +1182,7 @@ export function createComposer(o: ComposerOptions): Composer {
             continue
           }
           pages.set(m, page)
-          await backgroundTurn(ac.signal)
+          await backgroundTurn(clock, ac.signal)
           if (!live() || viewBusy()) return
           commit(m, { ...got, part })
           const kept = await stack.ahead(m, ac.signal)

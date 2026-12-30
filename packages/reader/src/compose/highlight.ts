@@ -28,6 +28,7 @@
 // them, at the line's band; a span the layer keeps as the page's own (a heading's number, a reference) by its own boxes, as
 // PDF.js paints the left's. The selection itself is the browser's, untouched: what is selected, its copy, the keyboard, a screen
 // reader, touch handles.
+import { GLANCE } from '../glance/built.ts'
 import type { Panes, Side } from '../panes/panes.ts'
 import type { Clock } from '../stack/clock.ts'
 import type { Composer } from './composer.ts'
@@ -735,7 +736,8 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
     const bands: Box[] = []
     for (const [ord, stretches] of per) {
       const m = lt.page.members.find((x) => x.ord === ord)
-      if (m) for (const [f, t] of unionOf(stretches)) bands.push(...rangeBands(m, f, t, lt.edge))
+      const at = (b: Box) => (GLANCE && lt.onto?.(b)) || b
+      if (m) for (const [f, t] of unionOf(stretches)) bands.push(...rangeBands(m, f, t, lt.edge).map(at))
     }
     // (the kept spans' characters by their own boxes, as the browser lays them out, in shares of the layer's box turned back into
     // the page's own frame; a layer out of layout (a zoom's steps) keeps what was read before)
@@ -773,7 +775,7 @@ export function createHighlight(o: { panes: Panes; composer: Composer; clock: Cl
     if (ranges.length)
       for (let n = 1; n <= panes.right.pages; n++) {
         if (!panes.right.near(n)) continue
-        const tl = panes.pageElement('right', n)?.querySelector<HTMLElement>('.axt-over > .textLayer')
+        const tl = panes.pageElement('right', n)?.querySelector<HTMLElement>('.axt-over:not([inert]) > .textLayer')
         const got = tl ? selectionOn(n, tl, ranges, sel.get(n)?.kept) : null
         if (got) next.set(n, got)
       }

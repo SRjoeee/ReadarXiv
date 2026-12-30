@@ -79,7 +79,7 @@
 // answered, its faces waited for), `.laid.m<blocks>.x<taken out by the check>`, or `.nolay.stopped`,
 // `.nolay.faces<n>`, `.nolay.none`, with `.x<taken out>`; `.shown.b<blocks>` (a line of it on the page), or `.draw.nopixels`
 // (its slot's canvas let go meanwhile), `.draw.failed`; `.ground` (the page without its text in its covers, at each drawing), or `.noground` (it could not be, or its
-// cover went first); `.final` (a page of
+// cover went first); `.words` (its text to select, copy and find is over it), or `.words.failed`; `.final` (a page of
 // the layer shown in its slot, glanced or not).
 import type { OutPiece, Row, Unit } from '@readarxiv/format'
 import type { OPS, PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
@@ -88,8 +88,9 @@ import { type Ink, type Lay, type Laid, layAhead, type Page } from '../compose/p
 import { cropGrid, cropsFor, detailCropsFor, dropAll, dropCanvas, holeOf, roundOf, svgOf } from '../compose/paint.ts'
 import type { Served } from '../compose/served.ts'
 import { decidedFor } from '../compose/text-rendering.ts'
+import type { Kit } from '../pdfjs/kit.ts'
 import { backoff, SAID_MS } from '../session/machine.ts'
-import { ownedClock } from '../stack/clock.ts'
+import { backgroundTurn, type Clock, ownedClock } from '../stack/clock.ts'
 import type { CoverContent, Stack } from '../stack/stack.ts'
 import { BARE_SCALE, type Box, bareOf, legible, onto, redrawn, seenAt } from './glyphs.ts'
 import { between, type Block, blocksOfPage, partOf, widened } from './read.ts'
@@ -138,6 +139,8 @@ export interface GlanceDeps {
   doc(): PDFDocumentProxy | null
   /** PDF.js's names of what it draws, by which a drawn page's glyphs are read */
   ops: typeof OPS
+  /** PDF.js's own builder of a text layer, as the final pages have theirs */
+  kit: Pick<Kit, 'viewer'>
   /** the served faces, and a language's typesetter over their measure, once its patterns are read */
   served: Served
   lay(lang: string): Promise<Lay>
@@ -515,7 +518,7 @@ export function glance(d: GlanceDeps): Glance {
           tell()
           return el
         }
-        return draw(l, some, d, (x) => note(n, x), at).then(drawn, () => {
+        return draw(l, some, d, clock, (x) => note(n, x), at).then(drawn, () => {
           note(n, 'draw.failed')
           return drawn(null)
         })
@@ -665,6 +668,7 @@ async function draw(
   l: Laid1,
   blocks: Set1[],
   d: GlanceDeps,
+  clock: Clock,
   note: (step: string) => void,
   { signal, over }: { signal: AbortSignal; over: boolean },
 ): Promise<HTMLElement | null> {
@@ -700,6 +704,17 @@ async function draw(
   await formulas(el, page, original, d, note, signal)
   // (its page gone meanwhile, and all it is told of: nothing more of it is begun)
   if (signal.aborted) return null
+  // (its words to select, copy and find, once its reader has it before them and nothing else waits for the main thread: no picture
+  // waits for them, nor does the code of the first)
+  const off = d.stack.on('area', ({ n: of }) => {
+    if (of !== n || !el.parentNode) return
+    off()
+    import('./words.ts')
+      .then((W) => backgroundTurn(clock, signal).then(() => W.wordsOn(el, { ...l, page, blocks }, vp, d, signal)))
+      .then(() => signal.aborted || note('words'))
+      .catch(() => signal.aborted || note('words.failed'))
+  })
+  signal.addEventListener('abort', off)
   // (a part of what there is: the rest comes next, on its ground)
   if (blocks.length < l.blocks.length) return el
   const painted = bareOf(original, gone, signal, (bare) => {

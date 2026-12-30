@@ -1760,10 +1760,26 @@ the tables' or the figures' toggle off, half of their text is told (a table's lo
 
 A page's glance is a cover of the original in its slot (`stack.ts` `CoverContent`, named by the content of arXiv's page): it fades in
 once over arXiv's page, stands whatever draws that page under it, and gives way to the layer's page or to another glance of the page,
-in the one way a picture of a slot gives way (§11.8). It takes no press and no drag (its whole box stands over the page: `styles.ts`), so
-the page under it keeps its links, and its words, which are what is selected: arXiv's, not the translation's; the
-boxes PDF.js draws round them are not shown there (`styles.ts`), for they stand where arXiv's words stand, not the translation's.
-Its text is rendered as the final pages' is (§11.8's fixed probe): one
+in the one way a picture of a slot gives way (§11.8). Its box takes no press and no drag of its own (`styles.ts`), so the page under
+it keeps its links, which stand over the glance's words; neither the boxes PDF.js draws round them nor its wash as one is pointed at
+are shown there (`styles.ts`), for they stand where arXiv's words stand, not the translation's.
+
+**Its words are selected, copied and found as the final page's are** (2026-12-31, the owner's request; `words.ts`): it has the final
+page's own text layer over it (§11.11), and the page's under it is out of the way as long, so that a reader, a search and a screen
+reader meet one copy of each word, the one drawn. Before, what was selected there was arXiv's English under the translation.
+- **What it holds.** The lines read off the page, in the order they were read; a block's translation where its first line was;
+  a line that stays arXiv's as it is, ended where it ends, but for one that has the next beside it on its baseline (a table's
+  cells), which has a blank. A formula is copied as the characters PDF.js reads in it, as on the final page; a sign that is no
+  character of any face (TeX's large braces) is left out of the copy. What the walk does not read (text set along another
+  direction, a page past the walk's bound) is not in it.
+- **When it is laid.** Once the page's glance is before its reader (the stack's `area`, told of a slot in view alone), in a turn of
+  the main thread at background priority (`stack/clock.ts` `backgroundTurn`): no picture waits for it, nor does the code of the
+  first (a chunk of its own). Not as the pointer comes to the page: a search, a keyboard, a screen reader and a finger held down ask
+  for the words with no pointer before them. It goes with its cover, by `releaseText`. Should it fail, the glance stands without it.
+- **The page's change under a hand.** A page whose words are held or selected keeps its picture until they are let go (§11.8), one
+  glance for a fuller one as well as for the final page.
+
+A glance's text is rendered as the final pages' is (§11.8's fixed probe): one
 answer for the faces both draw in (`decidedFor`), asked while a page's translation is awaited, which the layer's code takes as
 it is. The glance never waits for it: one drawn before it is in stands in geometricPrecision until it is (its face a file of its
 own: held up for 6.5 s, it kept the glance off the page until the layer came). Decided by the layer's code alone, a glance on
@@ -1988,6 +2004,7 @@ reader today: no host is built with it on.
   `nolay.faces<n>` / `nolay.stopped` (laid with the blocks the check left and those it took out, or not: none left, fonts that did not come, the glance
   stopped meanwhile); `shown.b<blocks>` / `draw.nopixels` / `draw.failed` (a line of it on the page, or none: arXiv's page with no pixels in its slot, or the drawing failed, for want of a canvas above all);
   `ground` / `noground` (the page without its text in the covers, at each drawing; or not: it could not be painted, or its cover went first);
+  `words` / `words.failed` (its text to select, copy and find is over it, or could not be laid);
   `final` (the page's final layout shown in its slot). No word of the paper is in it. On the website's page one line
   reads it: `Object.fromEntries(Object.entries(__reader.probe()).filter(([k]) => k.startsWith('at.')))`.
 
@@ -3891,6 +3908,11 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
   11,323 device pixels painted between); the copy (and PDF.js's copy handler's), the accessibility
   tree, the spans, the links reached over the layer, a double and a triple click and the left pane as the line before them
   gave (s1-columns in de and in zh); forced colours. Unit rows: `packages/reader/tests/selection.test.ts`.
+- **Over a glance** (§8.2; 2026-12-31, `glance/words.ts`). The same layer by the same hand: `laidText` is two steps, the stream of the
+  page's own text with the runs its layout took out of it (`streamOf`, by the optional content groups), and the laid text set into it
+  (`laidOver`); a glance has no group, and gives `laidOver` the lines its reading gave, each of a block it laid a run of that block's.
+  Its Page is in the space the reader sees, from 0 and upright, where the selection's paint is in the file's: the layer's text says
+  where a box of it is there (`LayerText.onto`). A drawing on its way out (`inert`) has no part in the paint.
 - **Not in v1.** Right-to-left targets. Selection on a page turned a quarter (`/Rotate`) is PDF.js's own box and rotation rule,
   not checked in a browser yet (the sample has none). The SVG's text out of Firefox's and WebKit's find. A zoom does not measure the spans again (PDF.js scales them by CSS; their widths were
   measured once). The composed page's text content holds the hidden units' text too (PDF.js extracts text whatever a group's

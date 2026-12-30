@@ -67,3 +67,19 @@ export function ownedClock(base: Clock = browserClock): OwnedClock {
     },
   }
 }
+
+/** a turn of the main thread at background priority (scheduler.postTask's, once nothing of a higher priority waits; a task
+ *  where the browser has no scheduler): not an idle callback, which Chromium gives no page while the reader scrolls */
+export const backgroundTurn = (clock: Clock, signal: AbortSignal) =>
+  new Promise<void>((ok, no) => {
+    if (signal.aborted) return no(signal.reason)
+    const S = (globalThis as { scheduler?: { postTask?: (f: () => void, o: unknown) => Promise<unknown> } }).scheduler
+    if (typeof S?.postTask === 'function') S.postTask(ok, { priority: 'background', signal }).catch(no)
+    else {
+      const t = clock.later(() => ok(), 0)
+      signal.addEventListener('abort', () => {
+        clock.clear(t)
+        no(signal.reason)
+      })
+    }
+  })

@@ -6,7 +6,7 @@
 import { type Part, type Piece, type Placed, sha256Hex, type Unit, utf8 } from '@readarxiv/format'
 import { isLetterOrDigit, NAME_ENGLISH, type NameKey, sentenceCuts, tokenKind, wordBreak } from '@readarxiv/text'
 import type { OPS, PDFPageProxy } from 'pdfjs-dist'
-import { type Box, type Glyph, glyphsOf, legible, round, type Shape } from './glyphs.ts'
+import { type Box, copyOf, type Glyph, glyphsOf, legible, round, type Shape } from './glyphs.ts'
 import { cellsIn, cut, heightsOf, type L, type Run } from './table.ts'
 
 type Ink = [page: number, x0: number, y0: number, x1: number, y1: number, base: number]
@@ -892,7 +892,7 @@ export function blocksOfPage(
         // (its bars go with it)
         for (const [k, b] of drawn.bars ?? [])
           if (ink.some((i) => b[0] >= i[1] && b[1] >= i[2] && b[2] <= i[3] && b[3] <= i[4])) drawn.texts.add(k)
-        el('math', src, { kind: 'other', ink, copy: src })
+        el('math', src, { kind: 'other', ink, copy: copyOf(src) })
         i = last
       }
     }

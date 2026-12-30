@@ -628,6 +628,7 @@ export function openReader(
           stack: p.right,
           doc: () => p.doc,
           ops: k.lib.OPS,
+          kit: k,
           served: sv,
           lay: (to) => T.typesetLay({ served: sv, target: () => to, classes }),
           lang: () => targetOf(rt.state),

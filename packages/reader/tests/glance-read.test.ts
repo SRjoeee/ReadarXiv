@@ -454,6 +454,17 @@ describe('a block’s unit', () => {
     expect(b?.els).toEqual([['1', { kind: 'other', ink: [close(2, 162, 599.6, 167, 604.8, 600)], copy: 'x' }]])
   })
 
+  it('gives a copy a formula’s characters alone: a large sign that TeX sets at a blank’s code is asked with it and is no text', async () => {
+    const b = await unitOf([
+      ['We take the value ', 72, 600, 10],
+      ['\r', 162, 600, 10, 'CMMI10'],
+      ['x', 167, 600, 10, 'CMMI10'],
+      [' as given, and write no more of it here.', 172, 600, 10, 'CMR10', 295],
+    ])
+    expect(b?.unit.content[1]).toMatchObject({ t: 'el', src: '\ue000x' })
+    expect(b?.els[0]?.[1].copy).toBe('x')
+  })
+
   it('holds two formulas with a mark of punctuation between them as one element, and a script set smaller than its line as a formula of its own', async () => {
     const joined = await unitOf([
       ['We take the values ', 72, 600, 10],

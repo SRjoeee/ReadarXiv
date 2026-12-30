@@ -230,6 +230,7 @@ async function visit(o: Partial<GlanceDeps> = {}) {
     stack,
     doc: () => original as never,
     ops: {} as never,
+    kit: {} as never,
     served: { faces: { ready: async () => {}, classOf: () => 'f' } } as never,
     lay: async (lang) => layOf(lang),
     ask: (units, page, lang) =>
@@ -717,7 +718,7 @@ describe('a final page over what was read', () => {
 })
 
 describe('a glance whose page goes far as it is drawn', () => {
-  it('leaves nothing that listens: none of it once the page is gone, one once it is back, none once the glance ends', async () => {
+  it('leaves nothing that listens: none of it once the page is gone, its formulas and its words once it is back, none once the glance ends', async () => {
     let listening = 0
     const on = stack.on.bind(stack)
     stack.on = ((k: 'area', f: () => void) => {
@@ -747,7 +748,7 @@ describe('a glance whose page goes far as it is drawn', () => {
     await settle()
     view(1)
     await settle()
-    expect([seen(), listening]).toEqual(['zh:one', 1])
+    expect([seen(), listening]).toEqual(['zh:one', 2])
     v.g.dispose()
     await settle()
     expect(listening).toBe(0)
