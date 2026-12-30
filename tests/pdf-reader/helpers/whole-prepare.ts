@@ -5,6 +5,8 @@ import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { BundleObject } from '../../../packages/engine/src/bundle/bundle.ts'
 import type { CompileRequest } from '../../../packages/engine/src/compile/live.ts'
 import { prepare, type PrepareEnd } from '../../../packages/engine/src/prepare.ts'
+import { layPage } from '../../../packages/typeset/src/lay/entry.ts'
+import { rulesFor } from '../../../packages/typeset/src/rules-for.ts'
 import { runLatexmk } from './tex'
 
 /** the whole prepare over a paper of our own, TeX in Docker: arXiv's PDF is the paper's own compile, of `arxiv`'s files in the
@@ -56,4 +58,10 @@ export const paragraphPlaced = (m: Prepared, start: string, end: string): boolea
 export const placedHolding = (m: Prepared, words: string): [number, Placed][] => {
   const id = unitHolding(m, words)?.id
   return m.parts.flatMap((p) => p.flows.flat().filter((x) => x.text === id).map((x): [number, Placed] => [p.page, x]))
+}
+/** a page as the reader lays it, each unit's translation its own words, in a face whose characters are half as wide as high */
+export const laidBack = (m: Prepared, page: number) => {
+  const rows = new Map(m.units.map((u) => [u.id, { id: u.id, ok: true, by: 'test', content: u.content }]))
+  const metrics = { ready: () => true, advance: (_: string, size: number, t: string) => (size * [...t].length) / 2, ink: () => [0.7, 0.2, 0] }
+  return layPage(m.parts.find((p) => p.page === page)!, { get: (id: string) => rows.get(id), done: true } as never, rulesFor('fr'), metrics as never)
 }

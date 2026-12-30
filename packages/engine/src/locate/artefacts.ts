@@ -263,8 +263,9 @@ export function keepArtefacts(w: Work, claims: Pick<Claims, 'asElement'>): void 
 }
 
 /** an element TeX set as a paragraph of its own inside its unit (a table a macro's argument holds), one of B's paragraphs ending
- *  right before its first glyph and one right after its last (of those with a partner on B), on lines of its own: its rows stay where TeX set them, in their own
- *  measure and frame, as a display's do. Drawn as a crop on the unit's lines, a table of many rows stood over the text after it */
+ *  right before its first glyph and one right after its last (of those with a partner on B), on lines of its own: its rows stay
+ *  where TeX set them, in their own measure and frame, as a display's do. Drawn as a crop on the unit's lines, a table of many
+ *  rows stood over the text after it */
 export function keepOwnParagraphs(w: Work): void {
   const { m, gA } = w.ix
   const { members, units } = w

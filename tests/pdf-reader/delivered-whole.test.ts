@@ -121,17 +121,19 @@ The figures end here.
   it.concurrent.each([
     ['letters of another alphabet and a paragraph over two pages', RUSSIAN,
       `The tiny office files contain enough information.\n\n\\foreignlanguage{russian}{Образец текста на другом языке.}\n\nThis is the beginning of the measured paragraph. ${RESULTS.repeat(52)}The measured paragraph ends with these words.\n\n`,
-      ['Образец текста на другом языке.', 'This is the beginning of the measured paragraph.']],
+      // (a paragraph wholly in an argument the source reader takes for no text: read off the page)
+      [['The tiny office', 'enough information.'], ['This is the beginning', 'with these words.']], ['Образец текста на другом языке.']],
     ['accents and ligatures', '', 'Café naïve façade. The tiny office files contain enough information.\n\nThe result in Straße was significantly better.\n\n',
-      ['The tiny office files contain enough information.', 'was significantly better.']],
-    ["a text that holds the keys' own words", '', `${RESULTS.repeat(3)}\n\nA useful description of width 86 gives the starting scale.\n\n`, ['A useful description of width 86 gives the starting scale.']],
-  ])('%s', async (_, pre, body, words) => {
+      [['Café naïve façade.', 'enough information.'], ['The result in Straße', 'significantly better.']], []],
+    ["a text that holds the keys' own words", '', `${RESULTS.repeat(3)}\n\nA useful description of width 86 gives the starting scale.\n\n`, [['Our results hold', 'the original protocol.'], ['A useful description of width 86', 'starting scale.']], []],
+  ])('%s', async (_, pre, body, paragraphs, read) => {
     const m = await prepareWhole({ 'main.tex': doc(`${body}\\clearpage\n${KEYED}`).replace('\\title', `${pre}\\title`), 'local.sty': CHECK })
     expect('ok' in m.end && m.end.ok ? 'made' : m.end).toBe('made')
     // (the probe, the first pass and the pass it settles in: no compile more, no unit's marks taken off)
     expect(m.asked.length).toBeLessThanOrEqual(3)
     expect(unitHolding(m, 'width=')).toBeUndefined()
-    for (const w of words) expect(placedHolding(m, w).length, w).toBeGreaterThan(0)
+    for (const [start, end] of paragraphs) expect(paragraphPlaced(m, start!, end!), start).toBe(true)
+    for (const w of read) expect(placedHolding(m, w).length, w).toBeGreaterThan(0)
   }, 300_000)
 
   it.concurrent("brackets in a cell inside an optional argument: no group is put round them", async () => {

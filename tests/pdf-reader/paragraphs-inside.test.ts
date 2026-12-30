@@ -1,7 +1,8 @@
 // @vitest-environment node
+import { LINE_FLAG } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import { docker } from './helpers/tex'
-import { placedHolding, type Prepared, prepareWhole } from './helpers/whole-prepare'
+import { laidBack, placedHolding, type Prepared, prepareWhole } from './helpers/whole-prepare'
 
 // A unit of the source whose text TeX sets as several paragraphs: a macro ends one inside it, with no blank line. What TeX states at
 // the unit's end is its last paragraph's alone, and what stands between two of its paragraphs on lines of its own is no word of
@@ -45,9 +46,9 @@ A paragraph of its own follows here.`))
 describe.skipIf(!docker)('what stands between two paragraphs of a unit, on lines of its own, stays where TeX set it', () => {
   const before = 'The method can be written as follows.'
   const after = 'The first row of the table shows the results from the previous task.'
+  const caption =
+    'This caption of the table is extremely long because the second data point requires a detailed explanation invoking the changes we observed across three independent trials.'
   it.concurrent('a table with its caption', async () => {
-    const caption =
-      'This caption of the table is extremely long because the second data point requires a detailed explanation invoking the changes we observed across three independent trials.'
     const m = await prepareWhole(doc(`${before}
 \\textscale{.75}{\\begin{longtable}{ll}
 One & Two\\\\
@@ -58,6 +59,30 @@ ${after}`, 'relsize,longtable'))
     const { x } = memberOf(m, before)
     expect(x.els?.map(([, e]) => e.kind)).toEqual(['display'])
     expect(x.lead).toBeCloseTo(11.955, 1)
+  }, 300_000)
+
+  it.concurrent('the translation is laid before and after the table, on none of its rows and from its own left edge', async () => {
+    const m = await prepareWhole(doc(`${before} ${RESULTS.repeat(2)}
+\\textscale{.75}{\\setlength{\\LTpre}{0pt}\\setlength{\\LTpost}{0pt}\\setlength{\\LTleft}{-12pt}\\setlength{\\LTright}{\\fill}\\begin{longtable}{ll}
+One & Two\\\\
+First & Last\\\\
+\\caption{${caption}}
+\\end{longtable}}
+${after} ${FINAL.repeat(2)}`, 'relsize,longtable'))
+    const { x } = memberOf(m, before)
+    const table = x.lines.filter((l) => l[9] & LINE_FLAG.KEPT)
+    const text = x.lines.filter((l) => !(l[9] & LINE_FLAG.KEPT))
+    const left = (ls: typeof table) => Math.min(...ls.map((l) => l[2]))
+    expect(left(table)).toBeLessThan(left(text) - 5)
+    const laid = laidBack(m, 1).members.find((y) => y.ord === x.ord)!
+    expect(laid.state).toBe('laid')
+    const ys = laid.lines.map((l) => l[0])
+    expect(ys.filter((y) => y > Math.max(...table.map((l) => l[5]))).length).toBeGreaterThan(1)
+    expect(ys.filter((y) => y < Math.min(...table.map((l) => l[6]))).length).toBeGreaterThan(1)
+    // (each line's ink clear of the table's, from its lowest row's foot to its first one's head)
+    for (const [, foot, , head] of laid.lit.right.flat())
+      expect(foot > Math.max(...table.map((l) => l[5])) || head < Math.min(...table.map((l) => l[6]))).toBe(true)
+    for (const [, x0] of laid.lines) expect(x0).toBeGreaterThanOrEqual(left(text) - 0.01)
   }, 300_000)
 
   // (a line's natural break after it is no paragraph's end: the formula and the words after it are one sentence)
