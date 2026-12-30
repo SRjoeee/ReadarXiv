@@ -6,9 +6,9 @@ import { promisify } from 'node:util'
 import { COMPILE_IMAGE, latexmkEngine, PLATFORM } from '../../../lab/pdf/spikes/compile-image.mjs'
 
 // TeX in the pinned TeX Live image, offline: the one place the tests start it. One compile is one container, however many passes
-// it makes, and the host leaves its directory alone while it runs. Docker Desktop's file share keeps the names a container has
-// seen: a file the host has just removed can be neither opened nor made in a container until the removal reaches it (ENOENT;
-// TeX's "I can't write on file `main.pdf'"), up to 1.9 s later as measured
+// it makes, and the host leaves its directory alone while it runs. Docker Desktop's file share still shows a container a file the
+// host has just removed, and TeX can then neither open nor make it ("I can't write on file `main.pdf'"): for 13 ms at the
+// median, and for as long as another process on the Mac goes on making and removing files
 
 const run = promisify(execFile)
 type Files = ReadonlyMap<string, Uint8Array>
