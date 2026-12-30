@@ -10,6 +10,7 @@ import { type GlanceDeps, glance } from '../src/glance/glance.ts'
 import '../src/glance/words.ts'
 import { createScheduler } from '../src/stack/scheduler.ts'
 import { type CoverContent, createStack, type PageContent, SETTLE_MS, type Stack } from '../src/stack/stack.ts'
+import { READER_CSS } from '../src/styles.ts'
 import { drawing } from './drawing.ts'
 import { handClock, kit, Observer, PageView, viewportAt } from './helpers/page-view.ts'
 import { TextLayerBuilder } from './helpers/text-layer.ts'
@@ -786,7 +787,9 @@ describe('the words of a glance, its text layer', () => {
     })
   }
 
-  it('are of the picture its reader has alone: none are made of one that goes out before it was looked at', async () => {
+  it('are of the picture its reader has alone: none are made of one that goes out before it was looked at, nor is a turn asked for them', async () => {
+    const turns = vi.fn(async (f: () => void) => f())
+    vi.stubGlobal('scheduler', { postTask: turns })
     const v = await wording()
     v.last.ok('one')
     await settle()
@@ -796,6 +799,146 @@ describe('the words of a glance, its text layer', () => {
     clock.tick(0)
     await settle()
     expect([pictures(), laidWords()]).toEqual([['ja:one in 1', 'zh:one out 0'], ['p1.words']])
+    expect(turns).toHaveBeenCalledTimes(1)
+  })
+
+  it('go with their picture where it goes as they are made: let go of, and told of nowhere', async () => {
+    let [made, letGo] = [() => {}, 0]
+    class Slow extends TextLayerBuilder {
+      override async render() {
+        await new Promise<void>((ok) => {
+          made = ok
+        })
+        await super.render()
+      }
+      override cancel() {
+        letGo++
+      }
+    }
+    const v = await wording({ kit: { viewer: { TextLayerBuilder: Slow } } as never })
+    v.last.ok('one')
+    await settle()
+    clock.tick(0)
+    await settle()
+    stack.contentOf = () => laid('zh')
+    stack.refresh(1)
+    await settle()
+    await fadesEnd()
+    made()
+    await settle()
+    expect([seen(), letGo, laidWords()]).toEqual(['zh:laid', 1, []])
+  })
+
+  describe('over the original’s own', () => {
+    /** arXiv's text layer, as PDF.js lays it over the page the glance lies on; and whether the sheet has it out of the page, by the
+     *  selector of its one rule */
+    const original = () => {
+      const page = Object.assign(document.createElement('div'), { className: 'page' })
+      const layer = Object.assign(document.createElement('div'), { className: 'textLayer', tabIndex: 0 })
+      layer.append('Its own words.')
+      page.append(layer)
+      pageOf().querySelector('.axt-slot-view')?.append(page)
+      return layer
+    }
+    const rule = /^([^{}\n]*\.page > \.textLayer) \{ display: none; \}$/m.exec(READER_CSS)?.[1] ?? 'none'
+    const hidden = () => !!document.querySelector(rule)
+    const turn = async () => {
+      clock.tick(0)
+      await settle()
+    }
+    beforeEach(() => document.body.classList.add('axt-reader'))
+    afterEach(() => document.body.classList.remove('axt-reader'))
+
+    it('take its place as they are there and no sooner, each picture’s its own: until then it is there to find and to read', async () => {
+      const v = await wording()
+      original()
+      v.last.ok('one')
+      await settle()
+      expect([pictures(), hidden()]).toEqual([['zh:one in 0'], false])
+      await turn()
+      expect([pictures(), hidden()]).toEqual([['zh:one in 1'], true])
+      await v.choose({ lang: 'ja' })
+      v.last.ok('one')
+      await settle()
+      expect([pictures(), hidden()]).toEqual([['ja:one in 0', 'zh:one out 1'], false])
+      await turn()
+      expect([pictures(), hidden()]).toEqual([['ja:one in 1', 'zh:one out 1'], true])
+    })
+
+    it('leave it for good where they cannot be laid', async () => {
+      class Fails extends TextLayerBuilder {
+        override async render() {
+          throw new Error('no layer')
+        }
+      }
+      const v = await wording({ kit: { viewer: { TextLayerBuilder: Fails } } as never })
+      original()
+      v.last.ok('one')
+      await settle()
+      await turn()
+      expect([pictures(), hidden(), laidWords()]).toEqual([['zh:one in 0'], false, ['p1.words.failed']])
+    })
+
+    it('hand the focus it had to the page, never to none', async () => {
+      const v = await wording()
+      original().focus()
+      v.last.ok('one')
+      await settle()
+      expect(document.activeElement?.className).toBe('textLayer')
+      await turn()
+      expect([hidden(), document.activeElement === pageOf()]).toEqual([true, true])
+    })
+
+    it('leave the focus they have to the page as another picture takes their place', async () => {
+      const v = await wording()
+      v.last.ok('one')
+      await settle()
+      await turn()
+      const layer = Object.assign(pageOf().querySelector('.textLayer') as HTMLElement, { tabIndex: 0 })
+      layer.focus()
+      expect(document.activeElement === layer).toBe(true)
+      await v.choose({ lang: 'ja' })
+      v.last.ok('one')
+      await settle()
+      expect([pictures()[0], document.activeElement === pageOf()]).toEqual(['ja:one in 0', true])
+    })
+
+    it('wait while its reader has it in hand, and come once they let go', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+      try {
+        const v = await wording()
+        const pass = async (ms: number) => {
+          await vi.advanceTimersByTimeAsync(ms)
+          await turn()
+        }
+        const layer = original()
+        await pass(1000)
+        v.last.ok('one')
+        await settle()
+        document.getSelection()?.selectAllChildren(layer)
+        for (let i = 0; i < 4; i++) await pass(SETTLE_MS)
+        expect([pictures(), hidden(), String(document.getSelection())]).toEqual([
+          ['zh:one in 0'],
+          false,
+          'Its own words.',
+        ])
+        document.getSelection()?.removeAllRanges()
+        await pass(SETTLE_MS)
+        await pass(SETTLE_MS)
+        expect([pictures(), hidden()]).toEqual([['zh:one in 1'], true])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('come under a selection that goes on into a page with none of the original’s on it, a copy of the left’s: it finds them there', async () => {
+      const v = await wording()
+      v.last.ok('one')
+      await settle()
+      document.getSelection()?.selectAllChildren(pageOf().parentElement as Element)
+      await turn()
+      expect([pictures(), laidWords()]).toEqual([['zh:one in 1'], ['p1.words']])
+    })
   })
 
   it('are made in a turn of their own, and not at all where the final page comes before it is given, or the page goes as it is', async () => {
@@ -877,6 +1020,21 @@ describe('the words of a glance, its text layer', () => {
       expect([pictures(), laidWords()]).toEqual([['zh:one in 1'], ['p1.words']])
     })
 
+    it('and are of the pages in view then: one scrolled past has its own as it comes back', async () => {
+      const scrolls = await scrolling()
+      await pass(50)
+      view()
+      scrolls()
+      await pass(3 * SETTLE_MS)
+      expect([pictures(), laidWords()]).toEqual([['zh:one in 0'], []])
+      view(1)
+      scrolls()
+      await pass(SETTLE_MS - 1)
+      expect(laidWords()).toEqual([])
+      await pass(2)
+      expect([pictures(), laidWords()]).toEqual([['zh:one in 1'], ['p1.words']])
+    })
+
     it('and for nothing else: made once the panes have stood, though pages go on coming near and none of them is drawn', async () => {
       await scrolling()
       holdDraws = true
@@ -897,6 +1055,7 @@ describe('the words of a glance, its text layer', () => {
     const layer = pageOf().querySelector('.textLayer') as HTMLElement
     document.getSelection()?.selectAllChildren(layer)
     const picked = String(document.getSelection())
+    expect(picked).toContain('zh:one')
     const stays = async () => {
       await settle()
       return [layer.isConnected && !layer.closest('[inert]'), String(document.getSelection()) === picked]
@@ -908,6 +1067,13 @@ describe('the words of a glance, its text layer', () => {
     await v.choose({ lang: 'ja' })
     v.last.ok('one')
     expect(await stays()).toEqual([true, true])
+    expect(pictures()).toEqual(['zh:one in 1'])
+    // (let go of, the other is there, whole: it had been ready, and waited for the hand alone)
+    document.getSelection()?.removeAllRanges()
+    document.dispatchEvent(new Event('selectionchange'))
+    clock.tick(0)
+    await settle()
+    expect([pictures()[0], !!layer.closest('[inert]')]).toEqual(['ja:one in 0', true])
   })
 })
 

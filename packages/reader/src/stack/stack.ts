@@ -465,6 +465,8 @@ export const selecting = (el?: Node): boolean => {
   const at = document.getSelection()
   return !!at && !at.isCollapsed && (!el || at.getRangeAt(0).intersectsNode(el))
 }
+/** whether el is there and under its reader's hand: pressed, or words of it selected */
+export const inHand = (el: Element | null): boolean => !!el && (el.matches(':active') || selecting(el))
 /** how long the near pages stay where they are before what waits for the view's rest is begun, ms: a page of a steady scroll
  *  comes near every half second or so, a fling's every tenth, as the scroll probe of PDF-READER §11.8 measured them (1,500 px/s,
  *  a fling of 2,600 px, on 1706.03762v7) */
@@ -1068,7 +1070,7 @@ export function createStack(o: StackOptions): Stack {
    *  hand (pressed, or words of it selected). Asked again as either ends (`released`) */
   function put(s: Slot) {
     const d = s.next
-    const held = (s.shown?.view || s.shown?.cover) && (s.div.matches(':active') || selecting(s.div))
+    const held = (s.shown?.view || s.shown?.cover) && inHand(s.div)
     if (disposed || s.going || held || !d?.ready) return
     // (one a new scale has reset is drawn again first)
     if (d.view && (d.view.renderingState !== FINISHED || d.view.scale !== d.drawnAt)) return
@@ -1120,6 +1122,8 @@ export function createStack(o: StackOptions): Stack {
     s.next = null
     page.cover = d
     s.div.prepend(d.over as HTMLElement)
+    // (the focus its words had is the page's, the next one's words still to come)
+    if (was?.over?.contains(document.activeElement)) focusSlot(s)
     if (was) leave(s, was)
     else if (seen(page)) fade(d.over as HTMLElement, { fill: 'backwards', direction: 'reverse' })
     tell('shown', { n: s.n, key: d.key, swapMs: 0, drawMs: 0 })

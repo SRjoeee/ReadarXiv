@@ -278,9 +278,6 @@ export interface Panes {
   /** the reader put back at a place read before (a language switch keeps it) */
   putAt(place: { page: number; at: number }): void
   pageOf(side: Side): number
-  /** when a pane last scrolled, by the clock. Not the follower's word of a rest (`rested`): that is of the driver's own scroll alone,
-   *  and none comes of a jump, a level, or a scroll the other pane is taken up in */
-  scrolledAt(): number
   /** a page's box on a pane in CSS px inside its page, for a rectangle of PDF units; `upright`: in the page's own frame, as if
    *  unturned (a turned page's drawing is made there and turned with the page, the sheet's `[data-axt-turn]`) */
   boxOf(
@@ -341,7 +338,6 @@ export function createPanes(o: PanesOptions): Panes {
    *  (`replace`: a scale, a display, a resize, a document opened move the pane before its scroll event comes), found again at
    *  its next scroll event (tellRightPage reads it fresh meanwhile) */
   let rightKnown = false
-  let scrolledAt = 0
   const replace = () => {
     places.clear()
     rightKnown = false
@@ -821,7 +817,6 @@ export function createPanes(o: PanesOptions): Panes {
           rightKnown = true
           tellRightPage()
         }
-        scrolledAt = clock.now()
         tell('scrolled', { side: s.name })
       },
       opts,
@@ -2069,7 +2064,6 @@ export function createPanes(o: PanesOptions): Panes {
       boxes?.ready(place.page, put)
     },
     pageOf: (side) => (side === 'left' ? viewer.currentPageNumber : rightPage),
-    scrolledAt: () => scrolledAt,
     boxOf(_, page, r, o) {
       const v = viewportOf(page)
       if (!v) return null

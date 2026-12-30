@@ -8,7 +8,7 @@ import { canvasMeasure, type Held, laidOver, type Piece, releaseText, textLayerO
 import { renderingOf } from '../compose/text-rendering.ts'
 import type { Kit } from '../pdfjs/kit.ts'
 import { copyOf, onFile } from './glyphs.ts'
-import type { Block } from './read.ts'
+import { type Block, FROM_RIGHT } from './read.ts'
 import { cut, type L, type Run } from './table.ts'
 
 const FAMILY = { serif: 'serif', math: 'serif', sans: 'sans-serif', mono: 'monospace' }
@@ -59,12 +59,14 @@ export async function wordsOn(
       const before: Held['before'] = ({ y, x0, x1 }) => y < l.base && !!on && x0 < on.x1 && x1 > on.x0
       for (const of of l.held ?? [l]) taken.set(of, l.held ? { ord: m.ord, before } : m.ord)
     }
-  const stream = lines.flatMap((l, i): Piece[] => {
+  // (a line that stays the page's and is read from the right is left out: it is drawn from the left, and its copy would be backwards)
+  const known = lines.filter((l) => typeof taken.get(l) === 'number' || !l.runs.some((r) => FROM_RIGHT.test(r.s)))
+  const stream = known.flatMap((l, i): Piece[] => {
     const own = taken.get(l)
     if (typeof own === 'number') return [{ kind: 'run', ord: own, items: itemsOf(l.runs, inks) }]
     // (a line that stays the page's ends, but where the next stands beside it, a table's next cell or the words after a number: a blank
     // then, as wide as one)
-    const next = lines[i + 1]
+    const next = known[i + 1]
     const gap = next && Math.abs(next.base - l.base) < 0.5 * l.size ? next.x0 - l.x1 : 0
     const blank = { ...(l.runs.at(-1) as Run), s: ' ', at: [], x1: l.x1 + Math.min(gap, l.size / 4) }
     const items = itemsOf(gap > 0 ? [...l.runs, blank] : l.runs, inks)

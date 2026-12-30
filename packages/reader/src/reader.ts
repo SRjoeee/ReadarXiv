@@ -524,6 +524,8 @@ export function openReader(
   const offDepth = jumps.onDepth(() => tellSoon())
   /** a frame's look at whether a scroll came back to the place a jump left (one a frame, whatever the scroll events) */
   let spendFrame = 0
+  /** when a pane last scrolled, whatever moved it: `rested` is of the driver's own scroll alone, and none comes of a jump or a level */
+  let scrolledAt = 0
   // ---- PDF.js, the panes, composing: made once the kit is in (the original's first range does not wait for it)
   const kitReady = loadKit(o.pdfjs ?? {})
   let syncAvailable = false
@@ -634,7 +636,7 @@ export function openReader(
         glance = G.glance({
           root,
           stack: p.right,
-          scrolledAt: p.scrolledAt,
+          scrolledAt: () => scrolledAt,
           doc: () => p.doc,
           ops: k.lib.OPS,
           kit: k,
@@ -733,6 +735,7 @@ export function openReader(
     panes.on('relaid', () => stand())
     // (a scroll back to the place a jump left spends that jump: looked at once a frame)
     panes.on('scrolled', () => {
+      scrolledAt = clock.now()
       if (spendFrame || jumps.depth <= 0) return
       spendFrame = clock.frame(() => {
         spendFrame = 0
@@ -1350,6 +1353,8 @@ export function openReader(
           composer.on('laid', () => {
             mark('firstLaid')
             early.done = true
+            tellLaid()
+            paints(createSelection)
           })
           // (a page settled as arXiv's is told no `laid`: the units it holds as the original are told by the state read anew)
           composer.on('settled', () => tellSoon())
@@ -1360,8 +1365,6 @@ export function openReader(
                 glanceSoon(rt.state)
                 glance?.run(glanceRuns)
               })
-          composer.on('laid', tellLaid)
-          composer.on('laid', () => paints(createSelection))
           highlight = H.createHighlight({ panes, composer, clock, on: rt.state.prefs.value.highlight.on })
           // (the previews, a chunk of their own: what each link of the paper lands on, shown at the reader's dwell)
           void import('./preview/wire.ts').then(

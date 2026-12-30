@@ -91,13 +91,9 @@ export function unionOf(stretches: readonly (readonly [number, number])[]): [num
 }
 
 /** the layer over a page's text that the highlight and the selection are painted in (styles.ts), made where it has none */
-export function layerOn(page: HTMLElement): HTMLElement {
-  const has = page.querySelector<HTMLElement>(':scope > .axt-hl-layer')
-  if (has) return has
-  const layer = Object.assign(document.createElement('div'), { className: 'axt-hl-layer' })
-  page.append(layer)
-  return layer
-}
+export const layerOn = (page: HTMLElement): HTMLElement =>
+  page.querySelector<HTMLElement>(':scope > .axt-hl-layer') ??
+  page.appendChild(Object.assign(document.createElement('div'), { className: 'axt-hl-layer' }))
 
 export interface SelectionPaint {
   /** a text of ours is laid on a page: a selection there is may hold it */
@@ -110,7 +106,6 @@ export interface SelectionPaint {
 
 export function createSelection({ panes, clock }: { panes: Panes; clock: Clock }): SelectionPaint {
   const ac = new AbortController()
-  let disposed = false
   /** each laid page's selection as last read: its translated lines' bands (PDF units) and its kept spans' boxes (shares of its
    *  frame, upright: x across its width, y down its height) */
   let sel = new Map<number, { bands: Box[]; kept: Box[] }>()
@@ -188,7 +183,6 @@ export function createSelection({ panes, clock }: { panes: Panes; clock: Clock }
   }
   function readSelection() {
     selFrame = 0
-    if (disposed) return
     const t0 = performance.now()
     const s = document.getSelection()
     const ranges: Range[] = []
@@ -209,7 +203,7 @@ export function createSelection({ panes, clock }: { panes: Panes; clock: Clock }
     if (selMs.length > 256) selMs.shift()
   }
   const selSoon = () => {
-    if (!selFrame && !disposed) selFrame = clock.frame(readSelection)
+    if (!selFrame && !ac.signal.aborted) selFrame = clock.frame(readSelection)
   }
   /** the selection's bands drawn, each laid page's one path in its layer (a union: nothing painted twice), in the page's CSS px at
    *  the scale it was drawn at, scaled with the page about its origin as the shapes are */
@@ -283,7 +277,6 @@ export function createSelection({ panes, clock }: { panes: Panes; clock: Clock }
       return { pages, ms: selMs.slice() }
     },
     dispose() {
-      disposed = true
       ac.abort()
       for (const f of offs) f()
       clock.cancel(selFrame)

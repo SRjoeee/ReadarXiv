@@ -30,6 +30,7 @@ const { seen } = vi.hoisted(() => ({
         told(n: number): void
         ask(units: readonly object[], page: number, lang: string, signal: AbortSignal): Promise<readonly object[]>
         lang(): string
+        scrolledAt(): number
         served: { faces: object }
         paints(make: (o: object) => object): void
         note?(step: string): void
@@ -738,6 +739,20 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     })
     await pass()
     expect([(g?.settings ?? 0) > settings, g?.on, g?.disposed]).toEqual([true, true, 0])
+  })
+
+  it('is told when a pane last scrolled, either of them: at each of its scrolls, and by nothing else', async () => {
+    await opened()
+    drawn()
+    await pass()
+    const at = () => seen.glances[0]?.deps.scrolledAt() ?? Number.NaN
+    for (const side of ['left', 'right']) {
+      const [was, from] = [at(), performance.now()]
+      for (const [k, f] of seen.on) if (k === 'page') f({ side, page: 2, pages: 2 })
+      expect([side, at()]).toEqual([side, was])
+      for (const [k, f] of seen.on) if (k === 'scrolled') f({ side })
+      expect([side, at() >= from]).toEqual([side, true])
+    }
   })
 
   it('is not begun while its reader looks at the original, and is once they come back', async () => {

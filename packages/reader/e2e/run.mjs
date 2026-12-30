@@ -19968,7 +19968,7 @@ await check(
 )
 
 await check(
-  "glance: its words are there to select once the panes stand, whatever moved them: the wheel over either pane, a page gone to, a zoom, another language, and an end no pane's own word tells of (the other pane taken up in the scroll); none are laid while the panes move (s7-long, never a final version)",
+  "glance: its words are there to select once the panes stand, the same as are drawn on every page in view, whatever moved them: the wheel over either pane, a page gone to, a zoom, another language, and an end no pane's own word tells of (the other pane taken up in the scroll); none are laid while the panes move (s7-long, never a final version)",
   async () => {
     const seg = indexOf['s7-long'].seg
     modes[seg] = { kind: 'cannot', html: false }
@@ -19993,25 +19993,53 @@ await check(
                 window.__after.push(performance.now() - at)
         }).observe(document.getElementById('right'), { childList: true, subtree: true })
       })
-      /** every page in view read in its glance, its words over it; none of them that were there before (`anew`) */
-      const all = (what) =>
-        waitFor(page, () => {
-          const view = document.querySelector('#right').getBoundingClientRect()
-          const slots = [...document.querySelectorAll('#right .axt-slot')].filter((p) => {
-            const r = p.getBoundingClientRect()
-            return Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top) > 40
-          })
-          return (
-            slots.length > 0 &&
-            slots.every((p) => p.querySelector('[data-axt-glance]:not([inert]) > .textLayer:not([data-was])'))
-          )
-        }).catch(() => {
-          throw new Error(`no words after ${what}`)
-        })
-      const read = () =>
+      const right = () =>
         page.evaluate(() => {
+          const { view, rows } = window.__c.reader.state()
+          const { scrollTop, clientHeight } = document.querySelector('#right')
+          const { width } = document.querySelector('#right .axt-slot').getBoundingClientRect()
+          return { at: view.sides.right.page, target: rows.target, top: scrollTop, tall: clientHeight, width }
+        })
+      /** one step taken, its end reached (`there`, of the right pane before it and now), and every page in view read in its glance then: the
+       *  one text layer to be seen on it its own, made since the step began, and all selected in it the lines drawn there, `lang` theirs */
+      const step = async (what, go, there, lang) => {
+        await page.evaluate(() => {
           for (const x of document.querySelectorAll('#right .textLayer')) x.dataset.was = ''
         })
+        const was = await right()
+        await go()
+        const until = Date.now() + 15_000
+        for (let now = was; !there(was, now); now = await right()) {
+          assert(Date.now() < until, `${what}: not come to, ${JSON.stringify([was, now])}`)
+          await page.waitForTimeout(50)
+        }
+        const pages = await waitFor(
+          page,
+          (lang) => {
+            const view = document.querySelector('#right').getBoundingClientRect()
+            const slots = [...document.querySelectorAll('#right .axt-slot')].filter((p) => {
+              const r = p.getBoundingClientRect()
+              return Math.min(r.bottom, view.bottom) - Math.max(r.top, view.top) > 40
+            })
+            const own = (p) => {
+              const [layer, ...more] = [...p.querySelectorAll('.textLayer')].filter((t) => t.checkVisibility())
+              if (!layer?.matches('[data-axt-glance]:not([inert]) > .textLayer:not([data-was])')) return false
+              return !more.length && !!layer.querySelector(`span[lang="${lang}"]`)
+            }
+            return slots.length > 0 && slots.every(own) && slots.map((p) => Number(p.dataset.pageNumber))
+          },
+          lang,
+        ).catch(() => {
+          throw new Error(`no words after ${what}`)
+        })
+        for (const n of await pages.jsonValue()) {
+          const { copied, unsaid } = await page.evaluate(glanceCopied, n)
+          assert(
+            copied.length > 30 && !unsaid.length,
+            `${what}: page ${n} says "${copied.slice(0, 80)}", not ${unsaid}`,
+          )
+        }
+      }
       const over = async (id) => {
         const { x, y } = await page.evaluate((k) => {
           const r = document.getElementById(k).getBoundingClientRect()
@@ -20027,21 +20055,24 @@ await check(
         }
       }
       const go = (x) => page.evaluate((k) => void window.__c.reader.do(k), x)
-      await all('the opening')
-      await wheel('right', 40)
-      await all('the wheel over the translation')
-      await wheel('left', 40)
-      await all('the wheel over the original')
-      await go({ do: 'page', side: 'right', page: 12 })
-      await all('a page gone to')
-      await wheel('right', 30)
-      await wheel('left', 2)
-      await all('the other pane taken up in the scroll')
-      await go({ do: 'zoomBy', factor: 1.25 })
-      await all('a zoom')
-      await read()
-      await go({ do: 'set', prefs: { target: 'fr' } })
-      await all('another language')
+      const { target } = await right()
+      const further = (was, now) => now.top > was.top + was.tall
+      await waitFor(page, () => !!document.querySelector('#right [data-axt-glance] > .textLayer')).catch(() => {
+        throw new Error('no words after the opening')
+      })
+      await step('the wheel over the translation', () => wheel('right', 40), further, target)
+      await step('the wheel over the original', () => wheel('left', 40), further, target)
+      const to12 = (_, now) => now.at === 12
+      await step('a page gone to', () => go({ do: 'page', side: 'right', page: 12 }), to12, target)
+      const both = async () => {
+        await wheel('right', 30)
+        await wheel('left', 2)
+      }
+      await step('the other pane taken up in the scroll', both, further, target)
+      const larger = (was, now) => Math.abs(now.width / was.width - 1.25) < 0.01
+      await step('a zoom', () => go({ do: 'zoomBy', factor: 1.25 }), larger, target)
+      const french = (_, now) => now.target === 'fr'
+      await step('another language', () => go({ do: 'set', prefs: { target: 'fr' } }), french, 'fr')
       const after = await page.evaluate(() => window.__after.map(Math.round))
       await context.close()
       assert(after.length >= 6 && after.every((ms) => ms >= 150), `laid as the panes moved: ${after}`)
@@ -20054,6 +20085,62 @@ await check(
     }
   },
 )
+
+for (const [when, come] of [
+  ['until its words come, late,', true],
+  ['where its words never come', false],
+])
+  await check(
+    `glance: ${when} the page keeps arXiv's own to find, to read and to select${come ? '; they go as its words are there, the focus they had to the page' : ', the focus with them'} (s7-long, the translation alone, never a final version)`,
+    async () => {
+      const seg = indexOf['s7-long'].seg
+      modes[seg] = { kind: 'cannot', html: false }
+      standIn = { plan: () => 'file', log: [] }
+      try {
+        const { page, context, errors } = await newPage({ viewport: { width: 1280, height: 900 }, path: 'chrome.html' })
+        const code = Promise.withResolvers()
+        await page.route(/\/assets\/words-[^/]+\.js$/, async (route) => {
+          await code.promise
+          return come ? route.fallback() : route.abort()
+        })
+        const open = { site: true, narrow: 'shown', glance: true, display: 'translation' }
+        await page.evaluate((o) => window.__c.open('s7-long', o), open)
+        await page.evaluate(glanceWatch)
+        await glanceHands(page).shows(1, 'G')
+        /** whose text layers are to be seen on page 1, and where the focus is */
+        const read = () =>
+          page.evaluate(() => {
+            const slot = document.querySelector('#right .axt-slot')
+            const whose = (t) => (t.closest('[data-axt-glance]') ? 'its own' : "arXiv's")
+            const at = document.activeElement
+            return [
+              ...[...slot.querySelectorAll('.textLayer')].filter((t) => t.checkVisibility()).map(whose),
+              at === slot ? 'page' : at?.className === 'textLayer' ? 'words' : at?.tagName,
+            ].join()
+          })
+        const theirs = () =>
+          !!document.querySelector('#right .axt-slot .axt-slot-view .textLayer span') &&
+          !!document.querySelector('#right .axt-slot [data-axt-glance]:not([inert])')
+        await waitFor(page, theirs)
+        await page.evaluate(() => document.querySelector('#right .axt-slot .axt-slot-view .textLayer').focus())
+        await page.waitForTimeout(800)
+        const before = await read()
+        code.resolve()
+        if (come) await waitFor(page, () => !!document.querySelector('#right .axt-slot [data-axt-glance] > .textLayer'))
+        else await page.waitForTimeout(800)
+        const after = await read()
+        await context.close()
+        assert(before === "arXiv's,words", `before: ${before}`)
+        assert(after === (come ? 'its own,page' : "arXiv's,words"), `after: ${after}`)
+        const other = errors.filter((e) => !/status of (404|429)/.test(e) && (come || !/words-|ERR_FAILED/.test(e)))
+        assert(!other.length, other.join('; '))
+        return { before, after }
+      } finally {
+        delete modes[seg]
+        standIn = null
+      }
+    },
+  )
 
 for (const [where, before] of [
   ['made in this visit', false],

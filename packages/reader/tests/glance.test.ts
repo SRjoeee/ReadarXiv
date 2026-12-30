@@ -1794,7 +1794,10 @@ describe('a glance’s words, to select, copy and find', () => {
   it('are all a reader selects there, and the page’s links stand over them as over the final page’s: the original’s own text under it is out of the page', () => {
     expect(SHEET).toMatch(/\.axt-over\[data-axt-glance\] \{ pointer-events: none/)
     expect(SHEET).toMatch(/\.axt-over\[data-axt-glance\] > \.textLayer \{ pointer-events: auto/)
-    expect(SHEET).toMatch(/\[data-axt-glance\] ~ \.axt-slot-view > \.page > \.textLayer \{ display: none/)
+    // (from when they are there, and no sooner: one-picture.test.ts asks this rule of a page)
+    expect(SHEET).toMatch(
+      /\[data-axt-glance="words"\]:not\(\[inert\]\) ~ \.axt-slot-view > \.page > \.textLayer \{ display: none/,
+    )
     expect(SHEET).toMatch(/\[data-axt-glance\] ~ \.axt-slot-view \.annotationLayer \{ z-index: 2/)
   })
 })

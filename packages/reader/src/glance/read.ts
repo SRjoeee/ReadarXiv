@@ -379,7 +379,7 @@ const NAMES = new Map(
 const nameOf = (b: L[], t: string) =>
   b.length === 1 ? NAMES.get(t.replace(/\s/g, '').replace(/[.:]$/, '').toLowerCase()) : undefined
 /** the letters read from the right, Hebrew's, Arabic's and their like: a page draws them from the left, and says no order */
-const FROM_RIGHT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/
+export const FROM_RIGHT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/
 const letters = (t: string) => t.match(/\p{L}/gu)?.length ?? 0
 /** whether a text has a word at all: no number, symbol or name of a method alone, which the final page keeps as it is (R1) */
 const saysWord = (t: string) => t.split(/\s+/).some((w) => tokenKind(w) === 'word')

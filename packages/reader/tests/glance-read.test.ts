@@ -1970,6 +1970,16 @@ describe('the words its reader copies, laid by the typesetter itself', () => {
       ])
   })
 
+  it('have no line of the original’s that is read from the right: the page draws it from the left, and a copy in that order is backwards', async () => {
+    const page: Item[] = [
+      ['We measured the two groups of adults with care.', 72, 700, 10],
+      ['0.2', 72, 650, 10],
+      ['םולש', 120, 650, 10],
+      ['0.4', 72, 600, 10],
+    ]
+    expect(await copied(page, ['Vorher.'])).toBe('Vorher. 0.2 0.4')
+  })
+
   it('stand in crops that hold the ink of their formula or label whole, one crop each, as the layer finds them by', () => {
     const held = (items: Item[], said: string[], bars: Box[] = []) => {
       const { part, laid } = translated(items, said, bars)

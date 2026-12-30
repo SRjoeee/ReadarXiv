@@ -1765,13 +1765,14 @@ it keeps its links, which stand over the glance's words; neither the boxes PDF.j
 are shown there (`styles.ts`), for they stand where arXiv's words stand, not the translation's.
 
 **Its words are selected, copied and found as the final page's are** (2026-12-31, the owner's request; `words.ts`): it has the final
-page's own text layer over it (§11.11), and the page's under it is out of the way as long, so that a reader, a search and a screen
-reader meet one copy of each word, the one drawn. Before, what was selected there was arXiv's English under the translation.
+page's own text layer over it (§11.11), and the page's under it is out of the page as long as that is there, so that a reader, a search
+and a screen reader meet one copy of each word, the one drawn. Before, what was selected there was arXiv's English under the translation.
 - **What it holds.** The lines read off the page, in the order they were read; a block's translation where its first line was;
   a line that stays arXiv's as it is, ended where it ends, but for one that has the next beside it on its baseline (a table's
   cells), which has a blank. A formula is copied as the characters PDF.js reads in it, as on the final page; a sign that is no
   character of any face (TeX's large braces) is left out of the copy. What the walk does not read (text set along another
-  direction, a page past the walk's bound) is not in it.
+  direction, a page past the walk's bound) is not in it. Nor is a line that stays arXiv's and has a word read from the right (Hebrew,
+  Arabic): the page draws its letters from the left, and the walk, which has them in that order, would have it copied backwards.
 - **What it knows is told, not found again.** Each line read goes into the layer's stream where it stands, with the block it is of. The
   reading says of each run which formula's ink it is part of (`Block.math`), and of a row held inside a paragraph which two lines
   it stands between; the layer is given both (§11.11, "Over a glance"). Found again from the crop's box, a large sign that hangs
@@ -1783,14 +1784,20 @@ reader meet one copy of each word, the one drawn. Before, what was selected ther
   are selected on a view that stands. The near pages the same for that long, the wait of what is laid ahead (§11.8), are no such
   word: a page of a slow scroll comes near every half second, and the words laid between two cost that scroll its frames
   (2026-12-31, 52 pages at 1,300 px/s on a desktop: 10 of each touch a laying; frames past 16.7 ms 12, 14, 11 a round against 6,
-  6, 9 without the words). They go on changing, too, after the scroll has ended. The time is that of either pane's scroll events
-  (`panes.scrolledAt`), not the follower's word of a rest: that is told of the driver's own scroll alone, and never comes after a
+  6, 9 without the words). They go on changing, too, after the scroll has ended. The time is that of either pane's scroll events (the
+  panes' `scrolled`), not the follower's word of a rest: that is told of the driver's own scroll alone, and never comes after a
   page gone to, a click that levels the panes, or a scroll the other pane is taken up in. It does not wait for the pages beside it
   to be drawn, as a page laid ahead does: PDF.js leaves a page scrolled past half drawn and takes it up again only as the reader
   turns back, so that a page's words might have waited for good. No picture waits for it, nor does the code of the first (a chunk of
   its own). Not as the pointer comes to the page: a search, a keyboard, a screen reader and a finger held down ask for the words
-  with no pointer before them. None is laid for a picture on its way out. It goes with its cover, by `releaseText`. Should it fail,
-  the glance stands without it.
+  with no pointer before them. A page scrolled past before the panes stood has none then: it is told of anew as it comes back into
+  view, and has them as any page. None is laid for a picture on its way out. It goes with its cover, by `releaseText`.
+- **Until it is there, the page's own.** arXiv's text layer goes out of the page in the task the glance's is put in, and not before
+  (`data-axt-glance="words"`, `styles.ts`): until then, and for good where the glance's cannot be laid or its code cannot be had, a
+  search and a screen reader have what they had before there was one, and so they have between one glance's words and the next's.
+  While its reader has arXiv's words in hand, pressed or selected, the glance's wait for them to let go; the focus, had it been in
+  them, goes to the page's region, as it does where a final page takes a glance's place. Side by side there may be none under a
+  glance: a page of the right shown as a copy of the left's has no text layer of its own.
 - **The page's change under a hand.** A page whose words are held or selected keeps its picture until they are let go (§11.8), one
   glance for a fuller one as well as for the final page.
 
