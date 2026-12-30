@@ -2,13 +2,13 @@
 // by one implementation for every host, the server's and the extension's.
 //
 // The order, and why:
-//   1. the mark probe (live.ts probeFiles `marks`), compiled in one pass: its log holds the paper's own switch (TeX's
+//   1. the mark probe (live.ts probeFiles), compiled in one pass: its log holds the paper's own switch (TeX's
 //      answers to the mark probe, readMarkProbe), the macros that set no ink (readInkProbe), the text the others and the
 //      units' leads set (readInkTexts), whether each babel name's own text holds a lowercase letter (readNameProbe) and the paper's
 //      \lineskip and \lineskiplimit (readSkipProbe). Read from its log alone: the probe has no
 //      body and so no pages,
 //      and a compiler need not call that a success
-//   2. the marked original (live.ts originalFiles with `lines` and the layout marks of every class), marked with those
+//   2. the marked original (live.ts originalFiles with the layout marks of every class), marked with those
 //      answers, compiled in full: its marks are where each marked piece stands, so it must be marked as the instrument will
 //      read it (its files carry the switch). With `converge` (Q1, the pass loop: convergeThenMark
 //      below), one pass at a time, the first a draft and every later one the final pass's files in full, until a pass writes

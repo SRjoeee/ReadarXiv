@@ -1,6 +1,6 @@
 // lab/pdf/spikes/layout-make.mjs
 // The layout maker on one paper (or several), end to end as the prepare will run it (Plan 8b, Tasks 6 and 6b): the
-// paper's own switch (TeX's answers to the mark probe, set in the font probe's compile: live.mjs probeFiles `marks`),
+// paper's own switch (TeX's answers to the mark probe, set in the mark probe's compile: live.mjs probeFiles),
 // its layout compile — its marked original with the layout marks of every class on and that switch (live.mjs
 // originalFiles with `layout`), compiled natively as the container compiles (latexmk in Docker's texlive/texlive:latest,
 // --network none, 2 CPUs, 3 GB, 600 s, the date pinned), cached by its files' hash —, its marks file (marks.mjs

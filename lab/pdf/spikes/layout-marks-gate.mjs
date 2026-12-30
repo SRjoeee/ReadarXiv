@@ -32,7 +32,7 @@
 //   - the check against records/layout-marks.json (unless --no-check): a paper worse than its recorded row (its verdict,
 //     its lines lost, its unit marks moved) fails the run.
 // The paper's own switch is TeX's answer to the mark probe (layout/marks.mjs markProbeTex), set in the font probe's
-// compile (probeFiles `marks`), as the run would set it. The rows go to records/layout-marks.json (ids, counts, page
+// compile (probeFiles), as the run would set it. The rows go to records/layout-marks.json (ids, counts, page
 // numbers, class and command names: no paper's content) with --write; the details, to <data>/runs/layout-marks-gate/.
 // Exit 1 where a paper fails, a class is to be switched off, or a paper regressed. AXT_COMPILES=<n> runs n compiles at
 // once at most (4, or 2 above a load of 16, by default).

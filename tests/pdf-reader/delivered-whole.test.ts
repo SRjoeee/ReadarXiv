@@ -55,6 +55,7 @@ describe.skipIf(!docker)('a compile that ends early is refused, however its log 
     ['before a row of four cells on its line', paper(`${RESULTS.repeat(3)}\n\nComparison:\\checkhere{} \\begin{tabular}{|l|r|l|r|}\\hline TRUE & 1.50 & FALSE & 6.01\\\\\\hline\\end{tabular}.\n`)],
     ['before a row of three cells on its line', paper(`${RESULTS.repeat(3)}\n\nCase:\\checkhere{} \\begin{tabular}{|l|l|l|}\\hline FALSE & TRUE & NO CHANGE\\\\\\hline\\end{tabular}.\n`)],
     ['before the words that limit a statement', paper(`${RESULTS.repeat(3)}\n\nThe treatment helps every patient\\checkhere{} only under the conditions stated above.\n`)],
+    ['before the condition of a hypothesis, a formula in it', paper(`${RESULTS.repeat(3)}\n\nWe accept the null hypothesis\\checkhere{} only under condition $x=0$.\n`)],
     ['before the references', paper(`${RESULTS.repeat(3)}\n\n\\checktitle\n\\begin{thebibliography}{9}\n\\bibitem{a} A. Author. A study of samples. 2020.\n\\end{thebibliography}\n`)],
     ['before a formula on its line', paper(`${RESULTS.repeat(3)}\n\nThus\\checkhere{} $\\mathrm{disease\\ free}\\ne\\mathrm{disease}$ in this table.\n`)],
   ])('%s', async (_, sources) => {
