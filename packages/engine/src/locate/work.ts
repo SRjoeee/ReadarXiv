@@ -388,6 +388,9 @@ export interface Index {
   readonly glyphsOf: ReadonlyMap<number, number[]>
   readonly boxesOf: ReadonlyMap<number, [number, number][]>
   readonly turnedOf: ReadonlyMap<number, [number, number][]>
+  /** where TeX ended each of B's paragraphs (Instrument.tex.paragraphEnds): the glyph after the end (global), rising, each once
+   *  (two paragraphs ended with nothing set between them, a box's last and the one around it, end at one position) */
+  readonly paraEnds: readonly number[]
   /** the A pages our compile sets (setPagesOf) */
   readonly setA: readonly boolean[]
   /** the A pages on which TeX set text of its own (textPagesOf): on any other, no figure text is made (ink.ts) */
@@ -554,6 +557,9 @@ export function open(
     if (l) l.push(b)
     else glyphsOf.set(u, [b])
   }
+  const paraEnds = [
+    ...new Set((ins.tex.paragraphEnds ?? []).flatMap((l, p) => l.map((g) => (m.offB[p] as number) + g))),
+  ].sort((x, y) => x - y)
   const boxesOf = new Map<number, [number, number][]>()
   B.pages.forEach((pg, p) => {
     const ow = ins.boxes[p]
@@ -617,6 +623,7 @@ export function open(
       atA,
       atB,
       glyphsOf,
+      paraEnds,
       boxesOf,
       turnedOf,
       setA,

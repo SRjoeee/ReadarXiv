@@ -17,7 +17,7 @@ const NAME_END = /^n\d+\.[a-z]{1,16}\.e$/
 const MARK_KEY = /^([ht]?\d+)([se])$/
 
 export function placeUnits(w: Work, claims: Claims): void {
-  const { ins, B, m, glyphsOf, boxesOf, turnedOf, pageB, gB } = w.ix
+  const { ins, B, m, glyphsOf, boxesOf, turnedOf, pageB, gB, paraEnds } = w.ix
   const { members } = w
   // ---- an author block's unit TeX set inside a paragraph that sets another unit again: a template's paragraph, made of the
   // paper's own front matter (ACM's reference format: the authors, the year, the title a second time), whose text is the page's,
@@ -30,11 +30,6 @@ export function placeUnits(w: Work, claims: Claims): void {
   // a block whose units TeX set twice has them its first setting's, the block's (2402.10294v1's ACM names)
   const released = new Set<number>()
   {
-    const paraEnds: number[] = []
-    ;(ins.tex.paragraphEnds ?? []).forEach((l, p) => {
-      for (const g of l) paraEnds.push((m.offB[p] as number) + g)
-    })
-    paraEnds.sort((x, y) => x - y)
     const ended = new Set<string>()
     const again: number[] = []
     B.pages.forEach((pg, p) => {

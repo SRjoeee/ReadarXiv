@@ -14400,11 +14400,21 @@ sample and a whole paper cannot be told apart, for the page number under them ma
 matched glyphs of the columns' bodies, seven stopped samples miss 1 to 12 whole lines, and the healthy papers none: 125 papers
 whose page count is arXiv's. No threshold stands in the rule: a line or none.
 
+**What the parts read of a unit of several paragraphs.**
+
+- An element of a unit that TeX set as a paragraph of its own (a table inside a macro's long argument: one paragraph ends before
+  its first glyph and one after its last, `Instrument.tex.paragraphEnds`), on lines of its own, keeps its rows where TeX set them
+  (`locate/artefacts.ts` `keepOwnParagraphs`). As a picture on the unit's lines it covered the text after it.
+  A paragraph's end alone tells it: an element with an end on one side only (a table set first in a short caption) stays as it
+  was. None of the lab's papers has one.
+- The skips at a unit's end are its last paragraph's. A unit that ends a paragraph before its last glyph takes the pitch of its
+  lines from its lines (`locate/geometry.ts`), and the skips for its distance to what follows alone.
+
 **Arguments that hold keys** (`source/arg-roles.ts` `CURATED`). LaTeXML's bindings give `\setkeys` without its last argument, and
 have no signature for `\tikzstyle{name}=[options]`; both read the keys as the paper's text and marked it. Their forms are stated in
 the table. A definition of the paper's own under either name goes before the table, as for every command.
 
-Tests: `tests/pdf-reader/delivered-whole.test.ts` (with TeX), `call-arguments.test.ts`,
+Tests: `tests/pdf-reader/delivered-whole.test.ts`, `paragraphs-inside.test.ts` (both with TeX), `call-arguments.test.ts`,
 `packages/engine/tests/front.test.ts`.
 
 ## 19. The engine's contract

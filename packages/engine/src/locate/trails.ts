@@ -27,7 +27,7 @@ import {
 export const WORD_GAP = 0.12
 
 export function claimTrails(w: Work, claims: Claims): void {
-  const { B, NB, m, inkA, ins, pageA, pageB, unitB, gA } = w.ix
+  const { B, NB, m, inkA, pageA, pageB, unitB, gA, paraEnds } = w.ix
   const { members } = w
   // ---- a member's trail: the ink TeX set right after its last glyph, glued to it on its row, that no unit owns (a class's marks
   // after a name and its separator: Meta FAIR's \authorformat sets `#2$^{#1}$` and \addtolist ", " after each \author's text; the
@@ -62,11 +62,6 @@ export function claimTrails(w: Work, claims: Claims): void {
   // its row's flow, as between two names of a row. The rows read as the trail reads its line (a glyph's box meeting the last
   // glyph's across): the called author's first glyph off the member's last line is another row. Left no one's, the comma stood
   // at the original row's end, past the shorter translated row (2604.10456v1, rows 1 and 2)
-  const paraEndsB: number[] = []
-  ;(ins.tex.paragraphEnds ?? []).forEach((l, p) => {
-    for (const g of l) paraEndsB.push((m.offB[p] as number) + g)
-  })
-  paraEndsB.sort((x, y) => x - y)
   const calledOwn = new Set<string>()
   for (const pg of B.pages) for (const x of pg.points ?? []) if (CALL.test(x.name)) calledOwn.add(x.name.slice(0, -1))
   const runEndOf = (mem: Member): { at: number; line: boolean; start?: number } | null => {
@@ -97,7 +92,7 @@ export function claimTrails(w: Work, claims: Claims): void {
     }
     if (!calledOwn.has(String(mem.unit))) return null
     const from = o + pts[k]!.glyph
-    const end = paraEndsB.find((e) => e >= from)
+    const end = paraEnds.find((e) => e >= from)
     return end === undefined || end > next || pageB[end - 1] !== pageB[mem.bLast] ? null : { at: end, line: true }
   }
   // (an author's trail past a word's gap: the gap TeX set before it, by member ord)
