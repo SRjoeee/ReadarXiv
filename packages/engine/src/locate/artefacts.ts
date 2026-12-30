@@ -263,7 +263,7 @@ export function keepArtefacts(w: Work, claims: Pick<Claims, 'asElement'>): void 
 }
 
 /** an element TeX set as a paragraph of its own inside its unit (a table a macro's argument holds), one of B's paragraphs ending
- *  right before its first glyph and one right after its last, on lines of its own: its rows stay where TeX set them, in their own
+ *  right before its first glyph and one right after its last (of those with a partner on B), on lines of its own: its rows stay where TeX set them, in their own
  *  measure and frame, as a display's do. Drawn as a crop on the unit's lines, a table of many rows stood over the text after it */
 export function keepOwnParagraphs(w: Work): void {
   const { m, gA } = w.ix
@@ -274,7 +274,7 @@ export function keepOwnParagraphs(w: Work): void {
     const unit = units[mem.unit]!
     const classes = (unit.classes ?? []).map(([id, was]): [string, PieceClass] => {
       const own = mem.els.get(id) ?? []
-      const on = own.map((a) => m.aToB[a] as number)
+      const on = own.map((a) => m.aToB[a] as number).filter((b) => b >= 0)
       if (was.cls === 'display' || !ends.has(Math.min(...on)) || !ends.has(Math.max(...on) + 1)) return [id, was]
       if (!onOwnLines(w, own, [...mem.text, ...[...mem.els.values()].flat()])) return [id, was]
       mem.ownRows = new Set([...(mem.ownRows ?? []), id])
