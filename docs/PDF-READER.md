@@ -14383,16 +14383,29 @@ taken out where it stood; no compile is tried again for them, and none has a rul
   argument. No translation is written back since the reader draws on arXiv's page, and the braces hid the argument from macros that
   look into it (`\twocolumn[…]`). The interface went with them: `patch` writes the paper's own text and the marks, no more.
 
-**When a pass ran to its end.** TeX's closing lines say so (`compile/live.ts` `completeLog`: "Output written on", "No pages
-of output", or the memory statistics), with no emergency stop, hundredth error or full memory before them (`ranThrough`). It
-is what the guard and the pass loop ask of each pass.
+**When a compile is the paper.** Two questions, asked apart:
+
+- *Did the pass run to its end?* TeX's closing lines say so (`compile/live.ts` `completeLog`: "Output written on", "No pages of
+  output", or the memory statistics), with no emergency stop, hundredth error or full memory before them (`ranThrough`). It is what
+  the guard and the pass loop ask of each pass.
+- *Does the PDF handed on hold the paper?* The PDF is asked, never a log. Its pages are counted as read (`front.ts`): another count
+  than arXiv's is refused, the final pass's PDF too, which no check of a log saw; a package of several documents may have ours
+  shorter. And its text runs to the paper's end (`locate/ends-short.ts` `endsShort`): on our last page, where arXiv's sets a
+  further whole line right after a glyph of ours and ours sets no other text there, our compile stopped. A run cut short at a
+  page's foot gives a page fewer; one cut short within the last page gives the same count, and set a table and a formula as one
+  paragraph's text before this check.
+
+The second question's rule was measured before it was taken: with the text that stands after the last matched glyph, a stopped
+sample and a whole paper cannot be told apart, for the page number under them matches in both. Read between two neighbouring
+matched glyphs of the columns' bodies, seven stopped samples miss 1 to 12 whole lines, and the healthy papers none: 125 papers
+whose page count is arXiv's. No threshold stands in the rule: a line or none.
 
 **Arguments that hold keys** (`source/arg-roles.ts` `CURATED`). LaTeXML's bindings give `\setkeys` without its last argument, and
 have no signature for `\tikzstyle{name}=[options]`; both read the keys as the paper's text and marked it. Their forms are stated in
 the table. A definition of the paper's own under either name goes before the table, as for every command.
 
-Tests: `tests/pdf-reader/layout-paper.test.ts`, `layout-marks.test.ts`, `call-arguments.test.ts`,
-`packages/engine/tests/marked-loop.test.ts`.
+Tests: `tests/pdf-reader/delivered-whole.test.ts` (with TeX), `call-arguments.test.ts`,
+`packages/engine/tests/front.test.ts`.
 
 ## 19. The engine's contract
 

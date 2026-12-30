@@ -201,6 +201,12 @@ export async function prepareFront(input: FrontInput): Promise<FrontResult> {
     made: { compiler: paper.meta.compiler ?? 'pdflatex', tree: input.tree, front: 'today' },
   }
   const r = await instrumentOf(given)
+  // (the PDF handed on, counted itself: the marked compile's checks read a log's count, and the final pass is a compile of its own.
+  // A package of several documents holds ours among arXiv's pages)
+  const pages = r.instrument.ink.pages.length,
+    N = input.original.pages
+  if (pages > N || (pages < N && (paper.meta.toplevels ?? 1) <= 1))
+    return { ok: false, why: 'cannot-typeset', detail: `our compile's PDF has ${pages} pages, arXiv's ${N}` }
   // (a paper in which TeX sets no text of its own: the source reader states no unit, and no body or float TeX shipped holds a
   // glyph but a graphic it included (align.ts setsTextOfItsOwn), a "source" that wraps the pages of the authors' PDF. What the back half
   // would make of it is the figure reading's reading of pages of prose, which cannot state their paragraphs, formulas and

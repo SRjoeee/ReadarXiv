@@ -1,0 +1,50 @@
+import { deflateSync, inflateSync } from 'node:zlib'
+import * as PL from '@cantoo/pdf-lib'
+import type { Part, Piece, Placed, Unit } from '@readarxiv/format'
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import type { BundleObject } from '../../../packages/engine/src/bundle/bundle.ts'
+import type { CompileRequest } from '../../../packages/engine/src/compile/live.ts'
+import { prepare, type PrepareEnd } from '../../../packages/engine/src/prepare.ts'
+import { runLatexmk } from './tex'
+
+/** the whole prepare over a paper of our own, TeX in Docker: arXiv's PDF is the paper's own compile */
+export type Prepared = { end: PrepareEnd; A: Uint8Array; units: Unit[]; parts: Part[]; asked: CompileRequest[] }
+export async function prepareWhole(sources: Readonly<Record<string, string>>): Promise<Prepared> {
+  const files = new Map(Object.entries(sources).map(([f, t]): [string, Uint8Array] => [f, new TextEncoder().encode(t)]))
+  const A = (await runLatexmk(files, { rerun: true })).pdf!
+  const made: Omit<Prepared, 'end'> = { A, units: [], parts: [], asked: [] }
+  const end = await prepare(() => ({ files, original: A, stored: null }), {
+    paper: { id: '2612.99991', version: 1 },
+    made: 'test',
+    tree: { year: '2025', served: ['2025'], fallback: '2025' },
+    engines: ['pdflatex'],
+    pdfjs: { getDocument, OPS } as never,
+    documentOptions: { verbosity: 0 },
+    PL: PL as never,
+    deflate: (b) => new Uint8Array(deflateSync(b)),
+    inflate: (b, limit) => new Uint8Array(inflateSync(b, { maxOutputLength: limit + 1 })),
+    compile: (q) => {
+      made.asked.push(q)
+      return runLatexmk(new Map([...files, ...q.overrides]), q)
+    },
+    stage: () => {},
+    units: async () => {},
+    instrument: async () => {},
+    object: async (x: BundleObject) => {
+      if (x.kind === 'units') made.units.push(...JSON.parse(new TextDecoder().decode(x.bytes)).units)
+      if (x.kind === 'part') made.parts.push(JSON.parse(new TextDecoder().decode(x.bytes)))
+    },
+    note: () => {},
+    now: () => performance.now(),
+  })
+  return { ...made, end }
+}
+
+const wordsIn = (ps: readonly Piece[]): string => ps.map((p) => (p.t === 'text' ? p.s : p.t === 'span' ? wordsIn(p.content) : ' ')).join('')
+/** the unit whose text holds `words` */
+export const unitHolding = (m: Prepared, words: string): Unit | undefined => m.units.find((u) => wordsIn(u.content).replace(/\s+/g, ' ').includes(words))
+/** where the page's units hold `words`: [page, the member] for each member placed of a unit that does */
+export const placedHolding = (m: Prepared, words: string): [number, Placed][] => {
+  const id = unitHolding(m, words)?.id
+  return m.parts.flatMap((p) => p.flows.flat().filter((x) => x.text === id).map((x): [number, Placed] => [p.page, x]))
+}
