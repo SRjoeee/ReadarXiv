@@ -335,7 +335,7 @@ ${GLANCE ? '.axt-reader .axt-over[data-axt-glance] { pointer-events: none; }\n.a
 ${DIMMED} .axt-hl-layer { mix-blend-mode: screen; }
 /* the selection on a laid page (docs/PDF-READER.md §11.11, "The selection's paint"): its text layer's own paint transparent, as
    PDF.js makes the original's (pdf_viewer.css .selectionRendering), and the reader's bands in the highlight's layer in PDF.js's
-   tint of the original's (pdf_viewer.css .canvasWrapper .selection), one path a page (highlight.ts drawSelection). In forced
+   tint of the original's (pdf_viewer.css .canvasWrapper .selection), one path a page (selection.ts drawSelection). In forced
    colours the system's selection colour, at half so the glyphs under it show, as PDF.js's own sheet sets a selection at half */
 .axt-reader .axt-over > .textLayer ::selection { background: transparent; color: transparent; }
 .axt-reader .axt-hl-layer > .axt-sel { position: absolute; left: 0; top: 0; overflow: visible; transform-origin: 0 0; pointer-events: none; }
@@ -412,6 +412,10 @@ ${DIMMED} .axt-over > canvas.axt-crops, ${DIMMED} .axt-over > canvas.axt-crops-d
 .axt-reader .axt-links { position: absolute; left: 0; top: 0; width: var(--axt-frame-w, 100%); height: var(--axt-frame-h, 100%); z-index: 1; pointer-events: none; }
 .axt-reader .axt-link { position: absolute; display: block; pointer-events: none; outline: none; }
 .axt-reader .axt-link > .axt-link-box { position: absolute; box-sizing: border-box; pointer-events: auto; cursor: pointer; }
+/* a drag that selects passes under every link but one it was pressed on, on whatever page it comes to: a link under the pointer
+   takes the selection's end off the text to the end of its layer. PDF.js's own rule for it (pdf_viewer.css .textLayer.selecting)
+   reaches no layer of ours, nor its links from a glance's text */
+.axt-reader:active :is(.axt-link:not(:active) > .axt-link-box, .annotationLayer section:not(:active)) { pointer-events: none; }
 .axt-reader .axt-link[data-axt-border="solid"] > .axt-link-box { border: var(--axt-link-border) solid var(--axt-link-colour); }
 .axt-reader .axt-link[data-axt-border="dashed"] > .axt-link-box { border: var(--axt-link-border) dashed var(--axt-link-colour); }
 .axt-reader .axt-link[data-axt-border="underline"] > .axt-link-box { border-bottom: var(--axt-link-border) solid var(--axt-link-colour); }

@@ -11,7 +11,7 @@ export type Cell = Place & { align: 'l' | 'c' | 'r'; drawnOut?: true }
  *  blank's none). A script, set smaller than its line, is of mathematics too */
 export type Run = Glyph & { at: Glyph[] }
 /** a line. `cell`: the cell of a table it is of, where it is one's (table.ts). `held`: what stands between two parts of one
- *  paragraph and stays the page's, a display's rows as one line (Line's KEPT) */
+ *  paragraph and stays the page's, a display's rows as one line (Line's KEPT): those rows */
 export type L = {
   runs: Run[]
   x0: number
@@ -20,7 +20,7 @@ export type L = {
   size: number
   ink: Box
   cell?: Cell
-  held?: true
+  held?: L[]
 }
 /** things in groups: a thing begins one, or goes on with the group before it */
 export const cut = <T>(all: readonly T[], goesOn: (group: T[], x: T, i: number) => boolean) =>

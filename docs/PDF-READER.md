@@ -1772,10 +1772,16 @@ reader meet one copy of each word, the one drawn. Before, what was selected ther
   cells), which has a blank. A formula is copied as the characters PDF.js reads in it, as on the final page; a sign that is no
   character of any face (TeX's large braces) is left out of the copy. What the walk does not read (text set along another
   direction, a page past the walk's bound) is not in it.
-- **When it is laid.** Once the page's glance is before its reader (the stack's `area`, told of a slot in view alone), in a turn of
-  the main thread at background priority (`stack/clock.ts` `backgroundTurn`): no picture waits for it, nor does the code of the
+- **What it knows is told, not found again.** The reading says of each run which formula's ink it is part of (`Block.math`), and of a row
+  held inside a paragraph which two lines it stands between; the layer is given both (§11.11, "Over a glance"). Found again from the
+  crop's box, a large sign that hangs from a baseline of its own was left out of its formula's copy, and a display narrower or
+  further to the side than the line after it came after the paragraph's end.
+- **When it is laid.** Once the page's glance is before its reader (the stack's `area`, told of a slot in view alone), when the
+  view has been still for `SETTLE_MS` and its own pages hold neither the line nor the thread, in a turn of the main thread at background
+  priority: the one wait of what is laid ahead (§11.8; `stack.ts` `atRest`). No picture waits for it, nor does the code of the
   first (a chunk of its own). Not as the pointer comes to the page: a search, a keyboard, a screen reader and a finger held down ask
-  for the words with no pointer before them. It goes with its cover, by `releaseText`. Should it fail, the glance stands without it.
+  for the words with no pointer before them. None is laid for a picture on its way out. It goes with its cover, by `releaseText`.
+  Should it fail, the glance stands without it.
 - **The page's change under a hand.** A page whose words are held or selected keeps its picture until they are let go (§11.8), one
   glance for a fuller one as well as for the final page.
 
@@ -3012,8 +3018,9 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   page with nothing of the kinds turned is the one it was, not laid or drawn again; of one that has some, those of the kind turned off
   are the original's in its record at once (`without`), and it is drawn so; one turned on waits for its page as any. Another
   document, or a layer of other parts, ends the records: their places are no longer the page's. What a picture stands on beside its
-  canvas, the highlight's layer and the selection's paint, lives with the layer's code, which is taken with the first layer
-  ready and let go as the visit ends, never with a layer (`session/machine.ts` `code`), and the served faces of its text and
+  canvas is the visit's too: the highlight's layer lives with the layer's code, which is taken with the first layer
+  ready and let go as the visit ends, never with a layer (`session/machine.ts` `code`); the selection's paint is made with the first
+  text layer of ours there is, a glance's or a laid page's (§11.11); and the served faces of its text and
   their sheet are the visit's own, made by whichever wants them first, the glance (§8.2) or that code, and gone as the reader
   closes (`reader.ts` `servedOf`). Let go with a layer refused, 14 % of a page's pixels changed as its text fell to the
   system's faces, and a selection lost its paint. A selection on it lasts until the new page takes its place. Keeping the document instead, until the new page
@@ -3304,7 +3311,7 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   before (a jump) reads on forward. The window is read again once its pages are laid, so a reader who moves on moves it, and a
   run whose pages are no longer ahead, or that lays the other way, is given up. It is background work, by the lesson of
   `WAVE_SLOTS` above (work the reader is not waiting on must not take the line or the thread from a page the reader is waiting
-  on). The window is begun once the near places have stayed where they are `AHEAD_SETTLE_MS` (150 ms: a page of a steady
+  on). The window is begun once the near places have stayed where they are `SETTLE_MS` (`stack.ts` `atRest`, 150 ms: a page of a steady
   scroll comes near every half second or so, a fling's every tenth), in a turn of the main thread at background priority
   (`scheduler.postTask`'s `background`, run once nothing of a higher priority waits; a task where the browser has no
   scheduler), and only while the view's own pages hold nothing: no near page asked of the door or being put in place, and none
@@ -3872,7 +3879,7 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
   made at: a text rendering whose advances move a little with the size the span is laid out at (geometricPrecision on the
   runner: the footnote line's text 456.2 pt at 8.6 CSS px for its 457.2 drawn) leaves that difference at another zoom.
 - **The selection's paint** (the owner's approval of 2026-11-30, the selection's prototype "P with the width fix"; compose/
-  highlight.ts, styles.ts). A laid page's own layer paints no selection (`::selection` transparent on it alone; the original's
+  selection.ts, styles.ts). A laid page's own layer paints no selection (`::selection` transparent on it alone; the original's
   pages are PDF.js's, which paints theirs by its own selection rendering), and the reader paints it in the highlight's layer
   (§17): one band a line from the selection's first character on it to its last, merged across the line's spans and what stands
   between them (a crop inside the range, the room between two runs), a selection of several ranges (Firefox's Ctrl and a drag)
@@ -3886,10 +3893,10 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
   font's height (Firefox: a CJK face's box taller than the line's pitch), with a line-break mark after every span the selection
   runs past (Chromium) and the gaps between the spans filled (WebKit): ragged, twice-painted and past the line on every
   translated page (lane sel-look's measurements of 2026-11-30). The selection itself is the browser's, untouched: what is
-  selected, the copy, the keyboard, a screen reader, the touch handles. `rangeBands` (highlight.ts) gives the bands of any
+  selected, the copy, the keyboard, a screen reader, the touch handles. `rangeBands` (selection.ts) gives the bands of any
   range of a member's laid text on a page (its lines' items' texts in order, a crop with no copy text one character): the
   selection's, and what a highlight a reader keeps and a find's hit will paint. Read once a frame of the selection's changes
-  (`selectionchange`), as a page is laid or drawn again and as it comes near or goes far (a selection made before a page came
+  (`selectionchange`), as the paint is made, as a page is laid or drawn again and as it comes near or goes far (a selection made before a page came
   near holds it, unchanged; a drawing kept off the view comes back as it was, told neither), and on the laid pages near the view
   alone; drawn again from what was read at a new scale (a zoom step, a pinch's commit, a resize),
   with the page about its origin as the highlight's shapes; a layer out of layout through a zoom's steps keeps its kept spans'
@@ -3911,8 +3918,17 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
 - **Over a glance** (§8.2; 2026-12-31, `glance/words.ts`). The same layer by the same hand: `laidText` is two steps, the stream of the
   page's own text with the runs its layout took out of it (`streamOf`, by the optional content groups), and the laid text set into it
   (`laidOver`); a glance has no group, and gives `laidOver` the lines its reading gave, each of a block it laid a run of that block's.
+  A final page's text content says neither which formula an item is of nor which lines a kept item stands between, and `laidOver`
+  reads both off their boxes; a glance's reading knows them, and says so on the item (`Dropped.of`, the ink of its formula) and on the
+  piece (`before`, the line it goes before), which are then taken as they are.
   Its Page is in the space the reader sees, from 0 and upright, where the selection's paint is in the file's: the layer's text says
-  where a box of it is there (`LayerText.onto`). A drawing on its way out (`inert`) has no part in the paint.
+  where a box of it is there (`LayerText.onto`). A drawing on its way out (`inert`) has no part in the paint. The paint is the text layer's,
+  not the highlight's: one a reader, made with the first layer of ours there is (`reader.ts` `paints`), so a paper that never has a
+  final page has it too, and it reads the selection there is as it is made.
+- **A drag over a link** (2026-12-31, styles.ts). While the reader presses anywhere in the reader, no link but the one pressed takes
+  the pointer (`:active`), on a laid page, on a glance and on the original. A link stands over the words it is of, in a layer of its own:
+  with the pointer on it the selection's end left the text for the end of the layer. PDF.js's own rule for it
+  (`.textLayer.selecting ~ .annotationLayer`) reaches the links beside its own text layer alone.
 - **Not in v1.** Right-to-left targets. Selection on a page turned a quarter (`/Rotate`) is PDF.js's own box and rotation rule,
   not checked in a browser yet (the sample has none). The SVG's text out of Firefox's and WebKit's find. A zoom does not measure the spans again (PDF.js scales them by CSS; their widths were
   measured once). The composed page's text content holds the hidden units' text too (PDF.js extracts text whatever a group's

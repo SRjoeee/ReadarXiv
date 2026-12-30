@@ -6,10 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createComposer } from '../src/compose/composer.ts'
 import type { Lay } from '../src/compose/page.ts'
 import { type GlanceDeps, glance } from '../src/glance/glance.ts'
+// (the glance asks for its words' code itself: in already here, so that it comes in the turn it is asked)
+import '../src/glance/words.ts'
 import { createScheduler } from '../src/stack/scheduler.ts'
-import { type CoverContent, createStack, type PageContent, type Stack } from '../src/stack/stack.ts'
+import { type CoverContent, createStack, type PageContent, SETTLE_MS, type Stack } from '../src/stack/stack.ts'
 import { drawing } from './drawing.ts'
 import { handClock, kit, Observer, PageView, viewportAt } from './helpers/page-view.ts'
+import { TextLayerBuilder } from './helpers/text-layer.ts'
 
 /** the blocks a page is read as: a unit's name, where its line stands, its letters' colour, and the kinds it is of */
 type B = { id: string; base: number; fill?: string; of?: string[] }
@@ -24,7 +27,7 @@ vi.mock('../src/glance/read.ts', async (real) => ({
         unit: { id, kind: 'para', content: [{ t: 'text', s: 'A line.' }] },
         lines: [line],
         els: [],
-        math: [],
+        math: new Map(),
         of,
       }
     })
@@ -231,6 +234,8 @@ async function visit(o: Partial<GlanceDeps> = {}) {
     doc: () => original as never,
     ops: {} as never,
     kit: {} as never,
+    paints: () => {},
+    busy: () => false,
     served: { faces: { ready: async () => {}, classOf: () => 'f' } } as never,
     lay: async (lang) => layOf(lang),
     ask: (units, page, lang) =>
@@ -752,6 +757,70 @@ describe('a glance whose page goes far as it is drawn', () => {
     v.g.dispose()
     await settle()
     expect(listening).toBe(0)
+  })
+})
+
+describe('the words of a glance, its text layer', () => {
+  /** each picture in the slot: what is drawn of it, whether it is on its way out, and the text layers over it */
+  const pictures = () =>
+    [...pageOf().querySelectorAll<HTMLElement>('.axt-over')].map((x) =>
+      [
+        words(x.querySelector('svg') ?? x),
+        x.closest('[inert]') ? 'out' : 'in',
+        x.querySelectorAll('.textLayer').length,
+      ].join(' '),
+    )
+  let notes: string[]
+  const laidWords = () => notes.filter((x) => x.includes('.words'))
+  const wording = (o: Partial<GlanceDeps> = {}) => {
+    notes = []
+    // (the frame the stack tells a picture's area in comes with the clock)
+    Object.assign(clock, { frame: (f: () => void) => clock.later(f, 0), cancel: clock.clear })
+    return visit({
+      kit: { viewer: { TextLayerBuilder } } as never,
+      served: {
+        faces: { ready: async () => {}, classOf: () => 'f', familyOf: () => 'serif', fontOf: () => '100px serif' },
+      } as never,
+      note: (x) => void notes.push(x),
+      ...o,
+    })
+  }
+
+  it('are of the picture its reader has alone: none are made of one that goes out before it was looked at', async () => {
+    const v = await wording()
+    v.last.ok('one')
+    await settle()
+    await v.choose({ lang: 'ja' })
+    v.last.ok('one')
+    await settle()
+    clock.tick(0)
+    await settle()
+    expect([pictures(), laidWords()]).toEqual([['ja:one in 1', 'zh:one out 0'], ['p1.words']])
+  })
+
+  it('wait while the view’s own pages hold the thread, and are not made at all where the final page comes meanwhile', async () => {
+    for (const comes of [false, true]) {
+      let busy = true
+      const v = await wording({ busy: () => busy })
+      v.last.ok('one')
+      await settle()
+      clock.tick(0)
+      await settle()
+      expect(pictures()).toEqual(['zh:one in 0'])
+      if (comes) {
+        stack.contentOf = () => laid('zh')
+        stack.refresh(1)
+        await settle()
+      }
+      busy = false
+      await new Promise((f) => setTimeout(f, SETTLE_MS + 20))
+      await settle()
+      expect([comes, going().map((x) => x.querySelectorAll('.textLayer').length), laidWords()]).toEqual(
+        comes ? [true, [0], []] : [false, [], ['p1.words']],
+      )
+      v.g.dispose()
+      await fadesEnd()
+    }
   })
 })
 

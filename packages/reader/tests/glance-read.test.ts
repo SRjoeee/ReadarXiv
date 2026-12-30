@@ -2,14 +2,18 @@
 // no unit (a translator given the one word "Abstract" answers with any sense of it) but a name of the part, which the
 // typesetter sets in the target's own word, as the final page does. Pages stated as PDF.js gives their text: each item its
 // string, its place and size, its face.
-import type { Piece, Placed } from '@readarxiv/format'
+import type { Piece, Placed, Row } from '@readarxiv/format'
+import { layPage, rulesFor } from '@readarxiv/typeset'
 import type { PDFPageProxy } from 'pdfjs-dist'
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { kindShown } from '../src/compose/classes.ts'
+import type { Page } from '../src/compose/page.ts'
 import { type Box, legible } from '../src/glance/glyphs.ts'
 import { blocksOfPage, partOf } from '../src/glance/read.ts'
+import { wordsOn } from '../src/glance/words.ts'
 import { viewportAt } from './helpers/page-view.ts'
+import { TextLayerBuilder } from './helpers/text-layer.ts'
 
 /** (`slant`: how far the page leans an upright face to the right for its height; `fill`: its colour, else black; `turned`: whether
  *  the page turns it to be read from below) */
@@ -49,6 +53,7 @@ beforeAll(() => {
   function measureText(this: { font: string }, said: string) {
     const [under, over] = inkOf([...said][0] as string, this.font)
     return {
+      width: said.length * 50,
       actualBoundingBoxLeft: 0,
       actualBoundingBoxRight: Number([...said].slice(1).join('')) * 100,
       actualBoundingBoxAscent: over * 100,
@@ -1864,5 +1869,81 @@ describe('a table between its rules', () => {
       [5, false],
       [5, false],
     ])
+  })
+})
+
+describe('the words its reader copies, laid by the typesetter itself', () => {
+  /** all that is selected of a later page of these items once each of its blocks is translated: the words of `said` in the place of its texts, in
+   *  their order, its formulas where they stand among them */
+  const copied = async (items: Item[], said: string[], bars: Box[] = []) => {
+    const original = page(items, 2, bars)
+    const { blocks, lines, things } = blocksOfPage(original, OPS, ALL)
+    const part = partOf(2, blocks, lines, things)
+    const rows = new Map(
+      blocks.flatMap((b) => {
+        if (!('unit' in b)) return []
+        const words = [...said]
+        const content = b.unit.content.map((p) =>
+          p.t === 'text' ? { t: 'text', s: words.shift() ?? '' } : { t: 'el', id: 'id' in p ? p.id : '' },
+        )
+        return [[b.unit.id, { id: b.unit.id, ok: true, by: 'mt', content } as Row] as const]
+      }),
+    )
+    const metrics = {
+      ready: () => true,
+      advance: (_: string, size: number, t: string) => (size * [...t].length) / 2,
+      ink: (): [number, number, number] => [0.7, 0.2, 0],
+    }
+    const laid = layPage(part, { get: (id: string) => rows.get(id), done: true } as never, rulesFor('de'), metrics)
+    const el = document.createElement('div')
+    await wordsOn(
+      el,
+      {
+        read: { original, lines },
+        page: laid as unknown as Page,
+        lang: 'de',
+        blocks: laid.members.flatMap((m) => {
+          const b = blocks[m.ord]
+          return b && m.state === 'laid'
+            ? [{ b, own: { lines: b.lines }, m: m as unknown as Page['members'][number] }]
+            : []
+        }),
+      },
+      viewportAt(1) as never,
+      {
+        kit: { viewer: { TextLayerBuilder } } as never,
+        paints: () => {},
+        root: el,
+        served: { faces: { classOf: () => 'f', familyOf: () => 'serif', fontOf: () => '100px serif' } } as never,
+      },
+      new AbortController().signal,
+    )
+    return el.textContent
+  }
+
+  it('have every sign of a formula, one that hangs from its own baseline as well', async () => {
+    const line: Item[] = [
+      ['We take the sum ', 72, 600, 10],
+      ['∑', 152, 607.5, 10, 'CMEX10'],
+      ['x', 157, 600, 10, 'CMMI10'],
+      [' as it is given to us here.', 162, 600, 10],
+    ]
+    // (no blank after a formula: the final page's copy has none there either)
+    expect(await copied(line, ['Vorher ', ' danach.'])).toMatch(/^Vorher ∑xdanach\.\s*$/)
+  })
+
+  it('have what is held between two lines of a paragraph between those it stands between, wherever it is centred', async () => {
+    for (const x of [90, 200, 260]) {
+      const lines: Item[] = [
+        ['Previous studies have looked at how', 72, 600, 10, 'CMR10', 228],
+        ['x = y', x, 587, 10, 'CMMI10'],
+        ['natural language is used to ask a', 72, 574, 10, 'CMR10', 228],
+        ['question of a table of a paper.', 72, 562, 10, 'CMR10', 200],
+      ]
+      expect([x, (await copied(lines, ['Vorher ', ' Danach.']))?.replace(/\s+/g, ' ').trim()]).toEqual([
+        x,
+        'Vorher x = y Danach.',
+      ])
+    }
   })
 })

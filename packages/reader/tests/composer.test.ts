@@ -6,14 +6,7 @@
 // a slice lost for now asked again at the session's pace while a page needs it, its pages laid again in place when it comes.
 import { type OutPiece, type Part, type Placed, type Row, toggleKind } from '@readarxiv/format'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  AHEAD_SETTLE_MS,
-  type Composer,
-  createComposer,
-  HOLD_MS,
-  PAGE_MS,
-  type RowsSource,
-} from '../src/compose/composer.ts'
+import { type Composer, createComposer, HOLD_MS, PAGE_MS, type RowsSource } from '../src/compose/composer.ts'
 import { createFaces, type Faces, WAVE_SLOTS } from '../src/compose/faces.ts'
 import type { Groups } from '../src/compose/groups.ts'
 import type { Lay, Laid, Page, Rows } from '../src/compose/page.ts'
@@ -25,7 +18,15 @@ import type { Kit } from '../src/pdfjs/kit.ts'
 import type { Clock } from '../src/stack/clock.ts'
 import { layPage, rulesFor } from '@readarxiv/typeset'
 import { kindShown, leftKinds } from '../src/compose/classes.ts'
-import type { DetailArea, Drawn, PageContent, Stack, StackEvents, ViewContent } from '../src/stack/stack.ts'
+import {
+  type DetailArea,
+  type Drawn,
+  type PageContent,
+  SETTLE_MS,
+  type Stack,
+  type StackEvents,
+  type ViewContent,
+} from '../src/stack/stack.ts'
 
 // ---------------------------------------------------------------- the stand-ins
 function handClock() {
@@ -68,7 +69,7 @@ type FakeStack = Omit<Stack, 'ahead'> & {
   /** each slot's drawing as the stack's read gives it (whole, in view or parked) */
   drawn: Map<number, Drawn>
 }
-function fakeStack(pages: number): FakeStack {
+function fakeStack(pages: number, clock?: { now(): number }): FakeStack {
   const scroller = document.createElement('div')
   const element = document.createElement('div')
   scroller.append(element)
@@ -81,6 +82,7 @@ function fakeStack(pages: number): FakeStack {
   })
   const near = new Set<number>()
   const shown = new Map<number, string>()
+  let cameAt = 0
   const listeners = new Map<string, Set<(e: unknown) => void>>()
   const tell = <K extends keyof StackEvents>(type: K, e: StackEvents[K]) => {
     for (const f of [...(listeners.get(type) ?? [])]) f(e)
@@ -124,6 +126,7 @@ function fakeStack(pages: number): FakeStack {
       const ns = [...near].sort((a, b) => a - b)
       return ns.length ? (ns[Math.floor((ns.length - 1) / 2)] as number) : 0
     },
+    nearAt: () => cameAt,
     drawing: () => false,
     focus: () => {},
     holdNear: () => {},
@@ -138,6 +141,7 @@ function fakeStack(pages: number): FakeStack {
     probe: () => ({}),
     dispose: () => scroller.remove(),
     setNear(ns: number[]) {
+      cameAt = clock?.now() ?? 0
       for (const n of [...near])
         if (!ns.includes(n)) {
           near.delete(n)
@@ -338,8 +342,8 @@ function world(
   const parts =
     o.pages ??
     new Map([1, 2, 3, 4, 5].map((n) => [n, partOf(n, [member(n * 10, n, 0), member(n * 10 + 1, n, 1)])] as const))
-  const stack = fakeStack(Math.max(...parts.keys()))
   const clock = handClock()
+  const stack = fakeStack(Math.max(...parts.keys()), clock)
   const lay = o.lay ?? standInLay(o.ready)
   const faces = o.faces ?? facesStub(o.ready)
   const warns: string[] = []
@@ -1317,7 +1321,7 @@ describe('the pages ahead', () => {
     w.stack.put(2)
     await settle()
     expect(w.stack.ahead).not.toHaveBeenCalled()
-    w.clock.advance(AHEAD_SETTLE_MS - 1)
+    w.clock.advance(SETTLE_MS - 1)
     await settle()
     expect(w.stack.ahead).not.toHaveBeenCalled()
     for (let i = 0; i < 6; i++) {
@@ -1334,7 +1338,7 @@ describe('the pages ahead', () => {
     open(w, rowsOf('de', allIds(w), true))
     await settle()
     w.stack.put(1)
-    w.clock.advance(AHEAD_SETTLE_MS * 4)
+    w.clock.advance(SETTLE_MS * 4)
     await settle()
     expect(w.stack.ahead).not.toHaveBeenCalled()
     const w2 = world()
@@ -1342,7 +1346,7 @@ describe('the pages ahead', () => {
     open(w2, rowsOf('de', allIds(w2), false))
     await settle()
     w2.stack.put(1)
-    w2.clock.advance(AHEAD_SETTLE_MS * 4)
+    w2.clock.advance(SETTLE_MS * 4)
     await settle()
     expect(w2.stack.ahead).not.toHaveBeenCalled()
   })
@@ -1354,7 +1358,7 @@ describe('the pages ahead', () => {
     await settle()
     w.stack.put(1)
     for (let i = 0; i < 4; i++) {
-      w.clock.advance(AHEAD_SETTLE_MS + 1)
+      w.clock.advance(SETTLE_MS + 1)
       await settle()
     }
     const asked = w.stack.ahead.mock.calls.map((c) => c[0])

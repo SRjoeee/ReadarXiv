@@ -29,6 +29,7 @@ import { CHUNK, type ChunkStore, chunkStore } from './bytes/store.ts'
 import type { Composer, RowsSource } from './compose/composer.ts'
 import type { FaceTable } from './compose/faces.ts'
 import type { Highlight } from './compose/highlight.ts'
+import type { createSelection, SelectionPaint } from './compose/selection.ts'
 import { type Lay, layAhead, type Rows } from './compose/page.ts'
 import { membersOnPage } from './compose/turn.ts'
 import { CATALOGUE_WORDS, type Words } from './compose/words.ts'
@@ -84,7 +85,7 @@ import { targetsOf } from './preview/targets.ts'
 import { createRuntime, type Handlers, type Runtime } from './session/runtime.ts'
 import { ownedClock } from './stack/clock.ts'
 import { createScheduler } from './stack/scheduler.ts'
-import { selecting } from './stack/stack.ts'
+import { drawingNear, selecting } from './stack/stack.ts'
 import { bandPaint, DEFAULTS } from './prefs.ts'
 import { TYPESET_TARGETS } from './compose/targets.ts'
 import { addSheets } from './styles.ts'
@@ -532,7 +533,14 @@ export function openReader(
     panes: Panes | null = null,
     composer: Composer | null = null,
     highlight: Highlight | null = null,
+    selection: SelectionPaint | null = null,
     previews: import('./preview/previews.ts').Previews | null = null
+  /** a text of ours laid on a page: the paint of the reader's selection, one a reader, made with the first there is, a glance's or a final
+   *  page's, by the code that lays it */
+  const paints = (make: typeof createSelection) => {
+    if (selection) selection.again()
+    else if (panes && !closed) selection = make({ panes, clock })
+  }
   /** the served faces and the reader's Metrics over them, the reader's own typesetter's (no engine of the host's): the visit's,
    *  made by whichever wants them first, the glance or the layer's code, and out of the document, their classes with them, once,
    *  as the reader closes */
@@ -629,6 +637,8 @@ export function openReader(
           doc: () => p.doc,
           ops: k.lib.OPS,
           kit: k,
+          paints,
+          busy: () => composer?.busy() ?? drawingNear(p.right, p.leftDrawing),
           served: sv,
           lay: (to) => T.typesetLay({ served: sv, target: () => to, classes }),
           lang: () => targetOf(rt.state),
@@ -1296,8 +1306,9 @@ export function openReader(
         import('./compose/highlight.ts'),
         ready,
         o.engine ? null : import('./compose/served.ts'),
+        import('./compose/selection.ts'),
       ]).then(
-        async ([C, F, H, k, S]) => {
+        async ([C, F, H, k, S, { createSelection }]) => {
           if (!k || signal.aborted || !panes) return
           const faces = S
             ? servedOf(S).faces
@@ -1350,6 +1361,7 @@ export function openReader(
                 glance?.run(glanceRuns)
               })
           composer.on('laid', tellLaid)
+          composer.on('laid', () => paints(createSelection))
           highlight = H.createHighlight({ panes, composer, clock, on: rt.state.prefs.value.highlight.on })
           // (the previews, a chunk of their own: what each link of the paper lands on, shown at the reader's dwell)
           void import('./preview/wire.ts').then(
@@ -2105,6 +2117,7 @@ export function openReader(
       if (closed) return
       closed = true
       if (GLANCE) glance?.dispose()
+      selection?.dispose()
       unstate()
       reads.abort()
       unwatch()

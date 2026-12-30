@@ -1712,7 +1712,7 @@ for (const name of checkedNames) {
       await page.waitForTimeout(150)
       // (the picture it took the place of may still be on its way out over it, inert: the shot ends that fade)
       const shot = await page
-        .locator(`#right .axt-slot[data-page-number="${n}"] > .axt-slot-view:not([inert])`)
+        .locator(`.axt-pane.right .axt-slot[data-page-number="${n}"] > .axt-slot-view:not([inert])`)
         .screenshot({
           animations: 'disabled',
           ...(process.env.AXT_SHOTS ? { path: join(HERE, '.shots', `${name}-p${n}.png`) } : {}),
@@ -1720,7 +1720,7 @@ for (const name of checkedNames) {
       const ink = await page.evaluate(([n, png]) => window.__h.overlayInk(n, png), [n, shot.toString('base64')])
       // (the page view's canvas and the crops' canvas: their pixels, the CSS box each is laid out in (before a turn), the turn)
       const grid = await page.evaluate((n) => {
-        const slot = document.querySelector(`#right .axt-slot[data-page-number="${n}"]`)
+        const slot = document.querySelector(`.axt-pane.right .axt-slot[data-page-number="${n}"]`)
         const of = (c) => {
           if (!c) return null
           const st = getComputedStyle(c)
@@ -8677,7 +8677,7 @@ await check(
       const made = await page.evaluate(selectAcross, [1, 'de', 3, 4, 3])
       await frames(page)
       const sel = await page.evaluate(() => ({
-        pages: window.__h.highlight.selection?.().pages ?? {},
+        pages: window.__h.selection?.painted().pages ?? {},
         native: getComputedStyle(
           document.querySelector('.axt-pane.right .axt-over > .textLayer span[lang="de"]'),
           '::selection',
@@ -8716,7 +8716,7 @@ await check(
       await page.evaluate(() => window.__h.panes.zoomBy(1.25))
       await page.waitForTimeout(900)
       await frames(page)
-      const zoomed = await page.evaluate(() => window.__h.highlight.selection?.().pages?.[1] ?? [])
+      const zoomed = await page.evaluate(() => window.__h.selection?.painted().pages?.[1] ?? [])
       await page.evaluate(() => window.__h.panes.zoomBy(0.8))
       await page.waitForTimeout(900)
       // (a selection from the left pane's page 1 into the right's: the right's part painted)
@@ -8735,10 +8735,10 @@ await check(
         return !!left && !!right
       })
       await frames(page)
-      const panes = await page.evaluate(() => Object.keys(window.__h.highlight.selection?.().pages ?? {}))
+      const panes = await page.evaluate(() => Object.keys(window.__h.selection?.painted().pages ?? {}))
       await page.evaluate(() => getSelection().removeAllRanges())
       await frames(page)
-      const cleared = await page.evaluate(() => window.__h.highlight.selection?.().pages ?? {})
+      const cleared = await page.evaluate(() => window.__h.selection?.painted().pages ?? {})
       // (a drag by the pointer across the paragraph: each reading's cost)
       const box = await page.evaluate(() => {
         const spans = [
@@ -8748,7 +8748,7 @@ await check(
           q = spans[Math.min(spans.length - 1, 4)].getBoundingClientRect()
         return [p.left + 2, p.top + p.height / 2, q.right - 2, q.top + q.height / 2]
       })
-      const before = await page.evaluate(() => (window.__h.highlight.selection?.().ms ?? []).length)
+      const before = await page.evaluate(() => (window.__h.selection?.painted().ms ?? []).length)
       await page.mouse.move(box[0], box[1])
       await page.mouse.down()
       // (60 steps, a frame's time apart: a reading a step, as a reader's drag gives them)
@@ -8758,8 +8758,8 @@ await check(
       }
       await page.mouse.up()
       await frames(page)
-      const ms = await page.evaluate((k) => (window.__h.highlight.selection?.().ms ?? []).slice(k), before)
-      const dragged = await page.evaluate(() => (window.__h.highlight.selection?.().pages?.[1] ?? []).length)
+      const ms = await page.evaluate((k) => (window.__h.selection?.painted().ms ?? []).slice(k), before)
+      const dragged = await page.evaluate(() => (window.__h.selection?.painted().pages?.[1] ?? []).length)
       // (a selection from page 1's last translated span into page 2's first: each laid page near painted its part)
       await page.evaluate(() => window.__h.panes.goToPage('right', 2))
       await laidShown(page, 2)
@@ -8778,7 +8778,7 @@ await check(
         return [1, 2].filter((n) => window.__h.panes.right.near(n))
       })
       await frames(page)
-      const painted = await page.evaluate(() => Object.keys(window.__h.highlight.selection?.().pages ?? {}).map(Number))
+      const painted = await page.evaluate(() => Object.keys(window.__h.selection?.painted().pages ?? {}).map(Number))
       await page.evaluate(() => getSelection().removeAllRanges())
       ms.sort((x, y) => x - y)
       assert(!errors.length, errors.join('; '))
@@ -8828,7 +8828,7 @@ await check(
       await page.waitForTimeout(1200)
       await page.evaluate(selectAcross, [1, 'de', 3, 4, 3])
       await frames(page)
-      const before = await page.evaluate(() => (window.__h.highlight.selection?.().pages?.[1] ?? []).length)
+      const before = await page.evaluate(() => (window.__h.selection?.painted().pages?.[1] ?? []).length)
       await page.evaluate(() => {
         const c = document.querySelector('.axt-pane.right')
         c.scrollTop = c.scrollHeight
@@ -8836,7 +8836,7 @@ await check(
       await waitFor(page, () => !window.__h.panes.right.near(1))
       await page.waitForTimeout(600)
       await frames(page)
-      const far = await page.evaluate(() => (window.__h.highlight.selection?.().pages?.[1] ?? []).length)
+      const far = await page.evaluate(() => (window.__h.selection?.painted().pages?.[1] ?? []).length)
       await page.evaluate(() => {
         document.querySelector('.axt-pane.right').scrollTop = 0
       })
@@ -8844,7 +8844,7 @@ await check(
       await page.waitForTimeout(600)
       await frames(page)
       const back = await page.evaluate(() => ({
-        bands: (window.__h.highlight.selection?.().pages?.[1] ?? []).length,
+        bands: (window.__h.selection?.painted().pages?.[1] ?? []).length,
         text: getSelection().toString().length,
       }))
       const facts = { before, far, back }
@@ -8902,7 +8902,7 @@ await check(
       if (made.ranges < 2) return { skipped: `the engine keeps ${made.ranges} range a selection` }
       await frames(page)
       const sel = await page.evaluate(() => ({
-        pages: window.__h.highlight.selection?.().pages ?? {},
+        pages: window.__h.selection?.painted().pages ?? {},
         slot: (() => {
           const s = window.__h.panes.right.page(1).getBoundingClientRect()
           const p = window.__h.panes.pageElement('right', 1).getBoundingClientRect()
@@ -9047,7 +9047,7 @@ await check(
       await page.evaluate(selectAcross, [1, 'zh', 2, 3, 3])
       await frames(page)
       const sel = await page.evaluate(() => ({
-        pages: window.__h.highlight.selection?.().pages ?? {},
+        pages: window.__h.selection?.painted().pages ?? {},
         slot: (() => {
           const s = window.__h.panes.right.page(1).getBoundingClientRect()
           const p = window.__h.panes.pageElement('right', 1).getBoundingClientRect()
@@ -10275,6 +10275,64 @@ await check(
   },
 )
 
+/** the words a drag selects over the link `sel`, from before it and from past it to its middle, and from before it to past it: each drag made as the
+ *  page is, and with no link of the page there. `wrong`: those that differ, or select nothing */
+const dragsOver = async (page, sel) => {
+  const [y, before, on, past] = await page.evaluate((q) => {
+    const b = document.querySelector(q).getBoundingClientRect()
+    return [(b.top + b.bottom) / 2, b.left - b.height, (b.left + b.right) / 2, b.right + b.height]
+  }, sel)
+  const drag = async (from, to) => {
+    await page.evaluate(() => getSelection().removeAllRanges())
+    await page.mouse.move(from, y)
+    await page.mouse.down()
+    await page.mouse.move(to, y, { steps: 12 })
+    await page.waitForTimeout(100)
+    const picked = await page.evaluate(() => String(getSelection()))
+    await page.mouse.up()
+    return picked
+  }
+  const ways = [
+    [before, on],
+    [past, on],
+    [before, past],
+  ]
+  const all = async () => {
+    const out = []
+    for (const [from, to] of ways) out.push(await drag(from, to))
+    return out
+  }
+  const links = (display) =>
+    page.evaluate((d) => {
+      for (const x of document.querySelectorAll('.axt-links, .annotationLayer')) x.style.display = d
+    }, display)
+  const is = await all()
+  await links('none')
+  const plain = await all()
+  await links('')
+  return { is, plain, wrong: ways.flatMap((_, i) => (is[i] && is[i] === plain[i] ? [] : [i])) }
+}
+await check(
+  'links: a drag that selects passes under a link as if it were not there, on the laid page and on the original beside it: from before it and from past it to its middle, and over it (s5-links)',
+  async () => {
+    const { page, context, errors } = await chromeLaid('s5-links', { ui: 'zh-CN' })
+    try {
+      const out = {}
+      for (const side of ['right', 'left']) {
+        await pvCentre(page, pvSel(side, 'cite.a'))
+        out[side] = await dragsOver(page, pvSel(side, 'cite.a'))
+      }
+      assert(
+        Object.values(out).every((x) => !x.wrong.length),
+        JSON.stringify(out),
+      )
+      assert(!errors.length, errors.join('; '))
+      return out
+    } finally {
+      await context.close()
+    }
+  },
+)
 // (each link of s5-links' page 1, its bracket from its page's part: the links of one owner's one element, Link.owner)
 const S5_P1_LINKS = (() => {
   const dir = join(FIX, 's5-links', 'bundle')
@@ -19716,43 +19774,40 @@ const glanceHands = (page) => {
   }
   return { seen, shows, turnTo }
 }
-/** page-side: the words of page `n`'s glance to its reader. `copied`: all that is selected of the page, no blank in it; `unsaid`: the
- *  lines drawn (the drawing's own text) that are not in it; `layers`: the text layers of the page a reader can reach; `off`: how far the
- *  ends of the painted selection stand from those of the drawn letters it is of, in their height, `line`: whether it is on their line */
-const glanceWords = (n) => {
+/** page-side: what is selected of page `n`'s glance, left as it is. `picked`: its words; `layers`: the text layers of the page a reader can
+ *  reach; `off`: how far the ends of the painted selection stand from those of the drawn letters it is of, in their height, `line`: whether
+ *  it is on their line */
+const glancePicked = (n) => {
   const slot = document.querySelector(`#right .axt-slot[data-page-number="${n}"]`)
-  const tl = slot.querySelector('[data-axt-glance] > .textLayer')
-  if (!tl) return null
   const bare = (s) => s.replace(/\s/g, '')
-  const at = getSelection()
-  const [picked, was] = [bare(String(at)), at.rangeCount ? at.getRangeAt(0).cloneRange() : null]
-  const lines = [...slot.querySelectorAll('[data-axt-glance] > svg text')]
-  let paint = null
-  const text = lines.find((t) => picked && bare(t.textContent).includes(picked))
+  const picked = String(getSelection())
+  const layers = [...slot.querySelectorAll('.textLayer')].filter((t) => t.checkVisibility()).length
+  const text = [...slot.querySelectorAll('[data-axt-glance] > svg text')].find(
+    (t) => bare(picked) && bare(t.textContent).includes(bare(picked)),
+  )
   const path = slot.querySelector('.axt-sel > path')?.getBoundingClientRect()
-  if (text && path) {
-    const all = [...text.textContent]
-    const places = all.flatMap((c, i) => (c.trim() ? [i] : []))
-    const from = bare(text.textContent).indexOf(picked)
-    const m = text.getScreenCTM()
-    const [a, b] = [places[from], places[from + picked.length - 1]].map((i) => {
-      const { x, y, width, height } = text.getExtentOfChar(i)
-      return { x0: m.a * x + m.e, x1: m.a * (x + width) + m.e, y: m.d * (y + height / 2) + m.f, h: m.d * height }
-    })
-    const off = Math.max(Math.abs(path.left - a.x0), Math.abs(path.right - b.x1)) / a.h
-    paint = { off: Math.round(off * 1000) / 1000, line: path.top < a.y && path.bottom > a.y && path.height < 2 * a.h }
-  }
-  at.selectAllChildren(tl)
-  const copied = bare(String(at))
-  at.removeAllRanges()
-  if (was) at.addRange(was)
-  return {
-    picked,
-    paint,
-    copied,
-    unsaid: lines.map((t) => bare(t.textContent)).filter((t) => !copied.includes(t)),
-    layers: [...slot.querySelectorAll('.textLayer')].filter((t) => t.checkVisibility()).length,
-  }
+  if (!text || !path) return { picked, layers, paint: null }
+  const places = [...text.textContent].flatMap((c, i) => (c.trim() ? [i] : []))
+  const from = bare(text.textContent).indexOf(bare(picked))
+  const m = text.getScreenCTM()
+  const [a, b] = [places[from], places[from + bare(picked).length - 1]].map((i) => {
+    const { x, y, width, height } = text.getExtentOfChar(i)
+    return { x0: m.a * x + m.e, x1: m.a * (x + width) + m.e, y: m.d * (y + height / 2) + m.f, h: m.d * height }
+  })
+  const off = Math.max(Math.abs(path.left - a.x0), Math.abs(path.right - b.x1)) / a.h
+  const line = path.top < a.y && path.bottom > a.y && path.height < 2 * a.h
+  return { picked, layers, paint: { off: Math.round(off * 1000) / 1000, line } }
+}
+/** page-side: all the words of page `n`'s glance as they are copied, each stretch of white one blank, and the lines drawn whose letters are not
+ *  in them (`unsaid`). What was selected is no more */
+const glanceCopied = (n) => {
+  const over = document.querySelector(`#right .axt-slot[data-page-number="${n}"] [data-axt-glance]`)
+  getSelection().selectAllChildren(over.querySelector(':scope > .textLayer'))
+  const copied = String(getSelection()).replace(/\s+/g, ' ').trim()
+  getSelection().removeAllRanges()
+  const bare = (s) => s.replace(/\s/g, '')
+  const lines = [...over.querySelectorAll(':scope > svg text')].map((t) => bare(t.textContent))
+  return { copied, unsaid: lines.filter((t) => !bare(copied).includes(t)) }
 }
 for (const [where, page0, phone] of [
   ['a desktop window, side by side', { viewport: { width: 1280, height: 900 } }, false],
@@ -19872,7 +19927,7 @@ await check(
       await frames(page)
       const now = async () => [
         await page.evaluate(() => window.__glance.went[1].at(-1)),
-        await page.evaluate(glanceWords, 1),
+        await page.evaluate(glancePicked, 1),
       ]
       const first = await now()
       cold.prepareMs = 0
@@ -19900,7 +19955,7 @@ await check(
       await context.close()
       const detail = JSON.stringify({ first, held, kept, found })
       assert(first[1].picked.length > 10 && first[1].paint?.off < 0.1 && first[1].layers === 1, detail)
-      for (const x of [held, kept]) assert(x[0] === 'G' && x[1]?.picked === first[1].picked, detail)
+      for (const x of [held, kept]) assert(x[0] === 'G' && x[1].picked === first[1].picked, detail)
       assert(browserName !== 'chromium' || (found.all && found.at && !found.svg), detail)
       const other = errors.filter((e) => !/status of 404/.test(e))
       assert(!other.length, other.join('; '))
@@ -20101,7 +20156,7 @@ for (const [what, told] of [
   )
 
 await check(
-  "glance: a paper with no final version to come, our server past the visitor's limit or unable to make it: each page is read in its glance, asked once, on a desktop window beside arXiv's page and on an upright phone's with no press; nothing is greyed for it, and nothing said, with a page's top edge at the window's foot too (s7-long, our own stand-in faces, the host's translations its own)",
+  "glance: a paper with no final version to come, our server past the visitor's limit or unable to make it: each page is read in its glance, asked once, on a desktop window beside arXiv's page and on an upright phone's with no press; nothing is greyed for it, and nothing said, its words are selected and the selection painted, with a page's top edge at the window's foot too (s7-long, our own stand-in faces, the host's translations its own)",
   async () => {
     const seg = indexOf['s7-long'].seg
     const visit = async (page0) => {
@@ -20114,6 +20169,15 @@ await check(
       await shows(2, 'G')
       await page.waitForTimeout(800)
       const { asks } = await seen()
+      // (its words selected as they are read, and the selection painted: no final page comes to do it)
+      await page.evaluate(() => {
+        const spans = [
+          ...document.querySelectorAll('#right [data-page-number="2"] [data-axt-glance] > .textLayer span'),
+        ]
+        getSelection().selectAllChildren(spans.find((x) => x.textContent.trim().length > 30))
+      })
+      await frames(page)
+      const { picked, paint } = await page.evaluate(glancePicked, 2)
       const now = await page.evaluate(() => {
         const w = window.__c.words('en')
         const radio = (n) => document.querySelector(`.seg.display [role="radio"][aria-label="${n}"]`)
@@ -20129,6 +20193,8 @@ await check(
       return {
         asks: asks.slice(0, 2).join(),
         again,
+        painted: picked.length > 30 && !!paint?.line && paint.off < 0.1,
+        paint,
         ...now,
         errors: errors.filter((e) => !/status of (404|429)/.test(e)),
       }
@@ -20162,7 +20228,7 @@ await check(
       delete modes[seg]
       standIn = null
     }
-    const read = { asks: '1,2', again: [], said: null, greyed: null, errors: [] }
+    const read = { asks: '1,2', again: [], painted: true, said: null, greyed: null, errors: [] }
     const want = [
       { ...read, chosen: 'false,true,false' },
       { ...read, chosen: 'false,false,true' },
@@ -20348,7 +20414,7 @@ for (const [set, way] of [
   [' turned three quarters in its file, each line and rule of it set turned', setting(270, [-34, 41], true)],
 ])
   await check(
-    `glance: a page of tight places, our own${set}: each row keeps its name beside its number, a longer word stays on its side of the table's line, no two translations share a character's place, a formula takes no word past its sign, is never cut in half and goes where its words go, in the page's own ink at the page's size and at four times it, and the box arXiv's page draws round a link is not drawn over the translation; the link is pressed, and the words drawn are selected, each once, the selection painted on them`,
+    `glance: a page of tight places, our own${set}: each row keeps its name beside its number, a longer word stays on its side of the table's line, no two translations share a character's place, a formula takes no word past its sign, is never cut in half and goes where its words go, in the page's own ink at the page's size and at four times it, and the box arXiv's page draws round a link is not drawn over the translation; the link is pressed, a drag selects the words under it as if it were not there, and the words drawn are selected, each once and in order, the selection painted on them`,
     async () => {
       const { seg } = indexOf['s7-long']
       const [at, own] = [`/api/v2/o/arxiv/${seg}.pdf`, fixtures['s7-long'].pdf]
@@ -20470,7 +20536,9 @@ for (const [set, way] of [
         await alone.page.mouse.up()
         await frames(alone.page)
         const hand = await alone.page.evaluate(() => [window.__pressed ?? 0, String(getSelection())])
-        const words = await alone.page.evaluate(glanceWords, 1)
+        const picked = await alone.page.evaluate(glancePicked, 1)
+        const drags = await dragsOver(alone.page, '#right .linkAnnotation')
+        const { copied, unsaid } = await alone.page.evaluate(glanceCopied, 1)
         await alone.context.close()
         const detail = JSON.stringify(seen)
         const on = (y) => seen.filter((t) => Math.abs(t.y - y) < 6)
@@ -20494,12 +20562,22 @@ for (const [set, way] of [
         assert(!said(440), `half a formula translated: ${detail}`)
         assert(boxes.join() === 'rgb(0, 255, 0),rgba(0, 0, 0, 0)', `a link's box: ${boxes.join()}`)
         assert(hand[0] === 1 && /are the words of/.test(hand[1]), `under the hand: ${JSON.stringify(hand)}`)
-        // (one copy of its words, the drawn ones, and the selection's paint on the letters it is of)
         assert(
-          words.layers === 1 && !words.unsaid.length && words.copied.split('Andmoreofitall.').length === 2,
-          `its words: ${JSON.stringify(words)}`,
+          picked.layers === 1 && picked.paint?.off < 0.1 && picked.paint.line,
+          `selected: ${JSON.stringify(picked)}`,
         )
-        assert(words.paint?.off < 0.1 && words.paint.line, `its selection's paint: ${JSON.stringify(words)}`)
+        assert(
+          !unsaid.length && copied.split(' And more of it all.').length === 2,
+          `its words: ${unsaid} not in ${copied}`,
+        )
+        // (a blank between two cells of a row, a formula between the words it stands between, and one text after another)
+        assert(
+          /Stat Group Count Standard deviation 100 These are .* We value x = ?one half of what was given to us\. We take the other case of it x = \($/.test(
+            copied,
+          ),
+          `its words in order: ${copied}`,
+        )
+        assert(!drags.wrong.length, `a drag over its link: ${JSON.stringify(drags)}`)
         const [plain, large] = formulas
         assert(
           plain.x < 130 && plain.dark > 5 && large.dark > 0.5 * plain.dark && large.dark < 2 * plain.dark,

@@ -79,19 +79,20 @@
 // answered, its faces waited for), `.laid.m<blocks>.x<taken out by the check>`, or `.nolay.stopped`,
 // `.nolay.faces<n>`, `.nolay.none`, with `.x<taken out>`; `.shown.b<blocks>` (a line of it on the page), or `.draw.nopixels`
 // (its slot's canvas let go meanwhile), `.draw.failed`; `.ground` (the page without its text in its covers, at each drawing), or `.noground` (it could not be, or its
-// cover went first); `.words` (its text to select, copy and find is over it), or `.words.failed`; `.final` (a page of
+// cover went first); `.words` (its text to select, copy and find is over it), or `.words.failed` (none is told where its picture went first); `.final` (a page of
 // the layer shown in its slot, glanced or not).
 import type { OutPiece, Row, Unit } from '@readarxiv/format'
 import type { OPS, PageViewport, PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { kindShown, sameClasses } from '../compose/classes.ts'
 import { type Ink, type Lay, type Laid, layAhead, type Page } from '../compose/page.ts'
 import { cropGrid, cropsFor, detailCropsFor, dropAll, dropCanvas, holeOf, roundOf, svgOf } from '../compose/paint.ts'
+import type { createSelection } from '../compose/selection.ts'
 import type { Served } from '../compose/served.ts'
 import { decidedFor } from '../compose/text-rendering.ts'
 import type { Kit } from '../pdfjs/kit.ts'
 import { backoff, SAID_MS } from '../session/machine.ts'
-import { backgroundTurn, type Clock, ownedClock } from '../stack/clock.ts'
-import type { CoverContent, Stack } from '../stack/stack.ts'
+import { type Clock, ownedClock } from '../stack/clock.ts'
+import { atRest, type CoverContent, type Stack } from '../stack/stack.ts'
 import { BARE_SCALE, type Box, bareOf, legible, onto, redrawn, seenAt } from './glyphs.ts'
 import { between, type Block, blocksOfPage, partOf, widened } from './read.ts'
 import type { L } from './table.ts'
@@ -141,6 +142,10 @@ export interface GlanceDeps {
   ops: typeof OPS
   /** PDF.js's own builder of a text layer, as the final pages have theirs */
   kit: Pick<Kit, 'viewer'>
+  /** the paint of the reader's selection, for the words just laid (selection.ts, which they bring) */
+  paints(make: typeof createSelection): void
+  /** whether the view's own pages hold the line or the thread, as the pages laid ahead wait for (composer.ts) */
+  busy(): boolean
   /** the served faces, and a language's typesetter over their measure, once its patterns are read */
   served: Served
   lay(lang: string): Promise<Lay>
@@ -654,7 +659,7 @@ async function layPage(
   if (page.wait.faces.length) throw LATE
   if (!mine.length) return null
   // (every letter that is no formula's, whatever its line or its face: none is cut along with one, paint.ts cropsOf)
-  const math = new Set(blocks.flatMap((b) => b.math))
+  const math = new Set(blocks.flatMap((b) => [...b.math.keys()]))
   const words = lines.flatMap((l) => l.runs.filter((r) => r.at.length && !math.has(r)))
   return laidOf({ read, page: { ...page, inks: words.map((r): Ink => [n, ...r.ink, 0]) }, lang: o.lang, blocks: mine })
 }
@@ -709,10 +714,15 @@ async function draw(
   const off = d.stack.on('area', ({ n: of }) => {
     if (of !== n || !el.parentNode) return
     off()
-    import('./words.ts')
-      .then((W) => backgroundTurn(clock, signal).then(() => W.wordsOn(el, { ...l, page, blocks }, vp, d, signal)))
-      .then(() => signal.aborted || note('words'))
-      .catch(() => signal.aborted || note('words.failed'))
+    const words = async () => {
+      const { wordsOn } = await import('./words.ts')
+      await atRest(d.stack, clock, signal, d.busy)
+      // (none on a picture another has taken the place of meanwhile, on its way out)
+      if (el.inert) return
+      await wordsOn(el, { ...l, page, blocks }, vp, d, signal)
+      if (!signal.aborted) note('words')
+    }
+    words().catch(() => signal.aborted || note('words.failed'))
   })
   signal.addEventListener('abort', off)
   // (a part of what there is: the rest comes next, on its ground)

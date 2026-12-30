@@ -145,6 +145,7 @@ const isUnder = (it: TextItem, [, x0, y0, x1, y1]: Ink, cut = 0): boolean => {
     cy = y + 0.3 * sizeOf(it)
   return cy >= y0 - PAD && cy <= y1 + PAD && (!!cut || (cx >= x0 - PAD && cx <= x1 + PAD))
 }
+const holds = ([, x0, y0, x1, y1]: Ink, [, a, b, c, d]: Ink) => a >= x0 && b >= y0 && c <= x1 && d <= y1
 /**
  * The items of a crop's source among the dropped items of its member (each item's middle inside the source's ink), moved by
  * the crop's map to where it is drawn: x from the crop's place, the source's baseline on the line's. A part of a crop cut
@@ -153,13 +154,13 @@ const isUnder = (it: TextItem, [, x0, y0, x1, y1]: Ink, cut = 0): boolean => {
  * states its advance whole, not its characters'), with no margin at a cut edge: PDF.js may give the whole URL as one item, whose
  * middle stands in one part alone, and every character is then one part's, in order
  */
-function movedOf(dropped: TextItem[], src: Ink, k: number, x: number, y: number, cut = 0): TextItem[] {
+function movedOf(dropped: Dropped[], src: Ink, k: number, x: number, y: number, cut = 0): TextItem[] {
   const [, x0, , x1, , base] = src
   const lo = x0 - (cut & 1 ? 0 : PAD),
     hi = x1 + (cut & 2 ? 0 : PAD)
   const out: TextItem[] = []
   for (const it of dropped) {
-    if (!it.str.trim() || !isUnder(it, src, cut)) continue
+    if (!it.str.trim() || !(it.of === undefined ? isUnder(it, src, cut) : it.of && holds(src, it.of))) continue
     const [a, , , d, e, f] = it.transform as number[]
     let str = it.str,
       left = e as number,
@@ -195,7 +196,7 @@ function movedOf(dropped: TextItem[], src: Ink, k: number, x: number, y: number,
 /** a string's advance in a CSS font at 100 px (a run's face's: Faces.fontOf) at a size (PDF units: the size is in them) */
 export type Measure = (s: string, font: string, size: number) => number
 
-/** a laid item's text as the member's laid text on its page counts it (highlight.ts rangeBands): a run's string, a crop's copy
+/** a laid item's text as the member's laid text on its page counts it (selection.ts rangeBands): a run's string, a crop's copy
  *  text, or one character (U+FFFC, the object replacement character) for a crop that has none, so that every crop stands in
  *  the text it is drawn in */
 export const unitsOf = (it: Item): string => it.s || ('src' in it ? '￼' : '')
@@ -240,8 +241,14 @@ export function edgeAt(it: Item, u: number, measure: Measure, faces: Pick<Faces,
  *  characters than the crop's copy text: one stands for the other, in proportion) */
 export type Owner = [at: number, n: number, ord: number, from: number, len: number]
 
-/** a page's text in its reading order: an entry that is kept, or the items of a run that member `ord`'s laid text takes the place of */
-export type Piece = { kind: 'kept'; e: Entry } | { kind: 'run'; ord: number; items: TextItem[] }
+/** an item a member's laid text takes the place of; `of`, where its page's reader knows it, the ink it is of, a formula's or a label's as
+ *  the part states it (null: none, a word), which a crop takes whole: one PDF.js tells is told by where it stands (isUnder) */
+type Dropped = TextItem & { of?: Ink | null }
+/** a page's text in its reading order: an entry that is kept, or the items of a run that member `ord`'s laid text takes the place of.
+ *  `before`: which of that member's lines an entry held among its runs stands before, where its page's reader knows it */
+export type Piece =
+  | { kind: 'kept'; e: Entry; before?: ((l: { y: number; x0: number; x1: number }) => boolean) | undefined }
+  | { kind: 'run'; ord: number; items: Dropped[] }
 
 /** the text content of a laid page: A's, its runs under a group that is off dropped, each member's laid items in their place
  *  (laidOver's) */
@@ -252,21 +259,18 @@ export function laidText(
   faces: Faces,
   measure: Measure,
 ): ReturnType<typeof laidOver> & { dropped: number } {
-  const { stream, dropped } = streamOf(content, page, members)
-  return { dropped, ...laidOver(content, stream, page, faces, measure) }
+  const laid = new Map(page.members.flatMap((m) => (m.state === 'laid' && m.off ? [[m.ord, m] as const] : [])))
+  const { stream, dropped } = streamOf(content, page, laid, members)
+  return { dropped, ...laidOver(content, stream, page, laid, faces, measure) }
 }
-
-/** the members of a page whose laid text takes the place of the page's own */
-const laidOf = (page: Page) =>
-  new Map(page.members.flatMap((m) => (m.state === 'laid' && m.off ? [[m.ord, m] as const] : [])))
 
 /** A's stream, its runs read: each entry kept, or a run dropped (`dropped`, their items counted) under one member's group that is off */
 function streamOf(
   content: TextContent,
   page: Page,
+  laid: ReadonlyMap<number, Laid>,
   members: Map<number, Placed>,
 ): { stream: Piece[]; dropped: number } {
-  const laid = laidOf(page)
   const here = new Map([...members].filter(([ord]) => laid.has(ord)))
   const at = placesOf(page.page, here)
   // (an element that states a copy text of nothing, an icon's: what PDF.js reads there, by the glyph's code, is no text)
@@ -303,7 +307,7 @@ function streamOf(
   return { stream, dropped }
 }
 
-/** the text content of a page's `stream`, each member's laid items in the place of its runs, in the faces of `content`;
+/** the text content of a page's `stream`, each `laid` member's items in the place of its runs, in the faces of `content`;
  *  `translated` the indices (among its text items) of the translation's items, which carry the target's language; `owners`,
  *  for each text item, the characters of a member's laid text on the page it holds (none for the page's own: kept); `scales`,
  *  for each text item, the scale across its span's text is laid at (a translated one's: its width over its text's advance by
@@ -314,6 +318,7 @@ export function laidOver(
   content: Omit<TextContent, 'items'>,
   stream: readonly Piece[],
   page: Page,
+  laid: ReadonlyMap<number, Laid>,
   faces: Faces,
   measure: Measure,
 ): {
@@ -325,14 +330,13 @@ export function laidOver(
   classes: (string | null)[]
   text: Omit<LayerText, 'spans'>
 } {
-  const laid = laidOf(page)
   const styles: Record<string, { fontFamily: string; ascent: number; descent: number; vertical: boolean }> = {
     ...(content.styles as Record<string, { fontFamily: string; ascent: number; descent: number; vertical: boolean }>),
   }
   /** each translated font name's face: the CSS font its runs are measured in (Faces.fontOf) and the class they are drawn in */
   const measured: Record<string, { font: string; cls: string | null }> = {}
   // ---- each member's block: its lines' items, a crop's the original's text under its source moved, else its own text
-  const droppedOf = new Map<number, TextItem[]>()
+  const droppedOf = new Map<number, Dropped[]>()
   const firstAt = new Map<number, number>(),
     lastAt = new Map<number, number>()
   stream.forEach((p, i) => {
@@ -427,7 +431,7 @@ export function laidOver(
         translatedSet.add(t)
         mark(t)
         src.set(t, m.ord)
-        // (a run set along a direction is the layer's own boxes' to paint, highlight.ts: none of its member's laid text)
+        // (a run set along a direction is the layer's own boxes' to paint, selection.ts: none of its member's laid text)
         if (!dir) own.owners.set(t, [[0, it.s.length, m.ord, from, it.s.length]])
         if (face) own.space.set(t, () => measure(' ', faces.fontOf(face), size * faceScale(face)))
         xs.push(t)
@@ -466,9 +470,10 @@ export function laidOver(
       const [, , , , e, f] = it.transform as number[]
       const sz = sizeOf(it)
       const li = ls.findIndex(
-        (l) =>
-          (l.y < (f as number) - 0.5 * sz && (e as number) >= l.x0 - EPS && (e as number) <= l.x1 + EPS) ||
-          (Math.abs(l.y - (f as number)) <= 0.5 * sz && l.x0 >= (e as number) - EPS),
+        p.before ??
+          ((l) =>
+            (l.y < (f as number) - 0.5 * sz && (e as number) >= l.x0 - EPS && (e as number) <= l.x1 + EPS) ||
+            (Math.abs(l.y - (f as number)) <= 0.5 * sz && l.x0 >= (e as number) - EPS)),
       )
       moved.add(i)
       if (li < 0) after.set(ord, [...(after.get(ord) ?? []), it])
@@ -708,7 +713,7 @@ export function releaseText(root: HTMLElement): void {
   }
 }
 
-/** what a laid page's text layer holds, for the selection's paint (highlight.ts): the Page it was made of, its spans (one a text
+/** what a laid page's text layer holds, for the selection's paint (selection.ts): the Page it was made of, its spans (one a text
  *  item, in order: PDF.js's own text mapping), the characters of a member's laid text each holds (laidText's `owners`), and
  *  where a laid item draws its text (edgeAt over the reader's measure and faces) */
 export type LayerText = {

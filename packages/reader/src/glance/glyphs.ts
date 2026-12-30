@@ -87,10 +87,13 @@ const seenFrom = (page: PDFPageProxy): Matrix => {
   return by(seenAt(page, scale).transform, page.getViewport({ scale }).transform)
 }
 /** where a box of the page as its reader sees it is in the file's own points (a page that is not turned, its box from 0: where it is) */
-export function onFile(page: PDFPageProxy, [x0, y0, x1, y1]: Box): Box {
+export function onFile(page: PDFPageProxy): (box: Box) => Box {
   const own = page.getViewport({ scale: 1 / page.userUnit })
   const at = (x: number, y: number) => own.convertToPdfPoint(x, own.height - y) as [number, number]
-  return round([[...at(x0, y0), ...at(x0, y0)] as Box, [...at(x1, y1), ...at(x1, y1)] as Box])
+  return ([x0, y0, x1, y1]) => {
+    const [[a, b], [c, d]] = [at(x0, y0), at(x1, y1)]
+    return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)]
+  }
 }
 const START = {
   at: ONE,

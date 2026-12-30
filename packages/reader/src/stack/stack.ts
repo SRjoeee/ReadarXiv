@@ -48,7 +48,7 @@ import type { PageViewport, PDFDocumentProxy } from 'pdfjs-dist'
 import type { PDFPageView } from 'pdfjs-dist/web/pdf_viewer.mjs'
 import { onOf } from '../listeners.ts'
 import type { Kit } from '../pdfjs/kit.ts'
-import type { Clock } from './clock.ts'
+import { backgroundTurn, type Clock, pause } from './clock.ts'
 import type { Job, Scheduler } from './scheduler.ts'
 
 /** a document's optional content configuration, as PDF.js reads it */
@@ -434,6 +434,8 @@ export interface Stack {
   /** the key of what lies over it, or null */
   covering(n: number): string | null
   near(n: number): boolean
+  /** when a page last came near or went far, by the stack's clock */
+  nearAt(): number
   inView(n: number): boolean
   /** the page in the middle of the view (its slots in view), or 0 */
   centre(): number
@@ -462,6 +464,24 @@ const frameNow = () => Number(document.timeline?.currentTime ?? 0)
 export const selecting = (el?: Node): boolean => {
   const at = document.getSelection()
   return !!at && !at.isCollapsed && (!el || at.getRangeAt(0).intersectsNode(el))
+}
+/** whether a near page is being drawn now, on the stack or on the pane beside it (`left`) */
+export const drawingNear = (stack: Stack, left?: (n: number) => boolean): boolean => {
+  for (let n = 1; n <= stack.pages; n++) if (stack.near(n) && (stack.drawing(n) || left?.(n))) return true
+  return false
+}
+/** how long the near pages stay where they are before what waits for the view's rest is begun, ms: a page of a steady scroll
+ *  comes near every half second or so, a fling's every tenth, as the scroll probe of PDF-READER §11.8 measured them (1,500 px/s,
+ *  a fling of 2,600 px, on 1706.03762v7) */
+export const SETTLE_MS = 150
+/** a turn at background priority once the view is at rest, for what is made before a reader needs it (the pages laid ahead, the
+ *  words of a glance): its near pages the same for SETTLE_MS, and none of what is `busy` going on */
+export async function atRest(stack: Stack, clock: Clock, signal: AbortSignal, busy = () => false): Promise<void> {
+  const left = () => (busy() ? SETTLE_MS : stack.nearAt() + SETTLE_MS - clock.now())
+  do {
+    for (let ms = left(); ms > 0; ms = left()) await pause(clock, ms, signal)
+    await backgroundTurn(clock, signal)
+  } while (busy())
 }
 /** drawing d's canvas: its page view's (PDF.js's types say it never has one), else the one put back */
 const canvasOf = (d: Drawing | null | undefined) =>
@@ -560,6 +580,7 @@ export function createStack(o: StackOptions): Stack {
   /** whether the pages ahead wait (hold), and the slots whose page view waits for it */
   let aheadHeld = false
   const waiting = new Set<Slot>()
+  let nearAt = 0
   /** drawing d of slot s asked of the scheduler, unless it is an original's page view of a slot out of view while the pages
    *  ahead wait */
   function ask(s: Slot, d: Drawing) {
@@ -608,6 +629,7 @@ export function createStack(o: StackOptions): Stack {
         keptForFocus.delete(s)
         want(s)
       } else goFar(s)
+      nearAt = clock.now()
       tell('near', { n: s.n, on: s.near })
     }
   }
@@ -1759,6 +1781,7 @@ export function createStack(o: StackOptions): Stack {
     pixels: (n) => pixels(slots[n - 1]),
     covering: (n) => slots[n - 1]?.shown?.cover?.key ?? null,
     near: (n) => !!slots[n - 1]?.near,
+    nearAt: () => nearAt,
     inView: (n) => !!slots[n - 1]?.inView,
     centre() {
       const seen = slots.filter((s) => s.inView)

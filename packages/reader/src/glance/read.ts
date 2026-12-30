@@ -15,7 +15,7 @@ type Label = NonNullable<Placed['label']>
 /** a block of the page: a unit of its own, asked of the host; or a name (a heading that is one of babel's names: set in the
  *  target's own word for it by the typesetter, as the final page sets it, and never asked). `of`: the kinds of the final page's
  *  units it may be, where the reader's settings leave one of them the original's (compose/classes.ts); none, prose. `math`:
- *  the runs its formulas are of. `lines`: in the text's order, in as many columns as it runs through, what is held between them
+ *  the runs its formulas are of, each with the ink of its own. `lines`: in the text's order, in as many columns as it runs through, what is held between them
  *  among them. `base`: a run in the face and colour the most of it is set in, what is set otherwise a span of its unit
  *  (`spans`, as a part states them). `label`: what stands before its text and is no part of it, its number or its mark, with
  *  its place */
@@ -24,7 +24,7 @@ export type Block = {
   els: El[]
   spans: NonNullable<Placed['spans']>
   base: Run
-  math: Run[]
+  math: Map<Run, Ink>
   of: string[]
   label?: { line: L; is: Label } | undefined
 } & ({ unit: Unit } | { name: NameKey })
@@ -682,11 +682,7 @@ function passagesOf(
     const runs = held.flatMap((l) => l.runs)
     for (const { of } of amid) if (of) of.still = true
     o.parts = [...(o.parts ?? [{ ...o }]), p]
-    o.lines = [
-      ...o.lines,
-      ...(at ? [{ ...at, runs, x0: ink[0], x1: ink[2], ink, held: true as const }] : []),
-      ...p.lines,
-    ]
+    o.lines = [...o.lines, ...(at ? [{ ...at, runs, x0: ink[0], x1: ink[2], ink, held }] : []), ...p.lines]
     return true
   }
   for (const p of all) {
@@ -815,7 +811,7 @@ export function blocksOfPage(
     const base = { ...(based.find((r) => r.font === font) ?? (all[0] as Run)) }
     const name = heading ? nameOf(b, text) : undefined
     const had = { lines: b, label, base }
-    if (name) return { ...had, name, els: [], spans: [], math: [], of: [] }
+    if (name) return { ...had, name, els: [], spans: [], math: new Map(), of: [] }
     /** the unit's pieces, each text with how it is set (a blank and a formula: as what stands on both sides of it) */
     const bits: { p: Piece; look?: string | undefined }[] = []
     let words = ''
@@ -826,7 +822,7 @@ export function blocksOfPage(
       else bits.push({ p: { t: 'text', s }, look })
     }
     const els: El[] = []
-    const math: Run[] = []
+    const math: Block['math'] = new Map()
     let whole = true
     // (what is held parts the lines before it from those after)
     const stretches = cut(b, ([l], m) => !l?.held && !m.held)
@@ -876,11 +872,11 @@ export function blocksOfPage(
           continue
         }
         const mine = runs.slice(i, last + 1)
-        math.push(...mine)
         // (a box a line; it is whole nowhere where the page's bars are not told)
         const parts = ls.flatMap((l, li) => {
           const own = mine.filter((_, k) => row[i + k] === li)
           const ink = own.length && drawn.bars && inkOf(n, l, own.filter(inked), lines, bars)
+          if (ink) for (const r of own) math.set(r, ink)
           return own.length ? [{ src: join(own).trim(), ink }] : []
         })
         const src = parts.map((p) => p.src).join(' ')

@@ -16,6 +16,7 @@ import { leftKinds } from '../../src/compose/classes.ts'
 import { ruleTag, typesetLay } from '../../src/compose/typeset.ts'
 import { groupsOf, type Groups } from '../../src/compose/groups.ts'
 import { createHighlight, type Highlight } from '../../src/compose/highlight.ts'
+import { createSelection, type SelectionPaint } from '../../src/compose/selection.ts'
 import { urlAllowed } from '../../src/compose/links.ts'
 import type { Box, Ink, Item, Page } from '../../src/compose/page.ts'
 import type { OptionalContentConfig } from '../../src/stack/stack.ts'
@@ -249,6 +250,7 @@ const h = {
   groups: null as Groups | null,
   composer: null as Composer | null,
   highlight: null as Highlight | null,
+  selection: null as SelectionPaint | null,
   clock: null as ReturnType<typeof ownedClock> | null,
   faces: null as Faces | null,
   /** the served faces and the reader's Metrics over them, where a layer is laid by the reader's own typesetter (`typeset`) */
@@ -564,6 +566,10 @@ const h = {
     })
     h.highlight?.dispose()
     h.highlight = createHighlight({ panes, composer, clock: h.clock as NonNullable<typeof h.clock>, on: true })
+    h.selection?.dispose()
+    const selection = createSelection({ panes, clock: h.clock as NonNullable<typeof h.clock> })
+    composer.on('laid', () => selection.again())
+    h.selection = selection
     composer.setDocuments({ original: h.doc, composed, groups })
     composer.setLayer({ part: async (n) => parts.get(n) ?? null, pages: head.paper.pages }, rows)
     return {

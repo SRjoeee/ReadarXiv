@@ -46,7 +46,16 @@ import type { ClassName } from '../prefs.ts'
 import type { Kit } from '../pdfjs/kit.ts'
 import { backgroundTurn, type Clock } from '../stack/clock.ts'
 import { onOf } from '../listeners.ts'
-import { type DetailArea, type Drawn, type PageContent, PDF_TO_CSS, type SlotAt, type Stack } from '../stack/stack.ts'
+import {
+  atRest,
+  type DetailArea,
+  type Drawn,
+  drawingNear,
+  type PageContent,
+  PDF_TO_CSS,
+  type SlotAt,
+  type Stack,
+} from '../stack/stack.ts'
 import { kindShown, sameClasses } from './classes.ts'
 import type { Faces } from './faces.ts'
 import type { Groups } from './groups.ts'
@@ -186,10 +195,6 @@ export const PAGE_MS = 30_000
 export const HOLD_MS = 2000
 /** how many pages past the near ones are laid ahead, the way the reader moves */
 export const AHEAD_PAGES = 2
-/** how long the near pages stay where they are before a window ahead is begun, ms: a page
- *  of a steady scroll comes near every half second or so, a fling's every tenth, as the scroll probe of PDF-READER §11.8
- *  measured them (1,500 px/s, a fling of 2,600 px, on 1706.03762v7) */
-export const AHEAD_SETTLE_MS = 150
 
 export interface Layer {
   /** page n's part, or null: nothing to lay there (the page is A) */
@@ -259,6 +264,8 @@ export interface Composer {
   ): Promise<HTMLElement | null>
   /** whether page n stays the original's for now */
   settled(n: number): boolean
+  /** whether the view's own pages hold the line or the thread: what is made before it is needed waits (stack.ts `atRest`) */
+  busy(): boolean
   /** whether page n has no page of the layer yet for want of rows: some of its own not among those in now, whatever was in as it
    *  was laid */
   waits(n: number): boolean
@@ -1066,7 +1073,6 @@ export function createComposer(o: ComposerOptions): Composer {
     aheadDir = 1,
     nearLo = 0,
     nearHi = 0,
-    nearAt = 0,
     nearQueued = false
   const aheadNothing = new Set<number>()
   function nearSpan(): [number, number] {
@@ -1099,7 +1105,6 @@ export function createComposer(o: ComposerOptions): Composer {
       const [lo, hi] = nearSpan()
       if (!lo) return
       const dir = !nearLo || lo > nearHi || hi < nearLo ? 1 : hi > nearHi ? 1 : lo < nearLo ? -1 : aheadDir
-      if (lo !== nearLo || hi !== nearHi) nearAt = clock.now()
       nearLo = lo
       nearHi = hi
       if (dir !== aheadDir) stopAhead()
@@ -1107,13 +1112,9 @@ export function createComposer(o: ComposerOptions): Composer {
       aheadSoon()
     })
   }
-  /** whether the view's own pages hold the line or the thread: a page to lay or being put in place, or a near page drawn now on
-   *  either pane */
+  /** (`busy`) a page to lay or being put in place, or a near page drawn now on either pane */
   function viewBusy(): boolean {
-    if (queue.size || pumping || holding || wave.size) return true
-    const [lo, hi] = nearSpan()
-    for (let n = lo; n && n <= hi; n++) if (stack.drawing(n) || o.leftDrawing?.(n)) return true
-    return false
+    return queue.size > 0 || pumping || !!holding || wave.size > 0 || drawingNear(stack, o.leftDrawing)
   }
   const aheadOk = () =>
     !disposed &&
@@ -1132,19 +1133,6 @@ export function createComposer(o: ComposerOptions): Composer {
     aheadAc?.abort()
     aheadAc = null
   }
-  const later = (ms: number, signal: AbortSignal) =>
-    new Promise<void>((ok, no) => {
-      if (signal.aborted) return no(signal.reason)
-      const t = clock.later(() => ok(), ms)
-      signal.addEventListener(
-        'abort',
-        () => {
-          clock.clear(t)
-          no(signal.reason)
-        },
-        { once: true },
-      )
-    })
   async function layAhead() {
     const ac = new AbortController(),
       mine = gen
@@ -1152,9 +1140,7 @@ export function createComposer(o: ComposerOptions): Composer {
     const live = () => !ac.signal.aborted && !disposed && mine === gen && aheadOk()
     try {
       for (;;) {
-        for (let wait = nearAt + AHEAD_SETTLE_MS - clock.now(); wait > 0; wait = nearAt + AHEAD_SETTLE_MS - clock.now())
-          await later(wait, ac.signal)
-        await backgroundTurn(clock, ac.signal)
+        await atRest(stack, clock, ac.signal)
         if (!live() || viewBusy()) return
         const ms = aheadWindow().filter((q) => {
           const c = commits.get(q)
@@ -1437,6 +1423,7 @@ export function createComposer(o: ComposerOptions): Composer {
       return (!!c && c.gen !== gen) || (!!key?.startsWith('laid:') && key !== (c && keyOf(c)))
     },
     settled: (n) => settledOriginal(n),
+    busy: viewBusy,
     waits: (n) => !commits.has(n) && !rows?.done && !!pages.get(n)?.wait.rows.some((id) => !rows?.get(id)),
     member: (ord) => members.get(ord) ?? null,
     generation: () => gen,

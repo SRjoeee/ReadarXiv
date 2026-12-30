@@ -69,7 +69,7 @@ vi.mock('../src/glance/read.ts', async (real) => ({
           ...(read.formula ? [['e1', { kind: 'other', ink: [[1, ...read.formula, 700]] }]] : []),
           ...read.displays.map((id) => [id, { kind: 'display', ink: [], keep: 1 }]),
         ],
-        math: read.figure ? first[0]?.runs.slice(1) : [],
+        math: new Map(read.figure ? first[0]?.runs.slice(1).map((r) => [r, null]) : []),
       },
       ...(read.second
         ? [
@@ -77,7 +77,7 @@ vi.mock('../src/glance/read.ts', async (real) => ({
               unit: { id: read.secondUnit, kind: 'para', content: [{ t: 'text', s: 'Another line of it.' }] },
               lines: [line(400, read.colour)],
               els: [],
-              math: [],
+              math: new Map(),
               of: read.kinds,
             },
           ]
@@ -290,6 +290,7 @@ function pane(pages = 3, unit = 1) {
     },
     pixels: (n: number) => (pixels && isOriginal(n) ? canvasOf(n) : null),
     covering: (n: number) => has.get(n)?.key ?? null,
+    nearAt: () => 0,
     showing: (n: number) => keys.get(n) ?? null,
     turn: async (_n: number, _key: string, _signal: AbortSignal, f: () => unknown) => f(),
     on: (type: string, f: (e: object) => void) => {
@@ -346,6 +347,8 @@ const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDe
   doc: () => FILE as never,
   ops: {} as never,
   kit: {} as never,
+  paints: () => {},
+  busy: () => false,
   served: { faces: { ready: async () => {}, classOf: () => 'f' } } as never,
   lay: async () => lay,
   ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),

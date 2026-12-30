@@ -31,6 +31,7 @@ const { seen } = vi.hoisted(() => ({
         ask(units: readonly object[], page: number, lang: string, signal: AbortSignal): Promise<readonly object[]>
         lang(): string
         served: { faces: object }
+        paints(make: (o: object) => object): void
         note?(step: string): void
         changed?(): void
         may(n: number): boolean
@@ -1105,6 +1106,26 @@ describe('the visit’s glance, as the reader begins it, tells it and takes it o
     reader = null
     await pass()
     expect(seen.glances[0]?.disposed).toBe(1)
+  })
+})
+
+describe('the paint of the reader’s selection, the visit’s own: made with the first words of ours laid on a page, let go as the reader closes', () => {
+  it('is a glance’s where the paper never has a final page, with none of the layer’s code asked; one however many pages have words', async () => {
+    const r = await opened(true, COLD, undefined, null)
+    drawn()
+    await pass(15_000)
+    const paint = { again: vi.fn(), dispose: vi.fn() }
+    const make = vi.fn(() => paint)
+    seen.glances[0]?.deps.paints(make)
+    // (one is made of what is selected then, and told of each text laid after)
+    expect([make.mock.calls.length, paint.again.mock.calls.length]).toEqual([1, 0])
+    seen.glances[0]?.deps.paints(make)
+    expect([make.mock.calls.length, paint.again.mock.calls.length]).toEqual([1, 1])
+    expect('at.codeAsked' in r.probe()).toBe(false)
+    r.close()
+    reader = null
+    await pass()
+    expect(paint.dispose.mock.calls.length).toBe(1)
   })
 })
 
