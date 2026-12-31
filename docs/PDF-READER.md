@@ -15258,6 +15258,24 @@ the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12)
   without the optional class of points (`marks.ts` `POINT_CLASSES`: the paragraph ends), every marked request after it so
   (`markedOfPaper` `reduce`, design-performance Q2); the plan, the instrument's `made`, the guard's record and the head say
   `reduced`, and the paragraph ends and the alignment those points state are read off the page.
+- **A full pass is given blank pictures for the paper's PNGs** (`packages/engine/src/compile/blank.ts`, `paper.ts` `fullOf`,
+  2026-12-31). TeX decodes a PNG with an alpha channel, an interlaced one or one of another gamma and compresses its samples
+  again, in every full pass, and nothing reads them: B is read for where TeX set each glyph, rule and image (the bullet
+  below), and the pictures a reader sees are arXiv's PDF's. So each full pass is asked with every file of the paper that is a
+  PNG by its bytes replaced by a blank one: the same width and height in pixels, the same density (`pHYs`), one bit a pixel.
+  The file changes and not the macro that includes it, because every driver takes a picture's size from those three numbers
+  alone. `\includegraphics` however trimmed, clipped, scaled, boxed or turned, pgf's `\pgfimage` and a `\pdfximage` of the
+  paper's own then set what they set, under pdfTeX, XeTeX and LuaTeX alike, each page's stream the same bytes
+  (`tests/pdf-reader/blank-pictures-tex.test.ts`). The other way, the drivers' macros made to set an empty box, needs TeX of
+  its own for each driver and each way in, and loses what a `trim` without `clip` paints outside its box. A JPEG is left, for
+  TeX copies it without decoding it (199 MB in the sources of 814 papers, where the PNGs decode to 33 GB); so are a PDF and
+  an EPS figure, whose glyphs and paths B is read for. A blank picture no smaller than the paper's own is not used, and no
+  more than a paper's first 1,000 are made (`PICTURES_MAX`), so that a request stays within what a host carries.
+  Measured in the pinned images, today's requests beside these, on 53 papers that hold bitmaps (38 of a sample of 111, and
+  the 15 of 814 with the most): none refused on either side, and every unit and every located object the same, and of B's
+  1,558 pages each one's text, frame, image boxes and content stream; TeX's time 803 to 460 s (median 34 % less a paper),
+  B's bytes 368 to 117 MB. Over the whole 111 that is 9 % of TeX's time. No unit, no located object and no id moves:
+  `PIPELINE_VERSION` stays (§18.3).
 - **B is kept without its images' pixels** (`packages/engine/src/sparse.ts` holesOf, pack, unpack; the coordinator's ruling
   of 2026-11-13). The instrument keeps B, the marked compile's PDF, so that a later prepare need not run TeX again, and
   every reading of B is PDF.js's worker guarded so that no image's pixels are decoded: an image XObject gives the operator list

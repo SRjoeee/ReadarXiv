@@ -15,6 +15,12 @@ const HEAD = new RegExp(`^${SIGNATURE}[^]{4}IHDR([^]{8})[^]{9}$`)
 /** the most bytes of blank rows one picture is made of, 134 million pixels: a header may state more than a host can hold. The
  *  largest of the 3,309 PNGs of 814 papers, 12,186 by 7,116, takes 10,851,900 (measured 2026-12-31) */
 const ROWS_MAX = 2 ** 24
+/** the most pictures one request is given blank, each of at most 16 KiB (ROWS_MAX as zlib writes it): a host bounds what a
+ *  request carries (the site's ASK_OVERRIDES: 5,000 files and 24 MiB beside what a compile gave back), and a source may hold
+ *  more files than that. The most in one of those papers: 496 (measured 2026-12-31) */
+const PICTURES_MAX = 1000
+/** a density's chunk: the length of its nine bytes, and its type; one of another length is none to libpng */
+const DENSITY = '\0\0\0\x09pHYs'
 /** the polynomial of a chunk's CRC-32, its bits reversed (the PNG specification, Annex D) */
 const CRC = 0xedb88320
 
@@ -39,9 +45,9 @@ export function blankPng(png: Uint8Array, deflate: (b: Uint8Array) => Uint8Array
   if (!v.getUint32(16) || !rows || rows > ROWS_MAX) return null
   let density = ''
   for (let at = head.length; !density && at + 12 <= png.length; at += 12 + v.getUint32(at)) {
-    const type = latin1(png.subarray(at + 4, at + 8))
-    if (type === 'IDAT') break
-    if (type === 'pHYs') density = latin1(png.subarray(at, at + 12 + v.getUint32(at)))
+    const next = latin1(png.subarray(at, at + 21))
+    if (next.startsWith('IDAT', 4)) break
+    if (next.startsWith(DENSITY)) density = next
   }
   const blank = latin1Bytes(
     SIGNATURE +
@@ -53,10 +59,11 @@ export function blankPng(png: Uint8Array, deflate: (b: Uint8Array) => Uint8Array
   return blank.length < png.length ? blank : null
 }
 
-/** the paper's files that are PNGs, by their bytes as TeX tells them, each with its blank picture */
+/** the paper's files that are PNGs, by their bytes as TeX tells them, each with its blank picture: the first PICTURES_MAX */
 export function blankPictures(fsys: Fsys, deflate: (b: Uint8Array) => Uint8Array): Map<string, Uint8Array> {
   const out = new Map<string, Uint8Array>()
   for (const path of fsys.list()) {
+    if (out.size === PICTURES_MAX) break
     const blank = blankPng(fsys.read(path) ?? new Uint8Array(), deflate)
     if (blank) out.set(path, blank)
   }
