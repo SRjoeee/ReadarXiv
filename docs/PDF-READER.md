@@ -15271,10 +15271,10 @@ the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12)
   TeX copies it without decoding it (199 MB in the sources of 814 papers, where the PNGs decode to 33 GB); so are a PDF and
   an EPS figure, whose glyphs and paths B is read for. A blank picture no smaller than the paper's own is not used, and no
   more than a paper's first 1,000 are made (`PICTURES_MAX`), so that a request stays within what a host carries.
-  Measured in the pinned images, today's requests beside these, on 53 papers that hold bitmaps (38 of a sample of 111, and
-  the 15 of 814 with the most): none refused on either side, and every unit and every located object the same, and of B's
-  1,558 pages each one's text, frame, image boxes and content stream; TeX's time 803 to 460 s (median 34 % less a paper),
-  B's bytes 368 to 117 MB. Over the whole 111 that is 9 % of TeX's time. No unit, no located object and no id moves:
+  Measured in the pinned images, today's requests beside these, on 55 papers that hold bitmaps (all 40 of a sample of 111,
+  and 15 of 814 with the most): none refused on either side, and every unit and every located object the same, and of B's
+  1,623 pages each one's text, frame, image boxes and content stream; TeX's time 904 to 532 s (median 34 % less a paper),
+  B's bytes 413 to 144 MB. Over the whole 111 that is 11 % of TeX's time. No unit, no located object and no id moves:
   `PIPELINE_VERSION` stays (§18.3).
 - **B is kept without its images' pixels** (`packages/engine/src/sparse.ts` holesOf, pack, unpack; the coordinator's ruling
   of 2026-11-13). The instrument keeps B, the marked compile's PDF, so that a later prepare need not run TeX again, and
