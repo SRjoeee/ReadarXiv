@@ -1,9 +1,9 @@
 // The layout marks (packages/engine/src/marks/marks.mjs) as they were at 9461947a4, before their code change of the typing lane
 // T6 (four reads of a value that may be none made explicit): kept here alone, verbatim but its eight imports (the package's
 // modules by their paths), as the reference the change is held to, value for value (tests/pdf-reader/marks-bounds.test.ts).
-// Imported by no module of the engine. One amendment, marked where it stands: a later rule of the marking's that the seeded
-// projects meet (PDF-READER §18.123, the answer's mark after a macro with no mark of its own), so that the check holds the
-// refactor's reads alone.
+// Imported by no module of the engine. Two amendments, marked where they stand: later rules of the marking's that the seeded
+// projects meet (PDF-READER §18.123, the answer's mark after a macro with no mark of its own; §18.136, a prefix read past the
+// white space TeX skips after it, prefixAt), so that the check holds the refactor's reads alone.
 //
 // The layout marks of the marked original (Plan 8b, Task 1; the layout research of 2026-10-06): where on the page TeX
 // sets each placeholder of a unit, each footnote call, each table cell and each heading, as named destinations beside
@@ -204,8 +204,15 @@ function pairOf(pieces, q) {
   if (p?.t !== 'ph') return null
   const gapped = pieces[q - 1]?.t === 'text', at = gapped ? q - 2 : q - 1, m = pieces[at], gap = gapped ? gapOf(pieces[q - 1].s ?? '') : ''
   if (gap === null || at < 0 || m?.t !== 'ph' || classOf(m) !== 'macro' || READS_NOTHING(m) || prefixWord(m.src) || !probeFit(m.src) || !/^\\./.test(m.src) || m.src.length > COMPLETE_SRC_MAX) return null
-  if (at > 0 && pieces[at - 1].t === 'ph' && prefixWord(pieces[at - 1].src)) return null
+  if (prefixAt(pieces, at) >= 0) return null
   return [m, gap, at]
+}
+// (AMENDED with the engine's rule of PDF-READER §18.136: the prefix a piece stands after, past the white space TeX skips after it
+// where the prefix follows white space, or a tie)
+function prefixAt(pieces, k) {
+  const gap = pieces[k - 1], at = gap?.t === 'text' && gapOf(gap.s) !== null ? k - 2 : k - 1, p = pieces[at], before = pieces[at - 1]
+  if (at < k - 1 && !(before?.t === 'text' ? /\s$/.test(before.s) : before?.src === '~')) return -1
+  return p?.t === 'ph' && prefixWord(p.src) ? at : -1
 }
 // ---- the probe document: sections, each writing tagged rows
 /** the TeX that writes one row: `LAYOUT-PROBE 1 <tag> <fields…>`, fields separated by spaces, each written by TeX (a
@@ -1719,7 +1726,7 @@ export function layoutMarking(units, classes, { lines = false, switches = null, 
       if (backrefPiece(p)) return own(u) && on.has('macro') ? [{ t: 'ph', src: `\\axtbrname{p${i}.${k}}` }] : []
       // (`spaced`: white space alone between the piece before and this one; after a prefix (PREFIX_WORDS: \protect), the piece
       // before the prefix's, the pair one command whose marks stand before the prefix)
-      const prefixed = k > 0 && prefixWord(u.pieces[k - 1].t === 'ph' ? u.pieces[k - 1].src : null)
+      const prefix = prefixAt(u.pieces, k), prefixed = prefix >= 0
       const after = prefixed ? beforePrefix : last, spaced = prefixed ? gapBefore : gap
       if (p.t !== 'text' || /[^ \t\r\n]/.test(p.s)) {
         if (p.t === 'ph' && prefixWord(p.src)) { beforePrefix = last; gapBefore = gap }
@@ -1756,7 +1763,7 @@ export function layoutMarking(units, classes, { lines = false, switches = null, 
       // word ends where it ended (an author's `Zhou\\textsuperscript{1}`, 2610.21924v1 u1: its affiliations had no mark, the
       // author line English). Not past a prefix, which \\axt@boxy would see in the command's place
       // (the piece before a prefix's, past it: the pair is one command, glued to the word before it as the command alone would be)
-      const before = u.pieces[prefixed ? k - 2 : k - 1], next = u.pieces[k + 1]
+      const before = u.pieces[(prefixed ? prefix : k) - 1], next = u.pieces[k + 1]
       if (cls === 'macro' && before?.t === 'text' && WORD_END.test(before.s) && !parted.has(p.src) && !(BOXY.test(p.src) && !prefixed)) { bare.add(k); return [piece] }
       // (a complete call keeps its opening mark whatever TeX answered for what follows, as any macro of the paper's has it: the
       // answer is the closing mark's and the next piece's alone. A call that ends in a control word is answered '2' before a word,
@@ -1833,8 +1840,9 @@ export function layoutMarking(units, classes, { lines = false, switches = null, 
     }
     // (a prefixed piece's opening mark before its prefix)
     for (let k = 1; k < out.length; k++) {
-      if (!prefixWord(u.pieces[k - 1].t === 'ph' ? u.pieces[k - 1].src : null) || out[k - 1].length !== 1 || out[k].length < 2 || out[k][0] === u.pieces[k]) continue
-      out[k - 1] = [out[k][0], ...out[k - 1]]
+      const at = prefixAt(u.pieces, k)
+      if (at < 0 || out[at].length !== 1 || out[k].length < 2 || out[k][0] === u.pieces[k]) continue
+      out[at] = [out[k][0], ...out[at]]
       out[k] = out[k].slice(1)
     }
     // (a paper's macro with no mark of its own at the unit's head, before its start mark, where TeX sets its ink: \\axthpk, its
@@ -1848,7 +1856,7 @@ export function layoutMarking(units, classes, { lines = false, switches = null, 
       const head = headEnd(u.pieces, 0)
       const lastText = u.pieces.findLastIndex(p => p.t === 'text' && /[^ \t\r\n]/.test(p.s))
       for (const k of bare) {
-        if (out[k].length !== 1 || (k > 0 && prefixWord(u.pieces[k - 1].t === 'ph' ? u.pieces[k - 1].src : null))) continue
+        if (out[k].length !== 1 || prefixAt(u.pieces, k) >= 0) continue
         if (k < head) out[k] = [{ t: 'ph', src: `${lead}\\axthpk{p${i}.${k}a}` }, ...out[k]]
         // (right after the last text alone: the end mark stands between the two, nothing of the paper's — `\\urldef\\tempurl`,
         // whose first defines the next token, 2608.25210v2's .bbl)

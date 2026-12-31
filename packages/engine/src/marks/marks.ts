@@ -312,8 +312,8 @@ export const commandOf = (p: PieceLike | null | undefined): string | null =>
       : null) ?? null
 /**
  * The mark probe's samples: each command of the asked classes the paper writes, once, by the first piece of it TeX can
- * set in a box (no comment or parameter sign, no \verb): a placeholder's own source (a citation of the keys the paper
- * cites), or a call with a note of its own words; and each of the paper's macros that read nothing past their arguments
+ * set in a box (no parameter sign, no \verb, no comment but one that ends inside a note's call: commentsEnd): a placeholder's own
+ * source (a citation of the keys the paper cites), or a call with a note of its own words; and each of the paper's macros that read nothing past their arguments
  * (`complete`: source/latex-front.ts completeMacros), by its first call that holds them (completeCall), at most COMPLETE_PROBE_MAX:
  * what follows such a call may still be looked at by what its body sets (a citation under cite's superscripts, a footnote
  * under fnpct, a kern after its last letter), and only TeX's answer says a closing mark there moves nothing. The asked
@@ -324,7 +324,6 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
   const seen = new Map<string, CommandSample>(),
     own = new Map<string, CommandSample>(),
     closed = completeMap(complete)
-  const fit = (src: string) => !/[%#]|\\(?:verb|lstinline)(?![A-Za-z@])/.test(src) && src.length <= PROBE_SRC_MAX
   for (const u of sampleOrder(units))
     for (const [k, p] of u.pieces.entries()) {
       const cmd = commandOf(p),
@@ -334,13 +333,14 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
       if (ASKED.has(cls)) {
         if (seen.has(cmd) || seen.size >= PROBE_MAX) continue
         const src = p.t === 'nested' ? `${p.pre}A note.${p.post}` : p.src!
-        if (fit(src)) seen.set(cmd, { command: cmd, src, call: cls === 'footnote' })
+        if (probeFit(src) || (cls === 'footnote' && commentsEnd(src)))
+          seen.set(cmd, { command: cmd, src, call: cls === 'footnote' })
       } else if (
         cls === 'macro' &&
         !own.has(cmd) &&
         own.size < COMPLETE_PROBE_MAX &&
         completeCall(p, closed) &&
-        fit(p.src!) &&
+        probeFit(p.src) &&
         p.src!.length <= COMPLETE_SRC_MAX
       ) {
         // (the placeholder its call is glued to, where one stands right after it: `\\share{}\\%`, asked as its `call` follower)
@@ -350,7 +350,7 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
             next?.t === 'ph' &&
             typeof next.src === 'string' &&
             !opensIf(next) &&
-            fit(next.src.replace(/(?<!\\)((?:\\\\)*)\\[%#]/g, '$1')) &&
+            probeFit(next.src.replace(/(?<!\\)((?:\\\\)*)\\[%#]/g, '$1')) &&
             next.src.length <= COMPLETE_SRC_MAX
               ? next.src
               : null
@@ -364,7 +364,7 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
   for (const u of units)
     for (const k of betweenOf(u, !!isFront(u as Parameters<typeof isFront>[0]))) {
       const p = u.pieces[k]!
-      if (p.t !== 'ph' || classOf(p) !== 'macro' || opensIf(p) || !fit(p.src!) || p.src!.length > COMPLETE_SRC_MAX)
+      if (p.t !== 'ph' || classOf(p) !== 'macro' || opensIf(p) || !probeFit(p.src) || p.src!.length > COMPLETE_SRC_MAX)
         continue
       const key = frontKey(p.src!)
       if (!fronts.has(key) && fronts.size < FRONT_PROBE_MAX)
@@ -391,10 +391,19 @@ function betweenOf(u: Unit, isFront: boolean): number[] {
 }
 /** a source the probe sets in a box at most, in code units (probeFit) */
 export const PROBE_SRC_MAX = 400
-/** a source the probe sets in a box: no comment or parameter sign, no \verb, at most PROBE_SRC_MAX code units (probeSamples'
- *  `fit`) */
+/** a source the probe sets in a box: no comment or parameter sign, no \verb, at most PROBE_SRC_MAX code units */
 const probeFit = (src: string | undefined): boolean =>
   typeof src === 'string' && !/[%#]|\\(?:verb|lstinline)(?![A-Za-z@])/.test(src) && src.length <= PROBE_SRC_MAX
+/** a note's call the probe sets in a box as the paper writes it, its comments in it (probeSamples): each ends inside the call, at
+ *  its line's end, before a line that is not blank, and what TeX reads beside them the probe can set, its braces balanced. The
+ *  source is asked byte for byte, never with its comments taken out, which would join a control word before one to the next
+ *  line's letters. A `%` that ends no line of the call may be a character, and the call is not asked about. Notes alone: LaTeX
+ *  sets a penalty before a note's number, where the word before it ends for TeX with or without a mark of ours. A citation glued
+ *  to a word sets none, and its mark would let TeX break that word */
+const commentsEnd = (src: string): boolean => {
+  const read = src.replace(/(?<!\\)%.*\r?\n(?=[ \t]*\S)/g, '')
+  return src.length <= PROBE_SRC_MAX && probeFit(read) && balanced(read)
+}
 /**
  * The look-ahead pairs' samples (`ahead`): each placeholder of the paper's own macros (classOf 'macro', not a text symbol)
  * followed, right after it or past white space alone, by a placeholder of AHEAD_FOLLOWS, paired with that placeholder, each
@@ -522,8 +531,19 @@ function pairOf(pieces: readonly Piece[], q: number): [m: PhPiece, gap: '' | ' '
     m.src.length > COMPLETE_SRC_MAX
   )
     return null
-  if (at > 0 && pieces[at - 1]!.t === 'ph' && prefixWord(pieces[at - 1]!.src)) return null
-  return [m, gap, at]
+  return prefixAt(pieces, at) < 0 ? [m, gap, at] : null
+}
+/** the prefix (PREFIX_WORDS: \protect) the piece at `k` of a unit's pieces stands after, right after it or past the white space
+ *  TeX skips after a control word (gapOf: never a blank line), by index, or -1: the pair is one command to TeX. Past white space
+ *  only where the prefix follows white space, or a tie: a mark glued to a word, or to its comma, lets TeX break it where the
+ *  paper's did not */
+function prefixAt(pieces: readonly Piece[], k: number): number {
+  const gap = pieces[k - 1],
+    at = gap?.t === 'text' && gapOf(gap.s) !== null ? k - 2 : k - 1,
+    p = pieces[at],
+    before = pieces[at - 1]
+  if (at < k - 1 && !(before?.t === 'text' ? /\s$/.test(before.s) : before?.src === '~')) return -1
+  return p?.t === 'ph' && prefixWord(p.src) ? at : -1
 }
 // ---- the probe document: sections, each writing tagged rows
 /** the TeX that writes one row: `LAYOUT-PROBE 1 <tag> <fields…>`, fields separated by spaces, each written by TeX (a
@@ -3410,6 +3430,9 @@ const PREFIX_END =
  *  is, by the probe and its own rows. The ink-free ones (source/tex-kernel.ts) never come here: INVISIBLE has no class for them */
 const READS_NOTHING = (p: PieceLike | null | undefined): boolean => p?.t === 'ph' && symbolText(p.src) !== null
 
+/** a call of mathtools' \noeqref with its argument (layoutMarking's `ahead`) */
+const NOEQREF = /^\\noeqref\s*\{/
+
 /** a group's opening by a command that reads that argument verbatim, as characters, whatever definition the front end
  *  read for it: url.sty's \url and \path, hyperref's \url and \nolinkurl, breakurl's \burl, hyperref's \href's first
  *  argument (its options before it; its second, the link's text, is text). A mark inside is printed as its own name:
@@ -3665,7 +3688,8 @@ export function layoutMarking(
       if (backrefPiece(p)) return own(u) && on.has('macro') ? [{ t: 'ph', src: `\\axtbrname{p${i}.${k}}` }] : []
       // (`spaced`: white space alone between the piece before and this one; after a prefix (PREFIX_WORDS: \protect), the piece
       // before the prefix's, the pair one command whose marks stand before the prefix)
-      const prefixed = k > 0 && prefixWord(u.pieces[k - 1]!.t === 'ph' ? u.pieces[k - 1]!.src : null)
+      const prefix = prefixAt(u.pieces, k),
+        prefixed = prefix >= 0
       const after = prefixed ? beforePrefix : last,
         spaced = prefixed ? gapBefore : gap
       if (p.t !== 'text' || /[^ \t\r\n]/.test(p.s)) {
@@ -3701,11 +3725,13 @@ export function layoutMarking(
       // reads none of what follows it: the mark the answer allows on the placeholder is given there too)
       const pairSaid = inside(k) ? aheadSaid(u.pieces, k, lead) : null
       const unmarkedLead = !!pairSaid && !opened.has(after) && (!!passed?.has(pairSaid.at) || none.has(pairSaid.m.src))
-      const ahead =
-        !!pairSaid &&
-        pairSaid.m === after &&
-        (opened.has(after) || unmarkedLead) &&
-        (pairSaid.code === '0' || pairSaid.code === '1')
+      // (no pair asked: after mathtools' \\noeqref where the paper defines none of its own and TeX answered that this call sets no
+      // ink, \\label's shape, a write between \\@bsphack and \\@esphack, which reads nothing past its argument: before a display)
+      const ahead = pairSaid
+        ? pairSaid.m === after &&
+          (opened.has(after) || unmarkedLead) &&
+          (pairSaid.code === '0' || pairSaid.code === '1')
+        : after?.t === 'ph' && NOEQREF.test(after.src) && none.has(after.src) && !ownReading(after)
       // (`reads`: the piece before this one may read what follows it, so that nothing of ours may stand between them)
       const reads =
         LOOKS_AHEAD(after) && !READS_NOTHING(after) && !free(after, p) && !opensAfter(after!, spaced) && !ahead
@@ -3724,7 +3750,7 @@ export function layoutMarking(
       // word ends where it ended (an author's `Zhou\\textsuperscript{1}`, 2610.21924v1 u1: its affiliations had no mark, the
       // author line English). Not past a prefix, which \\axt@boxy would see in the command's place
       // (the piece before a prefix's, past it: the pair is one command, glued to the word before it as the command alone would be)
-      const before = u.pieces[prefixed ? k - 2 : k - 1],
+      const before = u.pieces[(prefixed ? prefix : k) - 1],
         next = u.pieces[k + 1]
       if (
         cls === 'macro' &&
@@ -3902,14 +3928,9 @@ export function layoutMarking(
     }
     // (a prefixed piece's opening mark before its prefix)
     for (let k = 1; k < out.length; k++) {
-      if (
-        !prefixWord(u.pieces[k - 1]!.t === 'ph' ? u.pieces[k - 1]!.src : null) ||
-        out[k - 1]!.length !== 1 ||
-        out[k]!.length < 2 ||
-        out[k]![0] === u.pieces[k]
-      )
-        continue
-      out[k - 1] = [out[k]![0]!, ...out[k - 1]!]
+      const at = prefixAt(u.pieces, k)
+      if (at < 0 || out[at]!.length !== 1 || out[k]!.length < 2 || out[k]![0] === u.pieces[k]) continue
+      out[at] = [out[k]![0]!, ...out[at]!]
       out[k] = out[k]!.slice(1)
     }
     // (a paper's macro with no mark of its own at the unit's head, before its start mark, where TeX sets its ink: \\axthpk, its
@@ -3923,8 +3944,7 @@ export function layoutMarking(
       const head = headEnd(u.pieces, 0)
       const lastText = u.pieces.findLastIndex((p) => p.t === 'text' && /[^ \t\r\n]/.test(p.s))
       for (const k of bare) {
-        if (out[k]!.length !== 1 || (k > 0 && prefixWord(u.pieces[k - 1]!.t === 'ph' ? u.pieces[k - 1]!.src : null)))
-          continue
+        if (out[k]!.length !== 1 || prefixAt(u.pieces, k) >= 0) continue
         if (k < head) out[k] = [{ t: 'ph', src: `${lead}\\axthpk{p${i}.${k}a}` }, ...out[k]!]
         // (right after the last text alone: the end mark stands between the two, nothing of the paper's — `\\urldef\\tempurl`,
         // whose first defines the next token, 2608.25210v2's .bbl)
@@ -4153,7 +4173,7 @@ export function followsOf(
       k = m ? Number(m[3]) : -1,
       u = units[i]
     if (!u || nameOf(i, k) !== name.slice(0, -1)) return null
-    const display = classOf(u.pieces[k]) === 'display',
+    const display = displayPiece(u.pieces[k]),
       group: string[] = []
     let after = '',
       q = k + 1
@@ -4170,7 +4190,7 @@ export function followsOf(
       if (
         !display ||
         q >= u.pieces.length ||
-        classOf(u.pieces[q]) !== 'display' ||
+        !displayPiece(u.pieces[q]) ||
         /\S/.test(after) ||
         names.has(`${nameOf(i, q)}a`)
       )
