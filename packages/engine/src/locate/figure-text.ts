@@ -987,7 +987,7 @@ export function containersOf(
     (g.top + g.bottom) / 2,
   ]
   for (const [b, shape] of SH) {
-    if (!shape || U?.has(b)) continue
+    if (!shape || U?.has(b) || !closedPath(shape.segs)) continue
     // (`!`: a shape's box is one of the page's boxes; a unit's glyphs are the page's; c in range by the loop's test; `same` past
     // its test)
     const x0 = Math.min(B[4 * b]!, B[4 * b + 2]!),
@@ -996,7 +996,7 @@ export function containersOf(
       y1 = Math.max(B[4 * b + 1]!, B[4 * b + 3]!)
     const inBox = (g: ContainerGlyph) => (g.ix0 ?? g.x0) >= x0 && (g.ix1 ?? g.x1) <= x1 && g.bottom >= y0 && g.top <= y1
     const held = units.filter((u) => u.gs.length && u.gs.every((i) => G[i] && inBox(G[i])))
-    if (held.length < 2 || !closedPath(shape.segs)) continue
+    if (held.length < 2) continue
     stats.boxed++
     const inside = (g: ContainerGlyph) => {
       stats.interior++
