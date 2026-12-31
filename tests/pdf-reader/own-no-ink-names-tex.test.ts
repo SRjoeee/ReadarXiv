@@ -12,12 +12,12 @@ import type { OutPiece, Part, Piece, Placed, Row, Unit } from '@readarxiv/format
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { BundleObject } from '../../packages/engine/src/bundle/bundle.ts'
-import type { CompileRequest } from '../../packages/engine/src/compile/live.ts'
+import { type CompileRequest, openPaper, probeFiles } from '../../packages/engine/src/compile/live.ts'
 import { prepare } from '../../packages/engine/src/prepare.ts'
 import { layPage } from '../../packages/typeset/src/lay/entry.ts'
 import { rulesFor } from '../../packages/typeset/src/rules-for.ts'
 import type { Metrics, Rows } from '../../packages/typeset/src/types.ts'
-import { docker, runLatexmk } from './helpers/tex'
+import { docker, runLatexmk, runPdflatex } from './helpers/tex'
 
 const enc = (s: string) => new TextEncoder().encode(s)
 
@@ -92,6 +92,146 @@ const TABLES_STY = String.raw`\ProvidesPackage{ourtables}
 \newcommand{\ourtable}[1]{\setcounter{table}{#1}\def\label##1{\textdagger}}
 `
 
+/** a paper whose class says by an option what a bibliography's commands print, as AASTeX 7's does: without `longbib` its `\bibinfo`
+ *  sets none of its arguments, and natbib's `\natexlab`, citations numbered, sets none either, though the bibliography provides one
+ *  that would. A table's head sets nothing where it stands; asked for alone, outside its table, it errs at each of its tabs, in each
+ *  box of a question, more times in all than TeX goes on after */
+const LETTERS_PAPER = (options: string) => String.raw`\documentclass[${options}]{ourletters}
+\newif\ifourtable
+\newcommand{\ourhead}[1]{\ifourtable\else\hbox{#1}\fi}
+\newcommand{\ourriver}{River}
+\newcommand{\river}{\csname ourriver\endcsname}
+\begin{document}
+Our first paragraph of words of our own \ourtabletrue\ourhead{${Array.from({ length: 60 }, () => 'i').join('&')}} $x\leq 3$ goes on past a
+table's head with more words of ours to fill the line out.
+
+Our paragraph of words of our own names the \river{} of ours, cites a work \cite{a} of ours and goes on with more words of ours
+to fill the line out.
+
+Our last paragraph of words of our own names a depth of \river $\geq 50$ and goes on with more words of ours to fill the line
+out.
+
+\begin{thebibliography}{1}
+\providecommand \natexlab [1]{#1}%
+\bibitem[Writer(2020{\natexlab{a}})]{a} Writer, A. 2020{\natexlab{a}}, \bibinfo{title}{A title of ours that runs on for a while}, Our Own River Journal, 12, 34
+\end{thebibliography}
+\end{document}
+`
+const LETTERS_CLS = String.raw`\ProvidesClass{ourletters}
+\newif\iflongbib
+\DeclareOption{longbib}{\longbibtrue\PassOptionsToPackage{authoryear}{natbib}}
+\DeclareOption{numbered}{\PassOptionsToPackage{numbers}{natbib}}
+\ProcessOptions
+\LoadClass{article}
+\RequirePackage{natbib}
+\newcommand{\bibinfo}[2]{#2}
+\AtBeginDocument{%
+  \iflongbib
+    \renewcommand\bibinfo[2]{#2}%
+  \else
+    \renewcommand\bibinfo[2]{\unskip\unskip\unskip}%
+  \fi}
+`
+
+/** a paper whose macros' arguments hold an alignment tab, each set with no error where it stands: a matrix with a formula right after
+ *  it, and two that TeX sets nothing for with a macro right after them, whose text TeX alone knows. Each pair has its marks on TeX's
+ *  answer alone */
+const TABS_PAPER = String.raw`\documentclass{article}
+\usepackage{amsmath,url}
+\newcommand\mat[1]{\ensuremath{\begin{matrix}#1\end{matrix}}}
+\newcommand{\hide}[1]{}
+\newcommand{\readableitem}{Stream}
+\newcommand{\river}{\csname readableitem\endcsname}
+\newcommand{\brook}{\csname readableitem\endcsname}
+\begin{document}
+Here our results include \mat{a & b} $x>2$ in paragraph one of this work.
+
+A river \hide{a&b}\river{} goes past the bridge and returns through town.
+
+A street \hide{\url{https://example.org/?a&b}}\brook{} goes past the houses and returns through the fields.
+\end{document}
+`
+/** a paper whose table's head, unset where it stands, errs at each of its tabs asked alone: once inside a macro's argument, whose key
+ *  after it is asked about by the whole call, in four boxes, and once right after a display. A paragraph of the same shape follows each */
+const HEADS_PAPER = String.raw`\documentclass{article}
+\newif\ifourtable
+\newcommand{\ourhead}[1]{\ifourtable\else\hbox{#1}\fi}
+\newcommand{\term}[2]{\emph{#1}\label{#2}}
+\newcommand{\readableitem}{Stream}
+\newcommand{\river}{\csname readableitem\endcsname}
+\begin{document}
+\ourtabletrue
+Our first paragraph names \term{a river \ourhead{${Array.from({ length: 60 }, () => 'i').join('&')}} near the bridge}{sec:river} and goes on with
+more words of ours to fill the line out.
+
+Our second paragraph names \term{coastal places}{sec:coast} and goes on with more words of ours to fill the line out.
+
+Our third paragraph of words sets a display of ours, and goes on after it
+\[x+y=z\]\ourhead{${Array.from({ length: 60 }, () => 'j').join('&')}} with more words of ours to fill the line out.
+
+Our fourth paragraph of words sets another of ours, and goes on after it
+\[x-y=z\]\river{} with more words of ours to fill the line out.
+\end{document}
+`
+/** a paper whose table's head errs more than a hundred times in one box */
+const PAST_PAPER = String.raw`\documentclass{article}
+\newif\ifourtable
+\newcommand\ourhead[1]{\ifourtable\else\hbox{#1}\fi}
+\begin{document}
+These are a few words introducing the topic of this simple example.
+
+\ourtabletrue
+This is an equation in a paragraph of words
+\[ x+y=z \]\ourhead{${Array.from({ length: 110 }, () => 'a').join('&')}} and then some more words here.
+\end{document}
+`
+/** a paper with a matrix of more tabs than its table's head: the matrix is set with no error, the head errs at each tab, in each of the
+ *  boxes its pair with the formula after it is set in */
+const MATRIX_PAPER = String.raw`\documentclass{article}
+\usepackage{amsmath}
+\newcommand\mat[1]{\ensuremath{\begin{matrix}#1\end{matrix}}}
+\newif\ifourtable
+\newcommand\ourhead[1]{\ifourtable\else\hbox{#1}\fi}
+\begin{document}
+These are a few words introducing the topic of this simple example.
+
+Here our results include \mat{${Array.from({ length: 7 }, () => 'a&b&c&d&e').join(String.raw`\\`)}} $x>2$ in paragraph one of this work.
+
+\ourtabletrue
+In this paragraph we give \ourhead{${Array.from({ length: 27 }, () => 'a').join('&')}} $n>0$ and our observations on the results.
+\end{document}
+`
+/** a paper whose macro steps the footnote counter, and past nine looks at what follows it: the pair of each call and the formula after it
+ *  is asked about from one count, whatever the question before it left */
+const COUNT_PAPER = String.raw`\documentclass{article}
+\usepackage{amsmath}
+\makeatletter
+\newcommand\mat[1]{\ensuremath{\begin{matrix}#1\end{matrix}}}
+\newcommand\matrixgap{\@ifnextchar$ {\kern.1em}{}}
+\newcommand\flagmat[1]{\stepcounter{footnote}\mat{#1}\ifnum\value{footnote}>9 \expandafter\matrixgap\fi}
+\makeatother
+\setcounter{footnote}{6}
+\begin{document}
+These are a few words introducing the topic of this simple example.
+
+Here our results include \flagmat{a & b} $x>2$ in paragraph one of this work.
+
+In this paragraph we give \flagmat{c & d} $n>0$ and our observations on the results.
+\end{document}
+`
+/** a paper that numbers its paragraphs, by TeX's own token list and by LaTeX's hook, and prints the number in a macro: a paragraph of the
+ *  probe's own between two boxes of a question would be counted */
+const NUMBERED_PAPER = String.raw`\documentclass{article}
+\newcounter{ours}\newcounter{hooked}
+\newcommand{\ournumber}{\ifnum\value{ours}>0 \rule{\value{ours}pt}{1pt}\fi\ifnum\value{hooked}>0 \rule{\value{hooked}pt}{1pt}\fi\csname relax\endcsname}
+\AtBeginDocument{\everypar{\stepcounter{ours}}\AddToHook{para/begin}{\stepcounter{hooked}}}
+\begin{document}
+Our first paragraph of words of our own \ournumber{} $x>2$ goes on with more words of ours to fill the line out.
+
+Our second paragraph of words of our own \ournumber{} $n>0$ goes on with more words of ours to fill the line out.
+\end{document}
+`
+
 type Made = { units: Unit[]; parts: Part[] }
 /** the prepare over the paper: arXiv's PDF its own compile, every object it makes read back */
 async function prepared(tex: string, more: readonly [string, string][] = []): Promise<Made> {
@@ -162,6 +302,41 @@ function readerGets(m: Made, head: string) {
     }
   }
   return out
+}
+
+/** the lines a reader gets of the unit holding the element whose source begins with `head`, its translation `content`: each run's words, each
+ *  crop as its element's id and the width of arXiv's page it is cut from, and what of each element's ink the part states */
+function linesOf(m: Made, head: string, content?: OutPiece[]) {
+  const u = m.units.find((x) => elsOf(x.content).some((e) => e.src.startsWith(head)))!
+  const row: Row = { id: u.id, ok: true, by: 'test', content: content ?? echo(u.content) }
+  const rows: Rows = { get: (k) => (k === row.id ? row : undefined), done: true }
+  const lines: string[] = [],
+    cut = new Map<string, [number, number]>()
+  for (const part of m.parts) {
+    const ords = part.flows.flat().flatMap((x: Placed) => (x.text === u.id ? [x.ord] : []))
+    for (const l of layPage(part, rows, rulesFor('de'), metrics()).members)
+      if (ords.includes(l.ord))
+        for (const [, , , items] of l.lines)
+          lines.push(
+            items
+              .map((i) => {
+                if (!('piece' in i)) return i.s.trim()
+                const xs = (i.ink ?? []).flatMap((b) => [b[0], b[2]])
+                cut.set(i.piece, [Math.min(...xs), Math.max(...xs)])
+                return `<${i.piece}>`
+              })
+              .filter(Boolean)
+              .join(' '),
+          )
+  }
+  return { lines, cut, ids: elsOf(u.content).map((e) => e.id) }
+}
+/** two crops of one line of arXiv's page, the first's right edge left of the second's left: neither holds the other's ink */
+const apart = ({ cut, ids }: ReturnType<typeof linesOf>) => {
+  const [a, b] = ids.map((id) => cut.get(id))
+  expect(a![1] - a![0]).toBeGreaterThan(5)
+  expect(b![1] - b![0]).toBeGreaterThan(5)
+  expect(a![1]).toBeLessThan(b![0])
 }
 
 describe.skipIf(!docker)("a name of the marking's no-ink lists the paper defines to print: never translated with its glyph gone", () => {
@@ -235,4 +410,139 @@ describe.skipIf(!docker)('a name the paper defines to write to a file, its liste
     expect(got.length).toBeGreaterThan(0)
     for (const g of got) expect({ ...g, inkStated: g.ink > 0 }).toMatchObject({ state: 'laid', inkStated: true })
   })
+})
+
+// (what a bibliography's command prints is its class's and its packages' to say, PDF-READER §18.118: the entry's title and the
+// letter after its year are asked of TeX with the paper's other macros, whatever was asked before them)
+describe.skipIf(!docker)('a bibliography whose class says by an option what its commands print', () => {
+  const HEAD = 'i&i&i'
+  let none: Made
+  let printed: Made
+  beforeAll(async () => {
+    const made = (options: string) => prepared(LETTERS_PAPER(options), [['ourletters.cls', LETTERS_CLS]])
+    ;[none, printed] = await Promise.all([made('numbered'), made('longbib')])
+  }, 900_000)
+  const text = (m: Made) => JSON.stringify(m.units.map((u) => u.content.map((p) => (p.t === 'text' ? p.s : ''))))
+  for (const [what, head] of [
+    ['its title', '\\bibinfo'],
+    ['the letter of its year', '\\natexlab'],
+  ] as const) {
+    it(`${what}, not printed: no text of the entry, no ink stated, the entry laid`, () => {
+      const got = readerGets(none, head)
+      expect(got.length).toBeGreaterThan(0)
+      for (const g of got) expect(g).toMatchObject({ state: 'laid', ink: 0 })
+      expect(text(none)).not.toContain('A title of ours')
+    })
+    it(`${what}, printed: its ink where TeX set it, the entry laid`, () => {
+      const got = readerGets(printed, head)
+      expect(got.length).toBeGreaterThan(0)
+      for (const g of got) expect({ ...g, inkStated: g.ink > 0 }).toMatchObject({ state: 'laid', inkStated: true })
+    })
+  }
+  it('a head that errs past a hundred times in one question’s boxes takes no answer from the questions after it', () => {
+    for (const m of [none, printed]) {
+      expect(JSON.stringify(m.units)).toContain(HEAD)
+      const got = readerGets(m, '\\river')
+      expect(got.length).toBeGreaterThan(0)
+      for (const g of got) expect(g).toMatchObject({ state: 'laid', text: 'River' })
+      // (a formula right after a macro has its marks on TeX's answer alone, asked after the head)
+      const after = readerGets(m, '$\\geq 50$')
+      expect(after.length).toBeGreaterThan(0)
+      for (const g of after) expect({ ...g, inkStated: g.ink > 0 }).toMatchObject({ state: 'laid', inkStated: true })
+    }
+  })
+})
+
+// (one question's errors are its own: TeX's count of errors starts again after each box, marks.ts PROBE_UNWIND)
+describe.skipIf(!docker)('a macro whose argument holds an alignment tab', () => {
+  let tabs: Made
+  let heads: Made
+  let matrix: Made
+  let count: Made
+  let past: Made
+  beforeAll(async () => {
+    ;[tabs, heads] = await Promise.all([prepared(TABS_PAPER), prepared(HEADS_PAPER)])
+    ;[matrix, count, past] = await Promise.all([prepared(MATRIX_PAPER), prepared(COUNT_PAPER), prepared(PAST_PAPER)])
+  }, 900_000)
+  it('a formula right after a matrix: both cut where TeX set them, the paragraph laid', () => {
+    const got = linesOf(tabs, '\\mat')
+    expect(got.lines).toEqual(['HERE OUR RESULTS INCLUDE <1> <3> IN PARAGRAPH ONE OF THIS WORK.'])
+    apart(got)
+  })
+  it('a macro after one that sets nothing, its argument two cells or an address: its text, the paragraph laid', () => {
+    expect(linesOf(tabs, '\\river').lines).toEqual(['A RIVER Stream GOES PAST THE BRIDGE AND RETURNS THROUGH TOWN.'])
+    expect(linesOf(tabs, '\\brook').lines.join(' ')).toContain('A STREET Stream GOES PAST THE HOUSES')
+  })
+  it('a table’s head inside a macro’s argument, its errors past a hundred in one question: the next such macro’s paragraph laid', () => {
+    expect(linesOf(heads, '{sec:coast}').lines).toEqual([
+      'OUR SECOND PARAGRAPH NAMES COASTAL PLACES AND GOES ON WITH',
+      'MORE WORDS OF OURS TO FILL THE LINE OUT.',
+    ])
+  })
+  it('one right after a display: the macro after the next display laid', () => {
+    expect(linesOf(heads, '\\river').lines).toEqual([
+      'OUR FOURTH PARAGRAPH OF WORDS SETS ANOTHER OF OURS, AND GOES ON AFTER IT',
+      'Stream WITH MORE WORDS OF OURS TO FILL THE LINE OUT.',
+    ])
+  })
+  it('one past a hundred errors in one box, where TeX stops, right after a display: asked where it is used, its paragraph laid', () => {
+    expect(linesOf(past, '\\ourhead').lines).toEqual(['THIS IS AN EQUATION IN A PARAGRAPH OF WORDS', 'AND THEN SOME MORE WORDS HERE.'])
+  })
+  it('a matrix of more tabs than the head that errs: the matrix’s paragraph laid', () => {
+    const got = linesOf(matrix, '\\mat')
+    // (the matrix's own rows of ink, in the lines it stands in)
+    expect(got.lines[0]).toMatch(/^HERE OUR RESULTS INCLUDE <1>/)
+    expect(got.lines.join(' ')).toMatch(/<1> <3> IN PARAGRAPH ONE OF THIS WORK\.$/)
+    apart(got)
+  })
+  it('a macro that looks at what follows it past a count: the formula after it cut where TeX set it, a word between the two', () => {
+    const u = count.units.find((x) => elsOf(x.content).some((e) => e.src.startsWith('\\flagmat{c')))!
+    const [a, b] = elsOf(u.content).map((e) => e.id)
+    const got = linesOf(count, '\\flagmat{c', [
+      { t: 'text', s: 'Wir zeigen ' },
+      { t: 'el', id: a! },
+      { t: 'text', s: ' für ' },
+      { t: 'el', id: b! },
+      { t: 'text', s: ' und erläutern das Ergebnis.' },
+    ])
+    expect(got.lines).toEqual([`Wir zeigen <${a}> für <${b}> und erläutern das Ergebnis.`])
+    apart(got)
+  })
+})
+
+// (the questions, their order and what each box starts from are the document's without the count started again: TeX says the same of
+// each, and goes on past where it stopped)
+describe.skipIf(!docker)('the probe with TeX’s count of errors started again after each box, and without', () => {
+  /** what TeX says of the probe's boxes, in order: its rows, its errors, its listings; and whether it stopped at a hundred errors */
+  const said = async (tex: string, more: readonly [string, string][]) => {
+    const files = new Map([['main.tex', enc(tex)], ...more.map(([f, t]): [string, Uint8Array] => [f, enc(t)])])
+    const doc = new TextDecoder('latin1').decode(probeFiles(openPaper(files)).get('main.tex')!)
+    const again = /(?<=\\gdef\\axt@afresh\{).*?(?=\}\\gdef\\axt@unwind\{)/g
+    expect(doc).toMatch(again)
+    return Promise.all(
+      [doc.replace(again, ''), doc].map(async (d) => {
+        const { log } = await runPdflatex(new Map([...files, ['main.tex', enc(d)]]), 1)
+        const [before, stop] = log.split('(That makes 100 errors')
+        return { stopped: stop !== undefined, rows: before!.split('\n').filter((l) => /^(?:LAYOUT-PROBE |! |> |\.|\\[hv]box)/.test(l)) }
+      }),
+    )
+  }
+  it.each([
+    ['tabs', TABS_PAPER, [], false],
+    ['table heads', HEADS_PAPER, [], true],
+    ['a matrix and a head', MATRIX_PAPER, [], true],
+    ['a footnote counter', COUNT_PAPER, [], false],
+    ['numbered paragraphs', NUMBERED_PAPER, [], false],
+    ['a class’s letters', LETTERS_PAPER('numbered'), [['ourletters.cls', LETTERS_CLS]], true],
+  ] as [string, string, [string, string][], boolean][])(
+    '%s: all that the one answers the other answers the same',
+    async (_what, tex, more, stops) => {
+      const [was, now] = await said(tex, more)
+      expect([was!.stopped, now!.stopped]).toEqual([stops, false])
+      expect(was!.rows.length).toBeGreaterThan(10)
+      expect(now!.rows.slice(0, was!.rows.length)).toEqual(was!.rows)
+      expect(now!.rows.length > was!.rows.length).toBe(stops)
+    },
+    300_000,
+  )
 })

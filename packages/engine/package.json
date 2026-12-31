@@ -23,7 +23,6 @@
     "./today/own/stream.ts": "./src/own/stream.ts",
     "./today/own/own.ts": "./src/own/own.ts",
     "./today/instrument/mt.ts": "./src/instrument/mt.ts",
-    "./today/compile/tex-errors.ts": "./src/compile/tex-errors.ts",
     "./today/compile/base.ts": "./src/compile/base.ts",
     "./today/compile/pdf-lite.ts": "./src/compile/pdf-lite.ts",
     "./today/compile/guard.ts": "./src/compile/guard.ts",

@@ -121,9 +121,6 @@ interface Plan {
   decorated?: Kept
   /** the text each macro sets where the document uses it, TeX stating every glyph as itself (MarkedOptions.told): absent, none */
   told?: Kept
-  /** the marked compile left the optional classes of points out (Q2, DESIGN §16), so a prepare from the stored objects
-   *  states it as the compile's did */
-  reduced?: true
   /** the .bbl's bytes as base64 */
   bbl: { path: string; bytes: string } | null
   facts: OriginalFacts
@@ -138,7 +135,6 @@ const storedInstrumentOf = ({
   options,
   bbl,
   facts: f,
-  reduced = false,
   probeLog,
 }: {
   finalPdf: Uint8Array
@@ -148,7 +144,6 @@ const storedInstrumentOf = ({
   options: Record<string, unknown>
   bbl: { path: string; bytes: Uint8Array } | null
   facts: OriginalFacts
-  reduced?: boolean
 }): StoredInstrument | null => {
   const texts = keeps(options.texts)
   const inkless = keeps(options.inkless)
@@ -170,7 +165,6 @@ const storedInstrumentOf = ({
       ...(lineskip ? { lineskip } : {}),
       ...(decorated ? { decorated } : {}),
       ...(told ? { told } : {}),
-      ...(reduced ? { reduced: true as const } : {}),
       bbl: bbl ? { path: bbl.path, bytes: toBase64(bbl.bytes) } : null,
       facts: { pages: f.pages, day: f.day, banner: f.banner },
     }
@@ -197,6 +191,8 @@ const planOf = (stored: StoredInstrument): ReadPlan | null => {
   if (typeof p !== 'object' || p === null || !('front' in p) || p.front !== 'today' || !('v' in p) || p.v !== 1)
     return null
   if (!('texts' in p) || !('inkless' in p) || !('facts' in p) || !('bbl' in p)) return null
+  // (an instrument once stored of a compile that left some classes of marks out: its B lacks them, and the paper is compiled again)
+  if ('reduced' in p) return null
   const texts = keptOf(p.texts)
   const inkless = keptOf(p.inkless)
   const lineskip = 'lineskip' in p ? keptOf(p.lineskip) : null
@@ -210,8 +206,6 @@ const planOf = (stored: StoredInstrument): ReadPlan | null => {
     told === undefined
   )
     return null
-  if ('reduced' in p && p.reduced !== true) return null
-  const reduced = 'reduced' in p
   const f = p.facts
   if (typeof f !== 'object' || f === null || !('pages' in f) || !('day' in f) || !('banner' in f)) return null
   const { pages, day, banner } = f
@@ -234,7 +228,6 @@ const planOf = (stored: StoredInstrument): ReadPlan | null => {
     ...(lineskip ? { lineskip } : {}),
     ...(decorated ? { decorated } : {}),
     ...(told ? { told } : {}),
-    ...(reduced ? { reduced: true as const } : {}),
     bbl,
     facts: { pages, day, banner },
   }

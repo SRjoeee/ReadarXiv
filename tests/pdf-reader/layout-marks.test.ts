@@ -1,14 +1,13 @@
 import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SourceUnit } from '../../packages/engine/src/source/latex-front.ts'
-import type { UnitLines } from '../../packages/engine/src/compile/tex-errors.ts'
 import { patch, type PhPiece, startOf, type TextPiece } from '../../packages/engine/src/source/latex-front.ts'
 import { classOf, type CommandSample, colourPieceOf, readColours, INVISIBLE, LAYOUT_CLASSES, LAYOUT_TEX, layoutMarking, literalNames, MARK_CLASSES, MARK_NAME, NAME_MACROS, nameSection, NAMES_TEX, POINTS_TEX, UNMARK_CS, FOLLOWERS, INK_ANY, inkSamples, inkSection, leadSamples, markProbeTex, readInkProbe, readInkTexts, readNameProbe, readSkipProbe, skipSection, headEnd, probeRow, probeSamples, readMarkProbe, readProbe, probeTex, NAME_MARK_FILE, withoutNameMarks, refKeysOf, refsTex } from '../../packages/engine/src/marks/marks.ts'
 import { DISPLAY } from '../../packages/engine/src/instrument/mt.ts'
 import { NAME_ENGLISH } from '../../packages/engine/src/marks/names.ts'
 import { symbolText, TEXT_SYMBOLS } from '../../packages/engine/src/source/text-symbols.ts'
 import { NAME_KEYS } from '../../packages/engine/src/marks/names.ts'
-import { openPaper, originalFiles, probeFiles } from '../../packages/engine/src/compile/live.ts'
+import { openPaper, originalFiles, probeFiles, type Spans } from '../../packages/engine/src/compile/live.ts'
 
 // The layout marks as text: which placeholder gets which mark, the units' own marks, the TeX that goes with them, the
 // marks file and its bounds. What the TeX does under TeX — that no line moves, that nothing written to a file changes —
@@ -284,7 +283,7 @@ describe('layoutMarking', () => {
   })
   it('an identifier gets both marks, a code mark’s, whatever follows it: a forced break, another element (2608.25210v2 p3, 2610.22195v1)', () => {
     // (as a paper's macro it had its opening mark alone, its end told by the text after it: a forced break or another element
-    // after it told none, its glyphs were read as the unit's text and the unit was left unlocated, "text past its source". It
+    // after it told none, its glyphs were read as the unit's text and the unit was left unlocated, "not its source's words". It
     // reads nothing after it; one that ends in a text symbol, `\}`, after which TeX skips no space, keeps its closing mark too)
     const { units: marked } = layoutMarking([unit('para', [text('A\n'), ph('\\{root\\_question\\}'), ph('\\\\[4pt]'), text('\n'), ph('llm\\_equal\\_human'), text(': Are '), ph('[sentence\\_1]'), ph('$x$')])], MARK_CLASSES)
     // (its opening mark \axthpk's: in vertical mode, where a box's paragraph opens with it (2608.25210v2 p3's \mypython box,
@@ -389,7 +388,7 @@ describe('originalFiles with the layout marks', () => {
     expect(v1).toContain('\\axtpma{n1.1a}\\footnote{')
     expect(v1).toContain('\\axtpma{p1.3a}\\cite{k}\\axtpm{p1.3b}')
     // spans are the paper's own units
-    const spans: { lines?: () => UnitLines<SourceUnit>[] } = {}
+    const spans: Spans = {}
     originalFiles(p, { layout: MARK_CLASSES, spans })
     const found = spans.lines?.() ?? []
     expect(found.length).toBeGreaterThan(0)
@@ -416,8 +415,8 @@ describe('the paper\'s own switch: TeX asked what a mark does before what follow
   it('markProbeTex: for each sample and follower the four boxes after a word, ended at a space; a call before a second one; one line a sample, its count of errors started again', () => {
     const tex = markProbeTex([{ src: '\\cite{a}', call: false } as CommandSample, { src: '\\footnote{A note.}', call: true } as CommandSample])
     expect(tex.match(/\\typeout\{LAYOUT-PROBE 1 punct \d+ \\axt@qo\}/g)).toEqual(['\\typeout{LAYOUT-PROBE 1 punct 0 \\axt@qo}', '\\typeout{LAYOUT-PROBE 1 punct 1 \\axt@qo}'])
-    // one document of sections, each a group of its own, after the definition of what closes the groups a sample left open
-    expect(tex).toMatch(/^\\makeatletter\\gdef\\axt@unwind\{[^\n]*?\\axt@unwound\}\\begingroup/)
+    // one document of sections, each a group of its own, after the definitions of what closes the groups a sample left open and starts TeX's count of errors again
+    expect(tex).toMatch(/^\\makeatletter\\gdef\\axt@afresh\{[^\n]*?\}\\gdef\\axt@unwind\{[^\n]*?\\axt@unwound\}\\begingroup/)
     expect(probeTex(['A', 'B'])).toBe('\\makeatletterA\nB\\makeatother\n')
     for (const f of ['.', ',', ';', ':', '!', '?']) {
       expect(tex).toContain(`\\hbox{way \\cite{a}${f} \\unskip`)

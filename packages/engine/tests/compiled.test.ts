@@ -50,8 +50,6 @@ async function run(stored: StoredInstrument | null, original = FACTS, more: Part
     stored,
     compile: async () => ({ ok: false }),
     engines: ['pdflatex'],
-    pdfjs: {} as never,
-    documentOptions: {},
     stage: () => {},
     note: (n, d) => notes.push([n, d]),
     // (the caller's handing-out, awaited: a turn of the event loop before it says it is done)
@@ -105,51 +103,13 @@ describe('the stored half', () => {
     expect(back.events).toEqual(['units'])
     expect(back.end.ok && back.end.probeLog).toBe('the probe log')
   })
-  test("the marked compile asked as Q1 (converge), with the host's bound on a compile's files; the probe's raw log returned", async () => {
-    const bound = { count: 256, bytes: 8 * 2 ** 20 }
-    const { end } = await run(null, FACTS, { filesBound: bound })
-    expect(vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]).toMatchObject({ converge: true, filesBound: bound })
-    expect(end.ok && end.probeLog).toBe('the probe log')
-    // (none given: no bound; one taken from a stored instrument: the probe's log stored with it)
-    const fresh = await run(null)
-    expect(vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]).toMatchObject({ converge: true, filesBound: null })
-    if (!fresh.end.ok || !fresh.end.made) throw new Error('no instrument made')
-    const stored = await run(fresh.end.made)
-    expect(stored.end.ok && stored.end.probeLog).toBe('the probe log')
-  })
-  test('Q2: the marked compile asked with `reduce`; a reduced one said so in the plan and the result, and read back so', async () => {
-    const fresh = await run(null)
-    expect(vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]).toMatchObject({
-      converge: true,
-      reduce: true,
-      statements: true,
-      asks: true,
-      blank: true,
-    })
-    if (!fresh.end.ok || !fresh.end.made) throw new Error('no instrument made')
-    // (not reduced: the plan as before, no `reduced` in it)
-    expect(fresh.end.reduced).toBe(false)
-    expect(new TextDecoder().decode(fresh.end.made.plan)).not.toContain('reduced')
-    marked.answer = {
-      pdf: new Uint8Array([1]),
-      log: 'the marked log',
-      options: structuredClone(OPTIONS),
-      ms: { probe: 0, compile: 0 },
-      base: { pdf: new Uint8Array([37, 80, 68, 70]), log: '' },
-      probeLog: 'the probe log',
-      guard: { extra: 0, unmarked: [], names: true, failed: [], reduced: true },
-    }
-    try {
-      const r = await run(null)
-      if (!r.end.ok || !r.end.made) throw new Error('no instrument made')
-      expect(r.end.reduced).toBe(true)
-      expect(JSON.parse(new TextDecoder().decode(r.end.made.plan))).toMatchObject({ reduced: true })
-      const back = await run(r.end.made)
-      expect(back.events).toEqual(['units'])
-      expect(back.end.ok && back.end.reduced).toBe(true)
-    } finally {
-      marked.answer = null
-    }
+  test("the marked compile given the host's bound on a compile's files and the trees tried before this one; none given, none", async () => {
+    const asked = () => vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]
+    const filesBound = { count: 256, bytes: 8 * 2 ** 20 }
+    await run(null, FACTS, { filesBound, tried: ['2025'] })
+    expect(asked()).toMatchObject({ filesBound, tried: ['2025'] })
+    await run(null)
+    expect(asked()).toMatchObject({ filesBound: null, tried: null })
   })
   test('the marked compile refused: the paper cannot be typeset, its words; the units were handed out first', async () => {
     marked.answer = { refused: 'compile', why: 'TeX stopped', ms: {} }
@@ -161,41 +121,31 @@ describe('the stored half', () => {
       marked.answer = null
     }
   })
-  test("a refusal after the unmarked original carries its verdict as `own`; none where the refusal met a host's limit; none on the final pass's refusal", async () => {
-    const own = { ran: true, short: false, long: true as const, limit: null, tree: '2025' }
+  test("a refusal of the marked compile's carries its verdict as `own`; the final pass's names none", async () => {
+    const own = { ran: true, short: false, long: true as const, tree: '2025' }
     try {
-      marked.answer = { refused: 'compile', why: "the paper's own source has 5 pages, arXiv's PDF 4", own, ms: {} }
+      marked.answer = { refused: 'compile', why: "the paper makes 5 pages, arXiv's PDF has 4", own, ms: {} }
       expect((await run(null)).end).toEqual({
         ok: false,
         why: 'cannot-typeset',
-        detail: "the marked compile: compile: the paper's own source has 5 pages, arXiv's PDF 4",
+        detail: "the marked compile: compile: the paper makes 5 pages, arXiv's PDF has 4",
         own,
       })
-      // (a host's limit met, whatever the verdict says: nothing of the paper's own to hand over)
-      marked.answer = { refused: 'compile', why: 'no compile left', limit: 'budget', own, ms: {} }
-      expect((await run(null)).end).not.toHaveProperty('own')
-      // (a marked original that stood, its final pass refused: ours or the host's, never the own source's)
       marked.answer = {
         pdf: new Uint8Array([1]),
         log: 'the marked log',
         options: structuredClone(OPTIONS),
         ms: { probe: 0, compile: 0 },
-        base: { refused: 'final', why: 'the pass did not run through' },
+        base: { refused: 'final', why: 'a special the driver could not draw' },
         probeLog: 'the probe log',
       }
       expect((await run(null)).end).toEqual({
         ok: false,
         why: 'cannot-typeset',
-        detail: 'the final pass: refused: the pass did not run through',
+        detail: 'the final pass: refused: a special the driver could not draw',
       })
     } finally {
       marked.answer = null
     }
-  })
-  test("the host's `tried` reaches the marked compile, whose refusal of TeX's names every tree tried (paper.ts texs); none given, none", async () => {
-    await run(null, FACTS, { tried: ['2025'] })
-    expect(vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]).toMatchObject({ tried: ['2025'] })
-    await run(null)
-    expect(vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]).toMatchObject({ tried: null })
   })
 })

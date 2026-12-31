@@ -1457,8 +1457,9 @@ describe('an element’s text across a line TeX ended inside a word', () => {
 
 describe('an element’s text across a line’s end, decided by its source through locate', () => {
   // ("an anti-" ends the first line, "inflammatory" begins the second: the element's glyphs 4..23)
-  const B = docOf([{ lines: ['see an anti-', 'inflammatory here'] }])
-  const read = (el: Piece, around: Piece[] = [text('see '), el, text(' here')]) => {
+  const read = (el: Piece, after = ' here') => {
+    const around = [text('see '), el, text(after)]
+    const B = docOf([{ lines: ['see an anti-', `inflammatory${after}`] }])
     const u: InstrumentUnit = { id: unitId('para', around), kind: 'para', content: around }
     const ins = instrument(B, [u], (_, _n, j) => (j >= 4 && j <= 23 ? [0, ROLE.element, 1] : [0, ROLE.text, -1]))
     return locate(ins, B, align(B, B)).members[0]!.elements.find(([id]) => id === '1')?.[1]
@@ -1469,7 +1470,7 @@ describe('an element’s text across a line’s end, decided by its source throu
   })
   it('keeps the hyphen the unit’s text writes, where the element’s TeX does not state the word', () => {
     const el: Piece = { t: 'el', id: '1', kind: 'macro', src: '\\term{x}' }
-    const said = read(el, [text('see '), el, text(' here, an anti-inflammatory one')])
+    const said = read(el, ' here, an anti-inflammatory one')
     expect(said?.text).toBe('an anti-inflammatory')
     // (stated nowhere: TeX's rules, as before)
     expect(read(el)?.text).toBe('an antiinflammatory')

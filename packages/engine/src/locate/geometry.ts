@@ -41,11 +41,11 @@ import { gapsOf } from './gaps.ts'
 import {
   field,
   type GroupBox,
-  INKED_CLASSES,
   type Member,
   ON_ROW,
   piecesOf,
   standsOn,
+  stateSet,
   travellingInk,
   type Work,
 } from './work.ts'
@@ -76,7 +76,7 @@ export const LABEL_KIND: Record<string, Label['kind']> = {
 export const ON_BASE = 0.05
 
 export function lineGeometry(w: Work, owned: Claims): void {
-  const { ins, B, inkA, m, pageA, pageB, placeSpan, unitB, roleB, emptyPiece, outsidePiece, gA, atA } = w.ix
+  const { ins, B, inkA, m, pageA, pageB, unitB, roleB, outsidePiece, gA, atA } = w.ix
   const { glyphsOf, paraEnds } = w.ix
   const { members, units, jointPiece } = w
   const trailSep = field(w, 'trailSep')
@@ -651,63 +651,18 @@ export function lineGeometry(w: Work, owned: Claims): void {
         const breaks = urlBreaks(gl.map(gA), el.copy ?? classOf.get(id)?.copy ?? '')
         if (breaks.length) el.breaks = breaks
       }
-      // (a text macro none of whose glyphs the instrument gives it, 1810.04805v2's \bert set as "BERT", the unit's text: its
-      // text the unit's own text glyphs between its two points on B, its rendering among the unit's characters; its ink stays
-      // the unit's text's)
-      const cls = classOf.get(id)?.cls
-      const span = placeSpan.get(`${mem.unit}|${id}`)
-      if (!gl.length && (cls === 'macro' || cls === 'umacro') && span) {
-        const mine = new Set(mem.text)
-        const between: number[] = []
-        for (let b = span[0]; b < span[1]; b++) {
-          const a = m.bToA[b] as number
-          if (unitB[b] === mem.unit && roleB[b] === ROLE.text && a >= 0 && mine.has(a)) between.push(a)
-        }
-        if (between.length && !between.some((a) => gA(a).nu)) el.text = textOf(between.map(gA), lineEnds)
-      }
-      // (an element of no ink states which of three it is, of a class the reading draws from
-      // its ink (INKED_CLASSES): TeX set nothing for it, its text '' — both its places stated and no glyph of B between them,
-      // or the instrument's `empty` (its probe said it sets none, or its points prove it set none of its own: 2610.19159v1's
-      // `\trajectoryMark{}`, 2402.10294v1's `\url` in `\urldef\tempurl`) —; or TeX set it before the unit's start point,
-      // outside the unit's text: El.keep, its ink never erased (the instrument's `outside`); with neither, its ink was not
-      // found, and the reading leaves its unit the original's. An empty ink of a visible class read as TeX's nothing would leave
-      // 2608.25210v2 p7's algorithm erased under one line, 2402.10294v1's reference [1] drawn without its year. A piece of an
-      // author's run but its first (phase 2, trails.ts runOf: `\orcidID` after `\inst`, set past the end mark with no point
-      // between them) is stated so too: what TeX set for it stands in the first's ink, drawn once where the translation sets
-      // that one)
-      const emptySpan = !!span && span[0] === span[1]
-      const stated = cls ?? p.kind
-      if (!ink.length && el.text === undefined && INKED_CLASSES.has(stated)) {
-        if (
-          emptySpan ||
-          emptyPiece.has(`${mem.unit}|${id}`) ||
-          jointPiece.has(`${mem.unit}|${id}`) ||
-          runShared.has(`${mem.unit}|${id}`)
+      // (a command without ink of its own, by what TeX set for it (Member.sets): a macro whose glyphs are the unit's text, their text,
+      // its ink staying the unit's text's. A piece of an author's run but its first (phase 2, trails.ts runOf: `\orcidID` after
+      // `\inst`, set past the end mark with no point between them) sets nothing: what TeX set for it stands in the first's ink, drawn
+      // once where the translation sets that one)
+      const key = `${mem.unit}|${id}`
+      const set = jointPiece.has(key) || runShared.has(key) ? '' : mem.sets?.get(id)
+      if (!gl.length && typeof set === 'object')
+        el.text = textOf(
+          set.flatMap((b) => ((m.bToA[b] as number) >= 0 ? [gA(m.bToA[b] as number)] : [])),
+          lineEnds,
         )
-          el.text = ''
-        else if (outsidePiece.has(`${mem.unit}|${id}`)) el.keep = 1
-        // (an inked macro whose ink nothing on the page bounds (no closing point, a paper's macro's; no opening point where it is
-        // glued to the word before it; or set after its unit's end point) is stated by the text TeX set for it where the document
-        // uses it, every glyph stated as itself (PieceClass.told, the loop's first pass's ask; PDF-READER §18.80):
-        // elsarticle's `\sep` set as "," in 2610.38269v1's keywords, glued to the word
-        // before it, and in 2610.20848v1's after the unit's end point. Its glyphs stay the unit's text's, as a text macro's do
-        // (\bert above); one whose text TeX did not state glyph by glyph stays not found, and one the probe states a text for
-        // (PieceClass.text) is stated by that later)
-        else if ((cls === 'macro' || cls === 'umacro') && classOf.get(id)?.told && !classOf.get(id)?.text) {
-          el.text = classOf.get(id)!.told!
-          mem.told ??= new Set()
-          mem.told.add(id)
-        }
-      }
-      // (a symbol or a space of no ink TeX set before the unit's start point, outside its text (the instrument's `outside`): the
-      // unit's edge the start mark passes over, its ink the original's, kept with the label (PDF-READER §18.83), El.keep, drawn
-      // as nothing. Stated as a symbol to draw, it was drawn beside the bullet that stays: 2610.19159v1's 44 items of a
-      // hand-made list, `\noindent\textbullet\ The …`, read "• •")
-      else if (!ink.length && (stated === 'symbol' || stated === 'space') && outsidePiece.has(`${mem.unit}|${id}`))
-        el.keep = 1
-      // (a symbol the instrument states sets nothing of its own (`empty`): TeX let no mark stand between a macro and the sign
-      // after it, and the macro's ink, read to the text after it, holds the sign: 2509.03767v1's `\Ri$\sim$3.9`, its ∼ drawn twice)
-      else if (!ink.length && stated === 'symbol' && emptyPiece.has(`${mem.unit}|${id}`)) el.text = ''
+      stateSet(el, classOf.get(id)?.cls ?? p.kind, set, outsidePiece.has(key))
       mem.elements.push([id, el])
     }
     // its trail (phase 2, trails.ts): an element of no piece, its ink a crop's, its text its glyphs'

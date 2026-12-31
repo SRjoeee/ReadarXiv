@@ -3,9 +3,8 @@ import { DVI_MARK_DEF, lastTexLog, MARK_DEF, dviEngine } from '../../packages/en
 import { DVI_LAYOUT_TEX, DVI_POINTS_TEX, LAYOUT_CLASSES, LAYOUT_TEX, POINTS_TEX } from '../../packages/engine/src/marks/marks.ts'
 import { openPaper, originalFiles, probeFiles } from '../../packages/engine/src/compile/live.ts'
 import { markedOfPaper } from '../../packages/engine/src/compile/paper.ts'
-import type { Compiled, CompileRequest } from '../../packages/engine/src/compile/live.ts'
+import type { Compiled, CompileRequest, Spans } from '../../packages/engine/src/compile/live.ts'
 import type { SourceUnit } from '../../packages/engine/src/source/latex-front.ts'
-import type { UnitLines } from '../../packages/engine/src/compile/tex-errors.ts'
 
 // A paper arXiv compiles with `latex` (its 00README's compiler: pdfTeX in DVI mode, \pdfoutput 0, the DVI made a PDF by
 // dvipdfmx here): the marks as xdvipdfmx's specials, a `pdf:dest` and a `pdf:code` point, after the marks' own TeX, so that a
@@ -100,7 +99,7 @@ describe('the DVI marks', () => {
 
   it('every unit on the lines it stood on: the DVI marks add no line', () => {
     const at = (p: ReturnType<typeof paperOf>) => {
-      const spans: { lines?: () => UnitLines<SourceUnit>[] } = {}
+      const spans: Spans = {}
       originalFiles(p, { layout: LAYOUT_CLASSES, switches: SWITCHES, inkless: [], spans })
       return (spans.lines?.() ?? []).map(x => [x.file, x.first, x.last])
     }
@@ -111,11 +110,11 @@ describe('the DVI marks', () => {
 
   it('markedOfPaper asks the host for `latex`, the probe and the marked original with the DVI marks', async () => {
     const p = paperOf('latex'), asked: CompileRequest[] = []
-    const compile = async (req: CompileRequest): Promise<Compiled> => { asked.push(req); return { ok: false, log: '' } }
+    const compile = async (req: CompileRequest): Promise<Compiled> => { asked.push(req); return { ok: true, log: asked.length > 1 ? 'This is pdfTeX\n! Emergency stop.\n' : 'This is pdfTeX\nLAYOUT-PROBE 1 lineskip 1.0pt 0.0pt\n', files: new Map() } }
     await markedOfPaper(p, { compile })
-    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.length).toBeGreaterThan(1)
     for (const r of asked) expect(r.engine).toBe('latex')
-    expect(main(asked[0]?.overrides ?? new Map())).toContain(DVI_LAYOUT_TEX)
+    for (const r of asked) expect(main(r.overrides)).toContain(DVI_LAYOUT_TEX)
     // a host that runs no latex: refused before any compile, as before
     const none: CompileRequest[] = []
     const r = await markedOfPaper(p, { compile: async req => { none.push(req); return { ok: false, log: '' } }, engines: ['pdflatex', 'xelatex', 'lualatex'] })

@@ -64,6 +64,19 @@ export const runPdflatex = (files: Files, passes = 3, main = 'main.tex', options
   return inImage(files, stem, passes > 1, ['sh', '-c', PASSES, 'sh', stem, String(passes)], options)
 }
 
+/** the host these tests give the marked compile (live.ts CompileRequest): each request one pass of pdflatex over the paper's
+ *  `files` and its own over them, every file it left given back; `runs`, each pass, the last the marked original's. `options`:
+ *  docker's own */
+export const hostOf = (files: Files, options: readonly string[] = []) => {
+  const runs: TexRun[] = []
+  const compile = async ({ main, overrides }: { main: string; overrides: Files }) => {
+    const c = await runPdflatex(new Map([...files, ...overrides]), 1, main, options)
+    runs.push(c)
+    return { ...c, files: c.written }
+  }
+  return { runs, compile }
+}
+
 /** every compile's date, the lab's (scripts/make-sample-bundle.mjs) */
 const EPOCH = 1791244800
 /** latexmk with pdflatex over main.tex, as the web container runs it: one pass alone unless `rerun`, every file it left where

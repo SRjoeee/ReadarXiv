@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { openPaper, originalFiles, probeFiles } from '../../packages/engine/src/compile/live.ts'
-import { unbalancedUnits } from '../../packages/engine/src/compile/guard.ts'
-import { LAYOUT_CLASSES } from '../../packages/engine/src/marks/marks.ts'
-import type { SourceUnit } from '../../packages/engine/src/source/latex-front.ts'
-import type { UnitLines } from '../../packages/engine/src/compile/tex-errors.ts'
 import { sourceHash } from '../../packages/engine/tests/helpers/unit-harness.ts'
 import { inMemory } from '../../packages/engine/src/source/latex-front.ts'
 import { analyze } from '../../packages/engine/src/source/paper-meta.ts'
@@ -86,12 +82,6 @@ describe('a source\'s line ends are read as TeX reads them: CRLF and a lone CR a
     const longer = body(11, 'a'), crlf = body(10, 'b').replace(/\n/g, '\r\n').replace(/ /g, '\r\n')
     expect(crlf.length).toBeGreaterThan(longer.length)
     expect(analyze(inMemory(new Map([['a.tex', enc(crlf)], ['b.tex', enc(longer)]]))).main).toBe('b.tex')
-  })
-  it('the guard reads a lone-CR file as the marked one is written: its braces balance (a comment ends at the line\'s CR)', () => {
-    const tex = '\\documentclass{article}\r\\begin{document}\r\\textbf{Bold % c\r} A first paragraph of the paper.\r\rA second paragraph of the paper.\r\\end{document}\r'
-    const p = paper(tex), spans: { lines?: () => UnitLines<SourceUnit>[]; skip?: number } = {}
-    const files = originalFiles(p, { layout: LAYOUT_CLASSES, spans })
-    expect(unbalancedUnits(p, files, spans.lines?.() ?? [], spans.skip)).toEqual({ units: new Set(), other: false })
   })
   it('the probe of a lone-CR main file finds its \\begin{document}: the preamble, one document', () => {
     // (a comment in the preamble: read to its LF, it took the rest of a lone-CR file, \\begin{document} with it)

@@ -167,8 +167,8 @@ function bracketsOf(pg: DocPage, start: RegExp, end: RegExp): Bracket[] {
   }
   return out
 }
-/** each body TeX shipped on a page of B (marks.ts POINT_CLASSES.body: `bs<n>`, `be<n>` round each column's box \@makecol makes,
- *  or round the text block \@outputpage ships where none was made) and each float's box (POINT_CLASSES.float: `fs<n>`, `fe<n>`;
+/** each body TeX shipped on a page of B (marks.ts POINTS_TEX: `bs<n>`, `be<n>` round each column's box \@makecol makes,
+ *  or round the text block \@outputpage ships where none was made) and each float's box (`fs<n>`, `fe<n>`;
  *  a double float and a column's top and bottom floats are added outside the column's box): what TeX shipped of the paper's
  *  text. Its head, its foot and a picture shipped out over the page (pdfpages' page, eso-pic's) are in none */
 const shippedOf = (pg: DocPage): Bracket[] => [

@@ -16,7 +16,6 @@ export { leftSideOf } from './pipeline/left-side.mjs'
 export { checkOurBase, layerOfPaper, layoutRecordOf } from './pipeline/page-pass.mjs'
 export { leftOfPart, leftReach } from './pipeline/left-part.mjs'
 export type { LeftSide } from './pipeline/left-side.mjs'
-export { texErrors, unitsAtErrors } from './pipeline/tex-errors.mjs'
 // the layout file
 export { LABEL_KINDS, LAYOUT, LAYOUT_CAP, LAYOUT_DEPTH, LAYOUT_VALUES, LayoutRefusal, PAGE_TEXT_ALL, PAGE_TEXT_KINDS, PH_FLAG, PH_KINDS, TEXT_MAX, UNIT_FLAG, UNIT_KINDS, VERSION_MAX, checkLayout, encodeLayout, indexLayout, isPageText, isPaperId, parseLayout } from './layout/file.mjs'
 export { COORD_MAX, PAGES_MAX, PIECES_MAX, STRING_MAX, boundedJson, checkKeys, checkPages, checkViews, countValues, inView, isInteger, isNumber, isObject, isVersionToken, told, utf8Strict } from './layout/json.mjs'
@@ -24,8 +23,8 @@ export { DISPLAY, FOLLOWERS, GLYPHS_PIECE, INK_BUDGET, INK_TEXT_MAX, INVISIBLE, 
 export { DEFAULT_RULES, WHOLE_RULES, fontName, makeLayout } from './layout/make.mjs'
 export { GLYPHS_PAGE, OPS_CAP } from '@readarxiv/engine'
 export { readArxivText } from './layout/arxiv.mjs'
-export { handoverOf, layoutMarksOfPaper, markedOfPaper } from './layout/paper.mjs'
-export type { FinalPass, OwnVerdict } from './layout/paper.mjs'
+export { handoverOf, HostFailure, layoutMarksOfPaper, markedOfPaper } from './layout/paper.mjs'
+export type { FinalPass, HostFault, OwnVerdict } from './layout/paper.mjs'
 // the TeX Live year arXiv's PDF says it was built on (its pdfTeX banner), read before any compile
 export { compilerOfPdf, texLiveOfPdf } from './layout/guard.mjs'
 // our compile as the base page (BUNDLE 8): the checks the final pass and our pages pass, and arXiv's date the compiles take
