@@ -14530,8 +14530,9 @@ out otherwise all the same is not laid (§18.127), whatever made it so.
 **Where the marked compile is not the paper, it is made once more, and no more than once.** Some mark of ours stands where TeX reads
 no text: in a length, a name, a key. Which one is TeX's to say, by the line each error names (`compile/guard.ts` `errorLines`). The
 units written on those lines, in the marked file whose line reads as TeX shows it, are written as the paper has them, and with them
-every babel name; the paper is then compiled as the first time, from no file of the first. The words of such a unit are read off
-arXiv's page, as any text no unit of the source owns (`inkorphan`). A line counts in what TeX says of an error alone, for a paper may
+every babel name; the paper is then compiled as the first time, but with no ask and with its own bitmaps (§19.7), from no file of the
+first. The words of such a unit are read off arXiv's page, as any text no unit of the source owns (`inkorphan`). A line counts in
+what TeX says of an error alone, for a paper may
 write `l.999` to its log: from the error's `!` to the first empty line. Where TeX names none there, the error may be LaTeX's or a
 package's, whose message has empty lines of its own: its line is read after the one that ends the message (`Type  H <return>  for
 immediate help.`; LaTeX3's `For immediate help type H <return>.`), up to the next error. Where that is not the paper either, it is
@@ -15246,11 +15247,11 @@ the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12)
   'final', why }` where dvipdfmx could not draw a special of the page. A paper whose files never settle is taken at its fifth pass,
   as latexmk takes it: its pages must still be arXiv's, and each unit's words its source's. A pass that did not run through, or one that
   asks another bibliography than BibTeX's one, is no reason to compile the paper another way (§18.135).
-- **A full pass under pdfTeX writes a blank pixel for each bitmap** (`packages/engine/src/compile/live.ts` `BLANK_BITMAPS`, which
-  `blankOf` puts on the pass's first line, 2026-12-31). pdfTeX copies a plain PNG's data as it stands (its log says `PNG copy`),
-  but decodes and compresses again, in every full pass, one that is interlaced or holds an alpha, a gamma, a colour space or a
-  background colour, and nothing reads the samples: B is read for where TeX set each glyph, rule and image (the bullet below),
-  and the pictures a reader sees are arXiv's PDF's.
+- **A full pass under pdfTeX writes a blank pixel for each bitmap** (`packages/engine/src/compile/live.ts` `BLANK_BITMAPS`,
+  which `blankOf` puts on the pass's first line, in a paper's first compile, 2026-12-31). pdfTeX copies a plain PNG's data as it
+  stands (its log says `PNG copy`), but decodes and compresses again, in every full pass, one that is interlaced or holds an
+  alpha, a gamma, a colour space or a background colour, and nothing reads the samples: B is read for where TeX set each glyph,
+  rule and image (the bullet below), and the pictures a reader sees are arXiv's PDF's.
   - **The hook.** `pdftex.def` reads a picture's size with `\pdfximage` (`\Gread@png`), keeps `\pdfrefximage<n>` in a
     macro named by the file and its options, and trims, clips, scales, boxes and turns that macro. TeX writes only what a
     `\pdfrefximage` set. So the rest of the full pass's first line lets the driver read the paper's own file, then makes
@@ -15280,11 +15281,12 @@ the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12)
     fifth pass, and would be at its fourth. The asks go the same way in the draft that carries them, in the same place in the
     code, but that pass is one of the five, as it was before the pixel. To run through is to come to the document's end and leave
     a PDF: TeX reads its fonts' files after its last page, and may want for one there. A compile the host ended (time, memory, a
-    signal) is no pass of either kind, and is thrown as ever.
-  - **Why not once a paper.** Until 2027-01-01 the pixel was in the first of a paper's two compiles alone, and the second was its way
-    back. A pass that dies among the pictures has not come to what follows them, and names lines that did not stop it. A template
-    that begins a page before a section by its title, whose mark is an error after 1,040 pictures, was a page short in the second
-    compile and refused; an unknown float option before the pictures, which TeX passes, took the marks off the caption on its line.
+    signal) is no pass of either kind, and is thrown as ever. The paper's one compile more writes its own bitmaps from its first
+    full pass, as it holds no ask and marks no babel name: a paper the pixel set on another number of pages is saved there.
+  - **Why that compile is not the only way back**, as it was until 2027-01-01. A pass that dies among the pictures has not come
+    to what follows them, and names lines that did not stop it. A template that begins a page before a section by its title,
+    whose mark is an error after 1,040 pictures, was a page short in the second compile and refused; an unknown float option
+    before the pictures, which TeX passes, took the marks off the caption on its line.
   - **Every caller's B holds it**, for `markedOfPaper` has no option for it. The lab's bases of today's engine
     (`lab/pdf/spikes/layer-fixtures.mjs`, `figure-final.mjs`), which are drawn as pages, show the pixels where they are made again.
   - **pdfTeX alone**, 766 of the 814 papers: under XeTeX, LuaTeX and `latex` every request is as it was, and so it is for
@@ -15303,10 +15305,9 @@ the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12)
     it includes one (`\pdflastximage`, `\pdflastximagepages`, `\pdflastximagecolordepth`) finds the pixel's: 0 of the 814
     papers' readable files do. One that prints or branches on an object's number (`\pdflastobj`) finds another number: one
     paper reads it, for the object it has just made. A paper that holds a file named `axt-blank.png` of its own loses it
-    in a full pass: none does (`axt-` is ours). Only where that keeps a pass from running through is it
-    made again without the pixel: a paper set on another number of pages is refused, for its second compile holds the pixel as
-    the first does. And a paper of about a thousand pictures or more whose draft sets frames is past the website's files in that
-    draft: it is refused.
+    in a full pass: none does (`axt-` is ours). Where that ends TeX or changes the number of pages the paper is set again without
+    the pixel; where it changes neither, nothing tells. And a paper of about a thousand pictures or more whose draft sets frames
+    is past the website's files in that draft: it is refused.
 - **B is kept without its images' pixels** (`packages/engine/src/sparse.ts` holesOf, pack, unpack; the coordinator's ruling
   of 2026-11-13). The instrument keeps B, the marked compile's PDF, so that a later prepare need not run TeX again, and
   every reading of B is PDF.js's worker guarded so that no image's pixels are decoded: an image XObject gives the operator list

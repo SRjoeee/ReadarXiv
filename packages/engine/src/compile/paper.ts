@@ -8,8 +8,9 @@
 //   2. the marked original (live.ts originalFiles), one pass at a time, the first a draft and every later one in full, until a
 //      pass writes back the files it was given: that pass is the marks' PDF, their log and the base page at once
 //   3. it is the paper where TeX came to the document's end with arXiv's pages. Where it did not, it is written once more
-//      without the marks on the lines TeX's errors name, and compiled the same way. Where that is not the paper either, the
-//      paper is refused, and the host may compile it on another TeX Live tree (handoverOf)
+//      without the marks on the lines TeX's errors name, and compiled the same way, with no ask, no babel name marked and its
+//      own bitmaps, the pixel written for each in the first compile (live.ts BLANK_BITMAPS) being ours too. Where that is not
+//      the paper either, the paper is refused, and the host may compile it on another TeX Live tree (handoverOf)
 // The compile and the opening are the caller's (a native TeX Live and PDF.js in Node, the TeX page and a worker in a
 // browser), so that this imports neither PDF.js nor a `node:*` module.
 import { jobName, lastTexLog, latin1, latin1Bytes, normalizePath, texText } from '../source/latex-front.ts'
@@ -372,7 +373,7 @@ export async function markedOfPaper(
         },
         carried: again ? null : carried,
         bound: filesBound,
-        blank: engine === 'pdflatex' && paper.fsys.list().some((p) => /\.(?:png|jpe?g)$/i.test(p)),
+        blank: !again && engine === 'pdflatex' && paper.fsys.list().some((p) => /\.(?:png|jpe?g)$/i.test(p)),
         asks: again || !asks.asked.length ? null : asks,
         answered: (u) => {
           uses = u.texts ?? []

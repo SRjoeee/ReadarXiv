@@ -1,7 +1,8 @@
 // The marked compile (compile/paper.ts markedOfPaper) on compile doubles: no TeX runs, every answer is written here.
 //   - its passes: the first a draft of the marked files, every later one the whole page, each given every file the passes before it
 //     wrote, until a pass writes back what it was given: that pass is the marks' PDF, their log and the base page
-//   - the blank pixel a full pass writes for each of the paper's bitmaps; one that does not run through with it is no pass
+//   - the blank pixel a full pass of the first compile writes for each of the paper's bitmaps; one that does not run through with
+//     it is no pass
 //   - its one test, and what follows where it fails: TeX came to the document's end with arXiv's pages; else the units on the lines
 //     TeX's errors name are written as the paper has them and the paper is compiled once more; else it is refused with the verdict
 //     by which a host hands it to another TeX Live tree
@@ -314,7 +315,7 @@ describe('a full pass writes a blank pixel in the place of each bitmap (live.ts 
     },
   )
 
-  it("what the paper's one compile more is made of is judged by a pass that ran through, and it writes the pixel as the first does", async () => {
+  it("the paper's one compile more is asked for and unmarked by a pass that ran through, and writes the paper's own bitmaps", async () => {
     // (the pass with the pixel dies after an error on the first paragraph's line; the paper's own, on the second's)
     const line = async (words: string) => {
       const lines = main((await run(holding('a.eps'), passes)).asked[1]).split('\n'),
@@ -323,16 +324,17 @@ describe('a full pass writes a blank pixel in the place of each bitmap (live.ts 
     }
     const early = died(`${TEX}${await line('We use')}(./main.tex [1]`),
       wrong = fullOf({ 'main.aux': AUX }, P2, logOf(await line('Another'), 2))
-    const { asked, made } = await run(holding(), [draftOf(), early, wrong, draftOf(), early, fullOf()], { pages: 1 })
-    const none = await run(holding('a.eps'), [draftOf(), wrong, draftOf(), fullOf()], { pages: 1 })
-    expect(asked.map((q) => q.overrides.has(pixel))).toEqual([false, false, true, false, false, true, false])
-    expect(asked.filter((q) => !q.overrides.has(pixel)).map(entire)).toEqual(none.asked.map(entire))
+    const again = [draftOf(), moved, fullOf({ 'main.aux': AUX2 }, P3)]
+    const { asked, made } = await run(holding(), [draftOf(), early, wrong, ...again], { pages: 1 })
+    const none = await run(holding('a.eps'), [draftOf(), wrong, ...again], { pages: 1 })
+    expect(asked.map((q) => q.overrides.has(pixel))).toEqual([false, false, true, false, false, false, false])
+    expect(asked.toSpliced(2, 1).map(entire)).toEqual(none.asked.map(entire))
     expect(result(made)).toEqual(result(none.made))
-    expect(made).toMatchObject({ pdf: P2, unmarked: [1] })
-    // (and one that ran through, with a page too many, is judged as the paper's own is)
-    const long = await run(holding(), [draftOf(), wrong, draftOf(), fullOf()], { pages: 1 })
-    expect(long.asked.map((q) => q.overrides.has(pixel))).toEqual([false, false, true, false, true])
-    expect(long.asked.map(plain)).toEqual(none.asked.map(entire))
+    expect(made).toMatchObject({ pdf: P3, unmarked: [1] })
+    // (one that ran through with the pixel, with a page too many: the pixel may be what set it so, and the paper is still saved)
+    const long = await run(holding(), [draftOf(), whole(wrong), ...again], { pages: 1 })
+    expect(long.asked.map((q) => q.overrides.has(pixel))).toEqual([false, false, true, false, false, false])
+    expect(long.asked.slice(3).map(entire)).toEqual(none.asked.slice(3).map(entire))
     expect(result(long.made)).toEqual(result(none.made))
   })
 

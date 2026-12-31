@@ -234,13 +234,14 @@ export const NO_DRIVER_GROUP = ['pdftex.def', 'luatex.def']
       `\\AddToHook{file/${def}/after}{\\ifcsname Gread@transgroupfalse\\endcsname\\expandafter\\let\\csname Gread@transgrouptrue\\expandafter\\endcsname\\csname Gread@transgroupfalse\\endcsname\\fi}`,
   )
   .join('')
-/** What a full pass under pdfTeX holds after that line (blankOf): a blank pixel written in the place of each bitmap \includegraphics
- *  sets. pdfTeX decodes and compresses again, in every full pass, a PNG that is interlaced or holds an alpha, a gamma, a colour
- *  space or a background colour, and nothing reads the samples: the pass's PDF is read for positions alone. pdftex.def reads a
- *  picture's size with \pdfimage's primitive, keeps the \pdfrefximage that sets it in a macro of the file's name and options, and
- *  trims, clips, scales and turns that macro; TeX writes only what a \pdfrefximage set. So the driver's own reading runs first, over
- *  the paper's own file, and then its macro is made to set BLANK_PNG at the width and height it read. No file of the paper's
- *  changes: what a paper itself asks of one (\pdffilesize, a hash, its bytes) is answered as before. Left as they are:
+/** What a full pass of a paper's first compile under pdfTeX holds after that line (blankOf): a blank pixel written in the place of
+ *  each bitmap \includegraphics sets. pdfTeX decodes and compresses again, in every full pass, a PNG that is interlaced or holds
+ *  an alpha, a gamma, a colour space or a background colour, and nothing reads the samples: the pass's PDF is read for positions
+ *  alone. pdftex.def reads a picture's size with \pdfimage's primitive, keeps the \pdfrefximage that sets it in a macro of the
+ *  file's name and options, and trims, clips, scales and turns that macro; TeX writes only what a \pdfrefximage set. So the
+ *  driver's own reading runs first, over the paper's own file, and then its macro is made to set BLANK_PNG at the width and height
+ *  it read. No file of the paper's changes: what a paper itself asks of one (\pdffilesize, a hash, its bytes) is answered as
+ *  before. Left as they are:
  *    - a macro that is not the driver's own (\ifx: a paper's or a package's), and a driver without \Gin@attr@hash;
  *    - a PDF under a bitmap's name (its colour depth is 0), whose glyphs are read; a bitmap of one bit, as the pixel is, and
  *      so the pixel itself where a picture is set again;
