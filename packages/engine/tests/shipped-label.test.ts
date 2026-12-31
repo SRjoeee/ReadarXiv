@@ -20,8 +20,10 @@ type G = {
   bottom: number
 }
 /** the paragraph (unit 1) and a unit TeX shipped inside its range (unit 0): `inline`, set on the paragraph's own line after
- *  its words; else a note at the column's foot, its number first on its line */
-function page(o: { inline?: boolean } = {}) {
+ *  its words; `line`, on a line of the paragraph's own between the words given; else a note at the column's foot, its number
+ *  first on its line, or a `mark` right before its first word, as \@makefntext sets one, `gap` points between them */
+type Shape = { inline?: boolean; line?: readonly [string, string]; mark?: string; gap?: number }
+function page(o: Shape = {}) {
   const glyphs: G[] = []
   const points: { name: string; glyph: number; box: number }[] = []
   // (TeX's paragraph starts, `q<n>`: the paragraph's alone; REVTeX's notes state none of their own)
@@ -51,8 +53,14 @@ function page(o: { inline?: boolean } = {}) {
     points.push({ name: '0s', glyph: glyphs.length, box: 0 })
     run('Inner', 135, 688, 10)
     points.push({ name: '0e', glyph: glyphs.length, box: 0 })
+  } else if (o.line) {
+    run(o.line[0], 72, 676, 10)
+    points.push({ name: '0s', glyph: glyphs.length, box: 0 })
+    run('Inner', 135, 676, 10)
+    points.push({ name: '0e', glyph: glyphs.length, box: 0 })
+    run(o.line[1], 165, 676, 10)
   } else {
-    run('2', 56, 95, 6)
+    run(o.mark ?? '2', o.mark ? 62 - 3 * o.mark.length - (o.gap ?? 0) : 56, 95, 6)
     points.push({ name: '0s', glyph: glyphs.length, box: 0 })
     run('Anoteofours.', 62, 92, 8)
     points.push({ name: '0e', glyph: glyphs.length, box: 0 })
@@ -63,14 +71,14 @@ function page(o: { inline?: boolean } = {}) {
 }
 // (the note an earlier unit than the paragraph, as the source holds them: a note written before the paragraph that crosses the
 // column, its text claimed first)
-const units = [
-  { kind: 'footnote', src: 'A note of ours.' },
-  { kind: 'para', src: 'Our paragraph goes on and ends.' },
+const unitsOf = (o: Shape) => [
+  { kind: 'footnote', src: o.line ? 'Inner' : 'A note of ours.' },
+  { kind: 'para', src: `Our paragraph goes on ${(o.line ?? []).join(' ')} and ends.` },
 ]
 /** each glyph's owner, as text: the glyphs of `s` (their order on the page) */
-const ownersOf = (s: string, o: { inline?: boolean } = {}) => {
+const ownersOf = (s: string, o: Shape = {}) => {
   const pg = page(o)
-  const r = ownOf([pg], { units })
+  const r = ownOf([pg], { units: unitsOf(o) })
   const at = pg.glyphs
     .map((g) => g.u)
     .join('')
@@ -87,5 +95,30 @@ describe("a unit TeX shipped inside another's range, its start opening a line of
 
   it("the other side: a unit set on the paragraph's own line after its words: those words stay the paragraph's", () => {
     expect(ownersOf('with', { inline: true })).toEqual(['u1', 'u1', 'u1', 'u1'])
+  })
+
+  // (2312.15883v2 p1: the authors' notes under a paragraph that crosses the column, "†" and "‡" the paragraph's own words, which
+  // laid a line of its translation over them)
+  it.each(['∗', '*', '†', '‡', '§', '¶', '‖', '∥', '∗∗', '**', '††', '‡‡'])(
+    "a mark of \\fnsymbol's before the note's start, %s, is the note's label as its number is",
+    (mark) => {
+      expect(ownersOf(mark, { mark })).toEqual([...mark].map(() => 'u0.l'))
+      expect(ownersOf('Anote', { mark })).toEqual(Array(5).fill('u0'))
+      expect(ownersOf('goeson', { mark })).toEqual(Array(6).fill('u1'))
+      expect(ownersOf('andends', { mark })).toEqual(Array(7).fill('u1'))
+    },
+  )
+
+  it("such a mark a word's gap before the note's word is left the original's ink (gluedMark), no word of the paragraph's", () => {
+    expect(ownersOf('†', { mark: '†', gap: 3 })).toEqual([null])
+    expect(ownersOf('Anote', { mark: '†', gap: 3 })).toEqual(Array(5).fill('u0'))
+    expect(ownersOf('andends', { mark: '†', gap: 3 })).toEqual(Array(7).fill('u1'))
+  })
+
+  it("the other side: such a mark on a line of the paragraph's own, a unit set in the line after it, stays the paragraph's", () => {
+    // ("A† and B", the unit after them; the mark alone before the unit, the paragraph's words after it on the line)
+    expect(ownersOf('A†andB', { line: ['A†andB', ''] })).toEqual(Array(6).fill('u1'))
+    expect(ownersOf('†', { line: ['†', 'more'] })).toEqual(['u1'])
+    expect(ownersOf('more', { line: ['†', 'more'] })).toEqual(Array(4).fill('u1'))
   })
 })

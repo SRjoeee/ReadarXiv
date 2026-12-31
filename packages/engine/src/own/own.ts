@@ -231,13 +231,19 @@ function paraStartOf(paras: readonly InkPoint[], at: number, region: ArrayLike<n
 }
 /** a head's joint between a babel name and its unit's text, as a label holds it: its punctuation alone */
 const JOINT = /^[.:;,\u2013\u2014-]{1,2}$/u
+/** a mark of LaTeX's \\fnsymbol, the whole of its set (∗ † ‡ § ¶ ‖ ∗∗ †† ‡‡), as a label holds it: what numbers a title's
+ *  notes. One mark is read as another character by the face it is set in: ∗ or *, ‖ or ∥ */
+const FNSYMBOL = /^(?:[∗*]{1,2}|†{1,2}|‡{1,2}|[§¶‖∥])$/u
 
 /**
  * The labels of the units TeX shipped whole inside a unit's range (ownOf's text, from its start `s` to `e`): each other unit
  * whose start and end stand between them in the range's region, the range's glyphs right before that start on the start's line
- * (half the larger size apart across at most, own/stream.ts toStart's line), where they are a label's form (a note's number) and
- * the range sets nothing more on that line after the unit's end: the line is the shipped unit's. A unit TeX set inline in the
- * range's own line keeps the words before it the range's (no label's form), and so does a line the range goes on with after it.
+ * (half the larger size apart across at most, own/stream.ts toStart's line), where they are a label's form (a note's number) or
+ * a mark of \\fnsymbol's, and the range sets nothing more on that line after the unit's end: the line is the shipped unit's. A
+ * unit TeX set inline in the range's own line keeps the words before it the range's (no label's form), and so does a line the
+ * range goes on with after it. (The marks are asked for here alone: label-form.ts's table holds the first of them, and a "†"
+ * elsewhere is its unit's label by where TeX set it, gluedMark. 2312.15883v2 p1's authors' notes, "†" and "‡", were the words of
+ * the paragraph that crosses the column over them.)
  * (REVTeX's grid sets a column's notes inside the body, between the two parts of a paragraph that crosses the column:
  * 2611.16683v1 p3's note number was the paragraph's, which laid a line of its translation over the note.) The range without
  * them, and the work counted on from `work0`
@@ -281,7 +287,7 @@ function shippedLabels(
       if (a === k) continue
       const label = mine.slice(a, k)
       const text = label.map((g) => G[g]!.u ?? '').join('')
-      if (!labelText(text) || !isLabelForm(text, false, form)) continue
+      if (!labelText(text) || !(isLabelForm(text, false, form) || FNSYMBOL.test(labelText(text)))) continue
       const after = end[0] === p ? pages[p - 1]!.points[end[1]]!.glyph : G.length
       if (mine.some((g) => g >= after && onLine(g))) continue
       for (const g of label) glyphs.add(`${p}|${g}`)

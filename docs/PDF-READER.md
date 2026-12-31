@@ -5124,8 +5124,8 @@ The edge cases, decided:
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
 | `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'150'`: three shapes the marking left without a point have theirs, and a display a
 paper's shorthand sets is one of a group of displays, §18.136, and a citation whose class defines its command with no argument is
-its whole call, §18.137; 147 `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set
-as a paragraph of its own keeps its rows, §18.135; 146 the entries of the main job's list are units beside another bibliography
+its whole call, §18.137, and the symbol before a note TeX shipped inside a paragraph is the note's, §18.138;
+147 `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set as a paragraph of its own keeps its rows, §18.135; 146 the entries of the main job's list are units beside another bibliography
 job's, §19.13, and a page whose form holds a source unit's text beside other ink is wrapped, its figures' text units, the figure
 units after it numbered on with them, §19.12; 145 a figure two pages paint, one form, is no page's figure units, and the
 figure units after it are numbered on without it, §19.12; 144 a call of soul's highlight, underline or strike whose argument soul sets
@@ -5616,7 +5616,8 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   where it was read as a macro, on the wire too, with the mark that ends it; every text is the same: 5 units of 2 of the 36
   papers. With it, by the same ruling (`fix/cite-by-its-form`): a citation's keys are no text of the unit where the paper's class
   defines the command with no argument (§18.137), so that unit is another on the wire: 43 units of 2 of 778 papers, none cut
-  elsewhere.
+  elsewhere. And the symbol before a note inside a paragraph that crosses the column is the note's (§18.138): no unit and no
+  marked file moves, the layout of one paragraph and its three notes of one of 38 papers does.
 - 147: the marks that broke papers (2026-12-30, `fix/marks-never-break`, on rebuild/v2 at 717b67bbe), no field added;
   TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays by the coordinator's ruling. The
   marks digest moves: every marked request is another (§18.135). Units: the keys and values of `\setkeys` and `\tikzstyle` are
@@ -13206,8 +13207,8 @@ box from the rule to the next column's head, its crop the page between. And a pa
 column's notes inside its own range: their text is theirs (an earlier unit's text first), but a note's number, set in the paragraph
 TeX began for the note before its start, was the crossing paragraph's text, and that paragraph laid a line of its translation over
 the note. The range's glyphs right before another unit's start shipped whole inside it, on that start's line, are that unit's
-label where they are a label's form and the range sets nothing more on that line after the unit's end (own.ts
-withoutShippedLabels; REVTeX's notes state no paragraph start of their own, so the line, not a point, tells it); a unit set
+label where they are a label's form, or a mark of `\fnsymbol`'s (§18.138), and the range sets nothing more on that line after the
+unit's end (own.ts shippedLabels; REVTeX's notes state no paragraph start of their own, so the line, not a point, tells it); a unit set
 inline after the range's words keeps them the range's (no label's form), as does a line the range goes on with after it.
 
 **Two placeholders TeX joined are one ink.** `(\=A\=T)`: the marking asks TeX, for a paper's macro and the placeholder right
@@ -14570,6 +14571,28 @@ paper defines with no argument and calls in its text, 88 are followed by keys at
 
 **Known limit.** `\newcommand{\citenote}{as cited above}` called as `\citenote{\it really}`: a group of words right after a macro so
 named, which takes none, is read as keys and stays the original's. None of the 778 papers holds one, and no rule is written for it.
+
+### 18.138 A symbol before a note shipped inside a paragraph is the note's, as a number is (the coordinator's ruling of 2026-12-31)
+
+A paragraph that crosses the column holds the column's notes inside its own range, and the glyphs right before a note's start on
+the note's line are the note's label where they are a label's form (§18.117). The form's table (`marks/label-form.ts`) holds `∗`
+and no other footnote symbol. The authors' notes of 2312.15883v2 p1 are marked `∗`, `†` and `‡`: the first was its note's, the
+others the crossing paragraph's words, which laid a seventh line of its translation on "†Corresponding authors.". The case stood
+hidden while that paragraph's citations kept its place unknown (§18.137).
+
+LaTeX marks a title's notes by `\fnsymbol`: `∗ † ‡ § ¶ ‖ ∗∗ †† ‡‡`. So the whole of that set is a label there (`own/own.ts`
+`FNSYMBOL`, in `shippedLabels`), each mark by every character a face reads it as: `∗` or `*`, `‖` or `∥`. The rule's other conditions stand: the
+mark alone before the note's start on its line, and nothing more of the paragraph's on that line. "A† and B" before a unit set in
+the line stays the paragraph's, and so does a mark the paragraph goes on after.
+
+- **Not in the form's table.** The table has six other readers, and a "†" elsewhere is its unit's label by where TeX set it, a script
+  glued to the unit's first word (`gluedMark`): on the word's baseline it is the original's ink (`tests/front/other-sides.test.ts`).
+- **A mark a word's gap before the note's word** is left the original's ink by that same rule, and is no word of the paragraph's.
+
+Over 38 papers one moves, by that paragraph and its three notes. The cases: `packages/engine/tests/shipped-label.test.ts`.
+
+**Known limit.** A note whose text TeX set in part outside its unit's range (2608.03098v1 p1, an address after it on the line) is not
+told so: the paragraph seems to go on with that line, and keeps the mark, as before.
 
 ## 19. The engine's contract
 
