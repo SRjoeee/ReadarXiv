@@ -14586,7 +14586,7 @@ left to a change of its own.
 
 A paragraph that crosses the column holds the column's notes inside its own range, and the glyphs right before a note's start on
 the note's line are the note's label where they are a label's form (§18.117). The form's table (`marks/label-form.ts`) holds `∗`
-and no other footnote symbol. The authors' notes of 2312.15883v2 p1 are marked `∗`, `†` and `‡`: the first was its note's, the
+and no other footnote symbol. One paper's authors' notes are marked `∗`, `†` and `‡`: the first was its note's, the
 others the crossing paragraph's words, which laid a seventh line of its translation on "†Corresponding authors.". The case stood
 hidden while that paragraph's citations kept its place unknown (§18.137).
 
@@ -14602,7 +14602,7 @@ the line stays the paragraph's, and so does a mark the paragraph goes on after.
 
 Over 38 papers one moves, by that paragraph and its three notes. The cases: `packages/engine/tests/shipped-label.test.ts`.
 
-**Known limit.** A note whose text TeX set in part outside its unit's range (2608.03098v1 p1, an address after it on the line) is not
+**Known limit.** A note whose text TeX set in part outside its unit's range (an author's, its address after it on the line) is not
 told so: the paragraph seems to go on with that line, and keeps the mark, as before.
 
 ## 19. The engine's contract

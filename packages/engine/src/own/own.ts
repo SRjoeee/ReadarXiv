@@ -242,7 +242,7 @@ const FNSYMBOL = /^(?:[∗*]{1,2}|†{1,2}|‡{1,2}|[§¶‖∥])$/u
  * a mark of \\fnsymbol's, and the range sets nothing more on that line after the unit's end: the line is the shipped unit's. A
  * unit TeX set inline in the range's own line keeps the words before it the range's (no label's form), and so does a line the
  * range goes on with after it. (The marks are asked for here alone: label-form.ts's table holds the first of them, and a "†"
- * elsewhere is its unit's label by where TeX set it, gluedMark. 2312.15883v2 p1's authors' notes, "†" and "‡", were the words of
+ * elsewhere is its unit's label by where TeX set it, gluedMark. The authors' notes of a first page, "†" and "‡", were the words of
  * the paragraph that crosses the column over them.)
  * (REVTeX's grid sets a column's notes inside the body, between the two parts of a paragraph that crosses the column:
  * 2611.16683v1 p3's note number was the paragraph's, which laid a line of its translation over the note.) The range without

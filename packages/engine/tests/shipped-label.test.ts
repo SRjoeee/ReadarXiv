@@ -97,7 +97,7 @@ describe("a unit TeX shipped inside another's range, its start opening a line of
     expect(ownersOf('with', { inline: true })).toEqual(['u1', 'u1', 'u1', 'u1'])
   })
 
-  // (2312.15883v2 p1: the authors' notes under a paragraph that crosses the column, "†" and "‡" the paragraph's own words, which
+  // (a first page: the authors' notes under a paragraph that crosses the column, "†" and "‡" the paragraph's own words, which
   // laid a line of its translation over them)
   it.each(['∗', '*', '†', '‡', '§', '¶', '‖', '∥', '∗∗', '**', '††', '‡‡'])(
     "a mark of \\fnsymbol's before the note's start, %s, is the note's label as its number is",
