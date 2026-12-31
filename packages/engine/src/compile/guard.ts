@@ -82,11 +82,16 @@ export function firstError(log: string | null | undefined): string | null {
   const at = lines.slice(k + 1, k + 12).find((l) => /^l\.\d+/.test(l))
   return `${lines[k]}${at ? ` (${at.trim().slice(0, 60)})` : ''}`.slice(0, 160)
 }
-/** the lines TeX's errors stop at in a log, each with the text TeX shows of it: read in an error's own lines (from its `! ` to the
- *  empty line after it) as TeX states them (`l.27 …`, `all text was ignored after line 465`) */
+/** what TeX says of an error in a log: from its `! ` to the next empty line. An error of LaTeX's, a package's or LaTeX3's has a message
+ *  of its own first, empty lines in it, ended by one line (latex.ltx \GenericError, expl3-code.tex \c__msg_help_text_tl): TeX's
+ *  words are those after it */
+const ERROR =
+  /^(?:! (?:(?!\n! )[\s\S])*?\n(?:Type {2}H <return> {2}for immediate help|For immediate help type H <return>)\.$|(?=! ))(.*(?:\n(?!! ).+)*)/gm
+/** the lines TeX's errors stop at in a log, each with the text TeX shows of it, as TeX states them in its own words of an error
+ *  (`l.27 …`, `all text was ignored after line 465`) */
 export const errorLines = (log: string | null | undefined): { line: number; said: string }[] =>
-  [...lastTexLog(log ?? '').matchAll(/^! .*(?:\n(?!! ).+)*/gm)].flatMap(([e]) => {
-    const at = /^l\.(\d+)(?: (?:\.\.\.)?(.*))?$/m.exec(e) ?? /text was ignored after line (\d+)/.exec(e)
+  [...lastTexLog(log ?? '').matchAll(ERROR)].flatMap(([, e]) => {
+    const at = /^l\.(\d+)(?: (?:\.\.\.)?(.*))?$/m.exec(e!) ?? /text was ignored after line (\d+)/.exec(e!)
     return at ? [{ line: Number(at[1]), said: at[2]?.trimEnd() ?? '' }] : []
   })
 

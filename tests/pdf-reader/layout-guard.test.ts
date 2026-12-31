@@ -45,6 +45,22 @@ describe('what a compile\'s log says', () => {
     expect(firstError(`${TEX}${undefinedCs}`)).toBe('! Undefined control sequence. (l.12 Another \\foo)')
     expect(firstError(TEX)).toBeNull()
   })
+
+  it('an error of LaTeX\'s or a package\'s names its line after the line that ends its message, whatever empty lines the message has', () => {
+    const context = ' ...                                              \n                                                  \n'
+    const ofPackage = `! Package ours Error: First line.\n(ours)                Second\n\nl.998 a line of the message.\n\nSee the ours package documentation for explanation.\nType  H <return>  for immediate help.\n${context}l.6 Another \\two\n                {} one.\nHelp one.\n\n`
+    const ofLaTeX3 = `! LaTeX Error: Text of it.\n\nFor immediate help type H <return>.\n${context}l.13 \\ours\n         \n\nHelp.\n\n`
+    expect(errorLines(TEX + ofPackage)).toEqual([{ line: 6, said: 'Another \\two' }])
+    expect(errorLines(TEX + ofLaTeX3)).toEqual([{ line: 13, said: '\\ours' }])
+    // (what the paper itself writes to the log is still no error's: before one, after one, and between TeX's own error, which has no
+    //  such line, and one that has)
+    const ofPaper = 'l.999 a paper\'s \\typeout\n'
+    const ofTeX = '! Undefined control sequence.\nl.3 a \\foo\n           \n\n'
+    const unnamed = '! Emergency stop.\n<*> main.tex\n\n'
+    expect(errorLines(TEX + [ofPaper, ofTeX, ofPaper, ofPackage, ofPaper, unnamed, ofPaper, ofLaTeX3, ofPaper].join(''))).toEqual([
+      { line: 3, said: 'a \\foo' }, { line: 6, said: 'Another \\two' }, { line: 13, said: '\\ours' },
+    ])
+  })
 })
 
 describe('where each unit stands in the marked files', () => {

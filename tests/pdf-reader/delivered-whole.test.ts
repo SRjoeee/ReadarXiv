@@ -145,15 +145,13 @@ describe.skipIf(!docker)('a paper our marks stop is made once they are off', () 
     const text = `${RESULTS.repeat(3)}\n\n${START}\\checklabel{} ${END}\n\n${FINAL.repeat(2)}\n`
     return { 'main.tex': `\\documentclass{article}\n\\usepackage{names}\n\\begin{document}\n${text}\\end{document}\n`, 'names.sty': names }
   }
-  it.concurrent("an error of the package's own, whose line is not read: every paragraph is the source's", async () => {
-    const m = await prepareWhole(stopped('\\PackageError{names}{Unexpected name}{}'))
-    expect('ok' in m.end && m.end.ok ? 'made' : m.end).toBe('made')
-    expect(paragraphPlaced(m, START, END)).toBe(true)
-  }, 300_000)
-
-  // (TeX names the line of the paragraph the check stands in: it is written without marks, and read off arXiv's page, whole and once)
-  it.concurrent("a command nothing defines: the paragraph on its line is the page's own words, the others the source's", async () => {
-    const m = await prepareWhole(stopped('\\undefinedhere'))
+  // (TeX names the line of the paragraph the check stands in, in an error of the package's own after its message: the paragraph is
+  // written without marks, and read off arXiv's page, whole and once)
+  it.concurrent.each([
+    ["an error of the package's own", '\\PackageError{names}{Unexpected name}{}'],
+    ['a command nothing defines', '\\undefinedhere'],
+  ])("%s: the paragraph on its line is the page's own words, the others the source's", async (_, error) => {
+    const m = await prepareWhole(stopped(error))
     expect('ok' in m.end && m.end.ok ? 'made' : m.end).toBe('made')
     expect(unitHolding(m, START)).toMatchObject({ kind: 'inkorphan', content: [{ t: 'text', s: `${START} ${END}` }] })
     expect(m.units.filter((u) => JSON.stringify(u.content).includes('Interpret these results'))).toHaveLength(1)
