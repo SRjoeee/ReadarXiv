@@ -48,6 +48,8 @@ describe('a citation whose class defines its command with no argument is its who
     '\\cite{ours, our_other}',
     '\\cite{ours,\n  our:other-1999+b}',
     '\\cite{ours,% old words\n  our_other}',
+    '\\cite{ours,% old words\n% and more of them\n  our_other}',
+    '\\cite{%\n  % old words\n%\nours, our_other}',
     '\\cite{%\nours}',
     '\\cite{ ours , our_other, }',
   ])('%j', (call) => {

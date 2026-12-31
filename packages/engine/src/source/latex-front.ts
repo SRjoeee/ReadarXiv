@@ -1768,8 +1768,9 @@ const texTrimEnd = (text: string) => {
 }
 const uncommented = (text: string) => text.replace(/(^|[^\\])%.*$/gm, '$1')
 /** a text with its comments out as TeX takes them: a comment with its line's end, and the next line's leading spaces, which TeX
- *  skips there, so that a definition's replacement text is the tokens TeX reads (tex-kernel.ts selectsArgument) */
-const texUncommented = (text: string) => text.replace(/(^|[^\\])%[^\n]*(?:\n[ \t]*)?/g, '$1')
+ *  skips there, so that a definition's replacement text is the tokens TeX reads (tex-kernel.ts selectsArgument). What stands
+ *  before the `%` is read and not taken: one comment ends where the next line's begins */
+const texUncommented = (text: string) => text.replace(/(?<!\\)%[^\n]*(?:\n[ \t]*)?/g, '')
 
 // ---------------------------------------------------------------- scanning primitives
 const isLetter = (c: string) => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c === '@'
