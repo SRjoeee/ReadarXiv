@@ -1,8 +1,9 @@
 // The pictures a full pass of the marked original is given in the place of the paper's PNGs: blank ones, of the same width and
 // height in pixels and the same density. The PDF a full pass makes (B) is read for where TeX set each glyph, rule and image,
 // never for what an image shows: every reading of it is a worker's that decodes no image (compile/pdf-lite.ts), the site stores it
-// with the images' data cut out (sparse.ts), and the pictures a reader sees are arXiv's PDF's own. TeX decodes and compresses
-// again every PNG with an alpha, interlaced or of another gamma, a second and more for one of ten megapixels, in each full pass.
+// with the images' data cut out (sparse.ts), and the pictures a reader sees are arXiv's PDF's own. pdfTeX copies a plain PNG's
+// data as it stands, but decodes and compresses again, in each full pass, one that is interlaced or holds an alpha, a gamma, a
+// colour space or a background colour: a second and more for ten megapixels.
 // The file changes and not the macro that includes it: a driver takes a picture's size from its pixels and its density alone, so
 // \includegraphics however it is trimmed, clipped, scaled, boxed or turned, \pgfimage and a \pdfximage of the paper's own set what
 // they set, under every engine, and each page's stream is the same bytes (tests/pdf-reader/blank-pictures-tex.test.ts). A JPEG,

@@ -15259,9 +15259,10 @@ the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12)
   (`markedOfPaper` `reduce`, design-performance Q2); the plan, the instrument's `made`, the guard's record and the head say
   `reduced`, and the paragraph ends and the alignment those points state are read off the page.
 - **A full pass is given blank pictures for the paper's PNGs** (`packages/engine/src/compile/blank.ts`, `paper.ts` `fullOf`,
-  2026-12-31). TeX decodes a PNG with an alpha channel, an interlaced one or one of another gamma and compresses its samples
-  again, in every full pass, and nothing reads them: B is read for where TeX set each glyph, rule and image (the bullet
-  below), and the pictures a reader sees are arXiv's PDF's. So each full pass is asked with every file of the paper that is a
+  2026-12-31). pdfTeX copies a plain PNG's data as it stands (its log says `PNG copy`), but decodes and compresses again,
+  in every full pass, one that is interlaced or holds an alpha, a gamma, a colour space or a background colour, and
+  nothing reads the samples: B is read for where TeX set each glyph, rule and image (the bullet below), and the pictures a
+  reader sees are arXiv's PDF's. So each full pass is asked with every file of the paper that is a
   PNG by its bytes replaced by a blank one: the same width and height in pixels, the same density (`pHYs`), one bit a pixel.
   The file changes and not the macro that includes it, because every driver takes a picture's size from those three numbers
   alone. `\includegraphics` however trimmed, clipped, scaled, boxed or turned, pgf's `\pgfimage` and a `\pdfximage` of the
