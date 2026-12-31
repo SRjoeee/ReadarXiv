@@ -385,6 +385,7 @@ async function frontOf(
     engines: host.engines,
     pdfjs: host.pdfjs,
     documentOptions: host.documentOptions,
+    deflate: host.deflate,
     filesBound: host.filesBound ?? null,
     ...(tried.length ? { tried } : {}),
   })

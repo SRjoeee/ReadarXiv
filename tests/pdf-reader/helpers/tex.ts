@@ -55,13 +55,13 @@ async function inImage(files: Files, stem: string, page: boolean, command: reado
 
 // (each pass's PDF its own: one an earlier pass made is never read as the run's)
 const PASSES = `for n in $(seq "$2"); do
-  rm -f "$1.pdf"; pdflatex -interaction=nonstopmode "$1.tex"; c=$?
-  [ -s "$1.pdf" ] && [ $c -lt 124 ] || { echo "pdflatex, pass $n of $2: exit $c"; exit $c; }
+  rm -f "$1.pdf"; "$3" -interaction=nonstopmode "$1.tex"; c=$?
+  [ -s "$1.pdf" ] && [ $c -lt 124 ] || { echo "$3, pass $n of $2: exit $c"; exit $c; }
 done`
-/** pdflatex, `passes` times: several set a page, each its PDF, one may be a probe */
-export const runPdflatex = (files: Files, passes = 3, main = 'main.tex') => {
+/** pdflatex, or another `engine`, `passes` times: several set a page, each its PDF, one may be a probe */
+export const runPdflatex = (files: Files, passes = 3, main = 'main.tex', engine = 'pdflatex') => {
   const stem = main.replace(/\.tex$/, '')
-  return inImage(files, stem, passes > 1, ['sh', '-c', PASSES, 'sh', stem, String(passes)])
+  return inImage(files, stem, passes > 1, ['sh', '-c', PASSES, 'sh', stem, String(passes), engine])
 }
 
 /** every compile's date, the lab's (scripts/make-sample-bundle.mjs) */

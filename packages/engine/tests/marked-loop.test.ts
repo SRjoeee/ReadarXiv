@@ -4,12 +4,15 @@
 // loop, convergeThenMark): pass 1 the marked files as a draft, every later pass the final main file in full, the first pass
 // that writes back the files it was given is B and the log; the fallbacks are today's request and its final pass; the bound.
 import { createHash } from 'node:crypto'
+import { deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { DRIVER_OUTPUT_MARK } from '../src/compile/base.ts'
+import { blankPng } from '../src/compile/blank.ts'
 import { type Compiled, type CompileRequest, DRAFT_OPTION, NO_DRIVER_GROUP, openPaper } from '../src/compile/live.ts'
 import { madeBibliography, type Marked, type MarkedCompileOptions, markedOfPaper } from '../src/compile/paper.ts'
 import { POINTS_TEX, POINTS_TEX_REDUCED } from '../src/marks/marks.ts'
 import { lastTexLog } from '../src/source/latex-front.ts'
+import { png } from './helpers/png.ts'
 
 const enc = (s: string) => new TextEncoder().encode(s)
 const dec = (b: Uint8Array | null | undefined) => new TextDecoder().decode(b ?? new Uint8Array(0))
@@ -358,6 +361,42 @@ describe("Q1 (converge): each pass reads what today's pass of the same number re
       fullOf({ 'main.aux': named.replace('{{1}{1}}', '{{1}{2}}') }),
     ])
     expect(label.made).toMatchObject({ cm: { drafts: 1, marked: 2, settled: true } })
+  })
+})
+
+describe("`deflate`: a full pass sets the room of the paper's PNGs, not their pixels (compile/blank.ts)", () => {
+  const PICTURE = png({ width: 60, height: 50, type: 2 }),
+    deflate = (b: Uint8Array) => new Uint8Array(deflateSync(b)),
+    BLANK = blankPng(PICTURE, deflate)
+  const paper = () =>
+    openPaper(
+      new Map([
+        ['main.tex', enc(SOURCE)],
+        ['fig/a.png', PICTURE],
+        ['fig/b.jpg', enc('a photograph')],
+      ]),
+    )
+  const given = (asked: CompileRequest[]) => asked.map((q) => q.overrides.get('fig/a.png') ?? null)
+
+  it('every full pass of the loop is given the blank one in its place; the probe and the draft, which write no page, the paper has', async () => {
+    const wrote = [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX2 }), fullOf({ 'main.aux': AUX2 }, P3)]
+    const { asked, made } = await q1(paper(), wrote, { deflate })
+    expect(BLANK).not.toBeNull()
+    expect(given(asked)).toEqual([null, null, BLANK, BLANK])
+    expect(asked.some((q) => q.overrides.has('fig/b.jpg'))).toBe(false)
+    // (a picture is no file TeX wrote: the pass that writes back what it was given is the settled one as before)
+    expect(pdfOf(made).cm).toEqual({ drafts: 1, marked: 2, settled: true })
+    // (with no `deflate`, the requests as they were: the same files but for the blank one)
+    const plain = await q1(paper(), wrote)
+    expect(given(plain.asked)).toEqual([null, null, null, null])
+    const others = (q: CompileRequest) => sorted(q).filter(([p]) => p !== 'fig/a.png')
+    expect(asked.map(others)).toEqual(plain.asked.map(sorted))
+  })
+
+  it("the final pass over a marked original that is no pass of the loop's is given it too", async () => {
+    const { asked, made } = await run(paper(), [todayOf(), finalOf()], { deflate })
+    expect(given(asked)).toEqual([null, null, BLANK])
+    expect(pdfOf(made).base).toMatchObject({ pdf: FINAL })
   })
 })
 

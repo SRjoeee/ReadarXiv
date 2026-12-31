@@ -40,6 +40,9 @@ const enc = new TextEncoder()
 const PAPER = '\\documentclass{article}\n\\begin{document}\nA paragraph with \\hlg{All good.} in it.\n\\end{document}\n'
 const FACTS: OriginalFacts = { pages: 1, day: 1_700_000_000, banner: '2025' }
 
+/** the host's, handed on as it is */
+const deflate = (b: Uint8Array) => b
+
 /** the stored half of the paper, given `stored` and `original`: its end, the order its steps ran in, its notes */
 async function run(stored: StoredInstrument | null, original = FACTS, more: Partial<CompiledInput> = {}) {
   marked.events = []
@@ -52,6 +55,7 @@ async function run(stored: StoredInstrument | null, original = FACTS, more: Part
     engines: ['pdflatex'],
     pdfjs: {} as never,
     documentOptions: {},
+    deflate,
     stage: () => {},
     note: (n, d) => notes.push([n, d]),
     // (the caller's handing-out, awaited: a turn of the event loop before it says it is done)
@@ -112,7 +116,7 @@ describe('the stored half', () => {
     expect(end.ok && end.probeLog).toBe('the probe log')
     // (none given: no bound; one taken from a stored instrument: the probe's log stored with it)
     const fresh = await run(null)
-    expect(vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]).toMatchObject({ converge: true, filesBound: null })
+    expect(vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]).toMatchObject({ converge: true, filesBound: null, deflate })
     if (!fresh.end.ok || !fresh.end.made) throw new Error('no instrument made')
     const stored = await run(fresh.end.made)
     expect(stored.end.ok && stored.end.probeLog).toBe('the probe log')
