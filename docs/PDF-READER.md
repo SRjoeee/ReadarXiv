@@ -14577,9 +14577,10 @@ call and nothing else moves. No unit and no marked file of another paper does. O
 paper defines with no argument and calls in its text, 88 are followed by keys at every call and one (mciteplus') by no group.
 
 **Known limits.** One word with no command in it, in a group right after a macro so named (`\citenote {really}`), looks like a key
-and stays the original's; and a citation's reading takes every group that follows it, so that the words of `\cite{ours} {\em under
-other assumptions}` are left in English with it, where before the whole paragraph was. None of the papers read holds either, and no
-rule is written for them.
+and stays the original's; none of the 778 papers holds one. And a citation takes every group that follows its keys, an ordinary
+`\cite` too (`citationArgs`, older than this section): the words of `\cite{ours} {\em under other assumptions}` are left in English
+with it. Of 564 papers read, 5 hold one, nine calls: six clauses of a paragraph, two notes of a table's cells, one display. It is
+left to a change of its own.
 
 ### 18.138 A symbol before a note shipped inside a paragraph is the note's, as a number is (the coordinator's ruling of 2026-12-31)
 
