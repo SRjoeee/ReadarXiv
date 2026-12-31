@@ -43,7 +43,7 @@ export function pointsOf(
   const inside = (x: number, y: number) => boxes.some((b) => x > b[0] && x < b[2] && y > b[1] && y < b[3])
   const pts: number[] = []
   glyphs.forEach((g, j) => {
-    if (/\S/.test(g.u) && inside((g.x0 + g.x1) / 2, g.y)) pts.push(j)
+    if (inside((g.x0 + g.x1) / 2, g.y) && /\S/.test(g.u)) pts.push(j)
   })
   return pts
 }

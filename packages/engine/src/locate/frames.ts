@@ -82,7 +82,7 @@ export function framesOnPage(raw: PaintedPage | null | undefined, page: DocPage)
   for (let b = 0; b < K.length; b++) {
     if ((K[b] as number) < 0) continue
     const sh = shapes.get(b)
-    if (!sh || !closedPath(sh.segs)) continue
+    if (!sh) continue
     const box = boxOf(b)
     if (box[2] - box[0] >= 0.9 * W && box[3] - box[1] >= 0.75 * H) continue
     let holds = false
@@ -92,7 +92,7 @@ export function framesOnPage(raw: PaintedPage | null | undefined, page: DocPage)
       if (g[2] >= box[0] && g[4] <= box[2] && g[3] >= box[1] && g[5] <= box[3] && interiorOf(sh.segs, g[0], g[1]))
         holds = true
     }
-    if (!holds) continue
+    if (!holds || !closedPath(sh.segs)) continue
     const frame: PaintedFrame = { b, box, segs: sh.segs, stroke: sh.stroke, hw: sh.hw, seen: true }
     if (U?.has(b)) {
       frame.seen = false
