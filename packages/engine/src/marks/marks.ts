@@ -310,15 +310,6 @@ export const commandOf = (p: PieceLike | null | undefined): string | null =>
     : p?.t === 'ph'
       ? /^\\[A-Za-z@]+/.exec(p.src ?? '')?.[0]
       : null) ?? null
-/** an alignment tab: a `&` no backslash escapes (`\\&` sets a character) */
-const ALIGN_TAB = /(?<!\\)(?:\\\\)*&/
-/** a placeholder no section of the probe asks about, for what it would take from the samples after it: one whose leading macro's
- *  meaning opens a conditional it does not close (opensIf), which in a box skips them; and a paper's macro that holds an
- *  alignment tab, which in a box, outside its table, is an error a tab and more a cell, where TeX stops at a hundred before a
- *  paragraph ends (2608.10088v1's `\\tablehead{…}` of 14 columns, 38 tabs: the journals' macros after it were never answered).
- *  The empty paragraph after each sample keeps the errors of one from the next, not those of one alone. The paper's macros
- *  only: a citation's key and an address may hold a `&` that is a character (`\\cite{2020A&A…}`) */
-const unasked = (p: PieceLike): boolean => opensIf(p) || (classOf(p) === 'macro' && ALIGN_TAB.test(p.src ?? ''))
 /**
  * The mark probe's samples: each command of the asked classes the paper writes, once, by the first piece of it TeX can
  * set in a box (no comment or parameter sign, no \verb): a placeholder's own source (a citation of the keys the paper
@@ -327,7 +318,7 @@ const unasked = (p: PieceLike): boolean => opensIf(p) || (classOf(p) === 'macro'
  * what follows such a call may still be looked at by what its body sets (a citation under cite's superscripts, a footnote
  * under fnpct, a kern after its last letter), and only TeX's answer says a closing mark there moves nothing. The asked
  * classes' first, then the paper's own (`own`), which markProbeTex asks about last. None of these, nor a call's glued follower
- * or a front piece, that no section asks about (unasked)
+ * or a front piece, whose leading macro's meaning opens a conditional it does not close (opensIf), as no section asks one
  */
 export function probeSamples(units: readonly Unit[], complete: CompleteGiven | null = null): ProbeSample[] {
   const seen = new Map<string, CommandSample>(),
@@ -338,7 +329,8 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
     for (const [k, p] of u.pieces.entries()) {
       const cmd = commandOf(p),
         cls = classOf(p)
-      if (!cmd || unasked(p)) continue
+      // (none whose meaning opens a conditional it does not close, opensIf: set in a box, it would skip every sample after it)
+      if (!cmd || opensIf(p)) continue
       if (ASKED.has(cls)) {
         if (seen.has(cmd) || seen.size >= PROBE_MAX) continue
         const src = p.t === 'nested' ? `${p.pre}A note.${p.post}` : p.src!
@@ -357,7 +349,7 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
           glued =
             next?.t === 'ph' &&
             typeof next.src === 'string' &&
-            !unasked(next) &&
+            !opensIf(next) &&
             fit(next.src.replace(/(?<!\\)((?:\\\\)*)\\[%#]/g, '$1')) &&
             next.src.length <= COMPLETE_SRC_MAX
               ? next.src
@@ -372,7 +364,7 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
   for (const u of units)
     for (const k of betweenOf(u, !!isFront(u as Parameters<typeof isFront>[0]))) {
       const p = u.pieces[k]!
-      if (p.t !== 'ph' || classOf(p) !== 'macro' || unasked(p) || !fit(p.src!) || p.src!.length > COMPLETE_SRC_MAX)
+      if (p.t !== 'ph' || classOf(p) !== 'macro' || opensIf(p) || !fit(p.src!) || p.src!.length > COMPLETE_SRC_MAX)
         continue
       const key = frontKey(p.src!)
       if (!fronts.has(key) && fronts.size < FRONT_PROBE_MAX)
@@ -424,8 +416,8 @@ export function aheadSamples(units: readonly Unit[]): AheadSample[] {
         next = pieces[q]!
       if (
         !pair ||
-        unasked(pair[0]) ||
-        unasked(next) ||
+        opensIf(pair[0]) ||
+        opensIf(next) ||
         !AHEAD_FOLLOWS.has(classOf(next)) ||
         READS_NOTHING(next) ||
         prefixWord(next.src) ||
@@ -572,14 +564,16 @@ export function readProbe(log: string | null | undefined): ProbeRow[] {
  * paragraph after each sample starts TeX's error count again. Writes nothing, ships out nothing
  */
 export function punctuationSection(
-  samples: readonly { src: string; call: boolean; glued?: string | undefined }[],
+  samples: readonly ({ src: string; call: boolean; glued?: string | undefined } | undefined)[],
   from = 0,
 ): string {
   const box = (i: number, j: number, n: string, body: string) =>
     `${probeRow('punct-at', i, j, n)}\\global\\setbox\\axt@qbox\\box\\voidb@x\\gdef\\axt@qn{}\\axt@qreset${PROBE_LEVEL}\\setbox\\axt@qbox\\hbox{way ${body} \\unskip\\xdef\\axt@qn{\\the\\lastnodetype\\ifinner\\ifhmode/in\\fi\\fi}}\\axt@unwind\\xdef\\axt@q${n}{\\the\\wd\\axt@qbox/\\the\\ht\\axt@qbox/\\the\\dp\\axt@qbox/\\axt@qn}`
   const put = (d: number) => `\\xdef\\axt@qo{\\axt@qo${d}}`
-  const tests = samples.map(({ src, call, glued }, n) => {
-    const i = from + n,
+  const tests = samples.flatMap((s, n) => {
+    if (!s) return []
+    const { src, call, glued } = s,
+      i = from + n,
       open = `\\axtpma{q${i}a}`,
       close = `\\axtpm{q${i}b}`
     // (before a punctuation mark the command moves, a ≠ b: the pair as the paper sets it with a word after (m), and with the
@@ -640,11 +634,14 @@ const BOXY = /^(?:\$|\\\(|\\(?:ensuremath|mbox|textsuperscript)(?![A-Za-z@]))/
  * the first, then a, c, d, g), so that an error TeX logs is that box's (readMarkProbe). An empty paragraph after each starts
  * TeX's error count again. Writes nothing, ships out nothing
  */
-export function aheadSection(samples: readonly AheadSample[]): string {
+export function aheadSection(samples: readonly (AheadSample | undefined)[], from = 0): string {
   const box = (j: number, n: string, body: string) =>
     `${probeRow('ahead-at', j, n)}\\global\\setbox\\axt@qbox\\box\\voidb@x\\gdef\\axt@qn{}\\axt@qreset${PROBE_LEVEL}\\setbox\\axt@qbox\\hbox{way ${body} \\unskip\\xdef\\axt@qn{\\the\\lastnodetype\\ifinner\\ifhmode/in\\fi\\fi}}\\axt@unwind\\xdef\\axt@q${n}{\\the\\wd\\axt@qbox/\\the\\ht\\axt@qbox/\\the\\dp\\axt@qbox/\\axt@qn}`
   const put = (d: number) => `\\xdef\\axt@qo{${d}}`
-  const tests = samples.map(({ src, gap, follows, math, lead, tail }, j) => {
+  const tests = samples.flatMap((s, n) => {
+    if (!s) return []
+    const { src, gap, follows, math, lead, tail } = s,
+      j = from + n
     // (a pair's tail argument (tailSamples): 1 where the call with the tail emptied is the call's own box (TeX sets nothing
     // for the tail: a \\label's key, an empty group); else 0 where the call with marks inside the tail's braces is the call's own
     // box, 2 where it is another; an error in the marked or the emptied box, 2 (readMarkProbe))
@@ -677,8 +674,9 @@ export function aheadSection(samples: readonly AheadSample[]): string {
 export const INK_BUDGET = 65536
 /**
  * The ink section's samples: the source of each of the paper's macros (classOf 'macro'), once, that TeX can set in a box of its
- * own (no comment or parameter sign, no \verb, its braces balanced, no environment, no paragraph's end; none unasked): the
- * body's in the order the paper writes them, then a bibliography's entries' — first their leads, whose ink only their own text finds
+ * own (no comment or parameter sign, no \verb, its braces balanced, no environment, no paragraph's end, no macro whose meaning
+ * opens a conditional it does not close, opensIf, which would skip every sample after it): the body's in the
+ * order the paper writes them, then a bibliography's entries' — first their leads, whose ink only their own text finds
  * (instrument/instrument.ts glyphPiecesOf), then each further call, in order —, while their code units fit INK_BUDGET. A call
  * past it is no sample: no answer of another call is carried to it (no ink and a box begun apart may hang on its
  * argument's value, and a text carried may be a prefix of what it sets, which a split or a lead read from one side would take as
@@ -699,7 +697,7 @@ export function inkSamples(units: readonly Unit[]): string[] {
         backrefPiece(p) ||
         symbolText(p.src) !== null ||
         !boxable(p.src) ||
-        unasked(p)
+        opensIf(p)
       )
         return
       if (BIB(u) && k < head) leads.add(p.src)
@@ -793,7 +791,7 @@ export function leadSamples(units: readonly Unit[], asked: readonly string[] = i
         seen.has(p.src) ||
         symbolText(p.src) !== null ||
         !boxable(p.src) ||
-        unasked(p) ||
+        opensIf(p) ||
         p.src!.length > room
       )
         continue
@@ -809,12 +807,13 @@ export function leadSamples(units: readonly Unit[], asked: readonly string[] = i
  * (\showbox, every node: TeX's own list of what it set), between a row `ink-at <i>` and a row `ink-end <i>` (`i` numbered on
  * from `from`); an empty paragraph after each starts TeX's error count again. Writes nothing, ships out nothing (readInkProbe)
  */
-export function inkSection(samples: readonly string[], from = 0): string {
+export function inkSection(samples: readonly (string | undefined)[], from = 0): string {
   const show =
     '\\begingroup\\showboxbreadth=100000 \\showboxdepth=100000 \\tracingonline=0 \\showbox\\axt@ibox\\endgroup'
-  const tests = samples.map(
-    (src, i) =>
-      `${probeRow('ink-at', from + i)}\\begingroup\\global\\setbox\\axt@ibox\\box\\voidb@x${PROBE_LEVEL}\\setbox\\axt@ibox\\hbox{${src}}\\axt@unwind${show}\\endgroup${probeRow('ink-end', from + i)}\\noindent\\par`,
+  const tests = samples.flatMap((src, i) =>
+    src === undefined
+      ? []
+      : `${probeRow('ink-at', from + i)}\\begingroup\\global\\setbox\\axt@ibox\\box\\voidb@x${PROBE_LEVEL}\\setbox\\axt@ibox\\hbox{${src}}\\axt@unwind${show}\\endgroup${probeRow('ink-end', from + i)}\\noindent\\par`,
   )
   return `${PROBE_UNWIND}\\begingroup\\newbox\\axt@ibox${tests.join('\n')}\\endgroup`
 }
@@ -874,10 +873,11 @@ export function carrySamples(units: readonly Unit[]): string[] {
 }
 /** the display probe's section (carrySamples): each sample in a paragraph of its own, in a vertical box at the measure, its rows
  *  `display-at <i>` and `display-end <i> <0|1>` (1: \everydisplay said a display started), every group it left open closed */
-export function displaySection(samples: readonly string[]): string {
-  const tests = samples.map(
-    (src, i) =>
-      `${probeRow('display-at', i)}\\begingroup\\global\\axt@dpfalse\\setbox\\axt@dbox\\vbox{\\hsize\\linewidth\\everydisplay\\expandafter{\\the\\everydisplay\\global\\axt@dptrue}\\noindent${PROBE_LEVEL}${src}\n\\axt@unwind\\par}\\endgroup${probeRow('display-end', i, '\\ifaxt@dp1\\else0\\fi')}`,
+export function displaySection(samples: readonly (string | undefined)[], from = 0): string {
+  const tests = samples.flatMap((src, i) =>
+    src === undefined
+      ? []
+      : `${probeRow('display-at', from + i)}\\begingroup\\global\\axt@dpfalse\\setbox\\axt@dbox\\vbox{\\hsize\\linewidth\\everydisplay\\expandafter{\\the\\everydisplay\\global\\axt@dptrue}\\noindent${PROBE_LEVEL}${src}\n\\axt@unwind\\par}\\endgroup${probeRow('display-end', from + i, '\\ifaxt@dp1\\else0\\fi')}`,
   )
   return `${PROBE_UNWIND}\\begingroup\\newbox\\axt@dbox\\newif\\ifaxt@dp${tests.join('\n')}\\endgroup`
 }
@@ -1062,6 +1062,8 @@ export const askable = (src: string): boolean => {
 /** whether a piece may read what follows it as its own (marks' LOOKS_AHEAD: a paper's macro, a footnote's call, a prefix): no ask
  *  right after one, which it would take as its argument (`\\urldef\\tempurl\\url{…}`: `\\urldef` reads the next two tokens) */
 export const looksAhead = (p: PieceLike | null | undefined): boolean => LOOKS_AHEAD(p)
+/** the alignment tabs of a question's source: each `&` no backslash escapes (`\\\\&` a line's end and a tab) */
+const tabsIn = (src: string): number => src.match(/(?<!\\)(?:\\\\)*&/g)?.length ?? 0
 /** the probe document of the layout marks: its punctuation section, then its ink section, its name section, its skip section,
  *  the punctuation section of the paper's own macros (probeSamples' `own`, numbered on from the asked ones), and last the ink
  *  section of the leads (leadSamples, numbered on from `ink`): a call of one of the paper's macros runs whatever its body does,
@@ -1071,7 +1073,12 @@ export const looksAhead = (p: PieceLike | null | undefined): boolean => LOOKS_AH
  *  the probe's \\and is the kernel's, \\end{tabular}…, and TeX stops there: the answers for \\N and \\defeq after it are lost,
  *  the ink answers before it stand. A paper with no lead to ask about has the document it had. After them all the look-ahead
  *  section (aheadSamples, numbered by its own rows): each pair's macro runs whatever its body does too, and what an error there
- *  loses is the pairs after it, whose pieces keep no mark as before. A paper with no such pair has the document it had */
+ *  loses is the pairs after it, whose pieces keep no mark as before. A paper with no such pair has the document it had.
+ *  A question whose source holds an alignment tab (tabsIn, whatever command it stands in) is asked after all of these, by the number
+ *  it has in its section: in a box outside its table each tab is an error and each cell may be more, and TeX stops for good at a
+ *  hundred before a paragraph ends (2608.10088v1's `\\tablehead{…}`, 38 tabs, took the answers of every macro after it). It is asked all
+ *  the same: a matrix of the paper's own, or an address in an argument, is set with no error. The fewer its tabs, the sooner, so that what one
+ *  that stops TeX takes with it is the answers of those with more */
 export const markProbeTex = (
   samples: readonly ProbeSample[],
   ink: readonly string[] = [],
@@ -1082,16 +1089,36 @@ export const markProbeTex = (
     ahead = samples.filter((s) => s.ahead) as AheadSample[]
   const n = listed.findIndex((s) => s.own),
     asked = n < 0 ? listed : listed.slice(0, n)
-  return probeTex([
-    punctuationSection(asked),
-    ...(ink.length ? [inkSection(ink)] : []),
+  const last: { tabs: number; tex: string }[] = []
+  /** a section less its questions that hold a tab, each put among the last */
+  const section = <S>(
+    write: (samples: readonly (S | undefined)[], from: number) => string,
+    samples: readonly S[],
+    from: number,
+    written: (s: S) => string,
+  ): string =>
+    write(
+      samples.map((s, i) => {
+        const tabs = tabsIn(written(s))
+        if (!tabs) return s
+        last.push({ tabs, tex: write([s], from + i) })
+        return undefined
+      }),
+      from,
+    )
+  const punctuated = (s: CommandSample) => `${s.src}${s.glued ?? ''}`,
+    itself = (s: string) => s
+  const sections = [
+    section(punctuationSection, asked, 0, punctuated),
+    ...(ink.length ? [section(inkSection, ink, 0, itself)] : []),
     nameSection(),
     skipSection(),
-    ...(n < 0 ? [] : [punctuationSection(listed.slice(n), n)]),
-    ...(leads.length ? [inkSection(leads, ink.length)] : []),
-    ...(ahead.length ? [aheadSection(ahead)] : []),
-    ...(displays.length ? [displaySection(displays)] : []),
-  ])
+    ...(n < 0 ? [] : [section(punctuationSection, listed.slice(n), n, punctuated)]),
+    ...(leads.length ? [section(inkSection, leads, ink.length, itself)] : []),
+    ...(ahead.length ? [section(aheadSection, ahead, 0, (s) => `${s.src}${s.gap}${s.follows}`)] : []),
+    ...(displays.length ? [section(displaySection, displays, 0, itself)] : []),
+  ]
+  return probeTex([...sections, ...last.sort((a, b) => a.tabs - b.tabs).map((q) => q.tex)])
 }
 /** a node TeX lists that sets no ink: glue, a kern, a penalty, a math switch, a box (its own nodes listed below it), a
  *  mark, a colour stack, a write, a destination, a saved or restored matrix, an adjust's or a discretionary's head
