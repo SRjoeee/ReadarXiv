@@ -10276,11 +10276,14 @@ await check(
 )
 
 /** the words a drag selects over the link `sel`, from before it and from past it to its middle, and from before it to past it: each drag made as the
- *  page is, and with no link of the page there. `wrong`: those that differ, or select nothing */
+ *  page is, and with no link of the page there. Begun where no link stands (the next of a bracket may be a letter on): one begun on a link is
+ *  that link's. `wrong`: those that differ, or select nothing */
 const dragsOver = async (page, sel) => {
   const [y, before, on, past] = await page.evaluate((q) => {
     const b = document.querySelector(q).getBoundingClientRect()
-    return [(b.top + b.bottom) / 2, b.left - b.height, (b.left + b.right) / 2, b.right + b.height]
+    const y = (b.top + b.bottom) / 2
+    const clear = (x, by) => (document.elementFromPoint(x, y)?.closest('a') ? clear(x + by, by) : x)
+    return [y, clear(b.left - b.height, -b.height / 2), (b.left + b.right) / 2, clear(b.right + b.height, b.height / 2)]
   }, sel)
   const drag = async (from, to) => {
     await page.evaluate(() => getSelection().removeAllRanges())
@@ -19798,6 +19801,24 @@ const glancePicked = (n) => {
   const line = path.top < a.y && path.bottom > a.y && path.height < 2 * a.h
   return { picked, layers, paint: { off: Math.round(off * 1000) / 1000, line } }
 }
+/** the mouse pressed on a line drawn in page `n`'s glance, in view, and moved over half of it, still held. On whole pixels, as a mouse is:
+ *  Chromium presses at the point it is given and drags from that point's whole pixel, and begins the selection anew at each move where the
+ *  two are not in one half of a letter */
+const glanceDrag = async (page, n) => {
+  const [from, to] = await page.evaluate((n) => {
+    const view = document.querySelector('#right').getBoundingClientRect()
+    const drawn = [...document.querySelectorAll(`#right [data-page-number="${n}"] [data-axt-glance] > svg text`)]
+    const b = drawn
+      .filter((t) => t.textContent.trim().length > 30)
+      .map((t) => t.getBoundingClientRect())
+      .find((b) => b.top > view.top + 20 && b.bottom < view.bottom - 20)
+    return [0.2, 0.7].map((k) => [b.left + k * b.width, (b.top + b.bottom) / 2].map(Math.round))
+  }, n)
+  await page.mouse.move(...from)
+  await page.mouse.down()
+  await page.mouse.move(...to, { steps: 6 })
+  await frames(page)
+}
 /** page-side: all the words of page `n`'s glance as they are copied, each stretch of white one blank, and the lines drawn whose letters are not
  *  in them (`unsaid`). What was selected is no more */
 const glanceCopied = (n) => {
@@ -19908,23 +19929,7 @@ await check(
       await page.evaluate(glanceWatch)
       await shows(1, 'G')
       await waitFor(page, () => !!document.querySelector('#right [data-axt-glance] > .textLayer'))
-      const [from, to] = await page.evaluate(() => {
-        const view = document.querySelector('#right').getBoundingClientRect()
-        const drawn = [...document.querySelectorAll('#right [data-axt-glance] > svg text')].filter((t) => {
-          const b = t.getBoundingClientRect()
-          return t.textContent.trim().length > 30 && b.top > view.top + 20 && b.bottom < view.bottom - 20
-        })
-        const b = drawn[0].getBoundingClientRect()
-        const [y, w] = [(b.top + b.bottom) / 2, b.width]
-        return [
-          [b.left + 0.2 * w, y],
-          [b.left + 0.7 * w, y],
-        ]
-      })
-      await page.mouse.move(...from)
-      await page.mouse.down()
-      await page.mouse.move(...to, { steps: 6 })
-      await frames(page)
+      await glanceDrag(page, 1)
       const now = async () => [
         await page.evaluate(() => window.__glance.went[1].at(-1)),
         await page.evaluate(glancePicked, 1),
@@ -19948,7 +19953,9 @@ await check(
           const [at, svg] = ['.textLayer', 'svg'].map((q) => !!getSelection().anchorNode?.parentElement?.closest(q))
           return { all, at, svg }
         },
-        first[1].picked.slice(0, 6),
+        // (one whole word, a span of its own: from a place in a layer Chromium finds words over two of its spans in the next layer
+        // alone, as over a final page)
+        first[1].picked.split(' ').find((w) => w.length > 6),
       )
       await page.evaluate(() => getSelection().removeAllRanges())
       await shows(1, 'F')
@@ -20369,14 +20376,13 @@ await check(
       await page.waitForTimeout(800)
       const { asks } = await seen()
       // (its words selected as they are read, and the selection painted: no final page comes to do it)
-      await page.evaluate(() => {
-        const spans = [
-          ...document.querySelectorAll('#right [data-page-number="2"] [data-axt-glance] > .textLayer span'),
-        ]
-        getSelection().selectAllChildren(spans.find((x) => x.textContent.trim().length > 30))
-      })
-      await frames(page)
+      await waitFor(
+        page,
+        () => !!document.querySelector('#right [data-page-number="2"] [data-axt-glance] > .textLayer'),
+      )
+      await glanceDrag(page, 2)
       const { picked, paint } = await page.evaluate(glancePicked, 2)
+      await page.mouse.up()
       const now = await page.evaluate(() => {
         const w = window.__c.words('en')
         const radio = (n) => document.querySelector(`.seg.display [role="radio"][aria-label="${n}"]`)
@@ -20421,7 +20427,8 @@ await check(
       assert(foot.next === next && foot.said === null, `page 2 at the foot (${next}): ${JSON.stringify(foot)}`)
       for (const kind of ['refused', 'cannot']) {
         modes[seg] = { kind, html: false }
-        out[kind] = await Promise.all([visit({ viewport: { width: 1280, height: 900 } }), visit(PHONE)])
+        // (one after the other: a press held in one of Firefox's windows ends the drag of another's)
+        out[kind] = [await visit({ viewport: { width: 1280, height: 900 } }), await visit(PHONE)]
       }
     } finally {
       delete modes[seg]
@@ -20628,7 +20635,7 @@ for (const [set, way] of [
         'Profit Losses': 'Gain',
         Std: 'Standard deviation',
         [long]: `${long} And more of it all.`,
-        'We take the value': 'We value',
+        'We take the value': 'We value ',
       }
       const opened = async (display) => {
         const got = await newPage({ viewport: { width: 1500, height: 1000 }, dpr: 2, path: 'chrome.html' })
@@ -20716,7 +20723,7 @@ for (const [set, way] of [
             !!document.querySelector('#right [data-axt-glance] > .textLayer'),
         )
         boxes.push(await boxOf(alone.page, 'right'))
-        const [link, from, to] = await alone.page.evaluate(() => {
+        const [link, line548, line524] = await alone.page.evaluate(() => {
           const a = document.querySelector('#right .linkAnnotation a')
           a.addEventListener('click', (e) => {
             e.preventDefault()
@@ -20725,19 +20732,28 @@ for (const [set, way] of [
           })
           const b = a.getBoundingClientRect()
           const slot = document.querySelector('#right .axt-slot').getBoundingClientRect()
-          const on = (x, y) => [slot.left + (x * slot.width) / 612, slot.top + ((792 - y) * slot.width) / 612]
-          return [[(b.left + b.right) / 2, (b.top + b.bottom) / 2], on(84, 551), on(194, 551)]
+          const on = (x, y) =>
+            [slot.left + (x * slot.width) / 612, slot.top + ((792 - y) * slot.width) / 612].map(Math.round)
+          return [
+            [(b.left + b.right) / 2, (b.top + b.bottom) / 2],
+            [on(84, 551), on(194, 551)],
+            [on(84, 527), on(160, 527)],
+          ]
         })
+        const drag = async ([from, to]) => {
+          await alone.page.mouse.move(...from)
+          await alone.page.mouse.down()
+          await alone.page.mouse.move(...to, { steps: 6 })
+          await alone.page.mouse.up()
+          await frames(alone.page)
+        }
         await alone.page.mouse.click(...link)
-        await alone.page.mouse.move(...from)
-        await alone.page.mouse.down()
-        await alone.page.mouse.move(...to, { steps: 6 })
-        await alone.page.mouse.up()
-        await frames(alone.page)
+        await drag(line548) // (a line that stays the page's own)
         const hand = await alone.page.evaluate(() => [window.__pressed ?? 0, String(getSelection())])
+        await drag(line524) // (one drawn anew)
         const picked = await alone.page.evaluate(glancePicked, 1)
         const drags = await dragsOver(alone.page, '#right .linkAnnotation')
-        const { copied, unsaid } = await alone.page.evaluate(glanceCopied, 1)
+        const { copied } = await alone.page.evaluate(glanceCopied, 1)
         await alone.context.close()
         const detail = JSON.stringify(seen)
         const on = (y) => seen.filter((t) => Math.abs(t.y - y) < 6)
@@ -20765,17 +20781,10 @@ for (const [set, way] of [
           picked.layers === 1 && picked.paint?.off < 0.1 && picked.paint.line,
           `selected: ${JSON.stringify(picked)}`,
         )
-        assert(
-          !unsaid.length && copied.split(' And more of it all.').length === 2,
-          `its words: ${unsaid} not in ${copied}`,
-        )
-        // (a blank between two cells of a row, a formula between the words it stands between, and one text after another)
-        assert(
-          /Stat Group Count Standard deviation 100 These are .* We value x = ?one half of what was given to us\. We take the other case of it x = \($/.test(
-            copied,
-          ),
-          `its words in order: ${copied}`,
-        )
+        // (in the file's order, each once: a blank between two cells of a row, a formula between the words it stands between, one text after
+        // another; the last sign of `x =` stands nearer to the word after it than a blank is wide)
+        const all = `Profit Losses 100 800 Stat Group Count Std 100 ${line} ${line} ${line} and the end of it. The next is here with all that it says to us. We value x =one half of what was given to us. We take the other case of it x = (`
+        assert(copied === all, `its words: ${copied}`)
         assert(!drags.wrong.length, `a drag over its link: ${JSON.stringify(drags)}`)
         const [plain, large] = formulas
         assert(
