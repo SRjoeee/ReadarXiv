@@ -14451,7 +14451,8 @@ out otherwise all the same is not laid (§18.127), whatever made it so.
 **Where the marked compile is not the paper, it is made once more, and no more than once.** Some mark of ours stands where TeX reads
 no text: in a length, a name, a key. Which one is TeX's to say, by the line each error names (`compile/guard.ts` `errorLines`). The
 units written on those lines, in the marked file whose line reads as TeX shows it, are written as the paper has them, and with them
-every babel name; the paper is then compiled as the first time, from no file of the first. A line counts inside an error's own lines
+every babel name; the paper is then compiled as the first time, from no file of the first. The words of such a unit are read off
+arXiv's page, as any text no unit of the source owns (`inkorphan`). A line counts inside an error's own lines
 alone, from its `!` to the first empty line: a paper may write `l.999` to its log. Where that is not the paper either, it is
 refused, and `handoverOf` says which other TeX Live tree may take it.
 
