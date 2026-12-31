@@ -45,6 +45,10 @@ describe("mathtools' \\noeqref reads nothing after it", () => {
       /\\axtpma\{[^}]*\}\\begin\{equation\}/,
     )
   })
+  it('no point on what follows it that is no display: a note keeps the marking of before', () => {
+    const o = { ...none, switches: { '\\footnote': '00000000' } }
+    expect(written('Our own words. \\noeqref{ours}\\footnote{Our note.} And more.', o, PRE)).not.toContain('\\axtpma')
+  })
   it("TeX's own answer for the pair stands where it was asked: 2, no point", () => {
     const text = 'Our own words before it. \\noeqref{ours} $x$ and our words go on.'
     const pair = aheadSamples(open(text, PRE).units).find((s) => s.src === '\\noeqref{ours}')!
@@ -85,6 +89,31 @@ describe('\\protect applies to the command after it, past the white space TeX sk
         written(`Our own ${end}\\protect${gap}\\ref{ours} go on.`, { switches: ANSWERED }),
       )
     expect([glued(' '), glued('\n')]).toEqual([false, false])
+  })
+  // (the white space the source writes there is none on the page: TeX skipped it, and the word before still stands against the
+  // prefix. A point let TeX break that word: a page fewer than arXiv's, and the paper's preparation refused)
+  it.each([
+    ['in a narrow column', 'Our characterization\\ignorespaces \\protect \\textsuperscript{1} with more words.'],
+    [
+      'in an article of two',
+      'a complete characterization\\ignorespaces \\protect \\textsuperscript{1} of these complex systems.',
+    ],
+    ['after another control word', 'One characterization\\relax \\protect \\ref{ours} with more words.'],
+    ['at a line of its own', 'One characterization\\relax\n\\protect \\ref{ours} with more words.'],
+  ])('past white space a control word before it skipped, as before: %s', (_, body) => {
+    expect(written(body, { switches: ANSWERED })).not.toMatch(/\\axtpma\{[^}]*\}\\protect/)
+  })
+  // (the shapes of the nine paragraphs the rule was made for, a heading and captions)
+  it.each([
+    ['a heading, a line between', '\\section{Proofs of our Theorems 1 and \\protect\n\\ref{ours}}'],
+    ['a reference', '\\begin{figure}\\caption{Same as Figure \\protect \\ref{ours}, but larger.}\\end{figure}'],
+    ['a reference and the stop', '\\begin{figure}\\caption{Symbols as in Figure \\protect \\ref{ours}.}\\end{figure}'],
+    ['a citation', '\\begin{figure}\\caption{Our simulations of \\protect \\cite{ours}.}\\end{figure}'],
+    ['its options', '\\begin{figure}\\caption{Our torque \\protect \\cite[e.g.][]{ours} here.}\\end{figure}'],
+  ])('after a word and a space, in %s: the point before the pair', (_, body) => {
+    expect(written(body, { switches: { ...ANSWERED, '\\cite': '00000000' } })).toMatch(
+      /\\axtpma\{p\d+\.\d+a\}\\protect\s\\(?:ref|cite)/,
+    )
   })
   it('the look-ahead pairs read the prefix by the same rule: a macro after one is asked about in neither form', () => {
     const asked = (gap: string) =>

@@ -14503,14 +14503,18 @@ of `packages/engine/tests/safe-points.test.ts`.
 
 - **mathtools' `\noeqref{…}` before a display.** It is `\label`'s shape, a write between `\@bsphack` and `\@esphack`, and reads
   nothing after its argument, so the display's opening point goes between them (`marks/marks.ts` layoutMarking, `ahead`). Three
-  things are asked: the call has its argument, TeX's probe answered that this call sets no ink, and the paper defines no
-  `\noeqref` of its own (`ownReading`: a `\let` and a `\def` too). Where TeX was asked about the pair itself (`aheadSamples`)
+  things are asked: the call has its argument, TeX's probe answered that this call sets no ink, and the source
+  reader found no `\noeqref` of the paper's own (`ownReading`: a `\let` and a `\def` too). The display alone: a note or a formula
+  of the line's after it keeps the marking of before. Where TeX was asked about the pair itself (`aheadSamples`)
   its answer stands. No other macro of no ink is taken so: a `\footnotemark` or a macro ending in `\futurelet` sets none
   either and reads what follows.
 - **`\protect` and its command, parted by white space.** The pair is one command, its marks before the prefix (`PREFIX_WORDS`).
   TeX skips spaces and one line's end after a control word, so the pair is the same with them between (`prefixAt`, by `gapOf`); a
-  blank line ends the paragraph, and there is no pair. Nor is one read past white space unless the prefix itself follows white
-  space, or a tie (`Eqs.~\protect \eqref{…}`): glued to a word, or to the word's comma, a mark lets TeX break the word (below).
+  blank line ends the paragraph, and there is no pair. Nor is one read past white space unless the prefix itself follows text and
+  white space after it, or a tie (`Eqs.~\protect \eqref{…}`): glued to a word, or to the word's comma, a mark lets TeX break the
+  word (below). White space right after a control word is none TeX sets: in `characterization\ignorespaces \protect
+  \textsuperscript{1}` the prefix stands against the word, and a point there broke it, which cost an ordinary article of two
+  columns a line, then a page, and its preparation was refused (`cannot-typeset`).
   Every reader of the prefix asks `prefixAt`, the look-ahead pairs' too.
 - **A footnote whose every call holds a comment.** The mark probe asks about a command by a call of the paper's, and took no
   source with a `%`. It takes a note's now whose every comment ends inside the call, at its line's end, before a line that is not

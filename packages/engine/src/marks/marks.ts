@@ -535,14 +535,14 @@ function pairOf(pieces: readonly Piece[], q: number): [m: PhPiece, gap: '' | ' '
 }
 /** the prefix (PREFIX_WORDS: \protect) the piece at `k` of a unit's pieces stands after, right after it or past the white space
  *  TeX skips after a control word (gapOf: never a blank line), by index, or -1: the pair is one command to TeX. Past white space
- *  only where the prefix follows white space, or a tie: a mark glued to a word, or to its comma, lets TeX break it where the
- *  paper's did not */
+ *  only where the prefix follows text and white space after it, or a tie: a mark glued to a word, or to its comma, lets TeX
+ *  break it where the paper's did not, and white space right after a control word is none TeX sets (`word\relax \protect …`) */
 function prefixAt(pieces: readonly Piece[], k: number): number {
   const gap = pieces[k - 1],
     at = gap?.t === 'text' && gapOf(gap.s) !== null ? k - 2 : k - 1,
     p = pieces[at],
     before = pieces[at - 1]
-  if (at < k - 1 && !(before?.t === 'text' ? /\s$/.test(before.s) : before?.src === '~')) return -1
+  if (at < k - 1 && !(before?.t === 'text' ? /\S[ \t\r\n]+$/.test(before.s) : before?.src === '~')) return -1
   return p?.t === 'ph' && prefixWord(p.src) ? at : -1
 }
 // ---- the probe document: sections, each writing tagged rows
@@ -3725,13 +3725,14 @@ export function layoutMarking(
       // reads none of what follows it: the mark the answer allows on the placeholder is given there too)
       const pairSaid = inside(k) ? aheadSaid(u.pieces, k, lead) : null
       const unmarkedLead = !!pairSaid && !opened.has(after) && (!!passed?.has(pairSaid.at) || none.has(pairSaid.m.src))
-      // (no pair asked: after mathtools' \\noeqref where the paper defines none of its own and TeX answered that this call sets no
-      // ink, \\label's shape, a write between \\@bsphack and \\@esphack, which reads nothing past its argument: before a display)
+      // (no pair asked: a display after mathtools' \\noeqref, where the source reader found no definition of it in the paper and TeX
+      // answered that this call sets no ink: \\label's shape, a write between \\@bsphack and \\@esphack, which reads nothing past
+      // its argument)
       const ahead = pairSaid
         ? pairSaid.m === after &&
           (opened.has(after) || unmarkedLead) &&
           (pairSaid.code === '0' || pairSaid.code === '1')
-        : after?.t === 'ph' && NOEQREF.test(after.src) && none.has(after.src) && !ownReading(after)
+        : displayPiece(p) && after?.t === 'ph' && NOEQREF.test(after.src) && none.has(after.src) && !ownReading(after)
       // (`reads`: the piece before this one may read what follows it, so that nothing of ours may stand between them)
       const reads =
         LOOKS_AHEAD(after) && !READS_NOTHING(after) && !free(after, p) && !opensAfter(after!, spaced) && !ahead
