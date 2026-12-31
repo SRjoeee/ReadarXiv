@@ -45,6 +45,11 @@ describe('a citation whose class defines its command with no argument is its who
     '\\cite*{ours}',
     '\\cite {ours}',
     '\\cite\n{ours}',
+    '\\cite{ours, our_other}',
+    '\\cite{ours,\n  our:other-1999+b}',
+    '\\cite{ours,% old words\n  our_other}',
+    '\\cite{%\nours}',
+    '\\cite{ ours , our_other, }',
   ])('%j', (call) => {
     expect(reads(CLASS, `Our own words read ${call} here and go on.`)).toEqual([
       `Our own words read <${call}> here and go on.`,
@@ -74,6 +79,25 @@ describe('what keeps the reading of before', () => {
   )
   it('the command alone, no keys after it', () => {
     expect(reads(CLASS, 'Our own words name \\cite itself here.')).toEqual(['Our own words name <\\cite> itself here.'])
+  })
+  // (a name that holds "cite" by chance, or a note's: the first group after it is no list of keys, a key having no white space, no
+  // backslash and no brace, and the group's words are the paragraph's, sent to be translated)
+  it.each([
+    ['an empty group and a phrase in a face', '\\newcommand{\\excited}{\\textsc{Excited}}', '\\excited{} {\\em only when light is present}'],
+    ['a phrase in a face', '\\newcommand{\\excited}{\\textsc{Excited}}', '\\excited {\\em only when light is present}'],
+    ['a phrase in its face, set by the command', '\\newcommand{\\excited}{\\itshape}', '{\\excited{} only when light is present}'],
+    ['an empty group and a phrase', '\\newcommand{\\citenote}{\\textsc{Note}}', '\\citenote{} {only when light is present}'],
+    ['a phrase', '\\newcommand{\\citenote}{\\textsc{Note}}', '\\citenote {only when light is present}'],
+    ['a phrase and its comma', '\\newcommand{\\citenote}{\\textsc{Note}}', '\\citenote{} {then, only when light is present}'],
+    ['a word in a face', '\\newcommand{\\excited}{\\textsc{Excited}}', '\\excited {\\em only} when light is present'],
+    ['an empty group and a word', '\\newcommand{\\excited}{\\textsc{Excited}}', '\\excited{} {only} when light is present'],
+  ])('%s after a command of no argument: the words are sent', (_, preamble, call) => {
+    const sent = open(preamble, `Our own words read ${call} in this case.`)
+      .flatMap((u) => u.pieces as Piece[])
+      .filter((p) => p.t === 'text')
+      .map((p) => p.s)
+      .join('')
+    expect(sent).toMatch(/only\s*when light is present/)
   })
   it("a class's separator between two citations", () => {
     expect(reads('\\def\\citepunct{], [}', 'Our own words\\citepunct go on here.')).toEqual([

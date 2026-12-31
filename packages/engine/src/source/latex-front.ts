@@ -2229,11 +2229,15 @@ function unitForm(name: string, ctx: Ctx) {
 /** a citation command: natbib's, biblatex's, apacite's (\cite, \citep, \citet, \parencite, \textcite, \citeA, \citeNP,
  *  \fullcite …) */
 const CITATION = /^[A-Za-z]*cite[A-Za-z]*$/i
-/** whether the call of a citation command read to s[i] is written in the form LaTeX gives it, a group of keys in it: read so
- *  where the paper defines the command with no argument, its last step reading them (\def\cite{\start@cite23}) */
-const citesAt = (s: string, i: number, name: string) =>
-  CITATION.test(name) &&
-  citationArgs(s, i, name).args.some((a) => a.kind === 'req' && s.slice(a.start + 1, a.end - 1).trim())
+/** a citation's keys, its comments out: BibTeX's, no white space, backslash or brace in one, a comma between two */
+const KEYS = /^\s*[^\s\\{},]+(?:\s*,\s*[^\s\\{},]+)*\s*,?\s*$/
+/** whether the call of a citation command read to s[i] is written in the form LaTeX gives it, its first group its keys: read so
+ *  where the paper defines the command with no argument, its last step reading them (\def\cite{\start@cite23}); no other group
+ *  is a citation's (`\excited{} {\em only …}`) */
+const citesAt = (s: string, i: number, name: string) => {
+  const a = CITATION.test(name) && citationArgs(s, i, name).args.find((x) => x.kind === 'req')
+  return !!a && KEYS.test(texUncommented(s.slice(a.start + 1, a.end - 1)))
+}
 /** apacite's prenote at s[k] (`<`), \cite<e.g.,>[p.~5]{key}: after its closing `>`, outside every brace group and
  *  within the paragraph; -1 where there is none */
 function angleGroup(s: string, k: number) {
