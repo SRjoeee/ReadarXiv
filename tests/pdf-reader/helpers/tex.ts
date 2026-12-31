@@ -80,14 +80,14 @@ export const hostOf = (files: Files, options: readonly string[] = []) => {
 /** every compile's date, the lab's (scripts/make-sample-bundle.mjs) */
 const EPOCH = 1791244800
 /** latexmk with pdflatex over main.tex, as the web container runs it: one pass alone unless `rerun`, every file it left where
- *  `files` asks */
-export async function runLatexmk(sources: Files, req: { rerun: boolean; files?: boolean; sourceDate?: number }) {
+ *  `files` asks. `options`: docker's own */
+export async function runLatexmk(sources: Files, req: { rerun: boolean; files?: boolean; sourceDate?: number }, options: readonly string[] = []) {
   const { ok, pdf, log, written } = await inImage(
     sources,
     'main',
     req.rerun,
     ['latexmk', ...latexmkEngine('pdflatex'), ...(req.rerun ? [] : ['-e', '$max_repeat=1']), '-interaction=nonstopmode', '-f', 'main.tex'],
-    ['-e', 'FORCE_SOURCE_DATE=1', '-e', `SOURCE_DATE_EPOCH=${req.sourceDate ?? EPOCH}`],
+    ['-e', 'FORCE_SOURCE_DATE=1', '-e', `SOURCE_DATE_EPOCH=${req.sourceDate ?? EPOCH}`, ...options],
   )
   return { ok, pdf, log, ...(req.files ? { files: written } : {}) }
 }

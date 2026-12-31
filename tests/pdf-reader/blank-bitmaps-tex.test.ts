@@ -2,7 +2,7 @@
 // A full pass that writes a blank pixel in the place of a paper's bitmaps (packages/engine/src/compile/live.ts BLANK_BITMAPS)
 // sets what the pass that writes the bitmaps sets: a paper of our own that includes bitmaps in every way they can stand and
 // reads their files itself, compiled in the pinned TeX Live image with each first line, read as the instrument reads B. And a paper
-// that such a pass ends TeX on is typeset without it (paper.ts markedOfPaper). Docker and the image are needed: without them the
+// that such a pass ends TeX on is typeset as where none is made (paper.ts passesOf). Docker and the image are needed: without them the
 // cases are skipped.
 import { crc32, deflateSync } from 'node:zlib'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -11,6 +11,7 @@ import { BLANK_BITMAPS, BLANK_PNG, type CompileRequest, NO_DRIVER_GROUP, openPap
 import { markedOfPaper } from '../../packages/engine/src/compile/paper.ts'
 import { readPdf } from '../../packages/engine/src/read.ts'
 import { docker, hostOf, runPdflatex } from './helpers/tex'
+import { placedHolding, prepareWhole } from './helpers/whole-prepare'
 
 const chunk = (type: string, data: Uint8Array) => {
   const body = Buffer.concat([Buffer.from(type), data]), n = Buffer.alloc(4), crc = Buffer.alloc(4)
@@ -95,7 +96,7 @@ describe.skipIf(!docker)('a pass that writes no bitmap', () => {
     ["each picture's draft=false", '', (k: string) => `\\includegraphics[draft=false,width=8pt]{${k}}`, 120, ''],
     ['the final option, a picture set twice, read twice', '[final]', (k: string) => ['false', 'true'].map((i) => `\\includegraphics[interpolate=${i},width=8pt]{${k}}`).join(' '), 60, ''],
     ["the final option, after an error of the paper's own, which TeX passes", '[final]', (k: string) => `\\includegraphics[width=8pt]{${k}}`, 120, String.raw`\begin{figure}[H]\centering A sample.\end{figure}`],
-  ])("one that dies, for want of files here, is followed by the paper compiled once more with its own pictures (%s)", async (_, option, set, n, first) => {
+  ])("one that dies, for want of files here, is made again with the paper's own pictures, and is no pass (%s)", async (_, option, set, n, first) => {
     const names = Array.from({ length: n }, (_, i) => `p${i}.png`)
     const lines = names.map((k, i) => `${set(k)}${(i + 1) % 10 ? '' : '\n\n\\clearpage'}`)
     const paper = `\\documentclass{article}\\usepackage${option}{graphicx}\n\\begin{document}\nWords before the pictures.\n\n${first}\n\n${lines.join('\n')}\nWords after them.\n\\end{document}\n`
@@ -107,12 +108,35 @@ describe.skipIf(!docker)('a pass that writes no bitmap', () => {
         return host.compile(q)
       },
     })
-    // (the probe, which makes no page; a draft and the pass that dies; a draft and the paper)
-    expect(host.runs.map(({ log }, i) => [blank[i], /^Output written/m.test(log)])).toEqual([[false, false], [false, true], [true, false], [false, true], [false, true]])
+    // (the probe, which makes no page; a draft; the pass that dies, and the same one made again)
+    expect(host.runs.map(({ log }, i) => [blank[i], /^Output written/m.test(log)])).toEqual([[false, false], [false, true], [true, false], [false, true]])
     if (!('base' in made && 'pdf' in made.base)) throw new Error(JSON.stringify(made))
     expect(new Set(widths(made.base.pdf))).toEqual(new Set([100]))
-    // (the error is not what ended it, but its line's words lose their marks all the same)
-    expect(made.unmarked).toEqual(first ? [1] : undefined)
+    // (the error is not what ended it, and its line's words keep their marks)
+    expect(made).not.toHaveProperty('unmarked')
+  }, 300_000)
+
+  // The two of these are typeset only where the pass that dies is as if it was not made: what a compile is judged by, and what the
+  // paper's one compile more leaves unmarked (§18.135), is a pass that ran through
+  const PICTURES = Object.fromEntries(Array.from({ length: 117 }, (_, i) => [`p${i}.png`, png(false)]))
+  const album = (every: number) => Object.keys(PICTURES).map((k, i) => `\\includegraphics[width=8pt]{${k}}${(i + 1) % every || i > 115 ? '' : '\\par\\clearpage'}`).join('\n')
+  const whole = (body: string, preamble = '') =>
+    prepareWhole({ 'main.tex': `\\documentclass{article}\\usepackage[final]{graphicx}\n${preamble}\n\\begin{document}\n${body}\n\\end{document}\n`, ...PICTURES }, {}, ['--ulimit', 'nofile=64:64'])
+  const pagesOf = (m: Awaited<ReturnType<typeof whole>>) => ('ok' in m.end && m.end.ok ? m.end.tally.pages : m.end)
+
+  it("a mark that moves the paper's pages after the pictures is found and taken off, as where no pixel is written", async () => {
+    // (a template that begins a page before a section by its title: with a mark in the title it begins none, and the paper is a page short)
+    const m = await whole(`We conducted the experiment under controlled conditions.\n\n${album(40)}\n\\section{Discussion}\nThe results provide substantial evidence for our conclusions.`,
+      String.raw`\let\oldsection\section\def\breakbeforeDiscussion{\clearpage}\renewcommand\section[1]{\csname breakbefore#1\endcsname\oldsection{#1}}`)
+    expect(pagesOf(m)).toBe(4)
+    expect(placedHolding(m, 'The results provide').map(([page]) => page)).toEqual([4])
+  }, 300_000)
+
+  it("an error of the paper's own before the pictures, which TeX passes, takes no mark off: the caption on its line is laid on its page", async () => {
+    const m = await whole(`${String.raw`\begin{figure}[H]\centering\includegraphics[width=1cm]{p0.png}\caption{A sample of the controlled experiment.}\end{figure}`}\n\n${album(40)}`)
+    // (the figure's page is its own: LaTeX has no float option H without the float package, and sets it as a float)
+    expect(pagesOf(m)).toBe(4)
+    expect(placedHolding(m, 'A sample of the controlled').map(([page, x]) => [page, x.lines.length > 0])).toEqual([[2, true]])
   }, 300_000)
 
   it('keeps a JPEG as a driver of the paper\'s own reads it, where that is not as the driver reads a PNG', async () => {

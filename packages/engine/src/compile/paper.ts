@@ -8,13 +8,12 @@
 //   2. the marked original (live.ts originalFiles), one pass at a time, the first a draft and every later one in full, until a
 //      pass writes back the files it was given: that pass is the marks' PDF, their log and the base page at once
 //   3. it is the paper where TeX came to the document's end with arXiv's pages. Where it did not, it is written once more
-//      without the marks on the lines TeX's errors name, and compiled the same way, with its own bitmaps where the first compile
-//      wrote a blank pixel for each (live.ts BLANK_BITMAPS). Where that is not the paper either, the paper is refused, and the
-//      host may compile it on another TeX Live tree (handoverOf)
+//      without the marks on the lines TeX's errors name, and compiled the same way. Where that is not the paper either, the
+//      paper is refused, and the host may compile it on another TeX Live tree (handoverOf)
 // The compile and the opening are the caller's (a native TeX Live and PDF.js in Node, the TeX page and a worker in a
 // browser), so that this imports neither PDF.js nor a `node:*` module.
 import { jobName, lastTexLog, latin1, latin1Bytes, normalizePath, texText } from '../source/latex-front.ts'
-import { askPlan, makeFull, openPaper, originalFiles, probeFiles, ranThrough } from './live.ts'
+import { askPlan, BLANK_PNG, blankOf, finalMainOf, openPaper, originalFiles, probeFiles, ranThrough } from './live.ts'
 import { bundleUnitsOf } from '../instrument/units.ts'
 import { isMemoryError } from '../memory.ts'
 import { END_TEX, errorLines, firstError, limitOf, pagesOfLog, texLiveOf, texRan, whyText, wrotePdf } from './guard.ts'
@@ -373,7 +372,7 @@ export async function markedOfPaper(
         },
         carried: again ? null : carried,
         bound: filesBound,
-        blank: !again && engine === 'pdflatex' && paper.fsys.list().some((p) => /\.(?:png|jpe?g)$/i.test(p)),
+        blank: engine === 'pdflatex' && paper.fsys.list().some((p) => /\.(?:png|jpe?g)$/i.test(p)),
         asks: again || !asks.asked.length ? null : asks,
         answered: (u) => {
           uses = u.texts ?? []
@@ -476,11 +475,14 @@ function baseOf(c: Compiled, engine: string): FinalPass {
 /**
  * The marked files (`filesOf`) compiled one pass at a time, until a pass writes back the files it was given (sameFile), to PASSES in
  * all: the first a draft, with the bibliography step after it where the paper ships no .bbl; every later one the whole page
- * (makeFull), with that step only where its input moved. Gives the last pass's answer, or the first that did not run through.
+ * (finalMainOf), with that step only where its input moved. Gives the last pass's answer, or the first that did not run through.
  *   - a pass is given every file the passes before it returned, the latest copy of each, over the paper's own of that path but
  *     never over one of the marked files (a file TeX rewrote there would take the marks away)
- *   - the first carries the asks, where there are any; one that does not run through with them is run again without
- *   - with `blank`, every full one writes a blank pixel for each bitmap (live.ts BLANK_BITMAPS)
+ *   - the first carries the asks, where there are any; with `blank`, every full one writes a blank pixel for each bitmap (live.ts
+ *     BLANK_BITMAPS). One that does not run through with either is as if it was not made: nothing it wrote is taken, nothing is
+ *     judged by it, and it is run again without. What is handed on is to the byte what it is where no pixel is written, whatever
+ *     kept that pass from running through: every request after it is the one made there, it takes none of PASSES (a paper whose
+ *     files never settle is taken at the last of them), and the paper's one compile more (markedOfPaper) is not spent on it
  *   - the bibliography is arXiv's (bibStepOf): BibTeX once, on the main job, or none, as where it says it has no .bib to read
  */
 async function passesOf(
@@ -497,24 +499,27 @@ async function passesOf(
 ): Promise<Compiled> {
   const { main } = paper.project,
     carried = new Map<string, Uint8Array>(o.carried ?? [])
-  let asks = o.asks,
+  let { asks, blank } = o,
     own = o.filesOf(asks),
     draft = true,
     bib = !paper.meta.bbl,
     bibSeen: string | null = null,
     c!: Compiled
   for (let k = 0; k < PASSES; k++) {
-    const bibtex = bib && (draft || bibInput(carried) !== bibSeen)
+    const bibtex = bib && (draft || bibInput(carried) !== bibSeen),
+      pixel = blank && !draft
     c = await compile({
       main,
       engine: paper.meta.compiler!,
       rerun: false,
       bibtex,
-      overrides: new Map([...carried, ...own]),
+      overrides: new Map([...carried, ...own, ...(pixel ? blankOf(main, own.get(main)!) : [])]),
       draft,
       files: true,
     })
-    const ran = ranThrough(c)
+    // (a pass with the pixel that came to the document's end and left no PDF did not: TeX reads its fonts' files after it)
+    const ran = ranThrough(c) && (!pixel || !!c.pdf?.length)
+    if (!ran && !asks && !pixel) return c
     if (asks) {
       const { asked } = asks
       asks = null
@@ -523,10 +528,14 @@ async function passesOf(
         c = { ...c, files: unasked(c.files!, asked) }
       }
       own = o.filesOf(null)
-      if (!ran) continue
     }
-    if (!ran) return c
+    if (!ran) {
+      if (pixel) k--
+      blank &&= !pixel
+      continue
+    }
     const files = new Map(c.files!)
+    if (pixel) files.delete(BLANK_PNG[0])
     if (draft && bib) {
       const said = files.get(`${jobName(main)}.blg`),
         step = said && /^I couldn't open database file /m.test(latin1(said)) ? 'none' : bibStepOf(files, main)
@@ -539,7 +548,7 @@ async function passesOf(
     if (o.bound) held(carried, own, o.bound)
     if (bibtex) bibSeen = bibInput(carried)
     if (settled) break
-    if (draft) makeFull(own, main, o.blank)
+    if (draft) own.set(main, finalMainOf(own.get(main)!))
     draft = false
   }
   return c

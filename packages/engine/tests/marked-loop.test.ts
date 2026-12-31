@@ -1,7 +1,7 @@
 // The marked compile (compile/paper.ts markedOfPaper) on compile doubles: no TeX runs, every answer is written here.
 //   - its passes: the first a draft of the marked files, every later one the whole page, each given every file the passes before it
 //     wrote, until a pass writes back what it was given: that pass is the marks' PDF, their log and the base page
-//   - the blank pixel a full pass writes for each of the paper's bitmaps, in the first compile alone
+//   - the blank pixel a full pass writes for each of the paper's bitmaps; one that does not run through with it is no pass
 //   - its one test, and what follows where it fails: TeX came to the document's end with arXiv's pages; else the units on the lines
 //     TeX's errors name are written as the paper has them and the paper is compiled once more; else it is refused with the verdict
 //     by which a host hands it to another TeX Live tree
@@ -243,12 +243,14 @@ describe('a full pass writes a blank pixel in the place of each bitmap (live.ts 
     const of = sorted(q).filter(([p]) => p !== pixel)
     return { ...shape(q), files: of.map(([p, text]) => [p, text!.replace(BLANK_BITMAPS, '')]) }
   }
+  /** an answer of a host that gives back the pixel with the files TeX wrote */
+  const whole = (c: Compiled): Compiled => ({ ...c, files: new Map([...c.files!, BLANK_PNG]) })
   const blank = (q: CompileRequest) => [main(q).split('\n')[0]!.endsWith(BLANK_BITMAPS), q.overrides.get(pixel)]
 
   it.each(['fig/a.PNG', 'b.jpg', 'c.jpeg'])(
     "each is given the hook on its first line and the pixel, and is else what it is for a paper of no bitmap; the probe and the draft are not; no file of the paper's is replaced (%s)",
     async (picture) => {
-      const { asked, made } = await run(holding(picture), passes)
+      const { asked, made } = await run(holding(picture), [passes[0]!, ...passes.slice(1).map(whole)])
       const none = await run(holding('a.eps'), passes)
       expect(asked.map(blank)).toEqual([
         [false, undefined],
@@ -264,25 +266,75 @@ describe('a full pass writes a blank pixel in the place of each bitmap (live.ts 
     },
   )
 
+  /** a request whole, and a result without its times */
+  const entire = (q: CompileRequest) => ({ ...shape(q), files: sorted(q) })
+  const result = (m: Marked) => ({ ...m, ms: null })
+  /** what a full pass gives that writes other files than the one before it: the `n`th's PDF, and the label it wrote */
+  const moving = (n: number) => fullOf({ 'main.aux': `\\relax \n\\newlabel{s}{{1}{${n}}}\n` }, enc(`%PDF pass ${n}`))
+  /** a pass that did not run through: it wrote half its files */
+  const died = (log: string, pdf: Uint8Array | null = null) =>
+    whole({ ok: true, pdf, log, files: files({ 'main.aux': '\\relax \n\\newlab', 'main.toc': 'half' }) })
+  const SILENT = `${TEX}(./main.tex [1]`
+
   it.each([
-    ['without a word', `${TEX}(./main.tex [1]`, null],
+    ['without a word', died(SILENT)],
     [
       "after an error of the paper's own, which TeX passed",
-      `${TEX}! LaTeX Error: Unknown float option \`H'.\n\nl.7 \\begin{figure}[H]\n\n(./main.tex [1]`,
-      null,
+      died(`${TEX}! LaTeX Error: Unknown float option \`H'.\n\nl.4 ${FIRST}\n\n(./main.tex [1]`),
     ],
-    ['with a page too many', logOf('', 2), P2],
+    ["at the document's end, where TeX reads its fonts' files", died(`${TEX}AXT-END\n`)],
+    ['with the pages it had written', died(SILENT, P2)],
+    ['a host that says so', { ...died(SILENT), ok: false }],
   ])(
-    'where that is not the paper, the paper is compiled once more with its own bitmaps, though the host gives the pixel back (%s)',
-    async (_, log, pdf) => {
-      const died = { ok: true, pdf, log, files: new Map([...files({ 'main.aux': AUX }), BLANK_PNG]) }
-      const { asked, made } = await run(holding(), [draftOf(), died, ...passes], { pages: 1 })
-      expect(asked.map((q) => q.overrides.has(pixel))).toEqual([false, false, true, false, false, false])
-      for (const q of asked.slice(3)) expect(dec(q.overrides.get('main.tex'))).not.toContain('axt@bitmap')
-      expect(main(asked[4]).startsWith(`${NO_DRIVER_GROUP}\n`)).toBe(true)
-      expect(pdfOf(made)).toMatchObject({ pdf: P3 })
+    'one that does not run through is as if it was not made: the next request is to the byte the one a paper of no bitmap is asked for (%s)',
+    async (_, dead) => {
+      const { asked, made } = await run(holding(), [draftOf(), dead, ...passes.slice(1)])
+      const none = await run(holding('a.eps'), passes)
+      expect(asked.map((q) => q.overrides.has(pixel))).toEqual([false, false, true, false, false])
+      expect(asked.toSpliced(2, 1).map(entire)).toEqual(none.asked.map(entire))
+      expect(result(made)).toEqual(result(none.made))
     },
   )
+
+  it.each([2, 3, 4, 5])(
+    'nor is it counted: a paper whose files never settle has five passes of its own where the %sth is made again, and the fifth is what is handed on',
+    async (at) => {
+      const never = [draftOf(), moving(2), moving(3), moving(4), moving(5)]
+      const { asked, made } = await run(
+        holding(),
+        never.map((c, k) => (k && k < at - 1 ? whole(c) : c)).toSpliced(at - 1, 0, died(SILENT)),
+      )
+      const none = await run(holding('a.eps'), never)
+      // (the probe and the draft, the full passes to the one that died, and those after it, which write the paper's own)
+      expect(asked.map((q) => q.overrides.has(pixel))).toEqual([0, 1, 2, 3, 4, 5, 6].map((k) => k > 1 && k <= at))
+      expect(asked.slice(at + 1).map(entire)).toEqual(none.asked.slice(at).map(entire))
+      expect(asked.toSpliced(at, 1).map(plain)).toEqual(none.asked.map(entire))
+      expect(result(made)).toEqual(result(none.made))
+      expect(dec(pdfOf(made).pdf)).toBe('%PDF pass 5')
+    },
+  )
+
+  it("what the paper's one compile more is made of is judged by a pass that ran through, and it writes the pixel as the first does", async () => {
+    // (the pass with the pixel dies after an error on the first paragraph's line; the paper's own, on the second's)
+    const line = async (words: string) => {
+      const lines = main((await run(holding('a.eps'), passes)).asked[1]).split('\n'),
+        n = lines.findIndex((l) => l.includes(words))
+      return `! Undefined control sequence.\nl.${n + 1} ${lines[n]}\n\n`
+    }
+    const early = died(`${TEX}${await line('We use')}(./main.tex [1]`),
+      wrong = fullOf({ 'main.aux': AUX }, P2, logOf(await line('Another'), 2))
+    const { asked, made } = await run(holding(), [draftOf(), early, wrong, draftOf(), early, fullOf()], { pages: 1 })
+    const none = await run(holding('a.eps'), [draftOf(), wrong, draftOf(), fullOf()], { pages: 1 })
+    expect(asked.map((q) => q.overrides.has(pixel))).toEqual([false, false, true, false, false, true, false])
+    expect(asked.filter((q) => !q.overrides.has(pixel)).map(entire)).toEqual(none.asked.map(entire))
+    expect(result(made)).toEqual(result(none.made))
+    expect(made).toMatchObject({ pdf: P2, unmarked: [1] })
+    // (and one that ran through, with a page too many, is judged as the paper's own is)
+    const long = await run(holding(), [draftOf(), wrong, draftOf(), fullOf()], { pages: 1 })
+    expect(long.asked.map((q) => q.overrides.has(pixel))).toEqual([false, false, true, false, true])
+    expect(long.asked.map(plain)).toEqual(none.asked.map(entire))
+    expect(result(long.made)).toEqual(result(none.made))
+  })
 
   it.each(['xelatex', 'lualatex', 'latex'])('none under %s', async (compiler) => {
     const { asked } = await run(holding('fig/a.PNG', compiler), passes)
@@ -332,6 +384,13 @@ describe('the first pass asks TeX what the macros of the paper set where the doc
     expect(asked.map((q) => main(q).includes('axtask'))).toEqual([false, true, false, false])
     expect(shape(asked[2])).toEqual(shape(asked[1]))
     expect(inkless(made)).toEqual([])
+    // (it is one of the five, as the full pass that is made again without the blank pixel is not)
+    const never = [2, 3, 4, 5].map((n) =>
+      fullOf({ 'main.aux': `\\relax \n\\newlabel{s}{{1}{${n}}}\n` }, enc(`%PDF pass ${n}`)),
+    )
+    const five = await run(asking(), [dead, draftOf(), ...never])
+    expect(five.asked).toHaveLength(6)
+    expect(dec(pdfOf(five.made).pdf)).toBe('%PDF pass 4')
   })
 
   // (a class that writes a macro's argument to a file as it stands copies the ask with the piece after it, each control word with a

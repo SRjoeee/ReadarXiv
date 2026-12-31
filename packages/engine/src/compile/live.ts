@@ -234,21 +234,20 @@ export const NO_DRIVER_GROUP = ['pdftex.def', 'luatex.def']
       `\\AddToHook{file/${def}/after}{\\ifcsname Gread@transgroupfalse\\endcsname\\expandafter\\let\\csname Gread@transgrouptrue\\expandafter\\endcsname\\csname Gread@transgroupfalse\\endcsname\\fi}`,
   )
   .join('')
-/** The rest of that line for pdfTeX, in the first compile of a paper that holds bitmaps (makeFull `blank`): a blank pixel written in
- *  the place of each bitmap \includegraphics sets. pdfTeX decodes and compresses again, in every full pass, a PNG that is interlaced
- *  or holds an alpha, a gamma, a colour space or a background colour, and nothing reads the samples: the pass's PDF is read for
- *  positions alone. pdftex.def reads a picture's size with \pdfimage's primitive, keeps the \pdfrefximage that sets it in a macro of
- *  the file's name and options, and trims, clips, scales and turns that macro; TeX writes only what a \pdfrefximage set. So the
- *  driver's own reading runs first, over the paper's own file, and then its macro is made to set BLANK_PNG at the width and height it
- *  read. No file of the paper's changes: what a paper itself asks of one (\pdffilesize, a hash, its bytes) is answered as before.
- *  Left as they are:
+/** What a full pass under pdfTeX holds after that line (blankOf): a blank pixel written in the place of each bitmap \includegraphics
+ *  sets. pdfTeX decodes and compresses again, in every full pass, a PNG that is interlaced or holds an alpha, a gamma, a colour
+ *  space or a background colour, and nothing reads the samples: the pass's PDF is read for positions alone. pdftex.def reads a
+ *  picture's size with \pdfimage's primitive, keeps the \pdfrefximage that sets it in a macro of the file's name and options, and
+ *  trims, clips, scales and turns that macro; TeX writes only what a \pdfrefximage set. So the driver's own reading runs first, over
+ *  the paper's own file, and then its macro is made to set BLANK_PNG at the width and height it read. No file of the paper's
+ *  changes: what a paper itself asks of one (\pdffilesize, a hash, its bytes) is answered as before. Left as they are:
  *    - a macro that is not the driver's own (\ifx: a paper's or a package's), and a driver without \Gin@attr@hash;
  *    - a PDF under a bitmap's name (its colour depth is 0), whose glyphs are read; a bitmap of one bit, as the pixel is, and
  *      so the pixel itself where a picture is set again;
  *    - a JPEG where the driver does not read one as it reads a PNG (a pdftex.def of the paper's own);
  *    - a picture set by another way in (\pgfimage, a \pdfximage of the paper's).
- *  The paper's own picture, read and never set, stays open to the pass's end (\immediate closes the pixel's file). A compile that is
- *  not the paper, whatever stopped it, is made once more without this (paper.ts markedOfPaper) */
+ *  The paper's own picture, read and never set, stays open to the pass's end (\immediate closes the pixel's file), which a host's
+ *  bound on open files may end: a pass that does not run through with this is no pass (paper.ts passesOf) */
 export const BLANK_BITMAPS = [
   '\\makeatletter\\def\\axt@bitmap#1{\\axt@read{#1}\\edef\\axt@made{\\pdfrefximage\\the\\pdflastximage}',
   '\\expandafter\\ifx\\csname#1 image\\Gin@attr@hash\\endcsname\\axt@made\\ifnum\\pdflastximagecolordepth>\\@ne',
@@ -262,13 +261,15 @@ export const BLANK_PNG: readonly [string, Uint8Array] = [
   'axt-blank.png',
   latin1Bytes(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQAAAAA3bvkkAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==')),
 ]
-/** `files` made a full pass's, of a draft's: its main file's first line, DRAFT_OPTION, made NO_DRIVER_GROUP, and with `blank`
- *  BLANK_BITMAPS after it and the pixel beside it; one line for one, so that no line moves */
-export function makeFull(files: Map<string, Uint8Array>, main: string, blank: boolean): void {
-  const line = NO_DRIVER_GROUP + (blank ? BLANK_BITMAPS : '')
-  files.set(main, latin1Bytes(line + latin1(files.get(main)!).slice(DRAFT_OPTION.length)))
-  if (blank) files.set(...BLANK_PNG)
-}
+/** a full pass's main file: graphicx's draft option's line made NO_DRIVER_GROUP's, one line for one, so that no line moves */
+export const finalMainOf = (bytes: Uint8Array): Uint8Array =>
+  latin1Bytes(`${NO_DRIVER_GROUP}${latin1(bytes).slice(DRAFT_OPTION.length)}`)
+/** what a full pass that writes a blank pixel for each bitmap is given over its files: its main file (finalMainOf) with
+ *  BLANK_BITMAPS on the same line, and the pixel */
+export const blankOf = (main: string, bytes: Uint8Array): (readonly [string, Uint8Array])[] => [
+  [main, latin1Bytes(NO_DRIVER_GROUP + BLANK_BITMAPS + latin1(bytes).slice(NO_DRIVER_GROUP.length))],
+  BLANK_PNG,
+]
 /** images as frames of their own size (graphicx's draft), each frame's corners marked — g<n>a and g<n>b at its left and
  *  right ends on its baseline, g<n>t at its top right, n counting \includegraphics in the order TeX runs them — so that
  *  the reader lays the left's figure over its frame (session.mjs leftFor). A transformed include (\rotatebox or

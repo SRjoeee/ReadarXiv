@@ -1157,9 +1157,9 @@ only how it meets the rest of the extension.
   the first pass that writes back the files it was given is the marks' PDF, the log and B at once. Which pass settles is not
   known before it runs, and no predictor is used: a paper of three passes whose full pass costs over about twice a draft
   pass costs more than drafts to the fixed point and one full pass would. A compile is the paper where TeX came to its end
-  with arXiv's pages; where it is not, it is made once more without the marks on the lines TeX's errors name, its own
-  bitmaps written, and refused if that is not the paper either (PDF-READER §18.135). No other request is made: no compile of
-  the paper's own source, no latexmk, no fallback. The stored instrument is five objects:
+  with arXiv's pages; where it is not, it is made once more without the marks on the lines TeX's errors name, and refused
+  if that is not the paper either (PDF-READER §18.135). No other request is made: no compile of the paper's own source, no
+  latexmk, no fallback. The stored instrument is five objects:
   `b.pdf`, `log`, `probe.log` (the mark probe's raw log its answers were read from, so that a later reading of them needs
   no TeX), `plan`, `definitions` (`plan.ts` `INSTRUMENT_OBJECTS`), handed out by `prepare` and read back with the rest.
   **One front half, today's** (2026-11-09). A rebuilt front half (a typed source reader under TeX's definitions, a marks
