@@ -26,6 +26,8 @@ const png = (alpha: boolean, ...more: Uint8Array[]) => Buffer.concat([
   chunk('IEND', Buffer.alloc(0)),
 ])
 const density = (n: number) => chunk('pHYs', Buffer.concat([u32(n, n), Buffer.from([1])]))
+/** what TeX reads of a JPEG 140 by 180: its density, one sample a colour and 72 pixels an inch, and its frame */
+const JPEG = Buffer.from('ffd8ffe000104a46494600010101004800480000ffc000110800b4008c03011100021100031100ffd9', 'hex')
 const spoilt = (c: Buffer) => Buffer.concat([c.subarray(0, -1), Buffer.from([c.at(-1)! ^ 1])])
 
 const PAPER = String.raw`\documentclass{article}
@@ -44,43 +46,56 @@ A picture of \size\ bytes, \sum: \includegraphics[width=4cm]{rgb.png}, and the s
 \pgfimage[width=2cm]{alpha} \pdfximage{twice.png}\pdfrefximage\pdflastximage\ the last word.
 \end{document}
 `
-const files = (head: string, paper: string, more: [string, Uint8Array][]) =>
-  new Map<string, Uint8Array>([['main.tex', Buffer.from(`${head}\n${paper}`)], [...BLANK_PNG], ...more])
 /** the width in pixels of each picture a PDF holds */
 const widths = (pdf: Uint8Array) => [...Buffer.from(pdf).toString('latin1').matchAll(/\/Subtype \/Image\s+\/Width (\d+)/g)].map((m) => +m[1]!).sort((a, b) => a - b)
+/** `paper` compiled by a full pass as it was and by one that writes no bitmap: each PDF as the instrument reads it, every field of
+ *  the reading (the glyphs, boxes, clips and forms of the instrument's own, and the Doc's), and its pictures' widths */
+const both = (paper: string, more: [string, Uint8Array][], options: readonly string[] = []) => {
+  const pass = async (head: string) => {
+    const { pdf, log } = await runPdflatex(new Map([['main.tex', Buffer.from(`${head}\n${paper}`)], [...BLANK_PNG], ...more]), 1, 'main.tex', options)
+    expect(log).not.toMatch(/^!/m)
+    const { pages, recovered } = await readPdf({ getDocument, OPS } as never, pdf!, { turned: true, forms: true, rawGlyphs: false, shapes: false })
+    return { read: { pages, recovered }, widths: widths(pdf!) }
+  }
+  return Promise.all([pass(NO_DRIVER_GROUP), pass(NO_DRIVER_GROUP + BLANK_BITMAPS)])
+}
 
 describe.skipIf(!docker)('a pass that writes no bitmap', () => {
   it('sets what the pass that writes them sets, each where it stood; a PDF named .png, \\pgfimage\'s and a \\pdfximage of the paper\'s own are kept', async () => {
     const drawn = String.raw`\documentclass{article}\begin{document}\pdfpagewidth=90pt\pdfpageheight=20pt\shipout\hbox{\kern-1in\raise-1in\hbox{Words drawn}}\end{document}`
     const drawing = await runPdflatex(new Map([['main.tex', Buffer.from(drawn)]]), 1)
-    const pictures: [string, Uint8Array][] = [
+    const [ours, blank] = await both(PAPER, [
       ['rgb.png', png(false, density(11811))],
       ['alpha.png', png(true)],
       ['twice.png', png(false, spoilt(density(3780)), density(5906))],
       ['drawing.png', drawing.pdf!],
-    ]
-    const [ours, blank] = await Promise.all(
-      [NO_DRIVER_GROUP, NO_DRIVER_GROUP + BLANK_BITMAPS].map(async (head) => {
-        const { pdf, log } = await runPdflatex(files(head, PAPER, pictures), 1)
-        expect(log).not.toMatch(/^!/m)
-        // (every field of the reading: the glyphs, boxes, clips and forms of the instrument's own, and the Doc's)
-        const { pages, recovered } = await readPdf({ getDocument, OPS } as never, pdf!, { turned: true, forms: true, rawGlyphs: false, shapes: false })
-        return { pages, recovered, widths: widths(pdf!) }
-      }),
-    )
-    expect(blank!.pages).toEqual(ours!.pages)
-    expect(blank!.recovered).toEqual(ours!.recovered)
-    expect(blank!.pages.flatMap((p) => p.page.glyphs.map((g) => g.u)).join('')).toContain('drawn')
+    ])
+    expect(blank.read).toEqual(ours.read)
+    expect(blank.read.pages.flatMap((p) => p.page.glyphs.map((g) => g.u)).join('')).toContain('drawn')
     // (the case holds what it is about: only the last two pictures, and the alpha's mask, are the paper's own)
-    expect(new Set(ours!.widths)).toEqual(new Set([100]))
-    expect(blank!.widths.filter((w) => w === 100)).toHaveLength(3)
-    expect(blank!.widths).toContain(1)
+    expect(new Set(ours.widths)).toEqual(new Set([100]))
+    expect(blank.widths.filter((w) => w === 100)).toHaveLength(3)
+    expect(blank.widths).toContain(1)
   }, 300_000)
 
-  it('writes the first 400 so, and the paper\'s own after them: TeX holds the file of each picture it read and did not write', async () => {
-    const paper = String.raw`\documentclass{article}\usepackage{graphicx}\begin{document}\count1=0 \loop\ifnum\count1<403 \includegraphics[width=1cm]{p\the\count1} \advance\count1 1 \repeat\end{document}`
-    const one = png(false)
-    const { pdf } = await runPdflatex(files(NO_DRIVER_GROUP + BLANK_BITMAPS, paper, Array.from({ length: 403 }, (_, i) => [`p${i}.png`, one])), 1)
-    expect(widths(pdf!)).toEqual([...Array(400).fill(1), 100, 100, 100])
+  it('holds no more files open than the pass that writes them: 600 pictures on a page, 1,024 files to a compile (the website\'s NOFILE)', async () => {
+    const paper = String.raw`\documentclass{article}\usepackage{graphicx}\begin{document}\count1=0 \loop\ifnum\count1<600 \includegraphics[width=8pt]{p\the\count1} \advance\count1 1 \repeat\end{document}`
+    const [ours, blank] = await both(paper, Array.from({ length: 600 }, (_, i) => [`p${i}.png`, png(false)]), ['--ulimit', 'nofile=1024:1024'])
+    expect(blank.read).toEqual(ours.read)
+    expect(ours.widths).toEqual(Array(600).fill(100))
+    expect(blank.widths).toEqual(Array(600).fill(1))
+  }, 300_000)
+
+  it('keeps a JPEG as a driver of the paper\'s own reads it, where that is not as the driver reads a PNG', async () => {
+    // (the image's own driver, but for a size of its own for a JPEG)
+    const driver = String.raw`\@@input /usr/local/texlive/2025/texmf-dist/tex/latex/graphics-def/pdftex.def
+\def\Gread@jpg#1{\Gread@png{#1}\def\Gin@urx{500}}
+`
+    const paper = String.raw`\documentclass{article}\usepackage{graphicx}\begin{document}Start \includegraphics[width=24pt]{photo.jpg} and \includegraphics[width=24pt]{rgb.png} end.\end{document}`
+    const [ours, blank] = await both(paper, [['pdftex.def', Buffer.from(driver)], ['photo.jpg', JPEG], ['rgb.png', png(false)]])
+    expect(blank.read).toEqual(ours.read)
+    // (the size is the driver's: 24pt wide and as high as 500 to 180)
+    expect(ours.widths).toEqual([100, 140])
+    expect(blank.widths).toContain(1)
   }, 300_000)
 })

@@ -823,14 +823,12 @@ export async function markedOfPaper(
     if (!req || !(e!.files instanceof Map)) return no("the marked original's compile is not known")
     if (!(e!.c!.files instanceof Map)) return no('the marked compile returned no files to make the final pass over')
     if (!budgetLeft()) return no('no compile left within the compile budget', 'budget')
-    const head = finalMainOf(e!.files.get(main), blanks)
-    if (!head) return no("the marked original's main file does not begin with graphicx's draft option")
     const outputs = outputsOf(job),
       over = new Map()
     for (const [p, b] of [...req.overrides, ...e!.c!.files])
       if (e!.files.has(p) || !outputs.test(p)) over.set(p, e!.files.get(p) ?? b)
-    over.set(main, head)
-    if (blanks) over.set(...BLANK_PNG)
+    if (!madeFull(over, main, blanks))
+      return no("the marked original's main file does not begin with graphicx's draft option")
     let c: Compiled | null = null
     try {
       // (over a compile made before the paper's marked requests were reduced, reduced as every one after it)
@@ -1348,14 +1346,15 @@ const unasked = (files: ReadonlyMap<string, Uint8Array>, asked: readonly string[
     }),
   )
 
-/** the final pass's main file of a marked one (finalPass, the loop's full passes): graphicx's draft option's line made
- *  NO_DRIVER_GROUP's, with `blanks` BLANK_BITMAPS after it, one line for one, so that no line moves; null where the file does
- *  not begin with that line */
-const finalMainOf = (bytes: Uint8Array | null | undefined, blanks: boolean): Uint8Array | null => {
-  const text = bytes ? latin1(bytes) : ''
-  return text.startsWith(`${DRAFT_OPTION}\n`)
-    ? latin1Bytes(`${NO_DRIVER_GROUP}${blanks ? BLANK_BITMAPS : ''}\n${text.slice(DRAFT_OPTION.length + 1)}`)
-    : null
+/** `files`, a pass's that hold the marked main file, made a full pass's (finalPass, the loop's): graphicx's draft option's line
+ *  NO_DRIVER_GROUP's, one line for one, so that no line moves, and with `blanks` BLANK_BITMAPS after it on that line and the
+ *  pixel it sets beside them; null where the main file does not begin with that line */
+const madeFull = (files: Map<string, Uint8Array>, main: string, blanks: boolean): Map<string, Uint8Array> | null => {
+  const text = latin1(files.get(main) ?? new Uint8Array())
+  if (!text.startsWith(`${DRAFT_OPTION}\n`)) return null
+  if (blanks) files.set(...BLANK_PNG)
+  const line = NO_DRIVER_GROUP + (blanks ? BLANK_BITMAPS : '')
+  return files.set(main, latin1Bytes(line + text.slice(DRAFT_OPTION.length)))
 }
 
 /**
@@ -1368,7 +1367,7 @@ const finalMainOf = (bytes: Uint8Array | null | undefined, blanks: boolean): Uin
  * the settled one what a `rerun` request's final pass is given: the same main file, the same files, the same day. `cm` counts
  * the passes as they run, so that a compile that throws (the stage's refusal) leaves them told
  *   - pass 1 is the marked files as a draft (no PDF), with the bibliography step after it where the paper ships no
- *     bibliography; every later pass is the final pass's files (finalMainOf: graphicx's draft line made NO_DRIVER_GROUP's),
+ *     bibliography; every later pass is the final pass's files (madeFull: graphicx's draft line made NO_DRIVER_GROUP's),
  *     in full, asking the bibliography step only where its input changed since the step last ran (bibInput), and never where
  *     arXiv's converter does less than latexmk (bibStepOf `main`, `none`): the .bbl is then pass 1's, or none, in every later
  *     request (`bib`). Pass 1 asks BibTeX all the same and a .bbl arXiv does not make is dropped after it: the host runs
@@ -1442,16 +1441,12 @@ async function convergeThenMark(
   /** the bytes a pass given `own` had at a path: its own file, else the latest carried, else the paper's */
   const givenAt = (own: ReadonlyMap<string, Uint8Array>, p: string) =>
     own.get(p) ?? carried.get(p) ?? paper.fsys.read(p)
-  /** the files of every pass after the first, the final pass's (finalMainOf), of the marked files as they are now (reduced
+  /** the files of every pass after the first, the final pass's (madeFull), of the marked files as they are now (reduced
    *  once a marked request died: markedOfPaper's markedAsk); null where the main file has no draft line */
   let made: [Map<string, Uint8Array>, Map<string, Uint8Array> | null] | null = null
   const fullNow = () => {
     const m = markedNow()
-    if (made?.[0] !== m) {
-      const head = finalMainOf(m.get(main), blanks)
-      made = [m, head ? new Map(m).set(main, head) : null]
-      if (blanks) made[1]?.set(...BLANK_PNG)
-    }
+    if (made?.[0] !== m) made = [m, madeFull(new Map(m), main, blanks)]
     return made[1]
   }
   /** a pass (the first a draft of the marked files, every later one the final pass's files in full) and the files it was given

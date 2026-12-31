@@ -247,19 +247,24 @@ export const NO_DRIVER_GROUP = ['pdftex.def', 'luatex.def']
  *  the paper's own file, and then its macro is made to set BLANK_PNG at the width and height it read. No file of the paper's
  *  changes: what a paper itself asks of one (\pdffilesize, a hash, its bytes) is answered as before. Left as they are:
  *    - a macro that is not the driver's own (\ifx: a paper's or a package's), and a driver without \Gin@attr@hash;
- *    - a PDF under a bitmap's name (its colour depth is 0), whose glyphs are read; a bitmap of one bit, as the pixel is; a
- *      picture set by another way in (\pgfimage, a \pdfximage of the paper's);
- *    - every picture after the first 400: TeX holds open the file of each one read and not written, and 1,500 ended a
- *      compile at 1,024 open files. The most PNGs in one of 814 papers: 496 (both measured 2026-12-31) */
+ *    - a PDF under a bitmap's name (its colour depth is 0), whose glyphs are read; a bitmap of one bit, as the pixel is, and
+ *      so the pixel itself where a picture is set again;
+ *    - a JPEG where the driver does not read one as it reads a PNG (a pdftex.def of the paper's own);
+ *    - a picture set by another way in (\pgfimage, a \pdfximage of the paper's).
+ *  TeX holds open the file of every picture it has read and not written, and nothing closes one but its writing. A draft pass
+ *  writes none, for graphicx's draft option sets a frame in a picture's place after its size is read, so it ends with every
+ *  picture of the paper open. \immediate writes the pixel, and closes its file, where it is read: a full pass then holds no
+ *  picture the draft before it did not, and a paper whose draft a host has the files for has them here, but for the pixel's own
+ *  and the PDF's */
 export const BLANK_BITMAPS = [
-  '\\makeatletter\\def\\axt@left{400}\\def\\axt@bitmap#1{\\axt@read{#1}\\edef\\axt@made{\\pdfrefximage\\the\\pdflastximage}',
-  '\\expandafter\\ifx\\csname#1 image\\Gin@attr@hash\\endcsname\\axt@made\\ifnum\\pdflastximagecolordepth>\\@ne\\ifnum\\axt@left>\\z@',
-  '\\xdef\\axt@left{\\the\\numexpr\\axt@left-1}\\pdfximage width\\csname#1 width\\Gin@attr@hash\\endcsname',
-  ' height\\csname#1 height\\Gin@attr@hash\\endcsname{axt-blank.png}',
-  '\\expandafter\\xdef\\csname#1 image\\Gin@attr@hash\\endcsname{\\pdfrefximage\\the\\pdflastximage}\\fi\\fi\\fi}',
-  '\\AddToHook{file/pdftex.def/after}{\\ifdefined\\Gin@attr@hash\\let\\axt@read\\Gread@png\\let\\Gread@png\\axt@bitmap\\let\\Gread@jpg\\axt@bitmap\\fi}\\makeatother',
+  '\\makeatletter\\def\\axt@bitmap#1{\\axt@read{#1}\\edef\\axt@made{\\pdfrefximage\\the\\pdflastximage}',
+  '\\expandafter\\ifx\\csname#1 image\\Gin@attr@hash\\endcsname\\axt@made\\ifnum\\pdflastximagecolordepth>\\@ne',
+  '\\immediate\\pdfximage width\\csname#1 width\\Gin@attr@hash\\endcsname height\\csname#1 height\\Gin@attr@hash\\endcsname{axt-blank.png}',
+  '\\expandafter\\xdef\\csname#1 image\\Gin@attr@hash\\endcsname{\\pdfrefximage\\the\\pdflastximage}\\fi\\fi}',
+  '\\AddToHook{file/pdftex.def/after}{\\ifdefined\\Gin@attr@hash\\ifx\\Gread@jpg\\Gread@png\\let\\Gread@jpg\\axt@bitmap\\fi',
+  '\\let\\axt@read\\Gread@png\\let\\Gread@png\\axt@bitmap\\fi}\\makeatother',
 ].join('')
-/** the file BLANK_BITMAPS sets, at the package's root, where TeX runs: one white pixel, one bit deep */
+/** the file BLANK_BITMAPS sets, at the package's root, where TeX runs: one grey pixel of one bit */
 export const BLANK_PNG: readonly [string, Uint8Array] = [
   'axt-blank.png',
   latin1Bytes(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQAAAAA3bvkkAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==')),
