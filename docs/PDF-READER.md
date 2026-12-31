@@ -15314,35 +15314,48 @@ the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12)
   without the optional class of points (`marks.ts` `POINT_CLASSES`: the paragraph ends), every marked request after it so
   (`markedOfPaper` `reduce`, design-performance Q2); the plan, the instrument's `made`, the guard's record and the head say
   `reduced`, and the paragraph ends and the alignment those points state are read off the page.
-- **A full pass under pdfTeX writes a blank pixel for each bitmap** (`packages/engine/src/compile/live.ts` `BLANK_BITMAPS`,
-  `paper.ts` `blank`, which `compiledOf` sets, 2026-12-31). pdfTeX copies a plain PNG's data as it stands (its log says `PNG
-  copy`), but decodes and compresses again, in every full pass, one that is interlaced or holds an alpha, a gamma, a colour
-  space or a background colour, and nothing reads the samples: B is read for where TeX set each glyph, rule and image (the
-  bullet below), and the pictures a reader sees are arXiv's PDF's.
-  - **The hook.** `pdftex.def` reads a picture's size with `\pdfximage` (`\Gread@png`, which reads a JPEG too), keeps
-    `\pdfrefximage<n>` in a macro named by the file and its options, and trims, clips, scales, boxes and turns that macro.
-    TeX writes only what a `\pdfrefximage` set. So the rest of the full pass's first line lets the driver read the paper's own
-    file, then makes the macro set `axt-blank.png`, one white pixel, at the width and height the driver read. Each page's
-    stream is then the same bytes but for the images' names (`/Im3`), as one more is numbered for each picture.
-  - **No file of the paper's changes.** The first form of this (a07e96634, never released) put a blank PNG of the same size
-    and density in the place of each of the paper's own. A paper reads its files in other ways than by including them:
-    one that branches on `\pdffilesize`, `\pdfmdfivesum` or `\pdffiledump` of a picture was set in other words or on another
-    page, and then refused; one whose first density chunk is damaged and whose second is sound took another size; and each
-    picture took one of the files a request may carry. Each was a condition more, with no end to them, since a class or a
-    package may read a file too. Changed where the picture is written, all of them are set as before, and what the hook does
-    not know is written as before: a macro that is not the driver's own, a PDF under a bitmap's name, `\pgfimage`'s picture
-    and a `\pdfximage` of the paper's. None of 814 papers' own files names `\pdfximage`, `\pgfimage`, `decodearray` or a macro
-    of the driver's.
-  - **At most 400 a pass.** TeX holds open the file of every picture it read and did not write until its end: 1,500 pictures
-    ended a compile at 1,024 open files, where 700 did not. The most PNGs in one of the 814 papers is 496.
-  - **pdfTeX alone**, 766 of the 814 papers: under XeTeX, LuaTeX and `latex` every request is as it was, and so it is for a
-    paper that holds no bitmap.
+- **A full pass under pdfTeX writes a blank pixel for each bitmap** (`packages/engine/src/compile/live.ts`
+  `BLANK_BITMAPS`, `paper.ts` `blank`, which `compiledOf` sets, 2026-12-31). pdfTeX copies a plain PNG's data as it stands
+  (its log says `PNG copy`), but decodes and compresses again, in every full pass, one that is interlaced or holds an
+  alpha, a gamma, a colour space or a background colour, and nothing reads the samples: B is read for where TeX set each
+  glyph, rule and image (the bullet below), and the pictures a reader sees are arXiv's PDF's.
+  - **The hook.** `pdftex.def` reads a picture's size with `\pdfximage` (`\Gread@png`), keeps `\pdfrefximage<n>` in a
+    macro named by the file and its options, and trims, clips, scales, boxes and turns that macro. TeX writes only what a
+    `\pdfrefximage` set. So the rest of the full pass's first line lets the driver read the paper's own file, then makes
+    the macro set `axt-blank.png`, one grey pixel of one bit, at the width and height the driver read. Each page's stream
+    is then the same bytes but for the images' names (`/Im3`), as one more is numbered for each picture. A JPEG goes the
+    same way where the driver reads one as it reads a PNG, as TeX Live's does; a `pdftex.def` of the paper's own that has
+    a rule for JPEGs keeps it.
+  - **No file of the paper's changes.** The first form of this (a07e96634, never released) put a blank PNG of the same
+    size and density in the place of each of the paper's own. A paper reads its files in other ways than by including
+    them: one that branches on `\pdffilesize`, `\pdfmdfivesum` or `\pdffiledump` of a picture was set in other words or on
+    another page, and then refused; one whose first density chunk is damaged and whose second is sound took another size;
+    and each picture took one of the files a request may carry. Each was a condition more, with no end to them, since a
+    class or a package may read a file too. Changed where the picture is written, all of them are set as before, and what
+    the hook does not know is written as before: a macro that is not the driver's own, a PDF under a bitmap's name,
+    `\pgfimage`'s picture and a `\pdfximage` of the paper's.
+  - **The files it holds open.** TeX holds open the file of every picture it has read and not written. A draft pass writes
+    none (graphicx's draft option sets a frame in the picture's place, after its size is read), so every paper's draft
+    ends with all of its pictures open, and a host that cannot hold them refuses the paper there. `\immediate` writes the
+    pixel and closes its file where it is read, so a full pass holds what the draft before it held, and two or three files
+    more: the pixel's while it is written, the PDF. No bound of our own is needed; the host's is the website's `NOFILE`,
+    1,024 files to a compile, raised from 512 for those two or three.
+  - **pdfTeX alone**, 766 of the 814 papers: under XeTeX, LuaTeX and `latex` every request is as it was, and so it is for
+    a paper that holds no bitmap.
   - **Measured** in the pinned images, the requests without the hook beside these, on 55 papers that hold bitmaps (all 40
-    of a sample of 111, and 15 of 814 with the most): none refused on either side, and every unit and every located object
-    the same, and of B's 1,623 pages each one's text, frame, image boxes and content stream (the images' names aside);
-    TeX's time 763 to 426 s (median 32 % less a paper), B's bytes 413 to 108 MB. Over the whole 111 that is 11.8 % of
-    TeX's time. No unit, no located object and no id moves: `PIPELINE_VERSION` stays (§18.3). The ways a picture can
-    stand, and a paper that reads its pictures' files, are held by `tests/pdf-reader/blank-bitmaps-tex.test.ts`.
+    of a sample of 111, and 15 of 814 with the most): none refused on either side, and every one of 20,242 units and
+    21,604 located objects the same, and of B's 1,623 pages each one's text, frame, image boxes and content stream (the
+    images' names aside); TeX's time 775 to 431 s (median 36 % less a paper), B's bytes 413 to 108 MB. Over the whole 111
+    that is 12.0 % of TeX's time. On these papers no unit, no located object and no id moves, so `PIPELINE_VERSION` stays
+    (§18.3). The ways a picture can stand, a paper that reads its pictures' files, 600 pictures on a page and a driver of
+    the paper's own are held by `tests/pdf-reader/blank-bitmaps-tex.test.ts`.
+  - **What could still be set otherwise**, known and left. A paper that reads TeX's own record of the last picture after
+    it includes one (`\pdflastximage`, `\pdflastximagepages`, `\pdflastximagecolordepth`) finds the pixel's: 0 of the 814
+    papers' readable files do. One that prints or branches on an object's number (`\pdflastobj`) finds another number: one
+    paper reads it, for the object it has just made. A paper that holds a file named `axt-blank.png` of its own loses it
+    in a full pass: none does (`axt-` is ours). And a paper of about a thousand pictures or more is past the website's
+    files, in its draft as in a full pass; one that skips its pictures in a draft by a rule of its own meets that first in
+    the full pass. The most bitmaps in one of the 814 is 559, 496 of them PNGs.
 - **B is kept without its images' pixels** (`packages/engine/src/sparse.ts` holesOf, pack, unpack; the coordinator's ruling
   of 2026-11-13). The instrument keeps B, the marked compile's PDF, so that a later prepare need not run TeX again, and
   every reading of B is PDF.js's worker guarded so that no image's pixels are decoded: an image XObject gives the operator list

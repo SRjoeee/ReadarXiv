@@ -1157,9 +1157,9 @@ only how it meets the rest of the extension.
   pass only witnesses that nothing changed, then the final pass sets the same pages again in full. The loop
   (`compile/paper.ts` `convergeThenMark`) compiles the marked files one pass at a time: pass 1 a draft (no PDF), every
   later pass the final pass's files (graphicx's draft line made the drivers' hooks, under pdfTeX with a blank pixel for each
-  bitmap: PDF-READER §19.7) in full, each given what the passes
-  before it wrote; the first pass that writes back the files it was given is the marks' PDF, the log and B at once, and no
-  final pass follows (the driver's checks under `latex` are made of it). Each pass is given what today's pass of the same
+  bitmap: PDF-READER §19.7) in full, each given what the passes before it wrote; the first pass that writes back the files
+  it was given is the marks' PDF, the log and B at once, and no final pass follows (the driver's checks under `latex` are
+  made of it). Each pass is given what today's pass of the same
   number is given, and the settled one what today's final pass is given, so B is today's final pass's bytes wherever a
   pass writes the same files in draft and in full: one TeX pass fewer a paper, proven paper by paper against today's in a
   native TeX Live (`lab/pdf/spikes/q1-check.mjs`). Unsettled at five passes, the final pass is made over the fifth's files,
