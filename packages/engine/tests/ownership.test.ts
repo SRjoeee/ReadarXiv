@@ -167,6 +167,27 @@ describe('ownership: a member takes ink', () => {
     expect(own.take(memberOf(1, 1), { textBoxes: [[1, 1]] })).toBe(false)
     expect(own.take(memberOf(1, 1), { textBoxes: [[1, 0]] })).toBe(true)
   })
+  it('says whether a box is some member’s, whichever claim listed it: an ink unit’s takeAsStated too, which is never refused', () => {
+    const own = six()
+    const a = memberOf(0, 0)
+    const b = memberOf(1, 1)
+    expect(own.boxTaken(1, 0)).toBe(false)
+    own.takeAsStated(a, { text: [4], textBoxes: [[1, 0]] }, [4])
+    own.take(b, { elBoxes: new Map([['~', [[2, 3]]]]), elBoxesB: new Map([['~', [[1, 0]]]]) })
+    expect([own.boxTaken(1, 0), own.boxTaken(2, 3), own.boxTaken(1, 3), own.boxTaken(2, 0)]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ])
+    // (what a later phase is told: the ink unit's rule is no end mark's, and no group's)
+    expect(own.take(b, { elBoxes: new Map([['~$', [[1, 0]]]]) })).toBe(false)
+    // (an ink unit's claim over a box listed already is written as stated, its words with it: the maker asks before it states one)
+    own.takeAsStated(b, { text: [5], textBoxes: [[2, 3]] }, [5])
+    expect([b.text, b.textBoxes]).toEqual([[5], [[2, 3]]])
+    own.dropElBoxes(b, '~', new Set([0]))
+    expect(own.boxTaken(2, 3)).toBe(false)
+  })
 })
 
 describe('ownership: the readings', () => {
@@ -229,7 +250,7 @@ describe('ownership: the freeze', () => {
   it('every write throws after it, and the face it returns reads on', () => {
     const own = six()
     const mem = memberOf(0, 0)
-    own.take(mem, { text: [0] })
+    own.take(mem, { text: [0], textBoxes: [[1, 0]] })
     const owned = own.freeze()
     const thrown = 'locate: ownership written after its freeze'
     expect(() => own.take(mem, { text: [1] })).toThrow(thrown)
@@ -237,9 +258,12 @@ describe('ownership: the freeze', () => {
     expect(() => own.hold(1)).toThrow(thrown)
     expect(() => own.release(0)).toThrow(thrown)
     expect(() => own.asElement(mem, '1', [0], [])).toThrow(thrown)
+    // (a claim over a box some list holds throws as any other write, and is not answered false)
+    expect(() => own.take(memberOf(1, 1), { textBoxes: [[1, 0]] })).toThrow(thrown)
     expect(mem.text).toEqual([0])
     expect(owned.member(0)).toBe(0)
-    expect(Object.keys(owned).sort()).toEqual(['check', 'free', 'member', 'taken', 'unit'])
+    expect(owned.boxTaken(1, 0)).toBe(true)
+    expect(Object.keys(owned).sort()).toEqual(['boxTaken', 'check', 'free', 'member', 'taken', 'unit'])
   })
 })
 

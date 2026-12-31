@@ -4,7 +4,7 @@
 // phase asks who owns a glyph. Made of three arrays (A's size, A's partners on B, B's units), it knows no record of locate's.
 // After the last claim it is frozen: a write then throws. The check states what the lists and the wrap's groups say against
 // the table (Located.disagreements). A box has no owner in the table, and one place in the lists: one member's, in one role
-// (`take` refuses a claim over a box some list holds).
+// (`take` refuses a claim over a box some list holds, and `boxTaken` says so to a phase before it picks one).
 import type { Piece } from '@readarxiv/format'
 import type { InstrumentUnit } from '../instrument.ts'
 import { type Disagreement, type Index, type Located, type Member, piecesOf } from './work.ts'
@@ -56,6 +56,8 @@ export interface Owned {
   taken(a: number): boolean
   /** the source unit it is (ink.ts `ownerOf`): its member's unit, else its partner's unit on B; -1 none */
   unit(a: number): number
+  /** some member's list holds box `i` of A's page `p`, in any role: no other claim's to pick (an ink unit's rule, a group's box) */
+  boxTaken(p: number, i: number): boolean
   /** the check: what the members' lists and the wrap's groups state against the table */
   check(members: readonly Member[], groups: Located['groups']): Disagreement[]
 }
@@ -143,11 +145,14 @@ export function ownershipOf(of: { size: number; aToB: ArrayLike<number>; unitB: 
       l.push(x)
     }
   }
-  /** the lists appended; the glyphs of `text`, `label` and `els` written to the table as the member's where `own` */
-  const write = (mem: Member, ink: Partial<Ink>, own: boolean) => {
+  /** the lists appended; the glyphs of `text`, `label` and `els` written to the table as the member's where `own`, and such a
+   *  claim over a box some list holds refused whole before anything is written: false */
+  const write = (mem: Member, ink: Partial<Ink>, own: boolean): boolean => {
     open()
+    const boxes = boxesIn(ink)
+    if (own && boxes.some((x) => listed.has(x))) return false
     unitOf[mem.ord] = mem.unit
-    for (const x of boxesIn(ink)) listed.add(x)
+    for (const x of boxes) listed.add(x)
     const to = listsOf(mem)
     const claim = own
       ? (a: number) => {
@@ -173,12 +178,9 @@ export function ownershipOf(of: { size: number; aToB: ArrayLike<number>; unitB: 
     for (const x of ink.turned ?? []) to.turned.push(x)
     for (const [id, l] of ink.turnedEls ?? []) append(to.turnedEls, id, l)
     for (const x of ink.turnedLabel ?? []) to.turnedLabel.push(x)
-  }
-  const take = (mem: Member, ink: Partial<Ink>): boolean => {
-    if (boxesIn(ink).some((x) => listed.has(x))) return false
-    write(mem, ink, true)
     return true
   }
+  const take = (mem: Member, ink: Partial<Ink>): boolean => write(mem, ink, true)
   const takeAsStated = (mem: Member, ink: Partial<Ink>, claimed: readonly number[]): void => {
     write(mem, ink, false)
     for (const a of claimed) table[a] = mem.ord
@@ -294,7 +296,7 @@ export function ownershipOf(of: { size: number; aToB: ArrayLike<number>; unitB: 
     return out
   }
 
-  const owned: Owned = { member, free, taken, unit, check }
+  const owned: Owned = { member, free, taken, unit, boxTaken: (p, i) => listed.has(`${p}:${i}`), check }
   return {
     ...owned,
     take,

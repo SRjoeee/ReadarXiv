@@ -87,11 +87,53 @@ of the page so that the block under the names is a paragraph of text.
 \end{document}
 `
 
+/** a class of our own, each name on a line of its own with what its style sets after it, or what the paper writes after the name:
+ *  `under` 6 pt and a rule under the class's word; `thin` 4 pt, a thin rule and the word; `bar` a thin upright bar and the
+ *  word, both glued, no gap on either side of it; `stack` 2 pt and a block with a second
+ *  block over it, a point of white between the two; `cell` the name in a table's cell, a block after it that hangs under the
+ *  line, and the table's rule under the cell after it; `mark` 2 pt and a block; `\inst{1}` a ground with the letters ID on it,
+ *  `\inst{2}` a ground with white letters on it */
+const MARKS_CLASS = String.raw`\NeedsTeXFormat{LaTeX2e}
+\ProvidesClass{marks}[2027/01/01 a class of our own]
+\LoadClass{article}
+\RequirePackage{xcolor}
+\def\marks@list{}
+\def\marks@g{\color{green!60!black}}
+\def\marks@none#1{#1}
+\def\marks@under#1{#1\kern6pt\rlap{\rule[-1pt]{36pt}{0.5pt}}reviewer}
+\def\marks@thin#1{#1\kern4pt\rule[-1pt]{4pt}{0.5pt}reviewer}
+\def\marks@bar#1{#1\rule[-2pt]{0.4pt}{10pt}reviewer}
+\def\marks@stack#1{#1\kern2pt\rlap{{\marks@g\rule{8pt}{8pt}}}{\color{blue!70!black}\rule[9pt]{8pt}{2pt}}}
+\def\marks@cell#1{\begin{tabular}{@{}l@{}p{60pt}@{}}#1\kern2pt\smash{{\marks@g\rule[-6pt]{8pt}{14pt}}}&\\\cline{2-2}\end{tabular}}
+\def\marks@mark#1{#1\kern2pt{\marks@g\rule[-1pt]{8pt}{8pt}}}
+\def\inst#1{\ifcase#1\or\rlap{\color{yellow}\rule{18pt}{9pt}}ID\or\rlap{\marks@g\rule{18pt}{9pt}}{\color{white}ID}\fi}
+\renewcommand{\author}[2][none]{%
+  \g@addto@macro\marks@list{\noindent{\large\bfseries\csname marks@#1\endcsname{#2}}\par\vskip10pt}}
+\renewcommand{\maketitle}{{\LARGE\bfseries\noindent\@title\par}\medskip\marks@list\vspace{40pt}}
+`
+const MARKS_PAPER = String.raw`\documentclass{marks}
+\title{A Third Title of Our Own}
+\author[under]{Peggy Whitlock}
+\author[thin]{Jonas Pyke}
+\author{Keiko Arden\inst{1}}
+\author{Lionel Marsh\inst{2}}
+\author[stack]{Mirela Voss}
+\author[cell]{Nils Ekberg}
+\author[bar]{Quentin Hale}
+\author[mark]{Ottoline Fairweather}
+\begin{document}
+\maketitle
+Our own words of a first paragraph stand here, written for this case and for nothing else, long enough to fill two lines
+of the page so that the block under the names is a paragraph of text.
+\end{document}
+`
+
 type Glyph = { x0: number; x1: number; y: number; size: number; u: string; blank?: boolean }
 type PageA = { kinds: ArrayLike<number>; boxes: ArrayLike<number>; glyphs: Glyph[] }
 type Groups = { glyphs: (string | null)[]; boxes: (string | null)[] }
 type Lists = {
   ord: number
+  els: Map<string, number[]>
   textBoxes: [number, number][]
   labelBoxes?: [number, number][]
   elBoxes: Map<string, [number, number][]>
@@ -139,7 +181,7 @@ type Box = [x0: number, y0: number, x1: number, y1: number]
 type Mark = { index: number; box: Box; group: string | null; after: number }
 /** the names' members on page 1 in the source's order, the last glyph of each one's text, and every box TeX painted on their
  *  lines (a path's or an image's: the class's drawn marks), each with its group and the name it follows: the member whose text
- *  ends nearest before it on its line */
+ *  ends nearest before it on its line, a box over the line's letters its line's too */
 function namesInk(m: Made) {
   const authors = new Set(m.units.filter((u) => u.kind === 'author').map((u) => u.id))
   const part = m.parts.find((p) => p.page === 1)!
@@ -156,7 +198,7 @@ function namesInk(m: Made) {
   })
   const all = [...text.values()].flat()
   const lo = Math.min(...all.map((g) => g.y - 0.5 * g.size))
-  const hi = Math.max(...all.map((g) => g.y + 0.8 * g.size))
+  const hi = Math.max(...all.map((g) => g.y + g.size))
   const marks: Mark[] = []
   for (let i = 0; i < pg.kinds.length; i++) {
     const kind = pg.kinds[i] as number
@@ -168,7 +210,7 @@ function namesInk(m: Made) {
     let gap = Number.POSITIVE_INFINITY
     for (const [ord, gs] of text)
       for (const g of gs) {
-        if (Math.abs(g.y - mid) > 0.6 * g.size || g.x1 > box[0] + 0.5 || box[0] - g.x1 >= gap) continue
+        if (g.y - mid > 0.6 * g.size || mid - g.y > g.size || g.x1 > box[0] + 0.5 || box[0] - g.x1 >= gap) continue
         gap = box[0] - g.x1
         after = ord
       }
@@ -218,6 +260,7 @@ function laid(m: Made, part: Part, grow: number) {
   return layPage(part, given, rulesFor('zh'), metrics()).members.map((x) => ({
     ord: x.ord,
     state: x.state,
+    off: x.off,
     lines: (x.lines ?? []) as unknown as [number, number, number, Item[]][],
   }))
 }
@@ -239,11 +282,55 @@ function drawn(page: Laid, ord: number, mine: readonly Mark[]) {
     if (at < 0) continue
     const crop = items[at] as Crop
     const before = items.slice(0, at).findLast((it): it is Run => 's' in it && !('src' in it) && /\S/.test(it.s))
-    if (!before) return { state: x.state, crop, gap: Number.NaN }
+    const on = { line: x.lines.findIndex((l) => l[3] === items), lines: x.lines.length }
+    if (!before) return { state: x.state, crop, gap: Number.NaN, ...on }
     const end = before.x + advance(before.size, before.s.trimEnd())
-    return { state: x.state, crop, gap: (crop.x + (left - crop.src[1]) * crop.k - end) / crop.k }
+    return { state: x.state, crop, gap: (crop.x + (left - crop.src[1]) * crop.k - end) / crop.k, ...on }
   }
-  return { state: x.state, crop: undefined, gap: Number.NaN }
+  return { state: x.state, crop: undefined, gap: Number.NaN, line: -1, lines: x.lines.length }
+}
+/** how far under the baseline of the line it is drawn on the crop's lower edge stands, less how far under the name's baseline
+ *  TeX set the marks' lower edge, both at the scale the line is laid at: a crop's margin, whatever the scale (a crop is set with
+ *  the baseline it states on its line's, types.ts Item) */
+const lowerOff = (c: Crop, mine: readonly Mark[], baseline: number) =>
+  (c.src[2] - c.src[5] - (Math.min(...mine.map((b) => b.box[1])) - baseline)) * c.k
+/** what holds of a page laid again whatever its marks are: the boxes more than one list holds, or one list twice (none: a box is
+ *  one member's, in one role); the groups a member laid on lines of its own turns off that the PDF does not hold (none: the
+ *  reader leaves a member the original's where one is missing, and the member after it is laid over it); the members whose ink
+ *  meets on a line */
+function unsound(m: Made, page: Laid) {
+  const twice = Array.from(m.pages[0]!.kinds, (_, i) => i).filter((i) => listings(m, i) > 1)
+  const held = new Set([...m.groups[0]!.glyphs, ...m.groups[0]!.boxes])
+  const on = page.filter((x) => x.state === 'laid' && x.lines.length)
+  const lacking = on.flatMap((x) => ['t', 'e', 'l'].map((c) => `${x.ord}.1.${c}`).filter((g, q) => x.off & (1 << q) && !held.has(g)))
+  const ink = on.flatMap((x) =>
+    x.lines.flatMap(([y, , , items]) =>
+      items
+        .filter((it) => 'src' in it || /\S/.test(it.s))
+        .map((it) => ({ ord: x.ord, y, x0: it.x, x1: it.x + ('src' in it ? (it.src[3] - it.src[1]) * it.k : advance(it.size, it.s.trimEnd())) })),
+    ),
+  )
+  const met = ink.flatMap((a, i) =>
+    ink.slice(i + 1).flatMap((b) => (a.ord !== b.ord && Math.abs(a.y - b.y) < 1 && a.x0 < b.x1 - 0.5 && b.x0 < a.x1 - 0.5 ? [[a.ord, b.ord]] : [])),
+  )
+  return { twice, lacking, met }
+}
+/** the name of the i-th line of a paper that sets each name on a line of its own: its marks left to right, the glyphs TeX set
+ *  between them, and the small letters on its line from its first mark on (the class's word), each with its group */
+function lineOf(made: Made, i: number) {
+  const { part, names, marks, end, page, groups } = namesInk(made)
+  const name = names[i]!
+  const mine = marks.filter((b) => b.after === name.ord).sort((a, b) => a.box[0] - b.box[0])
+  const last = end.get(name.ord)!
+  const at = (j: number) => ({ u: page.glyphs[j]!.u, group: groups.glyphs[j] ?? null })
+  const after = page.glyphs.flatMap((g, j) => (Math.abs(g.y - last.y) < 1 && g.x0 > mine[0]!.box[0] - 0.5 ? [j] : []))
+  const from = Math.max(...mine.map((b) => b.box[2])) - 0.5
+  const word = after.filter((j) => /[a-z]/.test(page.glyphs[j]!.u)).map(at)
+  const between = after.filter((j) => page.glyphs[j]!.x0 > mine[0]!.box[2] - 0.5 && page.glyphs[j]!.x1 < from).map(at)
+  /** the capitals a ground has on it */
+  const capitals = after.filter((j) => /[A-Z]/.test(page.glyphs[j]!.u)).map(at)
+  const member = made.members.find((x) => x.ord === name.ord)!
+  return { part, name, mine, last, word, between, capitals, member }
 }
 
 describe.skipIf(!docker)('ink a class sets after a name, its drawn mark and its raised marks: the name’s, one owner', () => {
@@ -294,7 +381,10 @@ describe.skipIf(!docker)('ink a class sets after a name, its drawn mark and its 
       expect(tex).toBeGreaterThan(1.5)
       expect(tex).toBeLessThan(2.5)
       expect(Math.abs(d.gap - tex), `name ${name.ord}: laid ${d.gap}, TeX ${tex}`).toBeLessThan(0.5)
+      // (and as far under its line's baseline as TeX set it under the name's: the mark hangs 6 pt under it)
+      expect(Math.abs(lowerOff(d.crop!, mine, end.get(name.ord)!.y)), `name ${name.ord}`).toBeLessThan(0.5)
     }
+    expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
   })
 
   it('no text laid again meets a painted mark that stays on the page', () => {
@@ -319,22 +409,7 @@ describe.skipIf(!docker)('a name’s trail is one sequence, glyphs and painted b
   beforeAll(async () => {
     made = await prepared(LINES_PAPER, [['lines.cls', LINES_CLASS]])
   }, 900_000)
-  /** the name of the i-th line, its marks left to right, and the glyphs of the class's word after them on its line */
-  const line = (i: number) => {
-    const { part, names, marks, end, page, groups } = namesInk(made)
-    const name = names[i]!
-    const mine = marks.filter((b) => b.after === name.ord).sort((a, b) => a.box[0] - b.box[0])
-    const last = end.get(name.ord)!
-    const from = Math.max(...mine.map((b) => b.box[2])) - 0.5
-    const word = page.glyphs.flatMap((g, j) =>
-      Math.abs(g.y - last.y) < 1 && g.x0 > from && /[a-z]/.test(g.u) ? [{ u: g.u, group: groups.glyphs[j] ?? null }] : [],
-    )
-    /** the glyphs TeX set between the marks, the comma between two squares */
-    const between = page.glyphs.flatMap((g, j) =>
-      Math.abs(g.y - last.y) < 1 && g.x0 > mine[0]!.box[2] - 0.5 && g.x1 < from ? [{ u: g.u, group: groups.glyphs[j] ?? null }] : [],
-    )
-    return { part, name, mine, last, word, between }
-  }
+  const line = (i: number) => lineOf(made, i)
 
   it.each([
     ['a raised mark, a square, a comma, a second square, then a word', 0, 0],
@@ -373,5 +448,101 @@ describe.skipIf(!docker)('a name’s trail is one sequence, glyphs and painted b
     const over = cropsOver(laid(made, part, 1), mine[0]!.box)
     expect(over.length).toBe(1)
     expect(covers(over[0]!, mine[0]!.box)).toBe(true)
+  })
+})
+
+describe.skipIf(!docker)('a mark is whole: a box over a box, the letters on a ground; a rule under the next word is one member’s', () => {
+  let made: Made
+  beforeAll(async () => {
+    made = await prepared(MARKS_PAPER, [['marks.cls', MARKS_CLASS]])
+  }, 900_000)
+
+  it.each([
+    ['a rule under the class’s word', 0],
+    ['a thin rule before the class’s word', 1],
+    ['a thin bar glued between the name and the class’s word', 6],
+  ])('%s is listed once, by the name: the name and the word are both laid again, the word after the name', (_, i) => {
+    const { part, name, mine, word, member } = lineOf(made, i)
+    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual([[`${name.ord}.1.e`, 1]])
+    expect([...member.elBoxes.keys()]).toEqual(['~'])
+    // (the word is another member's text, every letter of it, and it is said again: no ink unit took the rule with it)
+    expect(word.map((g) => g.u).join('')).toBe('reviewer')
+    const its = new Set(word.map((g) => g.group))
+    expect(its.size).toBe(1)
+    expect([...its][0]).toMatch(/^\d+\.1\.t$/)
+    expect(Number([...its][0]!.split('.')[0])).not.toBe(name.ord)
+    const page = laid(made, part, 1)
+    expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
+    const runs = page.flatMap((x) => (x.state === 'laid' ? x.lines.flatMap(([, , , items]) => items.map((it) => ('src' in it ? '' : it.s.trim()))) : []))
+    expect(runs.filter((r) => r === 'REVIEWER').length).toBe(3)
+    expect(cropsOver(page, mine[0]!.box)).toEqual([drawn(page, name.ord, mine).crop])
+  })
+
+  it('dark letters on a ground the paper writes after the name: the ground and its letters are that piece’s, drawn in one crop', () => {
+    const { part, name, mine, capitals, last, member } = lineOf(made, 2)
+    const piece = made.units.find((u) => u.id === name.text)!.content.flatMap((p) => (p.t === 'el' ? [p.id] : []))
+    expect(piece.length).toBe(1)
+    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual([[`${name.ord}.1.e`, 1]])
+    expect(capitals).toEqual(['I', 'D'].map((u) => ({ u, group: `${name.ord}.1.e` })))
+    // (the piece the source writes holds them, the ground and both letters: no trail of the class's, and no unit of the letters)
+    expect([[...member.elBoxes.keys()], [...member.els].map(([id, l]) => [id, l.length])]).toEqual([piece, [[piece[0], 2]]])
+    const page = laid(made, part, 1)
+    const d = drawn(page, name.ord, mine)
+    expect({ state: d.state, piece: (d.crop as { piece?: string } | undefined)?.piece }).toEqual({ state: 'laid', piece: piece[0] })
+    expect(cropsOver(page, mine[0]!.box)).toEqual([d.crop])
+    expect(Math.abs(lowerOff(d.crop!, mine, last.y))).toBeLessThan(0.5)
+    expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
+  })
+
+  it('white letters on a ground: the ground and its letters are that piece’s, and no unit is made of the letters', () => {
+    const { name, mine, capitals, member } = lineOf(made, 3)
+    const piece = made.units.find((u) => u.id === name.text)!.content.flatMap((p) => (p.t === 'el' ? [p.id] : []))
+    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual([[`${name.ord}.1.e`, 1]])
+    expect(capitals).toEqual(['I', 'D'].map((u) => ({ u, group: `${name.ord}.1.e` })))
+    expect([[...member.elBoxes.keys()], [...member.els].map(([id, l]) => [id, l.length])]).toEqual([piece, [[piece[0], 2]]])
+    expect(made.units.filter((u) => u.kind !== 'author' && u.content.some((p) => p.t === 'text' && /\bID\b/.test(p.s)))).toEqual([])
+  })
+
+  it('a block over a block, a point of white between the two: both are the name’s, drawn once in one crop', () => {
+    const { part, name, mine, last } = lineOf(made, 4)
+    expect(mine.length).toBe(2)
+    // (the upper one stands over the line, off it: within the lower one across)
+    expect(Math.min(...mine.map((b) => b.box[3])) < Math.max(...mine.map((b) => b.box[1]))).toBe(true)
+    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual(mine.map(() => [`${name.ord}.1.e`, 1]))
+    const page = laid(made, part, 1)
+    const d = drawn(page, name.ord, mine)
+    expect({ state: d.state, drawnInACrop: !!d.crop }).toEqual({ state: 'laid', drawnInACrop: true })
+    for (const b of mine) expect(cropsOver(page, b.box)).toEqual([d.crop])
+    expect(Math.abs(lowerOff(d.crop!, mine, last.y))).toBeLessThan(0.5)
+    expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
+  })
+
+  it('a table’s rule under the cell after the name stays the table’s: the block that hangs past it is the name’s, laid smaller', () => {
+    const { part, name, mine, last } = lineOf(made, 5)
+    expect(mine.length).toBe(2)
+    const [block, rule] = mine as [Mark, Mark]
+    // (the rule meets the block up and down, under the name's line, and reaches 60 pt past the block)
+    expect(rule.box[3] < last.y && rule.box[1] > block.box[1] && rule.box[2] - block.box[2] > 50).toBe(true)
+    expect([block.group, listings(made, block.index)]).toEqual([`${name.ord}.1.e`, 1])
+    expect([rule.group, listings(made, rule.index)]).toEqual([null, 0])
+    const page = laid(made, part, 1)
+    const d = drawn(page, name.ord, [block])
+    expect({ state: d.state, drawnInACrop: !!d.crop }).toEqual({ state: 'laid', drawnInACrop: true })
+    expect(cropsOver(page, rule.box).filter((c) => covers(c, rule.box))).toEqual([])
+    // (the cell holds no longer a name: laid smaller, and the block as far under the line at that scale)
+    expect(d.crop!.k).toBeLessThan(0.9)
+    expect(Math.abs(lowerOff(d.crop!, [block], last.y))).toBeLessThan(0.5)
+    expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
+  })
+
+  it('a name laid on two lines draws its mark after its last word, as far under that line’s baseline as TeX set it', () => {
+    const { part, name, mine, last } = lineOf(made, 7)
+    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual([[`${name.ord}.1.e`, 1]])
+    const page = laid(made, part, 8)
+    const d = drawn(page, name.ord, mine)
+    expect({ state: d.state, line: d.line, lines: d.lines }).toEqual({ state: 'laid', line: 1, lines: 2 })
+    expect(Math.abs(d.gap - (mine[0]!.box[0] - last.x1)), `laid ${d.gap}`).toBeLessThan(0.5)
+    expect(Math.abs(lowerOff(d.crop!, mine, last.y))).toBeLessThan(0.5)
+    expect(cropsOver(page, mine[0]!.box)).toEqual([d.crop])
   })
 })

@@ -1236,28 +1236,14 @@ function elementsOfGroups(
 export function groupBoxes(w: Work, claims: Claims): void {
   const { gA, pageA, inkA, paintedA, paintsA, m } = w.ix
   const { members, units } = w
-  // (each A page's boxes some member holds, by page: read once, when a member first has a box to state; a page's set kept once
-  // asked for, so that a box claimed below on a page no member held one on is held for the next member's groups)
-  let held: Map<number, Set<number>> | null = null
-  const heldOf = (p: number): Set<number> => {
-    if (!held) {
-      held = new Map()
-      const add = (l: readonly (readonly [number, number])[] | undefined) => {
-        for (const [ap, ai] of l ?? []) (held!.get(ap) ?? held!.set(ap, new Set()).get(ap)!).add(ai)
-      }
-      for (const x of members) {
-        add(x.textBoxes)
-        add(x.labelBoxes)
-        for (const l of x.elBoxes.values()) add(l)
-      }
-    }
-    return held.get(p) ?? held.set(p, new Set()).get(p)!
-  }
   for (const mem of members) {
     const unit = mem.unit >= 0 ? units[mem.unit]! : null
     if (!mem.located || !unit || unit.cell || mem.figure || unit.figure || mem.turned.length || !mem.text.length)
       continue
     if (!(unit.spans ?? []).length && !hasSpan(unit.content)) continue
+    // (a box some member holds is the ownership's to say, and each box read below is claimed with the member's text as it is
+    // read: held for the readings after it, this member's and the next one's)
+    const take = (p: number, b: number) => claims.take(mem, { textBoxes: [[p, b]] })
     const order = [...mem.text].sort((x, y) => x - y)
     const glyphs = order.map((a) => {
       const g = gA(a),
@@ -1320,12 +1306,11 @@ export function groupBoxes(w: Work, claims: Claims): void {
     const pageOf = (p: number) => {
       const page = inkA.pages[p - 1]
       if (!page) return null
-      return { page, held: paintedA.get(p) ?? [], paints: paintsA.get(p), taken: (b: number) => heldOf(p).has(b) }
+      return { page, held: paintedA.get(p) ?? [], paints: paintsA.get(p), taken: (b: number) => claims.boxTaken(p, b) }
     }
     const soulIds = new Set((unit.spans ?? []).filter(([, c]) => SOUL_TEXT.has(c.cmd ?? '')).map(([id]) => id))
     const boxes = groupBoxesOf(letters, both, edges, pageOf, els, elPaint, soulIds)
-    const taken = boxes.flatMap(([, , p, bs]) => bs.map((b): [number, number] => [p, b]))
-    for (const [p, b] of taken) heldOf(p).add(b)
+    for (const [, , p, bs] of boxes) for (const b of bs) take(p, b)
     // (soul's groups whose box that reading did not state: their ground, painted a syllable and a space at a time (group-boxes.ts
     // groupGroundsOf), stated with the group where it is the group's beyond doubt, and claimed with the unit's text wherever a
     // reader sees it)
@@ -1340,11 +1325,7 @@ export function groupBoxes(w: Work, claims: Claims): void {
           new Map([...els].filter(([id]) => souls.has(id))),
         )
       : []
-    for (const [, , claimed] of grounds)
-      for (const [p, b] of claimed) {
-        taken.push([p, b])
-        heldOf(p).add(b)
-      }
+    for (const [, , claimed] of grounds) for (const [p, b] of claimed) take(p, b)
     // (a box round a soul group of one piece, `\colorbox{…}{\hl{x}}`, `\fbox{\hl{x}}`: that piece holds the box's whole text as the
     // box's own fill does, so the reading above counted it among the box's fills and stated no box. The groups it stated none
     // for are read again now that the piece is its group's, taken; soul's groups stay among them as the grounds inside a box,
@@ -1355,26 +1336,17 @@ export function groupBoxes(w: Work, claims: Claims): void {
         const [id, , p, bs] = again
         if (soulIds.has(id)) continue
         boxes.push(again)
-        for (const b of bs) {
-          taken.push([p, b])
-          heldOf(p).add(b)
-        }
+        for (const b of bs) take(p, b)
       }
     }
     // (a soul group's ground inside a box the reading stated, which that group's reading did not claim: the box's content,
     // erased with it)
-    for (const [, , p, , inside] of boxes)
-      for (const b of inside)
-        if (!heldOf(p).has(b)) {
-          taken.push([p, b])
-          heldOf(p).add(b)
-        }
+    for (const [, , p, , inside] of boxes) for (const b of inside) take(p, b)
     const spanBoxes = [
       ...boxes.map(([id, box]): [string, GroupBox] => [id, box]),
       ...grounds.flatMap(([id, box]): [string, GroupBox][] => (box ? [[id, box]] : [])),
     ]
     if (spanBoxes.length) mem.spanBoxes = spanBoxes
-    if (taken.length) claims.take(mem, { textBoxes: taken })
   }
 }
 
