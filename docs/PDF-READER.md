@@ -5618,7 +5618,7 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays. Units (§18.118): a `\natexlab{a}`, and a
   `\bibinfo{title}{…}` whose definition in force names none of its arguments, are one placeholder each and no text of the entry,
   so what is sent for it changes; a `\char'100`, `\char"40` or ``\char`\@`` takes its number with it, as `\char64` did. No unit is
-  added or numbered otherwise. The probe asks of no paper's macro that holds an alignment tab.
+  added or numbered otherwise. The probe asks the same questions, one that holds an alignment tab after all the others.
 - 147: the marks that broke papers (2026-12-30, `fix/marks-never-break`, on rebuild/v2 at 717b67bbe), no field added;
   TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays by the coordinator's ruling. The
   marks digest moves: every marked request is another (§18.135). Units: the keys and values of `\setkeys` and `\tikzstyle` are
@@ -13295,12 +13295,15 @@ probe's ink section with the paper's other macros (`inkSamples`), inkless where 
 that sets the title (`{#2}`, REVTeX's and ACM's) keeps the pair and its translation; where the option prints the title, it stays
 the original's ink. A class the paper does not ship is not read: its `\bibinfo` keeps the fixed slot.
 
-**Each question's errors are its own.** TeX stops at a hundred errors and starts its count again where a paragraph ends (tex.web
-§1096), so every sample of the probe is followed by an empty paragraph. One sample can err a hundred times by itself: a table's
-head asked outside its table (`\tablehead{\colhead{…} & …}`, 14 columns) errs at each tab and each cell, in each of the boxes
-it is set in; TeX stopped there, and every later question of the paper went unanswered, in the ink section or among the pairs of
-a macro and what follows it. A paper's macro that holds an alignment tab no backslash escapes is asked nothing, in any section
-(`unasked`), as one that opens a conditional it does not close; a citation's key or an address with a `&` is asked as before.
+**A question TeX stops at is asked last.** TeX stops for good at a hundred errors and starts its count again where a paragraph ends
+(tex.web §1096), so every sample of the probe is followed by an empty paragraph. One sample can err a hundred times by itself: a
+table's head asked outside its table (`\tablehead{\colhead{…} & …}`, 14 columns) errs at each tab and each cell, in each of the
+boxes it is set in; TeX stopped there, and every later question of the paper went unanswered, in the ink section or among the pairs
+of a macro and what follows it. What such a question takes is what stands after it, so a question whose source holds an alignment
+tab no backslash escapes is asked after all the others, by the number it has in its section, the fewer its tabs the sooner
+(`markProbeTex`). One rule for every section, whatever command the tab stands in. It is asked all the same: a matrix of the paper's
+own (`\mat{a & b}`) and an address in an argument are set with no error, and the marks of a formula right after one, or of the next
+macro, are TeX's answer alone. The readers of the log take each answer by its number, never by its place.
 
 **A refusal states the ownership's verdict.** `locate/place.ts` read the instrument's `why` (the ownership's verdict: `marks`, a
 placeholder it could not delimit; `spell`, glyphs that spell no source of the unit; `across`) only for a unit with no glyph; a
