@@ -5122,7 +5122,8 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'147'`: `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'148'`: in a bibliography entry a `\natexlab` and a field command whose definition
+names no argument are commands, never text, and a character by its code (`\char'100`) takes its number, §18.118; 147 `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set
 as a paragraph of its own keeps its rows, §18.135; 146 the entries of the main job's list are units beside another bibliography
 job's, §19.13, and a page whose form holds a source unit's text beside other ink is wrapped, its figures' text units, the figure
 units after it numbered on with them, §19.12; 145 a figure two pages paint, one form, is no page's figure units, and the
@@ -5607,6 +5608,11 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 148: what a bibliography's command prints is TeX's to say (2026-12-31, `fix/what-tex-prints`), no field added; TRANSLATE_VERSION
+  stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays. Units (§18.118): a `\natexlab{a}`, and a
+  `\bibinfo{title}{…}` whose definition in force names none of its arguments, are one placeholder each and no text of the entry,
+  so what is sent for it changes; a `\char'100`, `\char"40` or ``\char`\@`` takes its number with it, as `\char64` did. No unit is
+  added or numbered otherwise. The probe asks of no paper's macro that holds an alignment tab.
 - 147: the marks that broke papers (2026-12-30, `fix/marks-never-break`, on rebuild/v2 at 717b67bbe), no field added;
   TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays by the coordinator's ruling. The
   marks digest moves: every marked request is another (§18.135). Units: the keys and values of `\setkeys` and `\tikzstyle` are
@@ -13274,6 +13280,23 @@ names); under `[3][]{#3}` it sets "Ann Lee", the field name no text; under `\def
 value's group taken and dropped (the closing piece holds it); `\showarticletitle{…}` under `[2][]{#2}` sets the title. A
 standard command whose definition neither the paper nor the head gives, or whose body sets no single argument, keeps its fixed
 slot (`BIB_TEXT`), as before.
+
+**What it prints is TeX's to say (PIPELINE 148).** A definition whose body names none of the call's arguments sets no text of the
+entry's as far as the source tells: AASTeX 7 without its `longbib` option makes `\bibinfo` `\unskip\unskip\unskip`, and its
+2608.10088v1 prints no title of its 86 entries. Read by the fixed slot, the title was text: sent to the translator, and looked for
+on a page that has none. Such a call is one placeholder. So is every `\natexlab{a}` of an entry, whoever defines it: the letter
+holds nothing to translate, and natbib makes the command empty where citations are numbers, after which the style's
+`\providecommand\natexlab[1]{#1}` defines nothing. Neither the class nor its option is read: the call is asked in the mark
+probe's ink section with the paper's other macros (`inkSamples`), inkless where TeX sets nothing, else ink of its own. A definition
+that sets the title (`{#2}`, REVTeX's and ACM's) keeps the pair and its translation; where the option prints the title, it stays
+the original's ink. A class the paper does not ship is not read: its `\bibinfo` keeps the fixed slot.
+
+**Each question's errors are its own.** TeX stops at a hundred errors and starts its count again where a paragraph ends (tex.web
+§1096), so every sample of the probe is followed by an empty paragraph. One sample can err a hundred times by itself: a table's
+head asked outside its table (`\tablehead{\colhead{…} & …}`, 14 columns) errs at each tab and each cell, in each of the boxes
+it is set in; TeX stopped there, and every later question of the paper went unanswered, in the ink section or among the pairs of
+a macro and what follows it. A paper's macro that holds an alignment tab no backslash escapes is asked nothing, in any section
+(`unasked`), as one that opens a conditional it does not close; a citation's key or an address with a `&` is asked as before.
 
 **A refusal states the ownership's verdict.** `locate/place.ts` read the instrument's `why` (the ownership's verdict: `marks`, a
 placeholder it could not delimit; `spell`, glyphs that spell no source of the unit; `across`) only for a unit with no glyph; a
