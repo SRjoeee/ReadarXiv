@@ -5122,7 +5122,7 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'150'`: three shapes the marking left without a point have theirs, and a display a
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'150'`: two shapes the marking left without a point have theirs, and a display a
 paper's shorthand sets is one of a group of displays, §18.136, and a citation whose class defines its command with no argument is
 its whole call, §18.137, and the symbol before a note TeX shipped inside a paragraph is the note's, §18.138;
 147 `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set as a paragraph of its own keeps its rows, §18.135; 146 the entries of the main job's list are units beside another bibliography
@@ -5617,7 +5617,8 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   papers. With it, by the same ruling (`fix/cite-by-its-form`): a citation's keys are no text of the unit where the paper's class
   defines the command with no argument (§18.137), so that unit is another on the wire: 43 units of 2 of 778 papers, none cut
   elsewhere. And the symbol before a note inside a paragraph that crosses the column is the note's (§18.138): no unit and no
-  marked file moves, the layout of one paragraph and its three notes of one of 38 papers does.
+  marked file moves, the layout of one paragraph and its three notes of one of 38 papers does. A line of comment after another is
+  read out with it (`texUncommented`, §18.137): what its callers read moves in 564 papers, no unit and no marked file of them does.
 - 147: the marks that broke papers (2026-12-30, `fix/marks-never-break`, on rebuild/v2 at 717b67bbe), no field added;
   TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays by the coordinator's ruling. The
   marks digest moves: every marked request is another (§18.135). Units: the keys and values of `\setkeys` and `\tikzstyle` are
@@ -14498,7 +14499,7 @@ Tests: `tests/pdf-reader/document-end.test.ts`, `delivered-whole.test.ts`, `para
 ### 18.136 Points the marking left out where TeX reads nothing past their place (the coordinator's ruling of 2026-12-31)
 
 A paragraph none of whose pieces may be left unplaced is the original's whole: one formula or note without its point keeps a
-paragraph in English. In four shapes the marking left a point out although TeX reads nothing past the place it goes. Each is
+paragraph in English. In three shapes the marking left a point out although TeX reads nothing past the place it goes. Each is
 taken up by what says so, no further: a shape beside it that TeX could read otherwise keeps the marking of before, and is a case
 of `packages/engine/tests/safe-points.test.ts`.
 
@@ -14509,17 +14510,6 @@ of `packages/engine/tests/safe-points.test.ts`.
   of the line's after it keeps the marking of before. Where TeX was asked about the pair itself (`aheadSamples`)
   its answer stands. No other macro of no ink is taken so: a `\footnotemark` or a macro ending in `\futurelet` sets none
   either and reads what follows.
-- **`\protect` and its command, parted by white space.** The pair is one command, its marks before the prefix (`PREFIX_WORDS`).
-  TeX skips spaces and one line's end after a control word, so the pair is the same with them between (`prefixAt`, by `gapOf`); a
-  blank line ends the paragraph, and there is no pair. Nor is one read past white space unless the source before the prefix ends
-  in white space TeX sets, or in a tie (`Eqs.~\protect \eqref{…}`): glued to a word, or to the word's comma, a mark lets TeX break
-  the word (below). Which white space TeX sets is TeX's own rule (`ENDS_SPACED`): what follows a control word is skipped, and a
-  line's indent after a comment; all other is set. It is read on the source as TeX reads it (`writtenSource`: the pieces one after
-  another, the comments out), not on the piece before, which after a group or a formula is that white space alone. So
-  `\emph{Section} \protect \ref{…}`, `$x$ \protect \cite{…}`, `\relax{} \protect` and `\@ \protect` have their point, and
-  `characterization\ignorespaces \protect \textsuperscript{1}` has none: there the prefix stands against the word, and a point
-  broke it, which cost an ordinary article of two columns a line, then a page, and its preparation was refused
-  (`cannot-typeset`). Every reader of the prefix asks `prefixAt`, the look-ahead pairs' too.
 - **A footnote whose every call holds a comment.** The mark probe asks about a command by a call of the paper's, and took no
   source with a `%`. It takes a note's now whose every comment ends inside the call, at its line's end, before a line that is not
   blank (`commentsEnd`), and asks it byte for byte: with its comments taken out, a control word before one would run into the
@@ -14530,7 +14520,7 @@ of `packages/engine/tests/safe-points.test.ts`.
   gives LaTeX's own (`displayPiece`); the reading of a group of displays (`followsOf`) knew LaTeX's names alone, and the group
   was not read as one.
 
-**Whom it reaches.** Both engines mark through the same code, so today's compiles of a paper that holds one of the first three
+**Whom it reaches.** Both engines mark through the same code, so today's compiles of a paper that holds one of the first two
 shapes carry the points too. No marks are read by another marking than their own: a prepare reads the marks it has just made, and the
 lab keeps its marks files under a digest of the marked TeX. The last shape moves no point, only how a group of displays is read
 (`followsOf`). Nothing a paper without these shapes is marked by or read by moves, and no interface does.
@@ -14538,15 +14528,21 @@ lab keeps its marks files under a digest of the marked TeX. The last shape moves
 **What was left out on purpose.** A point after a macro glued to the word before it, a closing point at a paragraph's end and one
 past a group's close after `\\` were tried with these and taken out: over 36 papers they moved nothing, and in paragraphs written
 to break them they moved line breaks, ligatures and the ends of items, in each engine. Whether a point may stand there is not
-said by the source. The same paragraphs, set in columns of 39 to 81 pt by each engine under TeX Live 2023 and 2025, held the four
-shapes to the bounds above: a point before `\cite` or `\protect \ref` glued to a word let TeX break the word (pdfTeX, XeTeX). A
+said by the source. The same paragraphs, set in columns of 39 to 81 pt by each engine under TeX Live 2023 and 2025, held the
+shapes to the bounds above: a point before `\cite` glued to a word let TeX break the word (pdfTeX, XeTeX). A
 start mark past two groups, `{\sup{1}}{\it Department …}`, is left out as well (the coordinator's ruling of 2026-12-31): between an
 italic letter and an italic word it took a ligature apart (XeTeX, LuaTeX), and the shape could be told from that only by a list of
 the faces' names. Such a paragraph stays the original's.
 
-**Known limits.** With microtype under XeTeX, a point at a line's end keeps the line's last character from protruding: the
-character stands a quarter of a point (a digit) to 1.2 pt (a closing bracket) further left, and no line breaks otherwise. Every
-`\ref`'s points do that already, and a `\protect \ref`'s now do too: accepted. pdfTeX and LuaTeX set the line as without the point.
+**A prefix and its command parted by white space** (`Figure \protect \ref{…}`; the coordinator's ruling of 2027-01-01). TeX skips
+white space after a control word, so the two are one command, and its opening point could stand before the prefix as it does
+where they touch. It may stand there only where TeX sets white space before the prefix: against a word, a point lets TeX break
+the word. Which white space TeX sets was read off the source twice, and each reading had its counterexample:
+`characterization\ignorespaces \protect`, then `characterization\@ \protect` between `\makeatletter` and `\makeatother`,
+where `\@` is a control word. Each cost an article of two columns a line, then a page, and the whole preparation was refused
+(`cannot-typeset`). The source does not state the category codes in force, and a paper lost whole weighs more than what the
+reading gave: a heading and eight captions of 2 of 38 papers, and a note of a third's bibliography where the entries are asked
+too. So a prefix is read where it touches its command alone, as before.
 
 ### 18.137 A citation is read by its form where its class defines the command with no argument (the coordinator's ruling of 2026-12-31)
 
@@ -14560,8 +14556,11 @@ paragraphs in English.
 How a citation is called is LaTeX's interface, not its class's: a star, options in brackets, a group of keys. So a command the
 citation table names (`CITATION`), defined with no argument and called in that form, its first group its keys, is read as LaTeX's
 own (`citesAt`, by `citationArgs`), and the definition is not asked (`source/latex-front.ts`). What a list of keys looks like is
-BibTeX's: no white space, backslash or brace in a key, a comma between two (`KEYS`, the group's comments out). Everything else
-keeps its definition's reading, each a case of `packages/engine/tests/front/cite-by-its-form.test.ts`:
+BibTeX's: no white space, backslash or brace in a key, a comma between two (`KEYS`, the group's comments out). A comment runs to
+its line's end and takes the next line's indent, and the next line may be a comment too: `texUncommented` read the first of two
+and left the second standing, so a list with an old key in one line of comment and a note in the next was no list. It reads both
+now, for its eleven other callers as well; over 564 papers no unit and no marked file moves by that. Everything else keeps its
+definition's reading, each a case of `packages/engine/tests/front/cite-by-its-form.test.ts`:
 
 - **No keys after it.** `\citepunct` (IEEEtran's `], [`), and a macro that holds a paragraph, `\howtocite` or `\howtocite{}`: its
   words stay a unit of their own. So the call is asked, and not the table of definitions left without the name, which is shorter
@@ -14577,7 +14576,10 @@ call and nothing else moves. No unit and no marked file of another paper does. O
 paper defines with no argument and calls in its text, 88 are followed by keys at every call and one (mciteplus') by no group.
 
 **Known limits.** One word with no command in it, in a group right after a macro so named (`\citenote {really}`), looks like a key
-and stays the original's; none of the 778 papers holds one. And a citation takes every group that follows its keys, an ordinary
+and stays the original's; none of the 778 papers holds one. A key LaTeX takes and BibTeX does not write, a hand-made
+`\bibitem{van Dam}`'s, or one with a backslash or a brace in it, is no key here, and its call keeps its definition's reading: of
+the 111 calls of 564 papers none holds one. A citation whose every call in a paper holds a comment is never asked by the mark
+probe (§18.136's reading is a note's alone), and its paragraphs stay English, LaTeX's own `\cite` too. And a citation takes every group that follows its keys, an ordinary
 `\cite` too (`citationArgs`, older than this section): the words of `\cite{ours} {\em under other assumptions}` are left in English
 with it. Of 564 papers read, 5 hold one, nine calls: six clauses of a paragraph, two notes of a table's cells, one display. It is
 left to a change of its own.
