@@ -15274,17 +15274,26 @@ the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12)
     thousand pictures runs through its draft and dies in the full pass. The most bitmaps in one of the 814 is 559, 496 of them
     PNGs.
   - **The way back.** The pixel is in the first compile of a paper alone. A compile that is not the paper, whatever ended it, is
-    made once more (§18.135), with the paper's own pictures.
+    made once more (§18.135), with the paper's own pictures. Where an error of the paper's own stood in the log, one TeX had
+    passed, the unit on its line is left unmarked in that compile, as §18.135 has it, though the pictures ended the first.
+  - **Every caller's B holds it**, for `markedOfPaper` has no option for it. The lab's bases of today's engine
+    (`lab/pdf/spikes/layer-fixtures.mjs`, `figure-final.mjs`), which are drawn as pages, show the pixels where they are made again.
   - **pdfTeX alone**, 766 of the 814 papers: under XeTeX, LuaTeX and `latex` every request is as it was, and so it is for
     a paper that holds no bitmap.
-  - **Measured** in the pinned images, the requests without the hook beside these, on 55 papers that hold bitmaps: every unit,
-    every located object and every page of B the same.
+  - **Measured** in the pinned images, the requests without the hook beside these, on 55 papers that hold bitmaps (all 40 of a
+    sample of 111, and 15 of 814 with the most; 2027-01-01): none refused on either side and none compiled twice; every one of
+    20,242 units and 21,584 located objects the same, and of B's 1,623 pages each one's text, frame, image boxes and content
+    stream (the images' names aside); of the 227 requests, the full passes under pdfTeX alone differ, 91, and by the hook and the
+    pixel alone. TeX's time 730 to 406 s (median 33 % less a paper), its full passes' 542 to 218; B's bytes 413 to 108 MB. No
+    unit, no located object and no id moves on them, so `PIPELINE_VERSION` stays (§18.3). The ways a picture can stand, a paper
+    that reads its pictures' files, 600 pictures on a page, the way back at 64 files and a driver of the paper's own are held by
+    `tests/pdf-reader/blank-bitmaps-tex.test.ts`.
   - **What could still be set otherwise**, known and left. A paper that reads TeX's own record of the last picture after
     it includes one (`\pdflastximage`, `\pdflastximagepages`, `\pdflastximagecolordepth`) finds the pixel's: 0 of the 814
     papers' readable files do. One that prints or branches on an object's number (`\pdflastobj`) finds another number: one
     paper reads it, for the object it has just made. A paper that holds a file named `axt-blank.png` of its own loses it
-    in a full pass: none does (`axt-` is ours). None of these ends TeX, so no second compile
-    follows. And a paper of about a thousand pictures or more whose draft sets frames is past the website's files in that draft:
+    in a full pass: none does (`axt-` is ours). The second compile follows only where that ends TeX or changes the number of
+    pages. And a paper of about a thousand pictures or more whose draft sets frames is past the website's files in that draft:
     it is refused.
 - **B is kept without its images' pixels** (`packages/engine/src/sparse.ts` holesOf, pack, unpack; the coordinator's ruling
   of 2026-11-13). The instrument keeps B, the marked compile's PDF, so that a later prepare need not run TeX again, and
