@@ -317,6 +317,16 @@ describe('where the marked paper is not the paper, it is compiled once more with
     }
   })
 
+  it("the line TeX's own error names, whatever a paper writes to the log after it in the form of a package's error", async () => {
+    const first = await marked('We use'),
+      second = await marked('Another')
+    const log = `${stoppedAt(first.n, first.said).replace('! Emergency stop.\n', '')}Type  H <return>  for immediate help.\nl.${second.n} ${second.said}\n\n! Emergency stop.\n`
+    const { asked, made } = await run(paperOf(), [draftOf({ 'main.aux': AUX }, log), draftOf(), fullOf()])
+    expect(main(asked[2])).toContain('\\axtmark{1s}')
+    expect(main(asked[2])).not.toContain('\\axtmark{0s}')
+    expect(pdfOf(made)).toMatchObject({ unmarked: [0] })
+  })
+
   it("the same where TeX comes to the end with other pages than arXiv's; an error on a page that is arXiv's is no fault", async () => {
     const { n, said } = await marked('Another')
     const error = `! Undefined control sequence.\nl.${n} ${said}\n\n`

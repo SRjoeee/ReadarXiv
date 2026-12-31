@@ -46,20 +46,30 @@ describe('what a compile\'s log says', () => {
     expect(firstError(TEX)).toBeNull()
   })
 
-  it('an error of LaTeX\'s or a package\'s names its line after the line that ends its message, whatever empty lines the message has', () => {
+  it('one whose own lines name none is read on after the line that ends its message: LaTeX\'s, a package\'s, LaTeX3\'s; every line read before is read as before', () => {
     const context = ' ...                                              \n                                                  \n'
     const ofPackage = `! Package ours Error: First line.\n(ours)                Second\n\nl.998 a line of the message.\n\nSee the ours package documentation for explanation.\nType  H <return>  for immediate help.\n${context}l.6 Another \\two\n                {} one.\nHelp one.\n\n`
     const ofLaTeX3 = `! LaTeX Error: Text of it.\n\nFor immediate help type H <return>.\n${context}l.13 \\ours\n         \n\nHelp.\n\n`
-    expect(errorLines(TEX + ofPackage)).toEqual([{ line: 6, said: 'Another \\two' }])
-    expect(errorLines(TEX + ofLaTeX3)).toEqual([{ line: 13, said: '\\ours' }])
-    // (what the paper itself writes to the log is still no error's: before one, after one, and between TeX's own error, which has no
-    //  such line, and one that has)
-    const ofPaper = 'l.999 a paper\'s \\typeout\n'
     const ofTeX = '! Undefined control sequence.\nl.3 a \\foo\n           \n\n'
     const unnamed = '! Emergency stop.\n<*> main.tex\n\n'
-    expect(errorLines(TEX + [ofPaper, ofTeX, ofPaper, ofPackage, ofPaper, unnamed, ofPaper, ofLaTeX3, ofPaper].join(''))).toEqual([
-      { line: 3, said: 'a \\foo' }, { line: 6, said: 'Another \\two' }, { line: 13, said: '\\ours' },
-    ])
+    const ofPaper = 'l.999 a paper\'s \\typeout\n'
+    const two = { line: 6, said: 'Another \\two' }, ours = { line: 13, said: '\\ours' }, foo = { line: 3, said: 'a \\foo' }
+    // (the lines an error had to the first empty line, which was the whole reading until 2026-12-31)
+    const before = (log: string) => [...log.matchAll(/^! .*(?:\n(?!! ).+)*/gm)].flatMap(([e]) => /^l\.(\d+)/m.exec(e)?.[1] ?? [])
+    for (const [log, is] of [
+      [ofPackage, [two]],
+      [ofLaTeX3, [ours]],
+      // (what the paper itself writes to the log is still no error's: before one, after one, between two)
+      [[ofPaper, ofTeX, ofPaper, ofPackage, ofPaper, unnamed, ofPaper, ofLaTeX3, ofPaper].join(''), [foo, two, ours]],
+      // (TeX's own error has named its line: not what the paper writes after it, were it such a line and a number, nor an error of
+      //  another form)
+      [`${ofTeX}For immediate help type H <return>.\nl.999 paper\n`, [foo]],
+      [`${ofTeX}For immediate help type H <return>.\n\nl.999 paper\n`, [foo]],
+      [`${ofTeX}foo.tex:14: Package q Error: explanation\n\nType  H <return>  for immediate help.\nl.14 second\n`, [foo]],
+    ] as const) {
+      expect(errorLines(TEX + log), log).toEqual(is)
+      expect(errorLines(TEX + log).map(x => String(x.line)), log).toEqual(expect.arrayContaining(before(log)))
+    }
   })
 })
 

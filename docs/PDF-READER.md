@@ -14453,10 +14453,10 @@ no text: in a length, a name, a key. Which one is TeX's to say, by the line each
 units written on those lines, in the marked file whose line reads as TeX shows it, are written as the paper has them, and with them
 every babel name; the paper is then compiled as the first time, from no file of the first. The words of such a unit are read off
 arXiv's page, as any text no unit of the source owns (`inkorphan`). A line counts in what TeX says of an error alone, for a paper may
-write `l.999` to its log: from the error's `!` to the first empty line, or, where the error is LaTeX's or a package's, from the line
-that ends its message (`Type  H <return>  for immediate help.`; LaTeX3's `For immediate help type H <return>.`), for a message has
-empty lines of its own. Where that is not the paper either, it is refused, and `handoverOf` says which other TeX Live tree may take
-it.
+write `l.999` to its log: from the error's `!` to the first empty line. Where TeX names none there, the error may be LaTeX's or a
+package's, whose message has empty lines of its own: its line is read after the one that ends the message (`Type  H <return>  for
+immediate help.`; LaTeX3's `For immediate help type H <return>.`), up to the next error. Where that is not the paper either, it is
+refused, and `handoverOf` says which other TeX Live tree may take it.
 
 Two other ways to name the unit were tried on the six papers that need the second compile (2026-12-31). The mark's name in the
 context above an error saved none the line did not, and lost one, whose name TeX had cut. The unit nearest to an error that stands in none saved
