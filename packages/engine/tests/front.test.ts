@@ -31,7 +31,6 @@ import { readPdf } from '../src/read.ts'
 import type { Doc } from '../src/doc.ts'
 import { docOf } from './helpers/doc.ts'
 
-const deflate = (b: Uint8Array) => new Uint8Array(deflateSync(b))
 const OPTIONS = vi.hoisted(() => ({
   engine: 'pdflatex',
   texts: new Map([['\\hlg', 'All good.']]),
@@ -249,7 +248,6 @@ describe('a stored instrument is taken only for the original it was made with, a
       engines: ['pdflatex'],
       pdfjs,
       documentOptions: {},
-      deflate,
     }
     const r = await prepareFront(input)
     const given = vi.mocked(instrumentOf).mock.calls.at(-1)?.[0] as Parameters<typeof instrumentOf>[0] & {
@@ -335,7 +333,6 @@ describe("our compile's PDF is counted itself, whatever its log says", () => {
       engines: ['pdflatex'],
       pdfjs,
       documentOptions: {},
-      deflate,
     })
     return r.ok ? null : [r.why, r.detail]
   }
@@ -372,7 +369,7 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
     pdfjs,
     documentOptions: {},
     PL: PL as never,
-    deflate,
+    deflate: (b) => b,
     inflate: (b) => b,
     compile: async () => {
       throw new Error('no compile')
@@ -446,7 +443,6 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
       engines: ['pdflatex'],
       pdfjs,
       documentOptions: {},
-      deflate,
       filesBound: bound,
     })
     expect(r.ok).toBe(true)
@@ -468,7 +464,6 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
       engines: ['pdflatex'],
       pdfjs,
       documentOptions: {},
-      deflate,
     })
     expect(r.ok).toBe(true)
     expect(vi.mocked(markedOfPaper).mock.calls.at(-1)?.[1]).toMatchObject({ carried: wrote })
@@ -486,7 +481,6 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
       engines: ['pdflatex'],
       pdfjs,
       documentOptions: {},
-      deflate,
     })
     const plain = await prepareFront(input())
     expect(plain.ok && plain.instrument.made?.reduced).toBeFalsy()
@@ -560,7 +554,6 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
       engines: ['pdflatex'],
       pdfjs,
       documentOptions: {},
-      deflate,
     })
     expect(front).toEqual({
       ok: false,
@@ -790,7 +783,7 @@ describe('the prepare: the tree before any compile, refusals as reasons, and the
     const end = await prepare(
       () => ({ files: files({ 'main.tex': PAPER }), original: A, stored: null }),
       host({
-        deflate,
+        deflate: (b) => new Uint8Array(deflateSync(b)),
         inflate: (b, limit) => new Uint8Array(inflateSync(b, { maxOutputLength: limit + 1 })),
         object: async (x) => {
           objects.push(x.kind)
@@ -859,7 +852,6 @@ describe('a paper in which TeX sets no text of its own is refused `no-source`', 
       engines: ['pdflatex'],
       pdfjs,
       documentOptions: {},
-      deflate,
     })
   }
   test('the source reader states no unit and TeX set no glyph in a body but the graphics it included: refused, no instrument made', async () => {
@@ -959,7 +951,7 @@ describe('a paper none of whose pages holds a placed source unit is refused `no-
         pdfjs,
         documentOptions: {},
         PL: PL as never,
-        deflate,
+        deflate: (b) => new Uint8Array(deflateSync(b)),
         inflate: (b, limit) => new Uint8Array(inflateSync(b, { maxOutputLength: limit + 1 })),
         compile: async () => {
           throw new Error('no compile')

@@ -4,15 +4,20 @@
 // loop, convergeThenMark): pass 1 the marked files as a draft, every later pass the final main file in full, the first pass
 // that writes back the files it was given is B and the log; the fallbacks are today's request and its final pass; the bound.
 import { createHash } from 'node:crypto'
-import { deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { DRIVER_OUTPUT_MARK } from '../src/compile/base.ts'
-import { blankPng } from '../src/compile/blank.ts'
-import { type Compiled, type CompileRequest, DRAFT_OPTION, NO_DRIVER_GROUP, openPaper } from '../src/compile/live.ts'
+import {
+  BLANK_BITMAPS,
+  BLANK_PNG,
+  type Compiled,
+  type CompileRequest,
+  DRAFT_OPTION,
+  NO_DRIVER_GROUP,
+  openPaper,
+} from '../src/compile/live.ts'
 import { madeBibliography, type Marked, type MarkedCompileOptions, markedOfPaper } from '../src/compile/paper.ts'
 import { POINTS_TEX, POINTS_TEX_REDUCED } from '../src/marks/marks.ts'
 import { lastTexLog } from '../src/source/latex-front.ts'
-import { png } from './helpers/png.ts'
 
 const enc = (s: string) => new TextEncoder().encode(s)
 const dec = (b: Uint8Array | null | undefined) => new TextDecoder().decode(b ?? new Uint8Array(0))
@@ -364,39 +369,61 @@ describe("Q1 (converge): each pass reads what today's pass of the same number re
   })
 })
 
-describe("`deflate`: a full pass sets the room of the paper's PNGs, not their pixels (compile/blank.ts)", () => {
-  const PICTURE = png({ width: 60, height: 50, type: 2 }),
-    deflate = (b: Uint8Array) => new Uint8Array(deflateSync(b)),
-    BLANK = blankPng(PICTURE, deflate)
-  const paper = () =>
-    openPaper(
-      new Map([
-        ['main.tex', enc(SOURCE)],
-        ['fig/a.png', PICTURE],
-        ['fig/b.jpg', enc('a photograph')],
-      ]),
-    )
-  const given = (asked: CompileRequest[]) => asked.map((q) => q.overrides.get('fig/a.png') ?? null)
+describe('`blank`: a full pass writes a blank pixel in the place of each bitmap (live.ts BLANK_BITMAPS)', () => {
+  const holding = (compiler = 'pdflatex', picture = 'fig/a.PNG') =>
+    paperOf({ '00README.json': readme(compiler), [picture]: 'a photograph', 'fig/c.pdf': 'a drawing' })
+  const passes = [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX2 }), fullOf({ 'main.aux': AUX2 }, P3)]
+  const [pixel, bytes] = BLANK_PNG
 
-  it('every full pass of the loop is given the blank one in its place; the probe and the draft, which write no page, the paper has', async () => {
-    const wrote = [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX2 }), fullOf({ 'main.aux': AUX2 }, P3)]
-    const { asked, made } = await q1(paper(), wrote, { deflate })
-    expect(BLANK).not.toBeNull()
-    expect(given(asked)).toEqual([null, null, BLANK, BLANK])
-    expect(asked.some((q) => q.overrides.has('fig/b.jpg'))).toBe(false)
-    // (a picture is no file TeX wrote: the pass that writes back what it was given is the settled one as before)
-    expect(pdfOf(made).cm).toEqual({ drafts: 1, marked: 2, settled: true })
-    // (with no `deflate`, the requests as they were: the same files but for the blank one)
-    const plain = await q1(paper(), wrote)
-    expect(given(plain.asked)).toEqual([null, null, null, null])
-    const others = (q: CompileRequest) => sorted(q).filter(([p]) => p !== 'fig/a.png')
-    expect(asked.map(others)).toEqual(plain.asked.map(sorted))
+  it.each(['fig/a.PNG', 'b.jpg', 'c.jpeg'])(
+    "every full pass is given the pixel and the hook on its first line, the final pass over a marked original that is no pass of the loop's too; the probe and the draft are not, and no file of the paper's is replaced (%s)",
+    async (picture) => {
+      for (const [ask, answers, full] of [
+        [q1, passes, 2],
+        [today, [todayOf(), finalOf()], 2],
+      ] as const) {
+        const { asked, made } = await ask(holding('pdflatex', picture), [...answers], { blank: true })
+        const plain = await ask(holding('pdflatex', picture), [...answers])
+        expect(pdfOf(made)).toMatchObject({ pdf: pdfOf(plain.made).pdf, base: pdfOf(plain.made).base })
+        expect(asked).toHaveLength(answers.length + 1)
+        expect(asked.slice(0, full).map(requestDigest)).toEqual(plain.asked.slice(0, full).map(requestDigest))
+        for (const [i, q] of asked.entries()) {
+          if (i < full) continue
+          const was = plain.asked[i]!
+          expect(q.overrides.has(picture)).toBe(false)
+          expect(q.overrides.get(pixel)).toBe(bytes)
+          // (the main file line for line, its first the same line and the hook after it; every other file as it was)
+          const main = dec(was.overrides.get('main.tex')).replace(
+            NO_DRIVER_GROUP,
+            () => NO_DRIVER_GROUP + BLANK_BITMAPS,
+          )
+          expect(sorted(q)).toEqual(
+            sorted({ ...was, overrides: new Map([...was.overrides, ['main.tex', enc(main)], [pixel, bytes]]) }),
+          )
+        }
+      }
+    },
+  )
+
+  it('no request moves by a byte without `blank`, under another engine, or for a paper that holds no bitmap', async () => {
+    for (const [paper, o] of [
+      [holding, {}],
+      [() => holding('xelatex'), { blank: true }],
+      [() => holding('lualatex'), { blank: true }],
+      [() => holding('latex'), { blank: true }],
+      [() => holding('pdflatex', 'fig/a.eps'), { blank: true }],
+    ] as const) {
+      const { asked } = await q1(paper(), passes, o)
+      const main = dec(asked.at(-1)!.overrides.get('main.tex'))
+      expect(main.startsWith(`${NO_DRIVER_GROUP}\n`)).toBe(true)
+      expect(asked.map(requestDigest)).toEqual((await q1(paper(), passes)).asked.map(requestDigest))
+    }
   })
 
-  it("the final pass over a marked original that is no pass of the loop's is given it too", async () => {
-    const { asked, made } = await run(paper(), [todayOf(), finalOf()], { deflate })
-    expect(given(asked)).toEqual([null, null, BLANK])
-    expect(pdfOf(made).base).toMatchObject({ pdf: FINAL })
+  it('is one line, which TeX reads whole and which leaves @ as it was', () => {
+    expect(BLANK_BITMAPS).not.toMatch(/[\r\n%]/)
+    expect(BLANK_BITMAPS.split('{')).toHaveLength(BLANK_BITMAPS.split('}').length)
+    expect(BLANK_BITMAPS).toMatch(/^\\makeatletter.*\\makeatother$/)
   })
 })
 

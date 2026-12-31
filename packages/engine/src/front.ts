@@ -47,8 +47,6 @@ export interface FrontInput {
   engines: readonly string[]
   pdfjs: PreparePdfJs
   documentOptions: Record<string, unknown>
-  /** zlib's (compiled.ts CompiledInput `deflate`) */
-  deflate(b: Uint8Array): Uint8Array
   /** the host's bound on the files one compile is given back to carry (compiled.ts CompiledInput `filesBound`) */
   filesBound?: { count: number; bytes: number } | null
   /** the served trees TeX refused the paper's own source on earlier in this prepare (compiled.ts CompiledInput `tried`) */
@@ -185,7 +183,6 @@ export async function prepareFront(input: FrontInput): Promise<FrontResult> {
     stage: (s) => input.stage(s),
     note: (n, d) => input.note(n, d),
     units: (paper) => input.units(unitsObjects(sourceUnitsOf(paper))),
-    deflate: input.deflate,
     filesBound: input.filesBound ?? null,
     tried: input.tried ?? null,
   })

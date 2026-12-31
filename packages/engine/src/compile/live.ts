@@ -239,6 +239,31 @@ export const NO_DRIVER_GROUP = ['pdftex.def', 'luatex.def']
       `\\AddToHook{file/${def}/after}{\\ifcsname Gread@transgroupfalse\\endcsname\\expandafter\\let\\csname Gread@transgrouptrue\\expandafter\\endcsname\\csname Gread@transgroupfalse\\endcsname\\fi}`,
   )
   .join('')
+/** The rest of the final pass's first line where its PDF is read for positions alone (paper.ts `blank`), for pdfTeX: a blank
+ *  pixel written in the place of each bitmap \includegraphics sets. pdfTeX decodes and compresses again, in every full pass, a
+ *  PNG that is interlaced or holds an alpha, a gamma, a colour space or a background colour. pdftex.def reads a picture's size
+ *  with \pdfimage's primitive, keeps the \pdfrefximage that sets it in a macro of the file's name and options, and trims,
+ *  clips, scales and turns that macro; TeX writes only what a \pdfrefximage set. So the driver's own reading runs first, over
+ *  the paper's own file, and then its macro is made to set BLANK_PNG at the width and height it read. No file of the paper's
+ *  changes: what a paper itself asks of one (\pdffilesize, a hash, its bytes) is answered as before. Left as they are:
+ *    - a macro that is not the driver's own (\ifx: a paper's or a package's), and a driver without \Gin@attr@hash;
+ *    - a PDF under a bitmap's name (its colour depth is 0), whose glyphs are read; a bitmap of one bit, as the pixel is; a
+ *      picture set by another way in (\pgfimage, a \pdfximage of the paper's);
+ *    - every picture after the first 400: TeX holds open the file of each one read and not written, and 1,500 ended a
+ *      compile at 1,024 open files. The most PNGs in one of 814 papers: 496 (both measured 2026-12-31) */
+export const BLANK_BITMAPS = [
+  '\\makeatletter\\def\\axt@left{400}\\def\\axt@bitmap#1{\\axt@read{#1}\\edef\\axt@made{\\pdfrefximage\\the\\pdflastximage}',
+  '\\expandafter\\ifx\\csname#1 image\\Gin@attr@hash\\endcsname\\axt@made\\ifnum\\pdflastximagecolordepth>\\@ne\\ifnum\\axt@left>\\z@',
+  '\\xdef\\axt@left{\\the\\numexpr\\axt@left-1}\\pdfximage width\\csname#1 width\\Gin@attr@hash\\endcsname',
+  ' height\\csname#1 height\\Gin@attr@hash\\endcsname{axt-blank.png}',
+  '\\expandafter\\xdef\\csname#1 image\\Gin@attr@hash\\endcsname{\\pdfrefximage\\the\\pdflastximage}\\fi\\fi\\fi}',
+  '\\AddToHook{file/pdftex.def/after}{\\ifdefined\\Gin@attr@hash\\let\\axt@read\\Gread@png\\let\\Gread@png\\axt@bitmap\\let\\Gread@jpg\\axt@bitmap\\fi}\\makeatother',
+].join('')
+/** the file BLANK_BITMAPS sets, at the package's root, where TeX runs: one white pixel, one bit deep */
+export const BLANK_PNG: readonly [string, Uint8Array] = [
+  'axt-blank.png',
+  latin1Bytes(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQAAAAA3bvkkAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==')),
+]
 /** images as frames of their own size (graphicx's draft), each frame's corners marked — g<n>a and g<n>b at its left and
  *  right ends on its baseline, g<n>t at its top right, n counting \includegraphics in the order TeX runs them — so that
  *  the reader lays the left's figure over its frame (session.mjs leftFor). A transformed include (\rotatebox or

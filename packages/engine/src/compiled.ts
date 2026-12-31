@@ -46,8 +46,6 @@ export interface CompiledInput {
   note(name: string, data: unknown): void
   /** the source's units handed out, of the paper as opened (with its .bbl): awaited before any compile of the marks */
   units(paper: Paper): Promise<void>
-  /** zlib's: the marked original's full passes are given blank pictures for the paper's PNGs (blank.ts) */
-  deflate(b: Uint8Array): Uint8Array
   /** the host's bound on the files one compile is given back to carry ({ count, bytes }: the box's one answer's), which the
    *  marked compile's pass loop holds the files it carries to (paper.ts convergeThenMark `files-bound`); none: no bound */
   filesBound?: { count: number; bytes: number } | null
@@ -153,8 +151,8 @@ export async function compiledOf(input: CompiledInput): Promise<CompiledResult> 
       reduce: true,
       statements: true,
       asks: true,
+      blank: true,
       carried: bibFiles,
-      deflate: input.deflate,
       filesBound: input.filesBound ?? null,
       compileBudgetMs: null,
       engines: input.engines,

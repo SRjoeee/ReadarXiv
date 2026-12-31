@@ -23,6 +23,8 @@
 import { jobName, lastTexLog, latin1, latin1Bytes, normalizePath, texText } from '../source/latex-front.ts'
 import {
   askPlan,
+  BLANK_BITMAPS,
+  BLANK_PNG,
   DRAFT_OPTION,
   markedPreamble,
   NO_DRIVER_GROUP,
@@ -55,7 +57,6 @@ import {
   unmarkedFiles,
   whyText,
 } from './guard.ts'
-import { blankPictures } from './blank.ts'
 import { DRIVER_OUTPUT_MARK, driverLostInk, driverOutputGiven, driverOutputTruncated, markTextOf } from './base.ts'
 import {
   completeCalled,
@@ -157,9 +158,9 @@ export interface MarkedCompileOptions {
    *  later request, the marked files made again where it moved one (F15, PDF-READER §18.80). The prepare's
    *  (compiled.ts compiledOf); without `converge`, not read */
   asks?: boolean
-  /** zlib's, the host's: every full pass is then given a blank picture in the place of each of the paper's PNGs (blank.ts).
-   *  The prepare's (compiled.ts compiledOf); without it, the paper's own */
-  deflate?: ((b: Uint8Array) => Uint8Array) | null
+  /** a full pass under pdfTeX writes a blank pixel for each of the paper's bitmaps (live.ts BLANK_BITMAPS): its PDF is read for
+   *  where things stand, never shown. The prepare's (compiled.ts compiledOf); without it, the bitmaps */
+  blank?: boolean
   compileBudgetMs?: number | null
   filesBound?: { count: number; bytes: number } | null
   OPS?: Record<string, number>
@@ -449,7 +450,7 @@ export async function markedOfPaper(
     carried = null,
     statements = false,
     asks = false,
-    deflate = null,
+    blank = false,
     compileBudgetMs = null,
     filesBound = null,
     pages = null,
@@ -591,14 +592,8 @@ export async function markedOfPaper(
   const cm = converge ? { drafts: 0, marked: 0, settled: false } : null
   /** the loop's settled pass (convergeThenMark): asked in full with the final pass's main file, it is the base page itself */
   const settled = new WeakSet<Compiled>()
-  let pictures: Map<string, Uint8Array> | null = null
-  /** a full pass's own files for the marked files `files`: them, the main one the final pass's (finalMainOf; null without its
-   *  draft line), and with `deflate` a blank picture in the place of each of the paper's PNGs (blank.ts), made once */
-  const fullOf = (files: ReadonlyMap<string, Uint8Array>) => {
-    const head = finalMainOf(files.get(main))
-    pictures ??= deflate ? blankPictures(paper.fsys, deflate) : new Map()
-    return head && new Map([...files, ...pictures, [main, head]])
-  }
+  /** whether the full passes write no bitmap (`blank`): none of a paper that holds none, whose requests stay as they are */
+  const blanks = blank && engine === 'pdflatex' && paper.fsys.list().some((p) => /\.(?:png|jpe?g)$/i.test(p))
   /** the result, with the loop's record where it ran */
   const result = (r: Marked): Marked => (cm ? { ...r, cm } : r)
   const job = jobName(main),
@@ -714,7 +709,7 @@ export async function markedOfPaper(
         everyPass,
         bib,
         settled,
-        fullOf,
+        blanks,
         seed: carried,
         asks: plan?.asked.length
           ? { files: () => filesOf(g.unmarked, g.names, {}, plan), asked: plan.asked, answered }
@@ -811,8 +806,7 @@ export async function markedOfPaper(
    * the driver's (graphics-def 8d691483be came after it): our figure forms are then arXiv's, which the delta copies, and drawn
    * as arXiv's are. The marked compile is left as it is, so that its marks and the units read from it are what they were. The
    * loop's settled pass (`converge`, convergeThenMark) was itself asked with this main file in full over the files it wrote
-   * back, so it is the base page, judged by the same checks (baseOf), and no pass is made after it. Either is given blank
-   * pictures in the place of the paper's PNGs (fullOf)
+   * back, so it is the base page, judged by the same checks (baseOf), and no pass is made after it
    */
   async function finalPass(
     e: { c: Compiled | null; files: Map<string, Uint8Array> | null } | null,
@@ -829,10 +823,14 @@ export async function markedOfPaper(
     if (!req || !(e!.files instanceof Map)) return no("the marked original's compile is not known")
     if (!(e!.c!.files instanceof Map)) return no('the marked compile returned no files to make the final pass over')
     if (!budgetLeft()) return no('no compile left within the compile budget', 'budget')
-    const full = fullOf(e!.files)
-    if (!full) return no("the marked original's main file does not begin with graphicx's draft option")
+    const head = finalMainOf(e!.files.get(main), blanks)
+    if (!head) return no("the marked original's main file does not begin with graphicx's draft option")
     const outputs = outputsOf(job),
-      over = new Map([...[...req.overrides, ...e!.c!.files].filter(([p]) => !outputs.test(p)), ...full])
+      over = new Map()
+    for (const [p, b] of [...req.overrides, ...e!.c!.files])
+      if (e!.files.has(p) || !outputs.test(p)) over.set(p, e!.files.get(p) ?? b)
+    over.set(main, head)
+    if (blanks) over.set(...BLANK_PNG)
     let c: Compiled | null = null
     try {
       // (over a compile made before the paper's marked requests were reduced, reduced as every one after it)
@@ -1351,11 +1349,12 @@ const unasked = (files: ReadonlyMap<string, Uint8Array>, asked: readonly string[
   )
 
 /** the final pass's main file of a marked one (finalPass, the loop's full passes): graphicx's draft option's line made
- *  NO_DRIVER_GROUP's, one line for one, so that no line moves; null where the file does not begin with that line */
-const finalMainOf = (bytes: Uint8Array | null | undefined): Uint8Array | null => {
+ *  NO_DRIVER_GROUP's, with `blanks` BLANK_BITMAPS after it, one line for one, so that no line moves; null where the file does
+ *  not begin with that line */
+const finalMainOf = (bytes: Uint8Array | null | undefined, blanks: boolean): Uint8Array | null => {
   const text = bytes ? latin1(bytes) : ''
   return text.startsWith(`${DRAFT_OPTION}\n`)
-    ? latin1Bytes(`${NO_DRIVER_GROUP}\n${text.slice(DRAFT_OPTION.length + 1)}`)
+    ? latin1Bytes(`${NO_DRIVER_GROUP}${blanks ? BLANK_BITMAPS : ''}\n${text.slice(DRAFT_OPTION.length + 1)}`)
     : null
 }
 
@@ -1369,9 +1368,8 @@ const finalMainOf = (bytes: Uint8Array | null | undefined): Uint8Array | null =>
  * the settled one what a `rerun` request's final pass is given: the same main file, the same files, the same day. `cm` counts
  * the passes as they run, so that a compile that throws (the stage's refusal) leaves them told
  *   - pass 1 is the marked files as a draft (no PDF), with the bibliography step after it where the paper ships no
- *     bibliography; every later pass is the final pass's files (fullOf: graphicx's draft line made NO_DRIVER_GROUP's,
- *     the paper's PNGs blank), in full, asking the bibliography step only where its input changed since it last ran
- *     (bibInput), and never where
+ *     bibliography; every later pass is the final pass's files (finalMainOf: graphicx's draft line made NO_DRIVER_GROUP's),
+ *     in full, asking the bibliography step only where its input changed since the step last ran (bibInput), and never where
  *     arXiv's converter does less than latexmk (bibStepOf `main`, `none`): the .bbl is then pass 1's, or none, in every later
  *     request (`bib`). Pass 1 asks BibTeX all the same and a .bbl arXiv does not make is dropped after it: the host runs
  *     the step within the pass's request, before anything the pass wrote is known here
@@ -1409,7 +1407,7 @@ async function convergeThenMark(
     everyPass,
     bib,
     settled,
-    fullOf,
+    blanks,
     seed = null,
     asks = null,
   }: {
@@ -1421,8 +1419,8 @@ async function convergeThenMark(
     /** the bibliography pass 1 settles, told to every later request (markedOfPaper's) */
     bib: { bbl: Map<string, Uint8Array> | null }
     settled: WeakSet<Compiled>
-    /** a full pass's own files for the marked files (markedOfPaper's) */
-    fullOf: (files: ReadonlyMap<string, Uint8Array>) => Map<string, Uint8Array> | null
+    /** whether a full pass writes no bitmap (markedOfPaper's) */
+    blanks: boolean
     seed?: ReadonlyMap<string, Uint8Array> | null
     /** the asks pass 1 carries (markedOfPaper `asks`): its files with them, the samples asked, and what to do with the answers */
     asks?: {
@@ -1444,12 +1442,16 @@ async function convergeThenMark(
   /** the bytes a pass given `own` had at a path: its own file, else the latest carried, else the paper's */
   const givenAt = (own: ReadonlyMap<string, Uint8Array>, p: string) =>
     own.get(p) ?? carried.get(p) ?? paper.fsys.read(p)
-  /** the files of every pass after the first, the final pass's (`fullOf`), of the marked files as they are now (reduced
+  /** the files of every pass after the first, the final pass's (finalMainOf), of the marked files as they are now (reduced
    *  once a marked request died: markedOfPaper's markedAsk); null where the main file has no draft line */
   let made: [Map<string, Uint8Array>, Map<string, Uint8Array> | null] | null = null
   const fullNow = () => {
     const m = markedNow()
-    if (made?.[0] !== m) made = [m, fullOf(m)]
+    if (made?.[0] !== m) {
+      const head = finalMainOf(m.get(main), blanks)
+      made = [m, head ? new Map(m).set(main, head) : null]
+      if (blanks) made[1]?.set(...BLANK_PNG)
+    }
     return made[1]
   }
   /** a pass (the first a draft of the marked files, every later one the final pass's files in full) and the files it was given
