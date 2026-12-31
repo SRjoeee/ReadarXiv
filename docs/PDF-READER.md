@@ -14511,12 +14511,15 @@ of `packages/engine/tests/safe-points.test.ts`.
   either and reads what follows.
 - **`\protect` and its command, parted by white space.** The pair is one command, its marks before the prefix (`PREFIX_WORDS`).
   TeX skips spaces and one line's end after a control word, so the pair is the same with them between (`prefixAt`, by `gapOf`); a
-  blank line ends the paragraph, and there is no pair. Nor is one read past white space unless the prefix itself follows text and
-  white space after it, or a tie (`Eqs.~\protect \eqref{…}`): glued to a word, or to the word's comma, a mark lets TeX break the
-  word (below). White space right after a control word is none TeX sets: in `characterization\ignorespaces \protect
-  \textsuperscript{1}` the prefix stands against the word, and a point there broke it, which cost an ordinary article of two
-  columns a line, then a page, and its preparation was refused (`cannot-typeset`).
-  Every reader of the prefix asks `prefixAt`, the look-ahead pairs' too.
+  blank line ends the paragraph, and there is no pair. Nor is one read past white space unless the source before the prefix ends
+  in white space TeX sets, or in a tie (`Eqs.~\protect \eqref{…}`): glued to a word, or to the word's comma, a mark lets TeX break
+  the word (below). Which white space TeX sets is TeX's own rule (`ENDS_SPACED`): what follows a control word is skipped, and a
+  line's indent after a comment; all other is set. It is read on the source as TeX reads it (`writtenSource`: the pieces one after
+  another, the comments out), not on the piece before, which after a group or a formula is that white space alone. So
+  `\emph{Section} \protect \ref{…}`, `$x$ \protect \cite{…}`, `\relax{} \protect` and `\@ \protect` have their point, and
+  `characterization\ignorespaces \protect \textsuperscript{1}` has none: there the prefix stands against the word, and a point
+  broke it, which cost an ordinary article of two columns a line, then a page, and its preparation was refused
+  (`cannot-typeset`). Every reader of the prefix asks `prefixAt`, the look-ahead pairs' too.
 - **A footnote whose every call holds a comment.** The mark probe asks about a command by a call of the paper's, and took no
   source with a `%`. It takes a note's now whose every comment ends inside the call, at its line's end, before a line that is not
   blank (`commentsEnd`), and asks it byte for byte: with its comments taken out, a control word before one would run into the
@@ -14555,22 +14558,28 @@ of the sentence's words: the key went to the translator, and the citation's plac
 paragraphs in English.
 
 How a citation is called is LaTeX's interface, not its class's: a star, options in brackets, a group of keys. So a command the
-citation table names (`CITATION`), defined with no argument and called in that form with keys in the group, is read as LaTeX's
-own (`citesAt`, by `citationArgs`), and the definition is not asked (`source/latex-front.ts`). Everything else keeps its
-definition's reading, each a case of `packages/engine/tests/front/cite-by-its-form.test.ts`:
+citation table names (`CITATION`), defined with no argument and called in that form, its first group its keys, is read as LaTeX's
+own (`citesAt`, by `citationArgs`), and the definition is not asked (`source/latex-front.ts`). What a list of keys looks like is
+BibTeX's: no white space, backslash or brace in a key, a comma between two (`KEYS`, the group's comments out). Everything else
+keeps its definition's reading, each a case of `packages/engine/tests/front/cite-by-its-form.test.ts`:
 
 - **No keys after it.** `\citepunct` (IEEEtran's `], [`), and a macro that holds a paragraph, `\howtocite` or `\howtocite{}`: its
   words stay a unit of their own. So the call is asked, and not the table of definitions left without the name, which is shorter
   and lost that paragraph.
 - **One defined with its arguments, a single one too.** The table goes by the name, and `\IEEEcompsocitemizethanks` holds "cite" by
   chance: read by a citation's form, the notes of three papers' authors were one placeholder, never translated.
+- **A first group that is no list of keys.** `\excited{} {\em only when light is present}` and `\citenote{} {assuming the boundary
+  is smooth}`: a name that holds "cite" by chance, or a note's, its call closed by `{}` or not, and the paragraph's own words in a
+  group after it. Any group with something in it was taken for the keys, and those words were left in English.
 
 Over the sources of 778 papers, 43 units of 2 papers move, 111 calls: the keys go from the text into the
 call and nothing else moves. No unit and no marked file of another paper does. Of the 89 commands so named that a
 paper defines with no argument and calls in its text, 88 are followed by keys at every call and one (mciteplus') by no group.
 
-**Known limit.** `\newcommand{\citenote}{as cited above}` called as `\citenote{\it really}`: a group of words right after a macro so
-named, which takes none, is read as keys and stays the original's. None of the 778 papers holds one, and no rule is written for it.
+**Known limits.** One word with no command in it, in a group right after a macro so named (`\citenote {really}`), looks like a key
+and stays the original's; and a citation's reading takes every group that follows it, so that the words of `\cite{ours} {\em under
+other assumptions}` are left in English with it, where before the whole paragraph was. None of the papers read holds either, and no
+rule is written for them.
 
 ### 18.138 A symbol before a note shipped inside a paragraph is the note's, as a number is (the coordinator's ruling of 2026-12-31)
 
