@@ -811,7 +811,8 @@ export async function markedOfPaper(
    * the driver's (graphics-def 8d691483be came after it): our figure forms are then arXiv's, which the delta copies, and drawn
    * as arXiv's are. The marked compile is left as it is, so that its marks and the units read from it are what they were. The
    * loop's settled pass (`converge`, convergeThenMark) was itself asked with this main file in full over the files it wrote
-   * back, so it is the base page, judged by the same checks (baseOf), and no pass is made after it
+   * back, so it is the base page, judged by the same checks (baseOf), and no pass is made after it. Either is given blank
+   * pictures in the place of the paper's PNGs (fullOf)
    */
   async function finalPass(
     e: { c: Compiled | null; files: Map<string, Uint8Array> | null } | null,
@@ -1368,8 +1369,9 @@ const finalMainOf = (bytes: Uint8Array | null | undefined): Uint8Array | null =>
  * the settled one what a `rerun` request's final pass is given: the same main file, the same files, the same day. `cm` counts
  * the passes as they run, so that a compile that throws (the stage's refusal) leaves them told
  *   - pass 1 is the marked files as a draft (no PDF), with the bibliography step after it where the paper ships no
- *     bibliography; every later pass is the final pass's files (finalMainOf: graphicx's draft line made NO_DRIVER_GROUP's),
- *     in full, asking the bibliography step only where its input changed since the step last ran (bibInput), and never where
+ *     bibliography; every later pass is the final pass's files (fullOf: graphicx's draft line made NO_DRIVER_GROUP's,
+ *     the paper's PNGs blank), in full, asking the bibliography step only where its input changed since it last ran
+ *     (bibInput), and never where
  *     arXiv's converter does less than latexmk (bibStepOf `main`, `none`): the .bbl is then pass 1's, or none, in every later
  *     request (`bib`). Pass 1 asks BibTeX all the same and a .bbl arXiv does not make is dropped after it: the host runs
  *     the step within the pass's request, before anything the pass wrote is known here
