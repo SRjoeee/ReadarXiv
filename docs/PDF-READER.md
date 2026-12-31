@@ -14586,7 +14586,8 @@ mark alone before the note's start on its line, and nothing more of the paragrap
 the line stays the paragraph's, and so does a mark the paragraph goes on after.
 
 - **Not in the form's table.** The table has six other readers, and a "†" elsewhere is its unit's label by where TeX set it, a script
-  glued to the unit's first word (`gluedMark`): on the word's baseline it is the original's ink (`tests/front/other-sides.test.ts`).
+  glued to the unit's first word (`gluedMark`): on the word's baseline it is the original's ink
+  (`packages/engine/tests/front/other-sides.test.ts`).
 - **A mark a word's gap before the note's word** is left the original's ink by that same rule, and is no word of the paragraph's.
 
 Over 38 papers one moves, by that paragraph and its three notes. The cases: `packages/engine/tests/shipped-label.test.ts`.
