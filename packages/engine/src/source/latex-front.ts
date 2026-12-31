@@ -1397,8 +1397,9 @@ const ASSIGNMENT = new RegExp(
 )
 // \hrule height 0.9pt, \vrule width .4pt depth 2pt: a rule's own keywords and sizes
 const RULE_SPEC = new RegExp(String.raw`^(?:[ \t]*(?:height|depth|width)[ \t]*${DIMEN})+(?![A-Za-z])`)
-// \char'100, \char"40, \char`\@, \char64: a character by its code, in TeX's four ways to write a number, and the one space after
-const CHAR_CODE = /^[ \t]*(?:'[0-7]+|"[0-9A-F]+|\d+|`(?:\\[^A-Za-z]|[^\\]))[ \t]?/
+// \char'100, \char"40, \char`\@, \char64: a character by its code, in TeX's four ways to write a number, a sign before it, and the one
+// space after
+const CHAR_CODE = /^[ \t]*[-+]?[ \t]*(?:'[0-7]+|"[0-9A-F]+|\d+|`(?:\\[^A-Za-z]|[^\\]))[ \t]?/
 const SPEC_AFTER: ReadonlyMap<string, RegExp> = new Map([
   ['hrule', RULE_SPEC],
   ['vrule', RULE_SPEC],

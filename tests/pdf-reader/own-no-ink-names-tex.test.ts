@@ -133,6 +133,47 @@ const LETTERS_CLS = String.raw`\ProvidesClass{ourletters}
   \fi}
 `
 
+/** a paper whose macros' arguments hold an alignment tab, each set with no error where it stands: a matrix with a formula right after
+ *  it, and two that TeX sets nothing for with a macro right after them, whose text TeX alone knows. Each pair has its marks on TeX's
+ *  answer alone */
+const TABS_PAPER = String.raw`\documentclass{article}
+\usepackage{amsmath,url}
+\newcommand\mat[1]{\ensuremath{\begin{matrix}#1\end{matrix}}}
+\newcommand{\hide}[1]{}
+\newcommand{\readableitem}{Stream}
+\newcommand{\river}{\csname readableitem\endcsname}
+\newcommand{\brook}{\csname readableitem\endcsname}
+\begin{document}
+Here our results include \mat{a & b} $x>2$ in paragraph one of this work.
+
+A river \hide{a&b}\river{} goes past the bridge and returns through town.
+
+A street \hide{\url{https://example.org/?a&b}}\brook{} goes past the houses and returns through the fields.
+\end{document}
+`
+/** a paper whose table's head, unset where it stands, errs more than a hundred times asked alone: once inside a macro's argument, whose
+ *  key after it is asked about by the whole call, and once right after a display. A paragraph of the same shape follows each */
+const HEADS_PAPER = String.raw`\documentclass{article}
+\newif\ifourtable
+\newcommand{\ourhead}[1]{\ifourtable\else\hbox{#1}\fi}
+\newcommand{\term}[2]{\emph{#1}\label{#2}}
+\newcommand{\readableitem}{Stream}
+\newcommand{\river}{\csname readableitem\endcsname}
+\begin{document}
+\ourtabletrue
+Our first paragraph names \term{a river \ourhead{${Array.from({ length: 110 }, () => 'i').join('&')}} near the bridge}{sec:river} and goes on with
+more words of ours to fill the line out.
+
+Our second paragraph names \term{coastal places}{sec:coast} and goes on with more words of ours to fill the line out.
+
+Our third paragraph of words sets a display of ours, and goes on after it
+\[x+y=z\]\ourhead{${Array.from({ length: 110 }, () => 'j').join('&')}} with more words of ours to fill the line out.
+
+Our fourth paragraph of words sets another of ours, and goes on after it
+\[x-y=z\]\river{} with more words of ours to fill the line out.
+\end{document}
+`
+
 type Made = { units: Unit[]; parts: Part[] }
 /** the prepare over the paper: arXiv's PDF its own compile, every object it makes read back */
 async function prepared(tex: string, more: readonly [string, string][] = []): Promise<Made> {
@@ -316,5 +357,33 @@ describe.skipIf(!docker)('a bibliography whose class says by an option what its 
       expect(after.length).toBeGreaterThan(0)
       for (const g of after) expect({ ...g, inkStated: g.ink > 0 }).toMatchObject({ state: 'laid', inkStated: true })
     }
+  })
+})
+
+// (a question whose source holds an alignment tab is asked, after all the others: marks.ts markProbeTex)
+describe.skipIf(!docker)('a macro whose argument holds an alignment tab', () => {
+  let tabs: Made
+  let heads: Made
+  beforeAll(async () => {
+    ;[tabs, heads] = await Promise.all([prepared(TABS_PAPER), prepared(HEADS_PAPER)])
+  }, 900_000)
+  const laid = (m: Made, head: string, more: object = {}) => {
+    const got = readerGets(m, head)
+    expect(got.length).toBeGreaterThan(0)
+    for (const g of got) expect({ ...g, inkStated: g.ink > 0 }).toMatchObject({ state: 'laid', ...more })
+  }
+  it('a formula right after a matrix: both their ink, the paragraph laid', () => {
+    laid(tabs, '\\mat', { inkStated: true })
+    laid(tabs, '$x>2$', { inkStated: true })
+  })
+  it('a macro after one that sets nothing, its argument two cells or an address: its text, the paragraph laid', () => {
+    laid(tabs, '\\river', { text: 'Stream' })
+    laid(tabs, '\\brook', { text: 'Stream' })
+  })
+  it('a table’s head inside a macro’s argument, more tabs than TeX goes on after: the next such macro’s paragraph laid', () => {
+    laid(heads, '{sec:coast}')
+  })
+  it('one right after a display: the macro after the next display laid', () => {
+    laid(heads, '\\river', { text: 'Stream' })
   })
 })
