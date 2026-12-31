@@ -109,6 +109,64 @@ describe('ownership: a member takes ink', () => {
     ])
     expect(own.free(0)).toBe(true)
   })
+  it('a box is one member’s, in one role: a claim that holds a box some list holds is refused whole, nothing written', () => {
+    const own = six()
+    const a = memberOf(0, 0)
+    const b = memberOf(1, 1)
+    expect(
+      own.take(a, {
+        els: new Map([['~', [4]]]),
+        elBoxes: new Map([['~', [[1, 0]]]]),
+        elBoxesB: new Map([['~', [[0, 3]]]]),
+      }),
+    ).toBe(true)
+    // (another member's end mark over the same box, with a glyph and a box of its own; then the same member's, another role)
+    const again = {
+      els: new Map([['~$', [5]]]),
+      elBoxes: new Map<string, [number, number][]>([
+        [
+          '~$',
+          [
+            [1, 0],
+            [1, 1],
+          ],
+        ],
+      ]),
+    }
+    expect(own.take(b, again)).toBe(false)
+    expect(own.take(a, { textBoxes: [[1, 0]] })).toBe(false)
+    expect([b.els.size, b.elBoxes.size, a.textBoxes.length, own.free(5)]).toEqual([0, 0, 0, true])
+    // (a box of the same index on another page is another box, and a refused claim listed none of its boxes)
+    expect(own.take(b, { labelBoxes: [[2, 0]], textBoxes: [[1, 1]] })).toBe(true)
+    expect(own.take(a, { textBoxes: [[2, 0]] })).toBe(false)
+  })
+  it('a box an element gives up is listed by no one, and may be taken', () => {
+    const own = six()
+    const a = memberOf(0, 0)
+    own.take(a, {
+      elBoxes: new Map([
+        [
+          '2',
+          [
+            [1, 0],
+            [1, 1],
+          ],
+        ],
+      ]),
+      elBoxesB: new Map([
+        [
+          '2',
+          [
+            [0, 3],
+            [0, 4],
+          ],
+        ],
+      ]),
+    })
+    own.dropElBoxes(a, '2', new Set([0]))
+    expect(own.take(memberOf(1, 1), { textBoxes: [[1, 1]] })).toBe(false)
+    expect(own.take(memberOf(1, 1), { textBoxes: [[1, 0]] })).toBe(true)
+  })
 })
 
 describe('ownership: the readings', () => {

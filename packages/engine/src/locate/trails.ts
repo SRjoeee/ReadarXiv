@@ -27,7 +27,7 @@ import {
 export const WORD_GAP = 0.12
 
 export function claimTrails(w: Work, claims: Claims): void {
-  const { B, NB, m, inkA, pageA, pageB, unitB, gA, paraEnds } = w.ix
+  const { ins, B, NB, m, inkA, pageA, pageB, unitB, gA, paraEnds } = w.ix
   const { members } = w
   // ---- a member's trail: the ink TeX set right after its last glyph, glued to it on its row, that no unit owns (a class's marks
   // after a name and its separator: Meta FAIR's \authorformat sets `#2$^{#1}$` and \addtolist ", " after each \author's text; the
@@ -120,11 +120,13 @@ export function claimTrails(w: Work, claims: Claims): void {
         }
     let prev = boxEnd > last.x1 ? { ...last, x1: boxEnd } : last
     const trail: number[] = []
+    // (the boxes TeX painted in it, A's [page, index] and B's [page index, box index] of each, and where the leftmost begins)
+    const boxes: [ap: number, ai: number, p: number, x: number][] = []
+    let left = Number.POSITIVE_INFINITY
     let apart = false
     let glued = 0
-    // (the scripts the trail opens with, one after the other)
+    // (the marks the trail opens with, one after the other: its scripts, and every glyph before a box TeX painted in it)
     let scripts = 0
-    let sep: number | undefined
     const run = runEndOf(mem)
     let call = run ? run.at : -1
     // (the list's end: every free ink glyph before it on the member's last line, else the glue rule)
@@ -138,7 +140,41 @@ export function claimTrails(w: Work, claims: Claims): void {
           break
         }
       }
-    for (let b = mem.bLast + 1; b < NB && pageB[b] === pageB[mem.bLast] && (unitB[b] as number) < 0; b++) {
+    // (ONE SEQUENCE: what TeX shipped after the member's last glyph, in its order, each glyph after the boxes painted before it.
+    // An author's trail holds those boxes too: a rule or an image of no unit's with a partner on the page of its last glyph,
+    // meeting that glyph's line across, or a box of the sequence before it (the dot of an icon's letter, over the line), and
+    // not before its start (an ORCID icon a class draws after the name, no glyph), up to the box of the next author's call or
+    // of any unit's mark or bracket after its end point, which the next author's ink is.
+    // A box is a mark as a script is, and is never cut: what stands before it stays with it whatever follows (a comma between
+    // two icons), a glyph after it is read from its right edge, and a letter after it is the text going on)
+    const pB = (pageB[mem.bLast] as number) - 1
+    const oB = m.offB[pB] as number
+    const pg = B.pages[pB]!
+    let to = 0
+    if (AUTHOR_KINDS.has(mem.kind)) {
+      const k = pg.points.findIndex((x) => x.name === `${mem.unit}e`)
+      const stop = (x: { name: string }) => CALL.test(x.name) || UNIT_MARK.test(x.name) || BRACKET.test(x.name)
+      to = (k < 0 ? undefined : pg.points.slice(k + 1).find(stop))?.box ?? pg.kinds.length
+    }
+    let xb = (pg.boxAt[mem.bLast - oB] as number | undefined) ?? to
+    let [top, bottom] = [last.top, last.bottom]
+    for (let b = mem.bLast + 1; ; b++) {
+      for (const upto = Math.min(to, (pg.boxAt[b - oB] as number | undefined) ?? to); xb < upto; xb++) {
+        const kind = pg.kinds[xb] as number
+        const ap = m.boxPage[pB]?.[xb] ?? 0
+        if (!(isPath(kind) || isImage(kind)) || ap !== pageA[end] || (ins.boxes[pB]?.unit[xb] ?? -1) >= 0) continue
+        const ai = m.boxIndex[pB]![xb] as number
+        const bx = inkA.pages[ap - 1]!.boxes
+        const [x0, y0, x1, y1] = [0, 1, 2, 3].map((q) => bx[4 * ai + q] as number) as [number, number, number, number]
+        if (x0 < last.x0 || y0 >= top || y1 <= bottom) continue
+        boxes.push([ap, ai, pB, xb])
+        ;[top, bottom] = [Math.max(top, y1), Math.min(bottom, y0)]
+        left = Math.min(left, x0)
+        prev = { ...last, x0: prev.x0, x1: Math.max(prev.x1, x1), size: prev.size }
+        scripts = trail.length
+        apart = true
+      }
+      if (!(b < NB && pageB[b] === pageB[mem.bLast] && (unitB[b] as number) < 0)) break
       if (call >= 0) {
         if (b >= call) break
         const a = m.bToA[b] as number
@@ -169,12 +205,9 @@ export function claimTrails(w: Work, claims: Claims): void {
         if (!script && lettersIn(g.u) > 0) {
           // (CHANGED: cut back to the glued part, or to the run of scripts, whichever is longer: marks TeX set as a script are
           // no text of the sentence that goes on after them, whatever follows: REVTeX's "Bob Ray,¹,²,³ and Cy Day⁴")
-          if (scripts > glued) glued = scripts
-          else sep = undefined
-          trail.length = glued
+          trail.length = Math.max(glued, scripts)
           break
         }
-        if (wide && !trail.length) sep = r2(g.x0 - prev.x1)
         apart = true
       }
       trail.push(a)
@@ -211,25 +244,26 @@ export function claimTrails(w: Work, claims: Claims): void {
     // the run is stated empty (El.text '', phase 6), its ink in the first's, so that the run is drawn once, in TeX's order,
     // wherever a translation sets the pieces and whatever their order. The run is what TeX painted there, its boxes too (an
     // ORCID icon `\orcidlink` draws, no glyph, before a class's mark: 2610.20451v1's "Davide Usseglio", the icon then REVTeX's
-    // "2"), each box no unit's, on the member's last line, painted after its last glyph and before the glyph after the run's
-    // last. One gap TeX set before the run (`sep`) is the trail's statement alone: the run's first piece is laid where the
-    // translation sets it, glued there as a piece is)
+    // "2"). Where the source writes no such piece the sequence is the member's trail, an element of no piece, its boxes with
+    // its glyphs. One owner either way, and one claim, which the ownership refuses whole where a box of it is another's)
     const pieces = AUTHOR_KINDS.has(mem.kind) ? runOf(w, mem) : []
-    if (pieces.length) {
-      const boxes = runBoxes(w, mem, trail, last)
-      if (!trail.length && !boxes.length) continue
-      const first = pieces[0]!
+    const owner = pieces[0] ?? TRAIL
+    const taken =
+      (trail.length > 0 || boxes.length > 0) &&
       claims.take(mem, {
-        els: new Map(trail.length ? [[first, trail]] : []),
-        elBoxes: new Map(boxes.length ? [[first, boxes.map(([ap, ai]): [number, number] => [ap, ai])]] : []),
-        elBoxesB: new Map(boxes.length ? [[first, boxes.map(([, , p, x]): [number, number] => [p, x])]] : []),
+        els: new Map(trail.length ? [[owner, trail]] : []),
+        elBoxes: new Map(boxes.length ? [[owner, boxes.map(([ap, ai]): [number, number] => [ap, ai])]] : []),
+        elBoxesB: new Map(boxes.length ? [[owner, boxes.map(([, , p, x]): [number, number] => [p, x])]] : []),
       })
-      for (const id of pieces.slice(1)) runShared.add(`${mem.unit}|${id}`)
-      continue
-    }
-    if (!trail.length) continue
-    claims.take(mem, { els: new Map([[TRAIL, trail]]) })
-    if (sep !== undefined) trailSep.set(mem.ord, sep)
+    if (!taken) continue
+    for (const id of pieces.slice(1)) runShared.add(`${mem.unit}|${id}`)
+    // (the gap TeX set before a trail of no piece the glue rule read (`sep`), past a word's: from the member's own ink's end to
+    // where the kept ink begins, its leftmost box or its first glyph. Read once, here: the run's first piece is laid where the
+    // translation sets it, glued there as a piece is)
+    const g0 = trail.length ? gA(trail[0] as number) : undefined
+    const gap = Math.min(left, g0?.x0 ?? left) - boxEnd
+    const wide = gap > WORD_GAP * Math.max(g0?.size ?? 0, last.size)
+    if (wide && !pieces.length && call < 0) trailSep.set(mem.ord, r2(gap))
   }
   assign(w, 'trailSep', trailSep)
   assign(w, 'runShared', runShared)
@@ -256,57 +290,6 @@ function lineOf(w: Work, mem: Member, end: number) {
   }
   // (a plain glyph of its coordinates: a page glyph's are read by getters, which a spread does not copy (glyph.ts))
   return { last: { x0: g.x0, x1: g.x1, y: g.y, size: g.size, top, bottom }, text: lineTextOf(own) }
-}
-
-/**
- * The boxes TeX painted in an author's run (A's [page, index] and B's [page index, box index] of each): on B's page of the
- * member's last glyph, painted after that glyph and before the glyph after the run's last (`trail`, A's; none: before the glyph
- * after the member's last), a rule or an image of no unit's with a partner on A's page of that glyph, meeting the member's last
- * glyph `last` across and not before its start
- */
-function runBoxes(
-  w: Work,
-  mem: Member,
-  trail: readonly number[],
-  last: { x0: number; top: number; bottom: number },
-): [ap: number, ai: number, p: number, x: number][] {
-  const { ins, B, m, inkA, pageA, pageB } = w.ix
-  const p = (pageB[mem.bLast] as number) - 1
-  const o = m.offB[p] as number
-  const pg = B.pages[p]!
-  const g0 = mem.bLast - o
-  let g1 = g0
-  for (const a of trail) {
-    const b = m.aToB[a] as number
-    if (b >= 0 && b - o > g1) g1 = b - o
-  }
-  const at = pg.boxAt
-  const from = (at[g0] as number | undefined) ?? pg.kinds.length
-  // (bounded as the glyphs are: before the glyph after the run's last, and before the next author's call or any unit's mark
-  // after the member's end point, which the next author's ink is: an icon its block opens with is its own)
-  let to = g1 + 1 < pg.glyphs.length ? (at[g1 + 1] as number) : pg.kinds.length
-  const k = pg.points.findIndex((x) => x.name === `${mem.unit}e`)
-  if (k >= 0)
-    for (let j = k + 1; j < pg.points.length; j++) {
-      const x = pg.points[j]!
-      if (CALL.test(x.name) || UNIT_MARK.test(x.name) || BRACKET.test(x.name)) {
-        to = Math.min(to, x.box)
-        break
-      }
-    }
-  const pageOfLast = pageA[m.bToA[mem.bLast] as number] as number
-  const out: [number, number, number, number][] = []
-  for (let x = from; x < to; x++) {
-    const kind = pg.kinds[x] as number
-    const ap = m.boxPage[p]?.[x] ?? 0
-    if (!(isPath(kind) || isImage(kind)) || ap !== pageOfLast || (ins.boxes[p]?.unit[x] ?? -1) >= 0) continue
-    const ai = m.boxIndex[p]![x] as number
-    const bx = inkA.pages[ap - 1]!.boxes
-    const [x0, y0, y1] = [bx[4 * ai] as number, bx[4 * ai + 1] as number, bx[4 * ai + 3] as number]
-    if (x0 < last.x0 || y0 >= last.top || y1 <= last.bottom) continue
-    out.push([ap, ai, p, x])
-  }
-  return out
 }
 
 /** a unit's pieces in the source's order, a group's inside where it stands: its texts, its elements and nested units */

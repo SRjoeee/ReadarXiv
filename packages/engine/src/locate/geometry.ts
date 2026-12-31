@@ -87,6 +87,22 @@ export function lineGeometry(w: Work, owned: Claims): void {
       const b = inkA.pages[ap - 1]!.boxes
       return { page: ap, x0: b[4 * ai]!, y0: b[4 * ai + 1]!, x1: b[4 * ai + 2]!, y1: b[4 * ai + 3]! }
     })
+  /** a line's extent with its boxes on its page, one ink with its glyphs: the extent of both, the crop the reader draws */
+  const over = <T extends { page: number; x0: number; x1: number; bottom: number; top: number }>(
+    L0: T | undefined,
+    boxes: readonly RowBox[],
+  ): T | undefined => {
+    if (!L0) return undefined
+    const L = { ...L0 }
+    for (const b of boxes)
+      if (b.page === L.page) {
+        L.x0 = Math.min(L.x0, b.x0)
+        L.x1 = Math.max(L.x1, b.x1)
+        L.bottom = Math.min(L.bottom, b.y0)
+        L.top = Math.max(L.top, b.y1)
+      }
+    return L
+  }
   // (each B glyph's region by B's brackets, own/stream.ts regionsOf's: a float's depth, a column's body or not; read once a page)
   const regionsB = new Map<number, Int32Array>()
   const regionB = (b: number): number => {
@@ -665,10 +681,17 @@ export function lineGeometry(w: Work, owned: Claims): void {
       stateSet(el, classOf.get(id)?.cls ?? p.kind, set, outsidePiece.has(key))
       mem.elements.push([id, el])
     }
-    // its trail (phase 2, trails.ts): an element of no piece, its ink a crop's, its text its glyphs'
-    const tr = mem.els.get(TRAIL)
-    if (tr?.length) {
-      const L = cutLines(tr, atA)[0]
+    // its trail (phase 2, trails.ts): an element of no piece, its ink a crop's, its text its glyphs'; its boxes one ink with
+    // them, and a trail of boxes alone on its member's last glyph's baseline
+    const tr = mem.els.get(TRAIL) ?? []
+    const trBoxes = boxesOf_(mem.elBoxes.get(TRAIL) ?? [])
+    if (tr.length || trBoxes.length) {
+      const b0 = trBoxes[0]
+      const L = over(
+        cutLines(tr, atA)[0] ??
+          (b0 && { ...b0, bottom: b0.y0, top: b0.y1, base: r2(gA(m.bToA[mem.bLast] as number).y) }),
+        trBoxes,
+      )
       if (L)
         mem.elements.push([
           TRAIL,
@@ -685,16 +708,7 @@ export function lineGeometry(w: Work, owned: Claims): void {
     if (mem.label.length) {
       const L0 = cutLines(mem.label, atA)[0]
       const lg = mem.label.map(gA)
-      // (its boxes on its line, one ink with its glyphs: the extent of both, the crop the reader draws)
-      const L = L0 && { ...L0 }
-      if (L)
-        for (const b of boxesOf_(mem.labelBoxes ?? []))
-          if (b.page === L.page) {
-            L.x0 = Math.min(L.x0, b.x0)
-            L.x1 = Math.max(L.x1, b.x1)
-            L.bottom = Math.min(L.bottom, b.y0)
-            L.top = Math.max(L.top, b.y1)
-          }
+      const L = over(L0, boxesOf_(mem.labelBoxes ?? []))
       if (L) {
         // (the line of its own it stands on, by an element's rule: a footnote's mark raised over the row it shares with the note
         // before stands on that row, its first line)
