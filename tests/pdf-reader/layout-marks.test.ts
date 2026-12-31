@@ -416,8 +416,8 @@ describe('the paper\'s own switch: TeX asked what a mark does before what follow
   it('markProbeTex: for each sample and follower the four boxes after a word, ended at a space; a call before a second one; one line a sample, its count of errors started again', () => {
     const tex = markProbeTex([{ src: '\\cite{a}', call: false } as CommandSample, { src: '\\footnote{A note.}', call: true } as CommandSample])
     expect(tex.match(/\\typeout\{LAYOUT-PROBE 1 punct \d+ \\axt@qo\}/g)).toEqual(['\\typeout{LAYOUT-PROBE 1 punct 0 \\axt@qo}', '\\typeout{LAYOUT-PROBE 1 punct 1 \\axt@qo}'])
-    // one document of sections, each a group of its own, after the definition of what closes the groups a sample left open
-    expect(tex).toMatch(/^\\makeatletter\\gdef\\axt@unwind\{[^\n]*?\\axt@unwound\}\\begingroup/)
+    // one document of sections, each a group of its own, after the definitions of what closes the groups a sample left open and starts TeX's count of errors again
+    expect(tex).toMatch(/^\\makeatletter\\gdef\\axt@afresh\{[^\n]*?\}\\gdef\\axt@unwind\{[^\n]*?\\axt@unwound\}\\begingroup/)
     expect(probeTex(['A', 'B'])).toBe('\\makeatletterA\nB\\makeatother\n')
     for (const f of ['.', ',', ';', ':', '!', '?']) {
       expect(tex).toContain(`\\hbox{way \\cite{a}${f} \\unskip`)
