@@ -2,14 +2,18 @@
 // no unit (a translator given the one word "Abstract" answers with any sense of it) but a name of the part, which the
 // typesetter sets in the target's own word, as the final page does. Pages stated as PDF.js gives their text: each item its
 // string, its place and size, its face.
-import type { Piece, Placed } from '@readarxiv/format'
+import type { Piece, Placed, Row } from '@readarxiv/format'
+import { layPage, rulesFor } from '@readarxiv/typeset'
 import type { PDFPageProxy } from 'pdfjs-dist'
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { kindShown } from '../src/compose/classes.ts'
+import type { Page } from '../src/compose/page.ts'
 import { type Box, legible } from '../src/glance/glyphs.ts'
 import { blocksOfPage, partOf } from '../src/glance/read.ts'
+import { wordsOn } from '../src/glance/words.ts'
 import { viewportAt } from './helpers/page-view.ts'
+import { TextLayerBuilder } from './helpers/text-layer.ts'
 
 /** (`slant`: how far the page leans an upright face to the right for its height; `fill`: its colour, else black; `turned`: whether
  *  the page turns it to be read from below) */
@@ -49,6 +53,7 @@ beforeAll(() => {
   function measureText(this: { font: string }, said: string) {
     const [under, over] = inkOf([...said][0] as string, this.font)
     return {
+      width: said.length * 50,
       actualBoundingBoxLeft: 0,
       actualBoundingBoxRight: Number([...said].slice(1).join('')) * 100,
       actualBoundingBoxAscent: over * 100,
@@ -452,6 +457,17 @@ describe('a block’s unit', () => {
       text(` as given, and write no more of it here. ${PROSE} ${PROSE}`),
     ])
     expect(b?.els).toEqual([['1', { kind: 'other', ink: [close(2, 162, 599.6, 167, 604.8, 600)], copy: 'x' }]])
+  })
+
+  it('gives a copy a formula’s characters alone: a large sign that TeX sets at a blank’s code is asked with it and is no text', async () => {
+    const b = await unitOf([
+      ['We take the value ', 72, 600, 10],
+      ['\r', 162, 600, 10, 'CMMI10'],
+      ['x', 167, 600, 10, 'CMMI10'],
+      [' as given, and write no more of it here.', 172, 600, 10, 'CMR10', 295],
+    ])
+    expect(b?.unit.content[1]).toMatchObject({ t: 'el', src: '\ue000x' })
+    expect(b?.els[0]?.[1].copy).toBe('x')
   })
 
   it('holds two formulas with a mark of punctuation between them as one element, and a script set smaller than its line as a formula of its own', async () => {
@@ -1853,5 +1869,180 @@ describe('a table between its rules', () => {
       [5, false],
       [5, false],
     ])
+  })
+})
+
+describe('the words its reader copies, laid by the typesetter itself', () => {
+  /** a later page of these items, each of its blocks translated and laid: the words of `said` in the place of its texts, in their order, its
+   *  formulas where they stand among them */
+  const translated = (items: Item[], said: string[], bars: Box[] = []) => {
+    const original = page(items, 2, bars)
+    const { blocks, lines, things } = blocksOfPage(original, OPS, ALL)
+    const part = partOf(2, blocks, lines, things)
+    const rows = new Map(
+      blocks.flatMap((b) => {
+        if (!('unit' in b)) return []
+        const words = [...said]
+        const content = b.unit.content.map((p) =>
+          p.t === 'text' ? { t: 'text', s: words.shift() ?? '' } : { t: 'el', id: 'id' in p ? p.id : '' },
+        )
+        return [[b.unit.id, { id: b.unit.id, ok: true, by: 'mt', content } as Row] as const]
+      }),
+    )
+    const metrics = {
+      ready: () => true,
+      advance: (_: string, size: number, t: string) => (size * [...t].length) / 2,
+      ink: (): [number, number, number] => [0.7, 0.2, 0],
+    }
+    const laid = layPage(part, { get: (id: string) => rows.get(id), done: true } as never, rulesFor('de'), metrics)
+    return { original, blocks, lines, part, laid: laid as unknown as Page }
+  }
+  /** all that is selected of it, its lines' ends as blanks */
+  const copied = async (...page: Parameters<typeof translated>) => (await whole(...page)).replace(/\s+/g, ' ').trim()
+  /** the same, each line ended as the layer ends it */
+  const whole = async (...page: Parameters<typeof translated>) => {
+    const { original, blocks, lines, laid } = translated(...page)
+    const el = document.createElement('div')
+    await wordsOn(
+      el,
+      {
+        read: { original, lines },
+        page: laid,
+        lang: 'de',
+        blocks: laid.members.flatMap((m) => {
+          const b = blocks[m.ord]
+          return b && m.state === 'laid' ? [{ b, own: { lines: b.lines }, m }] : []
+        }),
+      },
+      viewportAt(1) as never,
+      {
+        kit: { viewer: { TextLayerBuilder } } as never,
+        paints: () => {},
+        root: el,
+        served: { faces: { classOf: () => 'f', familyOf: () => 'serif', fontOf: () => '100px serif' } } as never,
+      },
+      new AbortController().signal,
+    )
+    return el.textContent
+  }
+
+  it('have every sign of a formula, one that hangs from its own baseline as well', async () => {
+    const line: Item[] = [
+      ['We take the sum ', 72, 600, 10],
+      ['∑', 152, 607.5, 10, 'CMEX10'],
+      ['x', 157, 600, 10, 'CMMI10'],
+      [' as it is given to us here.', 162, 600, 10],
+    ]
+    // (no blank after a formula: the final page's copy has none there either)
+    expect(await copied(line, ['Vorher ', ' danach.'])).toBe('Vorher ∑xdanach.')
+  })
+
+  it('have what is held between two lines of a paragraph between those it stands between, wherever it is centred', async () => {
+    for (const x of [90, 200, 260]) {
+      const lines: Item[] = [
+        ['Previous studies have looked at how', 72, 600, 10, 'CMR10', 228],
+        ['x = y', x, 587, 10, 'CMMI10'],
+        ['natural language is used to ask a', 72, 574, 10, 'CMR10', 228],
+        ['question of a table of a paper.', 72, 562, 10, 'CMR10', 200],
+      ]
+      expect([x, await copied(lines, ['Vorher ', ' Danach.'])]).toEqual([x, 'Vorher x = y Danach.'])
+    }
+  })
+
+  it('have what stays the original’s at the head of a column a paragraph goes on in before the paragraph’s lines there', async () => {
+    const left: Item[] = [
+      ['We measured the two groups of adults with care', 20, 90, 10, 'CMR10', 250],
+      ['and wrote down every measurement for each group', 20, 78, 10, 'CMR10', 250],
+    ]
+    const right: Item[] = [
+      ['at a fixed interval for each member of the study', 310, 222, 10, 'CMR10', 250],
+      ['and kept them all in one place for every reader.', 310, 210, 10, 'CMR10', 250],
+    ]
+    const said =
+      'Alpha beta gamma delta epsilon zeta eta theta kappa lambda omega sigma testing testing again testing again testing again '
+    for (const head of [
+      ['x = y', 330, 250, 9, 'CMMI10'],
+      ['x = y', 330, 250, 6, 'CMMI10'],
+      ['x = y', 430, 240, 9, 'CMMI10'],
+      ['0.2', 330, 250, 6],
+    ] as Item[])
+      expect([head, await copied([...left, head, ...right], [said])]).toEqual([
+        head,
+        expect.stringMatching(new RegExp(`sigma .*again ${head[0]} testing again.*again$`)),
+      ])
+  })
+
+  it('have no line of the original’s that is read from the right: the page draws it from the left, and a copy in that order is backwards', async () => {
+    const page: Item[] = [
+      ['We measured the two groups of adults with care.', 72, 700, 10],
+      ['0.2', 72, 650, 10],
+      ['םולש', 120, 650, 10],
+      ['0.4', 72, 600, 10],
+    ]
+    expect(await copied(page, ['Vorher.'])).toBe('Vorher. 0.2 0.4')
+    // (the line before it ends there, wherever the next one stands: of another column at its height, or of the row below)
+    const cell = (s: string, x: number, y: number): Item => [s, x, y, 10]
+    const [first, he] = [cell('0.2', 72, 650), 'םולש']
+    expect(await whole([first, cell(he, 72, 630), cell('0.4', 330, 650)], [])).toBe('0.2\n0.4\n')
+    expect(await whole([first, cell(he, 120, 650), cell('0.4', 72, 630)], [])).toBe('0.2\n0.4\n')
+  })
+
+  it('stand in crops that hold the ink of their formula or label whole, one crop each, as the layer finds them by', () => {
+    const held = (items: Item[], said: string[], bars: Box[] = []) => {
+      const { part, laid } = translated(items, said, bars)
+      const crops = laid.members.flatMap((m) =>
+        m.lines.flatMap((l) => l[3].flatMap((it) => ('src' in it ? [it.src] : []))),
+      )
+      const inks = (part.flows.flat() as Placed[]).flatMap((m) => [
+        ...(m.els ?? []).flatMap(([, el]) => el.ink),
+        ...(m.label ? [m.label.ink] : []),
+      ])
+      const has = ([, a, b, c, d]: readonly number[], [, x0, y0, x1, y1]: readonly number[]) =>
+        Number(a) <= Number(x0) && Number(b) <= Number(y0) && Number(c) >= Number(x1) && Number(d) >= Number(y1)
+      return { crops: crops.length, inks: inks.map((i) => crops.filter((c) => has(c, i)).length) }
+    }
+    const MATH = 'CMMI10'
+    // (a sum's sign that hangs from its own baseline; two formulas with a word between; one over a line's end; a heading's number, which goes
+    // with its shorter translation to the middle)
+    expect(
+      held(
+        [
+          ['We take the sum ', 72, 600, 10],
+          ['∑', 152, 607.5, 10, 'CMEX10'],
+          ['x', 157, 600, 10, MATH],
+          [' as it is given to us here.', 162, 600, 10],
+        ],
+        ['Vorher ', ' danach.'],
+      ),
+    ).toEqual({ crops: 1, inks: [1] })
+    expect(
+      held(
+        [
+          ['We take the value ', 72, 600, 10],
+          ['x', 162, 600, 10, MATH],
+          [' of ', 167, 600, 10],
+          ['y', 187, 600, 10, MATH],
+          [' as it is given to us here.', 192, 600, 10],
+        ],
+        ['Vorher ', ' von ', ' danach.'],
+      ),
+    ).toEqual({ crops: 2, inks: [1, 1] })
+    expect(
+      held(
+        [
+          ['We take the whole of the value ', 72, 600, 10],
+          ['x =', 227, 600, 10, MATH],
+          ['y+z', 72, 588, 10, MATH],
+          [' as it is given to us here.', 87, 588, 10],
+        ],
+        ['Vorher ', ' danach.'],
+      ),
+    ).toEqual({ crops: 2, inks: [1, 1] })
+    expect(
+      held(
+        [['2', 191, 600, 12, 'CMBX12'], ['The Reading of a Paper', 211, 600, 12, 'CMBX12'], ...para(PROSE, 580)],
+        ['Lesen'],
+      ),
+    ).toEqual({ crops: 1, inks: [1] })
   })
 })
