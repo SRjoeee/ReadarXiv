@@ -414,7 +414,7 @@ ${DIMMED} .axt-over > canvas.axt-crops, ${DIMMED} .axt-over > canvas.axt-crops-d
 .axt-reader .axt-link > .axt-link-box { position: absolute; box-sizing: border-box; pointer-events: auto; cursor: pointer; }
 /* a drag that selects passes under every link but one it was pressed on, on whatever page it comes to: a link under the pointer
    takes the selection's end off the text to the end of its layer. PDF.js's own rule for it (pdf_viewer.css .textLayer.selecting)
-   reaches no layer of ours, nor its links from a glance's text */
+   reaches no layer of ours, nor its links from a text of ours */
 .axt-reader:active :is(.axt-link:not(:active) > .axt-link-box, .annotationLayer section:not(:active)) { pointer-events: none; }
 .axt-reader .axt-link[data-axt-border="solid"] > .axt-link-box { border: var(--axt-link-border) solid var(--axt-link-colour); }
 .axt-reader .axt-link[data-axt-border="dashed"] > .axt-link-box { border: var(--axt-link-border) dashed var(--axt-link-colour); }
