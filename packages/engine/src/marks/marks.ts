@@ -310,6 +310,15 @@ export const commandOf = (p: PieceLike | null | undefined): string | null =>
     : p?.t === 'ph'
       ? /^\\[A-Za-z@]+/.exec(p.src ?? '')?.[0]
       : null) ?? null
+/** an alignment tab: a `&` no backslash escapes (`\\&` sets a character) */
+const ALIGN_TAB = /(?<!\\)(?:\\\\)*&/
+/** a placeholder no section of the probe asks about, for what it would take from the samples after it: one whose leading macro's
+ *  meaning opens a conditional it does not close (opensIf), which in a box skips them; and a paper's macro that holds an
+ *  alignment tab, which in a box, outside its table, is an error a tab and more a cell, where TeX stops at a hundred before a
+ *  paragraph ends (2608.10088v1's `\\tablehead{…}` of 14 columns, 38 tabs: the journals' macros after it were never answered).
+ *  The empty paragraph after each sample keeps the errors of one from the next, not those of one alone. The paper's macros
+ *  only: a citation's key and an address may hold a `&` that is a character (`\\cite{2020A&A…}`) */
+const unasked = (p: PieceLike): boolean => opensIf(p) || (classOf(p) === 'macro' && ALIGN_TAB.test(p.src ?? ''))
 /**
  * The mark probe's samples: each command of the asked classes the paper writes, once, by the first piece of it TeX can
  * set in a box (no comment or parameter sign, no \verb): a placeholder's own source (a citation of the keys the paper
@@ -318,7 +327,7 @@ export const commandOf = (p: PieceLike | null | undefined): string | null =>
  * what follows such a call may still be looked at by what its body sets (a citation under cite's superscripts, a footnote
  * under fnpct, a kern after its last letter), and only TeX's answer says a closing mark there moves nothing. The asked
  * classes' first, then the paper's own (`own`), which markProbeTex asks about last. None of these, nor a call's glued follower
- * or a front piece, whose leading macro's meaning opens a conditional it does not close (opensIf), as no section asks one
+ * or a front piece, that no section asks about (unasked)
  */
 export function probeSamples(units: readonly Unit[], complete: CompleteGiven | null = null): ProbeSample[] {
   const seen = new Map<string, CommandSample>(),
@@ -329,8 +338,7 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
     for (const [k, p] of u.pieces.entries()) {
       const cmd = commandOf(p),
         cls = classOf(p)
-      // (none whose meaning opens a conditional it does not close, opensIf: set in a box, it would skip every sample after it)
-      if (!cmd || opensIf(p)) continue
+      if (!cmd || unasked(p)) continue
       if (ASKED.has(cls)) {
         if (seen.has(cmd) || seen.size >= PROBE_MAX) continue
         const src = p.t === 'nested' ? `${p.pre}A note.${p.post}` : p.src!
@@ -349,7 +357,7 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
           glued =
             next?.t === 'ph' &&
             typeof next.src === 'string' &&
-            !opensIf(next) &&
+            !unasked(next) &&
             fit(next.src.replace(/(?<!\\)((?:\\\\)*)\\[%#]/g, '$1')) &&
             next.src.length <= COMPLETE_SRC_MAX
               ? next.src
@@ -364,7 +372,7 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
   for (const u of units)
     for (const k of betweenOf(u, !!isFront(u as Parameters<typeof isFront>[0]))) {
       const p = u.pieces[k]!
-      if (p.t !== 'ph' || classOf(p) !== 'macro' || opensIf(p) || !fit(p.src!) || p.src!.length > COMPLETE_SRC_MAX)
+      if (p.t !== 'ph' || classOf(p) !== 'macro' || unasked(p) || !fit(p.src!) || p.src!.length > COMPLETE_SRC_MAX)
         continue
       const key = frontKey(p.src!)
       if (!fronts.has(key) && fronts.size < FRONT_PROBE_MAX)
@@ -416,8 +424,8 @@ export function aheadSamples(units: readonly Unit[]): AheadSample[] {
         next = pieces[q]!
       if (
         !pair ||
-        opensIf(pair[0]) ||
-        opensIf(next) ||
+        unasked(pair[0]) ||
+        unasked(next) ||
         !AHEAD_FOLLOWS.has(classOf(next)) ||
         READS_NOTHING(next) ||
         prefixWord(next.src) ||
@@ -669,9 +677,8 @@ export function aheadSection(samples: readonly AheadSample[]): string {
 export const INK_BUDGET = 65536
 /**
  * The ink section's samples: the source of each of the paper's macros (classOf 'macro'), once, that TeX can set in a box of its
- * own (no comment or parameter sign, no \verb, its braces balanced, no environment, no paragraph's end, no macro whose meaning
- * opens a conditional it does not close, opensIf, which would skip every sample after it): the body's in the
- * order the paper writes them, then a bibliography's entries' — first their leads, whose ink only their own text finds
+ * own (no comment or parameter sign, no \verb, its braces balanced, no environment, no paragraph's end; none unasked): the
+ * body's in the order the paper writes them, then a bibliography's entries' — first their leads, whose ink only their own text finds
  * (instrument/instrument.ts glyphPiecesOf), then each further call, in order —, while their code units fit INK_BUDGET. A call
  * past it is no sample: no answer of another call is carried to it (no ink and a box begun apart may hang on its
  * argument's value, and a text carried may be a prefix of what it sets, which a split or a lead read from one side would take as
@@ -692,7 +699,7 @@ export function inkSamples(units: readonly Unit[]): string[] {
         backrefPiece(p) ||
         symbolText(p.src) !== null ||
         !boxable(p.src) ||
-        opensIf(p)
+        unasked(p)
       )
         return
       if (BIB(u) && k < head) leads.add(p.src)
@@ -786,7 +793,7 @@ export function leadSamples(units: readonly Unit[], asked: readonly string[] = i
         seen.has(p.src) ||
         symbolText(p.src) !== null ||
         !boxable(p.src) ||
-        opensIf(p) ||
+        unasked(p) ||
         p.src!.length > room
       )
         continue

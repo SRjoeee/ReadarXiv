@@ -1397,6 +1397,13 @@ const ASSIGNMENT = new RegExp(
 )
 // \hrule height 0.9pt, \vrule width .4pt depth 2pt: a rule's own keywords and sizes
 const RULE_SPEC = new RegExp(String.raw`^(?:[ \t]*(?:height|depth|width)[ \t]*${DIMEN})+(?![A-Za-z])`)
+// \char'100, \char"40, \char`\@, \char64: a character by its code, in TeX's four ways to write a number, and the one space after
+const CHAR_CODE = /^[ \t]*(?:'[0-7]+|"[0-9A-F]+|\d+|`(?:\\[^A-Za-z]|[^\\]))[ \t]?/
+const SPEC_AFTER: ReadonlyMap<string, RegExp> = new Map([
+  ['hrule', RULE_SPEC],
+  ['vrule', RULE_SPEC],
+  ['char', CHAR_CODE],
+])
 /** the tables: latex.ltx's tabular and tabular*, tabularx.sty's, longtable.sty's, tabu.sty's, tabulary.sty's,
  *  supertabular.sty's, xtab.sty's xtabular */
 const TABLE_ENVS = /^(tabular|tabularx|tabular\*|longtable|tabu|tabulary|supertabular|xtabular)\*?$/
@@ -2108,16 +2115,20 @@ export function rowEndAt(s: string, end: number): number {
  * group: the call's braced groups are its #2, #3, …, and a call that supplies it, `\\bibinfo[x]{Ann}`, has it first), the
  * parameter its body sets. `\\bibinfo{author}{Ann}` under `[2][]{#2}` sets "author", its #2, and the group after it is text of
  * its own; under `[3][]{#3}` it sets "Ann"; under `\\def\\bibinfo#1#2{#1}` it sets "author" and drops "Ann". A standard command
- * whose definition the paper and the head do not give (a class's or a package's), or one whose body sets no single argument,
+ * whose definition the paper and the head do not give (a class's or a package's), or one whose body sets several arguments,
  * keeps its fixed slot (BIB_TEXT). Returns the definition, the parameter TeX sets as it stands (`arg`, from 1) and the index of
- * its braced group (`before`), the braced groups and where the call ends; null where the call is not of its form, or where the
- * argument set is the optional one
+ * its braced group (`before`), the braced groups and where the call ends, and `none` where no text of the call's is the entry's as
+ * far as the source tells: the body names none of its arguments (AASTeX 7's `\\renewcommand\\bibinfo[2]{\\unskip\\unskip\\unskip}`),
+ * or it is the letter that tells one year's works apart, which holds nothing to translate and which natbib defines empty where
+ * citations are numbers, the style's `\\providecommand\\natexlab[1]{#1}` then defining nothing. null where the call is not of its
+ * form, or where the argument set is the optional one
  */
 function fieldCall(s: string, end: number, name: string, ctx: Ctx) {
   const def = ctx.bibDefs?.get(name) ?? ctx.macros.get(name)
-  const set = def && argumentSet(def)
+  const set = def && argumentSet(def),
+    none = name === 'natexlab' || (!set && !!def?.params && !/#\d/.test(texUncommented(def.def)))
   const shift = (set ? set.opt : def?.opt) ? 1 : 0,
-    arg = set ? set.arg : BIB_TEXT.get(name)! + 1,
+    arg = set ? set.arg : def?.params && none ? def.params : BIB_TEXT.get(name)! + 1,
     count = (set ? set.of : arg) - shift,
     before = arg - 1 - shift
   if (before < 0 || before >= count) return null
@@ -2125,7 +2136,7 @@ function fieldCall(s: string, end: number, name: string, ctx: Ctx) {
   const { args, end: e } = argsAfter(s, end, count + supplied)
   const reqs = args.filter((a) => a.kind === 'req')
   if (args.length !== count + supplied || reqs.length !== count || (supplied && args[0]!.kind !== 'opt')) return null
-  return { def, arg, before, reqs, end: e }
+  return { def, arg, before, reqs, none, end: e }
 }
 /**
  * The argument a definition's body sets as text, and how many it takes: a body that is one parameter or a kernel selector
@@ -8130,15 +8141,16 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
       }
     }
     // in a bibliography entry, a command that sets its text argument as it stands (BIB_TEXT): a pair around it, its other
-    // arguments kept with the opening; a \\bibinfo of a field that is no prose (BIB_KEPT_FIELD) one placeholder
+    // arguments kept with the opening; one placeholder for a \\bibinfo of a field that is no prose (BIB_KEPT_FIELD), and for a
+    // call the source names no text of (`none`: TeX says what it sets, the ink section)
     const fieldAt = BIB_KINDS.has(b.kind) && BIB_TEXT.has(name) ? fieldCall(s, end, name, ctx) : null
     if (fieldAt) {
-      const { def, arg, before, reqs, end: e } = fieldAt
+      const { def, arg, before, reqs, none, end: e } = fieldAt
       // (the field's name: the braced group before the one it sets, where there is one)
       const text = reqs[before]!,
         field = before ? s.slice(reqs[0]!.start + 1, reqs[0]!.end - 1).trim() : ''
       endText()
-      if (name === 'bibinfo' && BIB_KEPT_FIELD.test(field)) {
+      if (none || (name === 'bibinfo' && BIB_KEPT_FIELD.test(field))) {
         b.ph(s.slice(i, e), i, e)
         i = e
         continue
@@ -8772,7 +8784,7 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
       !takesNone(name) &&
       !(args?.known && paperParams(name, paper)?.length === 0)
     ) {
-      const m = s.slice(e, Math.min(to, e + 120)).match(name === 'hrule' || name === 'vrule' ? RULE_SPEC : ASSIGNMENT)
+      const m = s.slice(e, Math.min(to, e + 120)).match(SPEC_AFTER.get(name) ?? ASSIGNMENT)
       if (m) e += m[0].length
     }
     endText()
@@ -9226,7 +9238,7 @@ function entriesLast(units: SourceUnit<WalkFile>[]) {
  *  language, and REVTeX's link with no address (\\href@noop {} {…}, its head's `\\@secondoftwo`: a journal part with no DOI,
  *  a note; its content the text, with the groups it holds, nothing to link: PDF-READER
  *  §18.33). Any other command of a .bbl is what the walk makes of it elsewhere: \\newblock a placeholder, \\url and \\href
- *  theirs, \\emph a pair */
+ *  theirs, \\emph a pair. And natbib's \\natexlab, a letter alone, which TeX is asked about whatever defines it (fieldCall `none`) */
 const BIB_TEXT = new Map([
   ['bibinfo', 1],
   ['bibfield', 1],
@@ -9236,6 +9248,7 @@ const BIB_TEXT = new Map([
   ['enquote', 0],
   ['showarticletitle', 0],
   ['BIBforeignlanguage', 1],
+  ['natexlab', 0],
   ['href@noop', 1],
 ])
 /** a \\bibinfo field that is no prose: kept as the paper has it, one placeholder. BibTeX's fields as the styles declare them:
