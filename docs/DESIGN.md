@@ -1156,7 +1156,8 @@ only how it meets the rest of the extension.
   `converge`, today's reader never does). Today's compile runs latexmk over the marked files to its fixed point, whose last
   pass only witnesses that nothing changed, then the final pass sets the same pages again in full. The loop
   (`compile/paper.ts` `convergeThenMark`) compiles the marked files one pass at a time: pass 1 a draft (no PDF), every
-  later pass the final pass's files (graphicx's draft line made the drivers' hooks) in full, each given what the passes
+  later pass the final pass's files (graphicx's draft line made the drivers' hooks, under pdfTeX with a blank pixel for each
+  bitmap: PDF-READER §19.7) in full, each given what the passes
   before it wrote; the first pass that writes back the files it was given is the marks' PDF, the log and B at once, and no
   final pass follows (the driver's checks under `latex` are made of it). Each pass is given what today's pass of the same
   number is given, and the settled one what today's final pass is given, so B is today's final pass's bytes wherever a

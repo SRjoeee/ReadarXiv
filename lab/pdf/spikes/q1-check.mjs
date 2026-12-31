@@ -11,8 +11,9 @@
 //     the guard's record; and the bundle the back half (prepare.ts) makes of each instrument and arXiv's PDF, object by object;
 //   - each side's TeX passes (the probe's among them) and TeX seconds (u+s of the process tree, real beside it), the
 //     bibliography's pass apart (one, shared), and the files and bytes each compile is asked with and gives back.
-// The loop's side is asked as compiledOf asks it: `converge`, `reduce` (Q2), the box's `filesBound` and the bibliography
-// pass's files carried into pass 1 (`carried`, Q1's option (i), built 2026-11-15). Q2's count, no TeX: the loop's B read a
+// Neither side is asked `blank`, which compiledOf asks: both write the paper's own bitmaps (compile/live.ts BLANK_BITMAPS), so
+// that B is compared by its bytes. The loop's side is asked as compiledOf asks it otherwise: `converge`, `reduce` (Q2), the
+// box's `filesBound` and the bibliography pass's files carried into pass 1 (`carried`, Q1's option (i), built 2026-11-15). Q2's count, no TeX: the loop's B read a
 // second time with the points of every optional class (POINT_CLASSES) hidden from each piece of its pages' operator lists, as
 // a reduced compile's B would be read, its instrument and bundle against the loop's, and what moves, member by member. With
 // --variants, each against the loop's side: `qp1` (hyperref's draft option on line 1 beside graphicx's: not adopted,
