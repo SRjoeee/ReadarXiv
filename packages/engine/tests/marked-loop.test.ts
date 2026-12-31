@@ -287,11 +287,13 @@ describe('a full pass writes a blank pixel in the place of each bitmap (live.ts 
     ['with the pages it had written', died(SILENT, P2)],
     ['a host that says so', { ...died(SILENT), ok: false }],
   ])(
-    'one that does not run through is as if it was not made: the next request is to the byte the one a paper of no bitmap is asked for (%s)',
+    'one that does not run through is made again over the same input: the next request is to the byte the same but for the hook and the pixel (%s)',
     async (_, dead) => {
       const { asked, made } = await run(holding(), [draftOf(), dead, ...passes.slice(1)])
       const none = await run(holding('a.eps'), passes)
       expect(asked.map((q) => q.overrides.has(pixel))).toEqual([false, false, true, false, false])
+      expect(entire(asked[3]!)).toEqual(plain(asked[2]!))
+      // (and here, where no pass before it held the pixel, the one a paper of no bitmap is asked for)
       expect(asked.toSpliced(2, 1).map(entire)).toEqual(none.asked.map(entire))
       expect(result(made)).toEqual(result(none.made))
     },

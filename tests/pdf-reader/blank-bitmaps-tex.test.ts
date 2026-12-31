@@ -81,12 +81,20 @@ describe.skipIf(!docker)('a pass that writes no bitmap', () => {
     expect(blank.widths).toContain(1)
   }, 300_000)
 
-  it('sets the pixel for each of 600 pictures on a page within 1,024 files (the website\'s NOFILE), and is read as the pass that writes them', async () => {
+  it('sets the pixel for each of 600 pictures on a page within 1,024 files, and is read as the pass that writes them', async () => {
     const paper = String.raw`\documentclass{article}\usepackage{graphicx}\begin{document}\count1=0 \loop\ifnum\count1<600 \includegraphics[width=8pt]{p\the\count1} \advance\count1 1 \repeat\end{document}`
     const [ours, blank] = await both(paper, Array.from({ length: 600 }, (_, i) => [`p${i}.png`, png(false)]), ['--ulimit', 'nofile=1024:1024'])
     expect(blank.read).toEqual(ours.read)
     expect(ours.widths).toEqual(Array(600).fill(100))
     expect(blank.widths).toEqual(Array(600).fill(1))
+  }, 300_000)
+
+  it('settles a paper with it in the passes a paper of no bitmap takes: the probe, the draft, the page', async () => {
+    const files = new Map<string, Uint8Array>([['main.tex', Buffer.from('\\documentclass{article}\\usepackage{graphicx}\n\\begin{document}\nWords and \\includegraphics[width=1cm]{rgb}.\n\\end{document}\n')], ['rgb.png', png(false)]])
+    const host = hostOf(files)
+    const made = await markedOfPaper(openPaper(files), { compile: host.compile })
+    expect(host.runs).toHaveLength(3)
+    expect('pdf' in made && widths(made.pdf)).toEqual([1])
   }, 300_000)
 
   // graphicx's final option, a picture's draft=false: a draft pass sets the paper's own pictures, and closes each page's as the page
@@ -116,7 +124,7 @@ describe.skipIf(!docker)('a pass that writes no bitmap', () => {
     expect(made).not.toHaveProperty('unmarked')
   }, 300_000)
 
-  // The two of these are typeset only where the pass that dies is as if it was not made: what a compile is judged by, and what the
+  // The two of these are typeset only where the pass that dies is no pass: what a compile is judged by, and what the
   // paper's one compile more leaves unmarked (§18.135), is a pass that ran through
   const PICTURES = Object.fromEntries(Array.from({ length: 117 }, (_, i) => [`p${i}.png`, png(false)]))
   const album = (every: number) => Object.keys(PICTURES).map((k, i) => `\\includegraphics[width=8pt]{${k}}${(i + 1) % every || i > 115 ? '' : '\\par\\clearpage'}`).join('\n')

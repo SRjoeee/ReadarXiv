@@ -480,10 +480,12 @@ function baseOf(c: Compiled, engine: string): FinalPass {
  *   - a pass is given every file the passes before it returned, the latest copy of each, over the paper's own of that path but
  *     never over one of the marked files (a file TeX rewrote there would take the marks away)
  *   - the first carries the asks, where there are any; with `blank`, every full one writes a blank pixel for each bitmap (live.ts
- *     BLANK_BITMAPS). One that does not run through with either is as if it was not made: nothing it wrote is taken, nothing is
- *     judged by it, and it is run again without. What is handed on is to the byte what it is where no pixel is written, whatever
- *     kept that pass from running through: every request after it is the one made there, it takes none of PASSES (a paper whose
- *     files never settle is taken at the last of them), and the paper's one compile more (markedOfPaper) is not spent on it
+ *     BLANK_BITMAPS). One that does not run through with either is run again over the input it was given, without it: nothing it
+ *     wrote is taken, and nothing is judged by it. For the pixel, whatever kept the pass from running through, that is the same
+ *     request but for the hook and the pixel, it takes none of PASSES (a paper whose files never settle is taken at the last of
+ *     them), and the paper's one compile more (markedOfPaper) is not spent on it. What the passes before it wrote stays, those
+ *     that ran through with the pixel too, and is not promised to be what they write without it: a paper can write its own main
+ *     file's digest there
  *   - the bibliography is arXiv's (bibStepOf): BibTeX once, on the main job, or none, as where it says it has no .bib to read
  */
 async function passesOf(
