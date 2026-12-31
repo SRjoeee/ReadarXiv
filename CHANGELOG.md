@@ -4,6 +4,7 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 
 ## Unreleased
 
+- Fixed: in the PDF reader, with the authors' names translated, a small mark a paper draws after a name, such as an ORCID icon, stays beside its name. It had stayed where the original name ended: apart from the translated name, or under the next one.
 - Fixed: in the PDF reader, a translation is no longer put over a sentence it does not translate, or drawn with numbers the page does not print, where our copy of the paper set other words than the paper writes. Such a passage stays in the original language.
 - Fixed: in the PDF reader, a translated reference list no longer shows a work's title, or a letter after its year, that the paper's own PDF leaves out, as recent papers for the journals of the American Astronomical Society do.
 - Fixed: in the PDF reader, a paper whose pages are not all of one size, such as one with a table on a landscape page, has each page of the translation level with the original's, however you come to it. From the first page of another size on, the translation's pages had stood lower or higher than the original's until you went back to the first page, and the first quick translation of such a page could lie off its lines. The page you are reading stays where it is as the sizes of the others become known, and a link into a page of another size, or one turned on its sheet, lands on its target.
