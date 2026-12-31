@@ -1,13 +1,15 @@
-// What a reader sees of a page under its glance, read, laid over and painted for real but for the typesetter's own work: a page of
-// a PDF written here, drawn by PDF.js, and at a point of it the pixel that is on top. Nothing here says how the glance holds a
-// page: `opened` alone knows how it is begun, and how its language is changed.
+// What a reader sees of a page under its glance, and copies of it, read, laid over and painted for real but for the typesetter's own
+// work: a page of a PDF written here, drawn by PDF.js, and at a point of it the pixel that is on top. Nothing here says how the
+// glance holds a page: `opened` alone knows how it is begun, and how its language is changed.
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Lay, Page } from '../src/compose/page.ts'
+import { layerText } from '../src/compose/text.ts'
 import { type GlanceDeps, glance } from '../src/glance/glance.ts'
 import type { Stack } from '../src/stack/stack.ts'
 import { drawing } from './drawing.ts'
 import { pdf } from './export/pdf-build.ts'
+import { TextLayerBuilder } from './helpers/text-layer.ts'
 
 /** how a page is set in its file: turned (its /Rotate), its box from `at` on, its points `unit` of a point's each */
 type Way = { turn: 0 | 90 | 180 | 270; at?: [number, number]; unit?: number }
@@ -50,12 +52,13 @@ afterEach(() => sees.end())
 type Member = {
   text: string
   label?: object
+  els?: [string, { ink: number[][]; copy: string; keep?: 1 }][]
   lines: number[][]
   room?: { next?: number; runs?: [number, number, number][] }
 }
 /** a page of these commands with its glance over it, once all of it is there: what is seen at a point of the page (its foot
  *  zero), and the words set on it; each translation set a line on each of its original's baselines (a formula's between them aside), and on past the last while
- *  the room it is told of lets it, eight lines at most. `bare`: whether the page can be painted without its text; `way`: how it is set */
+ *  the room it is told of lets it, eight lines at most, its formulas after the words of its first. `bare`: whether the page can be painted without its text; `way`: how it is set */
 async function opened(content: string, bare = true, way = LEVEL) {
   const doc = await getDocument({ data: paper(content, way), verbosity: 0 }).promise
   const page = await doc.getPage(1)
@@ -64,6 +67,8 @@ async function opened(content: string, bare = true, way = LEVEL) {
   await page.render({ canvas, viewport }).promise
   if (!bare) page.render = () => ({ promise: Promise.reject(new Error('not painted')), cancel() {} }) as never
   const slot = document.createElement('div')
+  document.body.replaceChildren(slot)
+  const heard: ((e: object) => void)[] = []
   let lang = 'fr'
   /** what lies over the page, one picture in another's place */
   let has = ''
@@ -74,6 +79,7 @@ async function opened(content: string, bare = true, way = LEVEL) {
     if (!el) return
     slot.replaceChildren(el)
     has = next.key
+    for (const f of [...heard]) f({ n: 1, seen: [0, 0, 600, 800] })
     void cover()
   }
   const stack = {
@@ -87,7 +93,10 @@ async function opened(content: string, bare = true, way = LEVEL) {
     pixels: () => canvas,
     covering: () => has || null,
     turn: async (_n: number, _key: string, _signal: AbortSignal, f: () => unknown) => f(),
-    on: () => () => {},
+    on: (type: string, f: (e: object) => void) => {
+      if (type === 'area') heard.push(f)
+      return () => heard.splice(heard.indexOf(f) >>> 0, 1)
+    },
     refresh: cover,
   }
   const lay: Lay = (part, rows) => {
@@ -99,11 +108,15 @@ async function opened(content: string, bare = true, way = LEVEL) {
       const [x0, x1, last] = at.at(-1) as [number, number, number]
       const stop = at.length > 1 ? (m.room?.runs?.at(-1)?.[1] ?? 12 * 8) : 0
       const more = Array.from({ length: 7 }, (_, k) => [x0, x1, last - 12 * (k + 1)] as const)
-      const lines = [...at, ...more.filter(([, , base]) => last - base + 2 < stop)].map(([x0, x1, base]) => [
+      const crops = (m.els ?? []).flatMap(([, e]) => (e.keep ? [] : e.ink.map((src) => ({ src, s: e.copy, k: 1 }))))
+      const lines = [...at, ...more.filter(([, , base]) => last - base + 2 < stop)].map(([x0, x1, base], i) => [
         base,
         x0,
         x1,
-        [{ s: `${lang}${marks} `, face: '400 10px f', size: 10, x: x0 }],
+        [
+          { s: `${lang}${marks} `, face: '400 10px f', size: 10, x: x0 },
+          ...(i ? [] : crops.map((c, k) => ({ ...c, x: x0 + 60 + 40 * k }))),
+        ],
       ])
       return [{ ord, state: 'laid', off: m.label ? 5 : 1, lines }]
     })
@@ -112,9 +125,14 @@ async function opened(content: string, bare = true, way = LEVEL) {
   const deps = {
     root: document.createElement('div'),
     stack: stack as unknown as Stack,
+    scrolledAt: () => 0,
     doc: () => doc,
     ops: OPS,
-    served: { faces: { ready: async () => {}, classOf: () => 'f' } } as never,
+    kit: { viewer: { TextLayerBuilder } } as never,
+    paints: () => {},
+    served: {
+      faces: { ready: async () => {}, classOf: () => 'f', familyOf: () => 'serif', fontOf: () => '100px serif' },
+    } as never,
     lay: async () => lay,
     ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
     lang: () => lang,
@@ -138,6 +156,15 @@ async function opened(content: string, bare = true, way = LEVEL) {
     },
     /** what is set on each of those lines: the language, and the marks of the translation it is of */
     said: () => [...slot.querySelectorAll('svg text > tspan:first-child')].map((t) => t.textContent?.trim()),
+    /** all its reader selects of it and copies */
+    copied: () => slot.querySelector('.textLayer')?.textContent,
+    /** where the reader's selection is painted over a box of the page as they see it, from the top: the page's own viewport, as the
+     *  highlight has it (highlight.ts), of the box the layer states */
+    painted: (box: [number, number, number, number]) => {
+      const text = layerText(slot.querySelector('.textLayer') as Element)
+      const [x0, y0, x1, y1] = text?.onto?.(box) ?? box
+      return [viewport.convertToViewportPoint(x0, y0), viewport.convertToViewportPoint(x1, y1)].flat().map(Math.round)
+    },
     /** the baselines of the translations' lines, from the top */
     lines: () =>
       [...slot.querySelectorAll('svg text > tspan:first-child')].map((t) => 800 - Number(t.getAttribute('y'))),
@@ -209,10 +236,14 @@ it.each<[string, Way]>([
       [178, 672, 230, 686],
       [87, 701, 330, 706],
     ].map((b) => p.left(b))
-    return { lines: p.lines(), said: p.said(), left: [...left, p.left(box, BLUE)] }
+    const [x0, y0, x1, y1] = p.painted([87, 640, 330, 652]) as [number, number, number, number]
+    const painted = [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)]
+    return { lines: p.lines(), said: p.said(), left: [...left, p.left(box, BLUE)], copied: p.copied(), painted }
   }
   const level = await seen(LEVEL)
   expect(level.lines).toEqual(expect.arrayContaining([700, 652, 588]))
+  expect(level.copied).toContain('fr')
+  expect(level.painted).toEqual([87, 800 - 652, 330, 800 - 640])
   expect(await seen(way)).toEqual(level)
 })
 
@@ -240,4 +271,29 @@ it.each([
   const p = await opened(leads.map((lead, i) => lead + text(127, 700 - 100 * i, LINE)).join(''))
   const marks = leads.map((lead) => (lead.includes('/B') ? 'fr[bold]' : 'fr[colour]'))
   expect([p.lines(), p.said()]).toEqual([[700, 600], marks])
+})
+
+describe('the words its reader copies', () => {
+  // (each line of a translation is its language's name here: read as one, however many there is room for)
+  it('are those drawn, each once and in the page’s order: a translation in its original’s place and none of what it covers, a line that stays as arXiv has it, a display between the lines it stands between', async () => {
+    const page = `${text(72, 760, '7.1')}${text(300, 760, '9.4')}${text(72, 700, LINE)}${text(72, 688, NEXT)}${text(180, 664, 'x = y + z', 'M')}${text(72, 640, NEXT)}${text(72, 628, NEXT)}${text(290, 40, '12')}`
+    const p = await opened(page)
+    expect(p.lines()).toEqual(expect.arrayContaining([700, 688, 640, 628]))
+    // (a table's numbers, side by side, on one line; the page's own after it)
+    expect(p.copied()?.replace(/(fr )+/g, 'fr ')).toBe('7.1 9.4\nfr \nx = y + z\nfr \n12\n')
+  })
+
+  it('hold a formula’s signs where it is drawn, and no word that stands beside it on the page, though set in its face', async () => {
+    const page = `${text(72, 700, LINE)}${text(72, 688, 'for each of the two groups of adults and')}${text(255, 688, 'x', 'M')}${text(260, 688, '=2')}${text(273, 688, 'groups')}${text(72, 676, NEXT)}`
+    const p = await opened(page)
+    expect(p.lines()).toEqual(expect.arrayContaining([700, 688, 676]))
+    expect(p.copied()?.replace(/(fr )+/g, 'fr ')).toBe('fr x=2 fr ')
+  })
+
+  it('are made anew with the next language’s', async () => {
+    const p = await opened(`${text(72, 700, LINE)}${text(72, 688, NEXT)}`)
+    expect(p.copied()).toMatch(/^(fr )+$/)
+    await p.to('de')
+    expect(p.copied()).toMatch(/^(de )+$/)
+  })
 })

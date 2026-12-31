@@ -29,6 +29,7 @@ import { CHUNK, type ChunkStore, chunkStore } from './bytes/store.ts'
 import type { Composer, RowsSource } from './compose/composer.ts'
 import type { FaceTable } from './compose/faces.ts'
 import type { Highlight } from './compose/highlight.ts'
+import type { createSelection, SelectionPaint } from './compose/selection.ts'
 import { type Lay, layAhead, type Rows } from './compose/page.ts'
 import { membersOnPage } from './compose/turn.ts'
 import { CATALOGUE_WORDS, type Words } from './compose/words.ts'
@@ -523,6 +524,8 @@ export function openReader(
   const offDepth = jumps.onDepth(() => tellSoon())
   /** a frame's look at whether a scroll came back to the place a jump left (one a frame, whatever the scroll events) */
   let spendFrame = 0
+  /** when a pane last scrolled, whatever moved it: `rested` is of the driver's own scroll alone, and none comes of a jump or a level */
+  let scrolledAt = 0
   // ---- PDF.js, the panes, composing: made once the kit is in (the original's first range does not wait for it)
   const kitReady = loadKit(o.pdfjs ?? {})
   let syncAvailable = false
@@ -532,7 +535,14 @@ export function openReader(
     panes: Panes | null = null,
     composer: Composer | null = null,
     highlight: Highlight | null = null,
+    selection: SelectionPaint | null = null,
     previews: import('./preview/previews.ts').Previews | null = null
+  /** a text of ours laid on a page: the paint of the reader's selection, one a reader, made with the first there is, a glance's or a final
+   *  page's, by the code that lays it */
+  const paints = (make: typeof createSelection) => {
+    if (selection) selection.again()
+    else if (panes && !closed) selection = make({ panes, clock })
+  }
   /** the served faces and the reader's Metrics over them, the reader's own typesetter's (no engine of the host's): the visit's,
    *  made by whichever wants them first, the glance or the layer's code, and out of the document, their classes with them, once,
    *  as the reader closes */
@@ -626,8 +636,11 @@ export function openReader(
         glance = G.glance({
           root,
           stack: p.right,
+          scrolledAt: () => scrolledAt,
           doc: () => p.doc,
           ops: k.lib.OPS,
+          kit: k,
+          paints,
           served: sv,
           lay: (to) => T.typesetLay({ served: sv, target: () => to, classes }),
           lang: () => targetOf(rt.state),
@@ -722,6 +735,7 @@ export function openReader(
     panes.on('relaid', () => stand())
     // (a scroll back to the place a jump left spends that jump: looked at once a frame)
     panes.on('scrolled', () => {
+      scrolledAt = clock.now()
       if (spendFrame || jumps.depth <= 0) return
       spendFrame = clock.frame(() => {
         spendFrame = 0
@@ -1295,8 +1309,9 @@ export function openReader(
         import('./compose/highlight.ts'),
         ready,
         o.engine ? null : import('./compose/served.ts'),
+        import('./compose/selection.ts'),
       ]).then(
-        async ([C, F, H, k, S]) => {
+        async ([C, F, H, k, S, { createSelection }]) => {
           if (!k || signal.aborted || !panes) return
           const faces = S
             ? servedOf(S).faces
@@ -1338,6 +1353,8 @@ export function openReader(
           composer.on('laid', () => {
             mark('firstLaid')
             early.done = true
+            tellLaid()
+            paints(createSelection)
           })
           // (a page settled as arXiv's is told no `laid`: the units it holds as the original are told by the state read anew)
           composer.on('settled', () => tellSoon())
@@ -1348,7 +1365,6 @@ export function openReader(
                 glanceSoon(rt.state)
                 glance?.run(glanceRuns)
               })
-          composer.on('laid', tellLaid)
           highlight = H.createHighlight({ panes, composer, clock, on: rt.state.prefs.value.highlight.on })
           // (the previews, a chunk of their own: what each link of the paper lands on, shown at the reader's dwell)
           void import('./preview/wire.ts').then(
@@ -2104,6 +2120,7 @@ export function openReader(
       if (closed) return
       closed = true
       if (GLANCE) glance?.dispose()
+      selection?.dispose()
       unstate()
       reads.abort()
       unwatch()

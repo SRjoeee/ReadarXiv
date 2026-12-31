@@ -1,13 +1,22 @@
 // The selection on a laid page (docs/PDF-READER.md §11.11, "The width of a translated span" and "The selection's paint"): a
 // translated span as wide as its run is drawn, so that each of its characters stands on its glyph; the characters of a
-// member's laid text each span holds; and the bands of a range of that text, one a line (highlight.ts rangeBands). Pure, on
+// member's laid text each span holds; and the bands of a range of that text, one a line (selection.ts rangeBands). Pure, on
 // geometry alone (happy-dom: no layout).
 import type { Placed } from '@readarxiv/format'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { Faces } from '../src/compose/faces.ts'
-import { BAND_OVER, BAND_UNDER, rangeBands, unionOf } from '../src/compose/highlight.ts'
 import type { Item, Laid, Page } from '../src/compose/page.ts'
-import { edgeAt, laidText, type TextContent } from '../src/compose/text.ts'
+import { BAND_OVER, BAND_UNDER, createSelection, rangeBands, unionOf } from '../src/compose/selection.ts'
+import {
+  edgeAt,
+  laidOver,
+  laidText,
+  type Piece,
+  type TextContent,
+  type TextItem,
+  textLayerOf,
+} from '../src/compose/text.ts'
+import { TextLayerBuilder } from './helpers/text-layer.ts'
 
 const faces = {
   familyOf: () => 'serif',
@@ -203,7 +212,55 @@ describe('a translated span as wide as its run is drawn (§11.11)', () => {
   })
 })
 
-describe('the bands of a range of a laid text (highlight.ts rangeBands)', () => {
+describe('the lines a translation takes the place of (laidOver)', () => {
+  it('are the same to it told one by one, as they stand among the page’s, or all at once, however many there are', () => {
+    const [LINES, LAID] = [120, 90]
+    // (a formula in every third line, each drawn again in a line of the translation)
+    const ink = (i: number): [number, number, number, number, number, number] => {
+      const y = 800 - 5 * i
+      return [1, 100, y - 1, 110, y + 4, y]
+    }
+    const runs = Array.from({ length: LINES }, (_, i) => {
+      const words = { ...item(`line ${i}`, 50, 800 - 5 * i, 40, 5), of: null }
+      return i % 3 ? [words] : [words, { ...item(`x${i}`, 100, 800 - 5 * i, 10, 5), of: ink(i) }]
+    }) as unknown as TextItem[][]
+    const lines = Array.from({ length: LAID }, (_, i) => [
+      800 - 6 * i,
+      50,
+      150,
+      [
+        { s: `Zeile ${i}`, x: 50, face: 'latin', size: 5 },
+        ...(3 * i < LINES ? [{ s: `x${3 * i}`, x: 100, src: ink(3 * i), k: 1, piece: String(i) }] : []),
+      ],
+    ]) as unknown as Laid['lines']
+    const page = pageOf(lines)
+    const told = (stream: Piece[]) => {
+      const { text, ...r } = laidOver(
+        contentOf([]),
+        [
+          { kind: 'kept', e: item('before', 50, 810, 30) as TextItem },
+          ...stream,
+          { kind: 'kept', e: item('after', 50, 90, 30) as TextItem },
+        ],
+        page,
+        new Map(page.members.map((m) => [m.ord, m as Laid])),
+        faces,
+        measure,
+      )
+      return { ...r, owners: text.owners }
+    }
+    const one = told(runs.map((items) => ({ kind: 'run', ord: 1, items })))
+    expect(one).toEqual(told([{ kind: 'run', ord: 1, items: runs.flat() }]))
+    // (every formula once, at its line's end)
+    const said = textsOf(one.content).map((t) => t.str)
+    expect(said.filter((t) => /^x/.test(t)).map((t) => t.trim())).toEqual(
+      Array.from({ length: LINES / 3 }, (_, i) => `x${3 * i}`),
+    )
+    expect([said[0], said.at(-1)]).toEqual(['before', 'after'])
+  })
+})
+
+describe('the bands of a range of a laid text (selection.ts rangeBands)', () => {
   // (two lines at 700 and 686: a CJK run with a crop inside, then a Latin run with a space at its end; a line of a crop alone)
   const lines: Laid['lines'] = [
     [
@@ -260,7 +317,7 @@ describe('the bands of a range of a laid text (highlight.ts rangeBands)', () => 
   })
 })
 
-describe("the stretches a selection holds of a member's laid text (highlight.ts unionOf)", () => {
+describe("the stretches a selection holds of a member's laid text (selection.ts unionOf)", () => {
   it('keeps two ranges apart, in order; merges only those that overlap or touch; an empty one paints nothing', () => {
     expect(
       unionOf([
@@ -312,5 +369,58 @@ describe("the stretches a selection holds of a member's laid text (highlight.ts 
       [55, foot, 65, head],
       [80, foot, 95, head],
     ])
+  })
+})
+
+describe('the paint of a selection on a page with a text layer of ours (createSelection)', () => {
+  afterEach(() => {
+    document.getSelection()?.removeAllRanges()
+    document.body.replaceChildren()
+  })
+  it('is there for words selected before it was made, follows them, and goes with it', async () => {
+    const m = [[700, 50, 110, [CJK]]] as Laid['lines']
+    const content = contentOf([OC, item('The first line of it.', 50, 700, 90), EMC])
+    const said = laidText(content, pageOf(m), new Map([[1, placed(1, [[700, 50, 300]])]]), faces, measure)
+    const viewport = { rotation: 0 } as never
+    const layer = await textLayerOf({ viewer: { TextLayerBuilder } } as never, said.content, viewport, 'zh', said)
+    const [page, over] = [document.createElement('div'), document.createElement('div')]
+    over.className = 'axt-over'
+    over.append(layer)
+    page.append(over)
+    document.body.append(page)
+    const frames: (() => void)[] = []
+    const on = () => () => {}
+    const panes = {
+      scale: 1,
+      on,
+      right: { pages: 1, near: () => true, on },
+      pageElement: () => page,
+      frameOf: () => ({ width: 600, height: 800, w: 600, h: 800, turn: 0 }),
+      boxOf: (_side: string, _n: number, [x0, y0, x1, y1]: number[] = []) => ({
+        left: x0,
+        top: 800 - (y1 as number),
+        width: (x1 as number) - (x0 as number),
+        height: (y1 as number) - (y0 as number),
+      }),
+    }
+    const text = layer.querySelector('span')?.firstChild as Text
+    const select = (from: number, to: number) => document.getSelection()?.setBaseAndExtent(text, from, text, to)
+    select(1, 3)
+    const paint = createSelection({
+      panes: panes as never,
+      clock: { frame: (f: () => void) => frames.push(f), cancel: () => {} } as never,
+    })
+    const painted = () => {
+      for (const f of frames.splice(0)) f()
+      return paint.painted().pages[1]
+    }
+    const [head, foot] = [800 - 700 - 10 * BAND_OVER, 800 - 700 + 10 * BAND_UNDER]
+    expect(painted()).toEqual([[61, head, 78, foot]])
+    select(0, 1)
+    document.dispatchEvent(new Event('selectionchange'))
+    expect(painted()).toEqual([[50, head, 61, foot]])
+    expect(page.querySelectorAll('.axt-hl-layer > .axt-sel')).toHaveLength(1)
+    paint.dispose()
+    expect(page.querySelector('.axt-sel')).toBeNull()
   })
 })

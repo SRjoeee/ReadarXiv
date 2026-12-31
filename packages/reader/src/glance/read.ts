@@ -6,7 +6,7 @@
 import { type Part, type Piece, type Placed, sha256Hex, type Unit, utf8 } from '@readarxiv/format'
 import { isLetterOrDigit, NAME_ENGLISH, type NameKey, sentenceCuts, tokenKind, wordBreak } from '@readarxiv/text'
 import type { OPS, PDFPageProxy } from 'pdfjs-dist'
-import { type Box, type Glyph, glyphsOf, legible, round, type Shape } from './glyphs.ts'
+import { type Box, copyOf, type Glyph, glyphsOf, legible, round, type Shape } from './glyphs.ts'
 import { cellsIn, cut, heightsOf, type L, type Run } from './table.ts'
 
 type Ink = [page: number, x0: number, y0: number, x1: number, y1: number, base: number]
@@ -15,7 +15,7 @@ type Label = NonNullable<Placed['label']>
 /** a block of the page: a unit of its own, asked of the host; or a name (a heading that is one of babel's names: set in the
  *  target's own word for it by the typesetter, as the final page sets it, and never asked). `of`: the kinds of the final page's
  *  units it may be, where the reader's settings leave one of them the original's (compose/classes.ts); none, prose. `math`:
- *  the runs its formulas are of. `lines`: in the text's order, in as many columns as it runs through, what is held between them
+ *  the runs its formulas are of, each with the ink of its own. `lines`: in the text's order, in as many columns as it runs through, what is held between them
  *  among them. `base`: a run in the face and colour the most of it is set in, what is set otherwise a span of its unit
  *  (`spans`, as a part states them). `label`: what stands before its text and is no part of it, its number or its mark, with
  *  its place */
@@ -24,7 +24,7 @@ export type Block = {
   els: El[]
   spans: NonNullable<Placed['spans']>
   base: Run
-  math: Run[]
+  math: Map<Run, Ink>
   of: string[]
   label?: { line: L; is: Label } | undefined
 } & ({ unit: Unit } | { name: NameKey })
@@ -379,7 +379,7 @@ const NAMES = new Map(
 const nameOf = (b: L[], t: string) =>
   b.length === 1 ? NAMES.get(t.replace(/\s/g, '').replace(/[.:]$/, '').toLowerCase()) : undefined
 /** the letters read from the right, Hebrew's, Arabic's and their like: a page draws them from the left, and says no order */
-const FROM_RIGHT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/
+export const FROM_RIGHT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/
 const letters = (t: string) => t.match(/\p{L}/gu)?.length ?? 0
 /** whether a text has a word at all: no number, symbol or name of a method alone, which the final page keeps as it is (R1) */
 const saysWord = (t: string) => t.split(/\s+/).some((w) => tokenKind(w) === 'word')
@@ -682,11 +682,7 @@ function passagesOf(
     const runs = held.flatMap((l) => l.runs)
     for (const { of } of amid) if (of) of.still = true
     o.parts = [...(o.parts ?? [{ ...o }]), p]
-    o.lines = [
-      ...o.lines,
-      ...(at ? [{ ...at, runs, x0: ink[0], x1: ink[2], ink, held: true as const }] : []),
-      ...p.lines,
-    ]
+    o.lines = [...o.lines, ...(at ? [{ ...at, runs, x0: ink[0], x1: ink[2], ink, held }] : []), ...p.lines]
     return true
   }
   for (const p of all) {
@@ -815,7 +811,7 @@ export function blocksOfPage(
     const base = { ...(based.find((r) => r.font === font) ?? (all[0] as Run)) }
     const name = heading ? nameOf(b, text) : undefined
     const had = { lines: b, label, base }
-    if (name) return { ...had, name, els: [], spans: [], math: [], of: [] }
+    if (name) return { ...had, name, els: [], spans: [], math: new Map(), of: [] }
     /** the unit's pieces, each text with how it is set (a blank and a formula: as what stands on both sides of it) */
     const bits: { p: Piece; look?: string | undefined }[] = []
     let words = ''
@@ -826,7 +822,7 @@ export function blocksOfPage(
       else bits.push({ p: { t: 'text', s }, look })
     }
     const els: El[] = []
-    const math: Run[] = []
+    const math: Block['math'] = new Map()
     let whole = true
     // (what is held parts the lines before it from those after)
     const stretches = cut(b, ([l], m) => !l?.held && !m.held)
@@ -876,11 +872,11 @@ export function blocksOfPage(
           continue
         }
         const mine = runs.slice(i, last + 1)
-        math.push(...mine)
         // (a box a line; it is whole nowhere where the page's bars are not told)
         const parts = ls.flatMap((l, li) => {
           const own = mine.filter((_, k) => row[i + k] === li)
           const ink = own.length && drawn.bars && inkOf(n, l, own.filter(inked), lines, bars)
+          if (ink) for (const r of own) math.set(r, ink)
           return own.length ? [{ src: join(own).trim(), ink }] : []
         })
         const src = parts.map((p) => p.src).join(' ')
@@ -892,7 +888,7 @@ export function blocksOfPage(
         // (its bars go with it)
         for (const [k, b] of drawn.bars ?? [])
           if (ink.some((i) => b[0] >= i[1] && b[1] >= i[2] && b[2] <= i[3] && b[3] <= i[4])) drawn.texts.add(k)
-        el('math', src, { kind: 'other', ink, copy: src })
+        el('math', src, { kind: 'other', ink, copy: copyOf(src) })
         i = last
       }
     }

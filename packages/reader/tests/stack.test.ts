@@ -1261,8 +1261,11 @@ describe("a slot's cover (ViewContent.cover): what lies over the original's page
         const g = glance({
           root: document.createElement('div'),
           stack,
+          scrolledAt: () => 0,
           doc: () => pdf as never,
           ops: TITLE_OPS as never,
+          kit: {} as never,
+          paints: () => {},
           may: () => true,
           final: () => true,
           stayMs: 0,
@@ -1314,8 +1317,11 @@ describe("a slot's cover (ViewContent.cover): what lies over the original's page
     const g = glance({
       root: document.createElement('div'),
       stack,
+      scrolledAt: () => 0,
       doc: () => pdf as never,
       ops: TITLE_OPS as never,
+      kit: {} as never,
+      paints: () => {},
       may: () => true,
       final: () => true,
       stayMs: 0,

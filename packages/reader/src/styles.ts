@@ -313,7 +313,7 @@ ${DIMMED} {
   --axt-tr-still: color-mix(in oklab, var(--axt-sk-paper) 14%, transparent);
 }
 .axt-reader .axt-translating { position: absolute; inset: 0; pointer-events: none; z-index: 1; container-type: size; }
-${GLANCE ? '.axt-reader .axt-over[data-axt-glance] { pointer-events: none; }\n.axt-reader [data-axt-glance] ~ .axt-translating { display: none; }\n.axt-reader [data-axt-glance] ~ .axt-slot-view .linkAnnotation { border-color: transparent !important; background-image: none !important; }\n' : ''}.axt-reader .axt-translating .axt-translating-mark { position: absolute; display: block; overflow: hidden; left: calc(var(--axt-tr-x) - var(--axt-tr-px)); top: calc(var(--axt-tr-y) - var(--axt-tr-py)); width: calc(var(--axt-tr-w) + 2 * var(--axt-tr-px)); height: calc(var(--axt-tr-h) + 2 * var(--axt-tr-py)); border-radius: calc(var(--axt-tr-radius) * var(--axt-tr-u, 0.1cqw)); mix-blend-mode: var(--axt-tr-blend); filter: var(--axt-tr-filter); background: var(--axt-tr-ground); animation: axt-tr-in var(--axt-tr-fade) ease var(--axt-tr-delay) both; }
+${GLANCE ? '.axt-reader .axt-over[data-axt-glance] { pointer-events: none; }\n.axt-reader .axt-over[data-axt-glance] > .textLayer { pointer-events: auto; }\n.axt-reader [data-axt-glance] ~ .axt-slot-view > .page > .textLayer { pointer-events: none; }\n.axt-reader [data-axt-glance="words"]:not([inert]) ~ .axt-slot-view > .page > .textLayer { display: none; }\n.axt-reader [data-axt-glance] ~ .axt-slot-view .annotationLayer { z-index: 2; }\n.axt-reader [data-axt-glance] ~ .axt-translating { display: none; }\n.axt-reader [data-axt-glance] ~ .axt-slot-view :is(.linkAnnotation, .linkAnnotation > a) { border-color: transparent !important; background: none !important; }\n' : ''}.axt-reader .axt-translating .axt-translating-mark { position: absolute; display: block; overflow: hidden; left: calc(var(--axt-tr-x) - var(--axt-tr-px)); top: calc(var(--axt-tr-y) - var(--axt-tr-py)); width: calc(var(--axt-tr-w) + 2 * var(--axt-tr-px)); height: calc(var(--axt-tr-h) + 2 * var(--axt-tr-py)); border-radius: calc(var(--axt-tr-radius) * var(--axt-tr-u, 0.1cqw)); mix-blend-mode: var(--axt-tr-blend); filter: var(--axt-tr-filter); background: var(--axt-tr-ground); animation: axt-tr-in var(--axt-tr-fade) ease var(--axt-tr-delay) both; }
 .axt-reader .axt-translating .axt-translating-mark::before { content: ""; position: absolute; top: 0; height: 100%; left: calc(var(--axt-tr-px) - var(--axt-tr-x)); width: 100cqw; background-image: var(--axt-tr-image, linear-gradient(var(--axt-tr-angle), transparent 0 var(--axt-tr-edge), var(--axt-tr-light-a) var(--axt-tr-shoulder), var(--axt-tr-light) 50%, var(--axt-tr-light-b) calc(100% - var(--axt-tr-shoulder)), transparent calc(100% - var(--axt-tr-edge)) 100%)); background-size: var(--axt-tr-size, 300cqw 100cqh); background-repeat: no-repeat; background-position: -100cqw calc(var(--axt-tr-py) - var(--axt-tr-y)); animation: axt-tr-pass var(--axt-tr-run) var(--axt-tr-easing) infinite; }
 @keyframes axt-tr-pass { 0% { transform: translateX(-100%); } 80%, 100% { transform: translateX(100%); } }
 @keyframes axt-tr-in { from { opacity: 0; } to { opacity: 1; } }
@@ -335,7 +335,7 @@ ${GLANCE ? '.axt-reader .axt-over[data-axt-glance] { pointer-events: none; }\n.a
 ${DIMMED} .axt-hl-layer { mix-blend-mode: screen; }
 /* the selection on a laid page (docs/PDF-READER.md §11.11, "The selection's paint"): its text layer's own paint transparent, as
    PDF.js makes the original's (pdf_viewer.css .selectionRendering), and the reader's bands in the highlight's layer in PDF.js's
-   tint of the original's (pdf_viewer.css .canvasWrapper .selection), one path a page (highlight.ts drawSelection). In forced
+   tint of the original's (pdf_viewer.css .canvasWrapper .selection), one path a page (selection.ts drawSelection). In forced
    colours the system's selection colour, at half so the glyphs under it show, as PDF.js's own sheet sets a selection at half */
 .axt-reader .axt-over > .textLayer ::selection { background: transparent; color: transparent; }
 .axt-reader .axt-hl-layer > .axt-sel { position: absolute; left: 0; top: 0; overflow: visible; transform-origin: 0 0; pointer-events: none; }
@@ -412,6 +412,10 @@ ${DIMMED} .axt-over > canvas.axt-crops, ${DIMMED} .axt-over > canvas.axt-crops-d
 .axt-reader .axt-links { position: absolute; left: 0; top: 0; width: var(--axt-frame-w, 100%); height: var(--axt-frame-h, 100%); z-index: 1; pointer-events: none; }
 .axt-reader .axt-link { position: absolute; display: block; pointer-events: none; outline: none; }
 .axt-reader .axt-link > .axt-link-box { position: absolute; box-sizing: border-box; pointer-events: auto; cursor: pointer; }
+/* a drag that selects passes under every link but one it was pressed on, on whatever page it comes to: a link under the pointer
+   takes the selection's end off the text to the end of its layer. PDF.js's own rule for it (pdf_viewer.css .textLayer.selecting)
+   reaches no layer of ours, nor its links from a text of ours */
+.axt-reader:active :is(.axt-link:not(:active) > .axt-link-box, .annotationLayer section:not(:active)) { pointer-events: none; }
 .axt-reader .axt-link[data-axt-border="solid"] > .axt-link-box { border: var(--axt-link-border) solid var(--axt-link-colour); }
 .axt-reader .axt-link[data-axt-border="dashed"] > .axt-link-box { border: var(--axt-link-border) dashed var(--axt-link-colour); }
 .axt-reader .axt-link[data-axt-border="underline"] > .axt-link-box { border-bottom: var(--axt-link-border) solid var(--axt-link-colour); }
