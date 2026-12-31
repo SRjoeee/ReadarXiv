@@ -195,7 +195,12 @@ const said = (ps: readonly Piece[], grow: number): OutPiece[] =>
         : { t: 'el', id: p.id },
   )
 const advance = (size: number, t: string) => (size * [...t].length) / 2
-const metrics = (): Metrics => ({ ready: () => true, advance: (_f, size, t) => advance(size, t), ink: () => [0.7, 0.2, 0] })
+/** (an ink as a face answers it: its right edge the text's advance, which a member laid after another on its row starts from) */
+const metrics = (): Metrics => ({
+  ready: () => true,
+  advance: (_f, size, t) => advance(size, t),
+  ink: (_f, size, t) => [0.7 * size, 0.2 * size, advance(size, t.trimEnd())],
+})
 
 type Run = { s: string; x: number; size: number }
 /** (a crop carries its ink's copy text in `s` as a run does: a run is an item with no `src`) */
