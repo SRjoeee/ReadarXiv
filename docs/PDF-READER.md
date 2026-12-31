@@ -5123,7 +5123,8 @@ The edge cases, decided:
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
 | `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'150'`: three shapes the marking left without a point have theirs, and a display a
-paper's shorthand sets is one of a group of displays, §18.136; 147 `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set
+paper's shorthand sets is one of a group of displays, §18.136, and a citation whose class defines its command with no argument is
+its whole call, §18.137; 147 `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set
 as a paragraph of its own keeps its rows, §18.135; 146 the entries of the main job's list are units beside another bibliography
 job's, §19.13, and a page whose form holds a source unit's text beside other ink is wrapped, its figures' text units, the figure
 units after it numbered on with them, §19.12; 145 a figure two pages paint, one form, is no page's figure units, and the
@@ -5613,7 +5614,9 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   raised for all of it by the coordinator's ruling (no source unit's cut moves). The marked TeX moves only in a paper that holds
   one of the shapes (§18.136). Units: of two displays side by side, one of them a paper's own shorthand, the first is a display
   where it was read as a macro, on the wire too, with the mark that ends it; every text is the same: 5 units of 2 of the 36
-  papers.
+  papers. With it, by the same ruling (`fix/cite-by-its-form`): a citation's keys are no text of the unit where the paper's class
+  defines the command with no argument (§18.137), so that unit is another on the wire: 43 units of 2 of 778 papers, none cut
+  elsewhere.
 - 147: the marks that broke papers (2026-12-30, `fix/marks-never-break`, on rebuild/v2 at 717b67bbe), no field added;
   TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays by the coordinator's ruling. The
   marks digest moves: every marked request is another (§18.135). Units: the keys and values of `\setkeys` and `\tikzstyle` are
@@ -14536,6 +14539,33 @@ the faces' names. Such a paragraph stays the original's.
 **Known limits.** With microtype under XeTeX, a point at a line's end keeps the line's last character from protruding: the
 character stands a quarter of a point (a digit) to 1.2 pt (a closing bracket) further left, and no line breaks otherwise. Every
 `\ref`'s points do that already, and a `\protect \ref`'s now do too: accepted. pdfTeX and LuaTeX set the line as without the point.
+
+### 18.137 A citation is read by its form where its class defines the command with no argument (the coordinator's ruling of 2026-12-31)
+
+A paper's own definition says what its command reads (§18.73), and one of no argument reads what follows only where its
+body's last command does (`readsOn`). Two of ACM's older classes (`sig-alternate`, `sigkddExp`) end theirs in a call whose
+arguments are given: `\def\cite{\start@cite23}`, where `23` is what `\start@cite` takes and the step after it looks for a
+star, the options and the keys. The body looked ended, so `\cite` was a placeholder alone and `{key}` a group
+of the sentence's words: the key went to the translator, and the citation's place could not be told, which kept whole
+paragraphs in English.
+
+How a citation is called is LaTeX's interface, not its class's: a star, options in brackets, a group of keys. So a command the
+citation table names (`CITATION`), defined with no argument and called in that form with keys in the group, is read as LaTeX's
+own (`citesAt`, by `citationArgs`), and the definition is not asked (`source/latex-front.ts`). Everything else keeps its
+definition's reading, each a case of `packages/engine/tests/front/cite-by-its-form.test.ts`:
+
+- **No keys after it.** `\citepunct` (IEEEtran's `], [`), and a macro that holds a paragraph, `\howtocite` or `\howtocite{}`: its
+  words stay a unit of their own. So the call is asked, and not the table of definitions left without the name, which is shorter
+  and lost that paragraph.
+- **One defined with its arguments, a single one too.** The table goes by the name, and `\IEEEcompsocitemizethanks` holds "cite" by
+  chance: read by a citation's form, the notes of three papers' authors were one placeholder, never translated.
+
+Over the sources of 778 papers, 43 units of 2 papers move, 111 calls: the keys go from the text into the
+call and nothing else moves. No unit and no marked file of another paper does. Of the 89 commands so named that a
+paper defines with no argument and calls in its text, 88 are followed by keys at every call and one (mciteplus') by no group.
+
+**Known limit.** `\newcommand{\citenote}{as cited above}` called as `\citenote{\it really}`: a group of words right after a macro so
+named, which takes none, is read as keys and stays the original's. None of the 778 papers holds one, and no rule is written for it.
 
 ## 19. The engine's contract
 

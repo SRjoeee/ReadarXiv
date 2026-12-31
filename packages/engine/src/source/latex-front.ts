@@ -2229,6 +2229,11 @@ function unitForm(name: string, ctx: Ctx) {
 /** a citation command: natbib's, biblatex's, apacite's (\cite, \citep, \citet, \parencite, \textcite, \citeA, \citeNP,
  *  \fullcite …) */
 const CITATION = /^[A-Za-z]*cite[A-Za-z]*$/i
+/** whether the call of a citation command read to s[i] is written in the form LaTeX gives it, a group of keys in it: read so
+ *  where the paper defines the command with no argument, its last step reading them (\def\cite{\start@cite23}) */
+const citesAt = (s: string, i: number, name: string) =>
+  CITATION.test(name) &&
+  citationArgs(s, i, name).args.some((a) => a.kind === 'req' && s.slice(a.start + 1, a.end - 1).trim())
 /** apacite's prenote at s[k] (`<`), \cite<e.g.,>[p.~5]{key}: after its closing `>`, outside every brace group and
  *  within the paragraph; -1 where there is none */
 function angleGroup(s: string, k: number) {
@@ -8358,9 +8363,10 @@ function walk(s: string, from: number, to: number, b: Builder, ctx: Ctx): void {
       i = e
       continue
     }
-    // (an accent the paper defines anew as a macro of no argument stays the accent's placeholder with its letter, below)
+    // (an accent the paper defines anew as a macro of no argument stays the accent's placeholder with its letter, below; so does
+    // a citation, with its keys)
     const macro = ctx.macros.get(name),
-      own = macro && !(macro.params === 0 && ACCENTS.has(name))
+      own = macro && !(macro.params === 0 && (ACCENTS.has(name) || citesAt(s, end, name)))
     const call = own && macroArgs(s, end, macro, to)
     // (a macro whose body ends the paragraph TeX is setting (callEndsParagraph): the unit ends before the call, or after it
     // (parAt, above))
