@@ -605,15 +605,10 @@ export function punctuationSection(
  *  sixteen groups in which pgf's \\selectfont selects \\nullfont, and every box after it was set with no character at all (its
  *  \\natexlab{a} and \\doi{…} read as setting no ink, their rows none, 8 of its entries English; a pair's boxes, all empty, as
  *  a mark that moves nothing). A box TeX still sets a character in \\nullfont in is no answer (TEX_ERROR). In a probe of no such
- *  sample it changes nothing: each box closes its own groups. Then TeX's count of errors starts again (\\axt@afresh): TeX stops
- *  for good at a hundred since a paragraph last ended, and one sample is set in up to thirty boxes, its errors in each (a
- *  table's head outside its table errs at every tab). The paragraph is an empty one in a box let go: nothing of it is on the
- *  page, no \\everypar or hook of the paper's runs (it may number its paragraphs), and in a box it ends whatever state the sample left
- *  TeX in (a formula, a tabular never closed: a \\par ends no paragraph there). So the probe asks and answers as without it, and
- *  only goes on further */
+ *  sample it changes nothing: each box closes its own groups */
 const PROBE_LEVEL = '\\xdef\\axt@level{\\the\\currentgrouplevel}'
 const PROBE_UNWIND =
-  '\\gdef\\axt@afresh{\\begingroup\\setbox\\z@\\vbox{\\everypar{}\\RawNoindent}\\endgroup}\\gdef\\axt@unwind{\\global\\let\\axt@unwound\\axt@afresh\\ifnum\\currentgrouplevel>\\axt@level\\relax\\ifnum\\currentgrouptype=14 \\global\\let\\axt@unwound\\axt@unwind\\endgroup\\else\\ifnum\\currentgrouptype<6 \\ifnum\\currentgrouptype>0 \\global\\let\\axt@unwound\\axt@unwind\\egroup\\fi\\fi\\fi\\fi\\axt@unwound}'
+  '\\gdef\\axt@unwind{\\global\\let\\axt@unwound\\relax\\ifnum\\currentgrouplevel>\\axt@level\\relax\\ifnum\\currentgrouptype=14 \\global\\let\\axt@unwound\\axt@unwind\\endgroup\\else\\ifnum\\currentgrouptype<6 \\ifnum\\currentgrouptype>0 \\global\\let\\axt@unwound\\axt@unwind\\egroup\\fi\\fi\\fi\\fi\\axt@unwound}'
 /** each box of the punctuation and look-ahead sections starts from the same state: the footnote counter as it was, biblatex's
  *  citation trackers reset (punctuationSection) */
 const PROBE_RESET =

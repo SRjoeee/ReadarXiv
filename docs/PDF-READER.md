@@ -5612,7 +5612,7 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays. Units (§18.118): a `\natexlab{a}`, and a
   `\bibinfo{title}{…}` whose definition in force names none of its arguments, are one placeholder each and no text of the entry,
   so what is sent for it changes; a `\char'100`, `\char"40` or ``\char`\@`` takes its number with it, as `\char64` did. No unit is
-  added or numbered otherwise. The probe asks the same questions, TeX's count of errors started again after each box.
+  added or numbered otherwise. The mark probe asks as before.
 - 147: the marks that broke papers (2026-12-30, `fix/marks-never-break`, on rebuild/v2 at 717b67bbe), no field added;
   TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays by the coordinator's ruling. The
   marks digest moves: every marked request is another (§18.135). Units: the keys and values of `\setkeys` and `\tikzstyle` are
@@ -13291,18 +13291,12 @@ probe's ink section with the paper's other macros (`inkSamples`), inkless where 
 that sets the title (`{#2}`, REVTeX's and ACM's) keeps the pair and its translation; where the option prints the title, it stays
 the original's ink. A class the paper does not ship is not read: its `\bibinfo` keeps the fixed slot.
 
-**One question's errors are its own.** TeX stops for good at a hundred errors and starts its count again where a paragraph ends
-(tex.web §1096). The probe put an empty paragraph after each question, and one question is set in up to thirty boxes, its errors in
-each: a table's head asked outside its table (`\tablehead{\colhead{…} & …}`) errs at every tab, and from 20 tabs the five boxes
-of a pair stopped TeX, every later question of the paper unanswered. So the count starts again after each box (`PROBE_UNWIND`,
-where the box's groups are closed). The paragraph is LaTeX's raw one in a box let go: nothing of it is on the page, no
-`\everypar` or hook of the paper's runs (a paper that numbers its paragraphs would have counted it between two boxes that are
-compared), and in a box it ends whatever state the sample left TeX in, a formula or a tabular never closed, where a `\par` ends no
-paragraph and the count goes on. The questions, their order and the footnote
-count each box starts from are as they were, so TeX answers what it answered, and goes on past where it stopped
-(`own-no-ink-names-tex.test.ts`). Asking such a question last, or not at all, does neither: the number of tabs says nothing of the
-errors (a matrix of the paper's own, `\mat{a & b}`, has none), and a question moved is asked from another count. One box that errs a
-hundred times by itself still stops TeX.
+**What the probe does not reach is left so.** TeX stops for good at a hundred errors since a paragraph last ended, and a table's
+head asked outside its table (`\tablehead{\colhead{…} & …}`) errs at every tab in each of a question's boxes: every later question
+of that paper has no answer, a `\natexlab`'s and a field's among them (five of 281 papers counted stop, four at such a head). Three ways round it were made and taken
+back, each for an answer that was right and changed, or a new one that was wrong: such a question not asked, asked last, an empty
+paragraph after each box (it runs the paper's paragraph hooks, and what is asked further on is asked further from the text it stands
+in). What each letter of a page comes from is TeX's to say where it sets it, not the probe's.
 
 **A refusal states the ownership's verdict.** `locate/place.ts` read the instrument's `why` (the ownership's verdict: `marks`, a
 placeholder it could not delimit; `spell`, glyphs that spell no source of the unit; `across`) only for a unit with no glyph; a
