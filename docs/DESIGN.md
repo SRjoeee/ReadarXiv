@@ -1173,8 +1173,9 @@ only how it meets the rest of the extension.
   no predictor is used. **A marked request that dies is asked once more, reduced** (Q2; `compiledOf` sets `reduce`): one
   that did not run through where TeX ran, no host's limit stopped it and its log states no error of TeX's (the engine's
   own death: 2610.30769v1's pdfTeX at a shipout with more of our points in its node lists) is asked again without the
-  optional classes of points (`marks.ts` `POINT_CLASSES`: the paragraph ends alone; `live.ts` `reducedFiles`, over the
-  same carried files), every marked request after it so (`originalFiles` `reduced`), within the budget, once. The stored
+  optional classes of points (`marks.ts` `POINT_CLASSES`: the paragraph ends alone) and, a full pass, with the paper's own
+  bitmaps in the blank pixel's place (`live.ts` `reducedFiles`, over the same carried files), every marked request after it
+  so (`originalFiles` `reduced`), within the budget, once. The stored
   plan (`reduced`), the instrument's `made`, the guard's record and the head (`reduced`, optional: FORMAT 1) say so; the
   paragraph ends and the alignment those points state are then read off the page. The stored instrument is five objects:
   `b.pdf`, `log`, `probe.log` (the mark probe's raw log its answers were read from, so that a later reading of them needs
