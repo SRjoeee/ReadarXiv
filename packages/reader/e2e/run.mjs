@@ -20114,7 +20114,8 @@ for (const [when, come] of [
             const at = document.activeElement
             return [
               ...[...slot.querySelectorAll('.textLayer')].filter((t) => t.checkVisibility()).map(whose),
-              at === slot ? 'page' : at?.className === 'textLayer' ? 'words' : at?.tagName,
+              // (PDF.js marks a layer `selecting` beside its name while a selection runs into it)
+              at === slot ? 'page' : at?.classList.contains('textLayer') ? 'words' : `${at?.tagName} ${at?.className}`,
             ].join()
           })
         const theirs = () =>
