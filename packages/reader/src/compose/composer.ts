@@ -44,9 +44,17 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { GLANCE } from '../glance/built.ts'
 import type { ClassName } from '../prefs.ts'
 import type { Kit } from '../pdfjs/kit.ts'
-import type { Clock } from '../stack/clock.ts'
+import { backgroundTurn, type Clock } from '../stack/clock.ts'
 import { onOf } from '../listeners.ts'
-import { type DetailArea, type Drawn, type PageContent, PDF_TO_CSS, type SlotAt, type Stack } from '../stack/stack.ts'
+import {
+  atRest,
+  type DetailArea,
+  type Drawn,
+  type PageContent,
+  PDF_TO_CSS,
+  type SlotAt,
+  type Stack,
+} from '../stack/stack.ts'
 import { kindShown, sameClasses } from './classes.ts'
 import type { Faces } from './faces.ts'
 import type { Groups } from './groups.ts'
@@ -186,10 +194,6 @@ export const PAGE_MS = 30_000
 export const HOLD_MS = 2000
 /** how many pages past the near ones are laid ahead, the way the reader moves */
 export const AHEAD_PAGES = 2
-/** how long the near pages stay where they are before a window ahead is begun, ms: a page
- *  of a steady scroll comes near every half second or so, a fling's every tenth, as the scroll probe of PDF-READER §11.8
- *  measured them (1,500 px/s, a fling of 2,600 px, on 1706.03762v7) */
-export const AHEAD_SETTLE_MS = 150
 
 export interface Layer {
   /** page n's part, or null: nothing to lay there (the page is A) */
@@ -1066,7 +1070,6 @@ export function createComposer(o: ComposerOptions): Composer {
     aheadDir = 1,
     nearLo = 0,
     nearHi = 0,
-    nearAt = 0,
     nearQueued = false
   const aheadNothing = new Set<number>()
   function nearSpan(): [number, number] {
@@ -1099,7 +1102,6 @@ export function createComposer(o: ComposerOptions): Composer {
       const [lo, hi] = nearSpan()
       if (!lo) return
       const dir = !nearLo || lo > nearHi || hi < nearLo ? 1 : hi > nearHi ? 1 : lo < nearLo ? -1 : aheadDir
-      if (lo !== nearLo || hi !== nearHi) nearAt = clock.now()
       nearLo = lo
       nearHi = hi
       if (dir !== aheadDir) stopAhead()
@@ -1132,34 +1134,6 @@ export function createComposer(o: ComposerOptions): Composer {
     aheadAc?.abort()
     aheadAc = null
   }
-  const later = (ms: number, signal: AbortSignal) =>
-    new Promise<void>((ok, no) => {
-      if (signal.aborted) return no(signal.reason)
-      const t = clock.later(() => ok(), ms)
-      signal.addEventListener(
-        'abort',
-        () => {
-          clock.clear(t)
-          no(signal.reason)
-        },
-        { once: true },
-      )
-    })
-  /** a turn of the main thread at background priority (scheduler.postTask's, once nothing of a higher priority waits; a task
-   *  where the browser has no scheduler): not an idle callback, which Chromium gives no page while the reader scrolls */
-  const backgroundTurn = (signal: AbortSignal) =>
-    new Promise<void>((ok, no) => {
-      if (signal.aborted) return no(signal.reason)
-      const S = (globalThis as { scheduler?: { postTask?: (f: () => void, o: unknown) => Promise<unknown> } }).scheduler
-      if (typeof S?.postTask === 'function') S.postTask(ok, { priority: 'background', signal }).catch(no)
-      else {
-        const t = clock.later(() => ok(), 0)
-        signal.addEventListener('abort', () => {
-          clock.clear(t)
-          no(signal.reason)
-        })
-      }
-    })
   async function layAhead() {
     const ac = new AbortController(),
       mine = gen
@@ -1167,9 +1141,7 @@ export function createComposer(o: ComposerOptions): Composer {
     const live = () => !ac.signal.aborted && !disposed && mine === gen && aheadOk()
     try {
       for (;;) {
-        for (let wait = nearAt + AHEAD_SETTLE_MS - clock.now(); wait > 0; wait = nearAt + AHEAD_SETTLE_MS - clock.now())
-          await later(wait, ac.signal)
-        await backgroundTurn(ac.signal)
+        await atRest(stack.nearAt, clock, ac.signal)
         if (!live() || viewBusy()) return
         const ms = aheadWindow().filter((q) => {
           const c = commits.get(q)
@@ -1197,7 +1169,7 @@ export function createComposer(o: ComposerOptions): Composer {
             continue
           }
           pages.set(m, page)
-          await backgroundTurn(ac.signal)
+          await backgroundTurn(clock, ac.signal)
           if (!live() || viewBusy()) return
           commit(m, { ...got, part })
           const kept = await stack.ahead(m, ac.signal)

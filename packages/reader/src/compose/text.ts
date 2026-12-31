@@ -34,12 +34,12 @@ import type { Placed } from '@readarxiv/format'
 import type { PageViewport, PDFPageProxy } from 'pdfjs-dist'
 import type { Kit } from '../pdfjs/kit.ts'
 import type { Faces } from './faces.ts'
-import type { Ink, Item, Laid, Page } from './page.ts'
+import type { Box, Ink, Item, Laid, Page } from './page.ts'
 import { faceScale } from './paint.ts'
 
 /** PDF.js's text content of a page, and a text item of it */
 export type TextContent = Awaited<ReturnType<PDFPageProxy['getTextContent']>>
-type TextItem = Extract<TextContent['items'][number], { str: string }>
+export type TextItem = Extract<TextContent['items'][number], { str: string }>
 type Marked = { type: string; tag?: string | null }
 type Entry = TextItem | Marked
 const isText = (e: Entry): e is TextItem => typeof (e as TextItem).str === 'string'
@@ -145,6 +145,7 @@ const isUnder = (it: TextItem, [, x0, y0, x1, y1]: Ink, cut = 0): boolean => {
     cy = y + 0.3 * sizeOf(it)
   return cy >= y0 - PAD && cy <= y1 + PAD && (!!cut || (cx >= x0 - PAD && cx <= x1 + PAD))
 }
+const holds = ([, x0, y0, x1, y1]: Ink, [, a, b, c, d]: Ink) => a >= x0 && b >= y0 && c <= x1 && d <= y1
 /**
  * The items of a crop's source among the dropped items of its member (each item's middle inside the source's ink), moved by
  * the crop's map to where it is drawn: x from the crop's place, the source's baseline on the line's. A part of a crop cut
@@ -153,13 +154,13 @@ const isUnder = (it: TextItem, [, x0, y0, x1, y1]: Ink, cut = 0): boolean => {
  * states its advance whole, not its characters'), with no margin at a cut edge: PDF.js may give the whole URL as one item, whose
  * middle stands in one part alone, and every character is then one part's, in order
  */
-function movedOf(dropped: TextItem[], src: Ink, k: number, x: number, y: number, cut = 0): TextItem[] {
+function movedOf(dropped: Dropped[], src: Ink, k: number, x: number, y: number, cut = 0): TextItem[] {
   const [, x0, , x1, , base] = src
   const lo = x0 - (cut & 1 ? 0 : PAD),
     hi = x1 + (cut & 2 ? 0 : PAD)
   const out: TextItem[] = []
   for (const it of dropped) {
-    if (!it.str.trim() || !isUnder(it, src, cut)) continue
+    if (!it.str.trim() || !(it.of === undefined ? isUnder(it, src, cut) : it.of && holds(src, it.of))) continue
     const [a, , , d, e, f] = it.transform as number[]
     let str = it.str,
       left = e as number,
@@ -195,7 +196,7 @@ function movedOf(dropped: TextItem[], src: Ink, k: number, x: number, y: number,
 /** a string's advance in a CSS font at 100 px (a run's face's: Faces.fontOf) at a size (PDF units: the size is in them) */
 export type Measure = (s: string, font: string, size: number) => number
 
-/** a laid item's text as the member's laid text on its page counts it (highlight.ts rangeBands): a run's string, a crop's copy
+/** a laid item's text as the member's laid text on its page counts it (selection.ts rangeBands): a run's string, a crop's copy
  *  text, or one character (U+FFFC, the object replacement character) for a crop that has none, so that every crop stands in
  *  the text it is drawn in */
 export const unitsOf = (it: Item): string => it.s || ('src' in it ? '￼' : '')
@@ -240,43 +241,40 @@ export function edgeAt(it: Item, u: number, measure: Measure, faces: Pick<Faces,
  *  characters than the crop's copy text: one stands for the other, in proportion) */
 export type Owner = [at: number, n: number, ord: number, from: number, len: number]
 
-/** the text content of a laid page: A's, its runs under a group that is off dropped, each member's laid items in their place;
- *  `translated` the indices (among its text items) of the translation's items, which carry the target's language; `owners`,
- *  for each text item, the characters of a member's laid text on the page it holds (none for the page's own: kept); `scales`,
- *  for each text item, the scale across its span's text is laid at (a translated one's: its width over its text's advance by
- *  `measure`; none for the page's own, PDF.js's); `classes`, a translated run's face's class for its span (its weight, style and
- *  small capitals as drawn); `text`, what its layer's spans hold of the Page, for the selection's paint (textLayerOf,
- *  layerText) */
+/** an item a member's laid text takes the place of; `of`, where its page's reader knows it, the ink it is of, a formula's or a label's as
+ *  the part states it (null: none, a word), which a crop takes whole: one PDF.js tells is told by where it stands (isUnder) */
+type Dropped = TextItem & { of?: Ink | null }
+/** a page's text in its reading order: an entry that is kept, or the items of a run that member `ord`'s laid text takes the place of.
+ *  `held`, where its page's reader knows an entry to be held inside a member's text: whose, and which of its lines it stands before */
+export type Held = { ord: number; before(l: { y: number; x0: number; x1: number }): boolean }
+export type Piece = { kind: 'kept'; e: Entry; held?: Held | undefined } | { kind: 'run'; ord: number; items: Dropped[] }
+
+/** the text content of a laid page: A's, its runs under a group that is off dropped, each member's laid items in their place
+ *  (laidOver's) */
 export function laidText(
   content: TextContent,
   page: Page,
   members: Map<number, Placed>,
   faces: Faces,
   measure: Measure,
-): {
-  content: TextContent
-  dropped: number
-  inserted: number
-  translated: number[]
-  owners: (Owner[] | null)[]
-  scales: (number | null)[]
-  classes: (string | null)[]
-  text: Omit<LayerText, 'spans'>
-} {
-  const laid = new Map<number, Laid>()
-  for (const m of page.members) if (m.state === 'laid' && m.off) laid.set(m.ord, m)
+): ReturnType<typeof laidOver> & { dropped: number } {
+  const laid = new Map(page.members.flatMap((m) => (m.state === 'laid' && m.off ? [[m.ord, m] as const] : [])))
+  const { stream, dropped } = streamOf(content, page, laid, members)
+  return { dropped, ...laidOver(content, stream, page, laid, faces, measure) }
+}
+
+/** A's stream, its runs read: each entry kept, or a run dropped (`dropped`, their items counted) under one member's group that is off */
+function streamOf(
+  content: TextContent,
+  page: Page,
+  laid: ReadonlyMap<number, Laid>,
+  members: Map<number, Placed>,
+): { stream: Piece[]; dropped: number } {
   const here = new Map([...members].filter(([ord]) => laid.has(ord)))
   const at = placesOf(page.page, here)
-  const styles: Record<string, { fontFamily: string; ascent: number; descent: number; vertical: boolean }> = {
-    ...(content.styles as Record<string, { fontFamily: string; ascent: number; descent: number; vertical: boolean }>),
-  }
-  /** each translated font name's face: the CSS font its runs are measured in (Faces.fontOf) and the class they are drawn in */
-  const measured: Record<string, { font: string; cls: string | null }> = {}
-  // ---- the stream, its runs read: each entry kept, or a run dropped under one member's group that is off
   // (an element that states a copy text of nothing, an icon's: what PDF.js reads there, by the glyph's code, is no text)
   const isUnread = (m: Placed | undefined, it: TextItem) =>
     m?.els?.some(([, el]) => el.copy === '' && el.ink.some((i) => i[0] === page.page && isUnder(it, i)))
-  type Piece = { kind: 'kept'; e: Entry } | { kind: 'run'; ord: number; bit: number; items: TextItem[] }
   const stream: Piece[] = []
   const entries = content.items as Entry[]
   let dropped = 0
@@ -299,14 +297,45 @@ export function laidText(
     const m = g ? laid.get(g[0]) : undefined
     if (m && g && m.off & g[1]) {
       dropped += run.length
-      stream.push({ kind: 'run', ord: m.ord, bit: g[1], items: run.filter((it) => !isUnread(here.get(m.ord), it)) })
+      stream.push({ kind: 'run', ord: m.ord, items: run.filter((it) => !isUnread(here.get(m.ord), it)) })
       i = j
       continue
     }
     stream.push({ kind: 'kept', e })
   }
+  return { stream, dropped }
+}
+
+/** the text content of a page's `stream`, each `laid` member's items in the place of its runs, in the faces of `content`;
+ *  `translated` the indices (among its text items) of the translation's items, which carry the target's language; `owners`,
+ *  for each text item, the characters of a member's laid text on the page it holds (none for the page's own: kept); `scales`,
+ *  for each text item, the scale across its span's text is laid at (a translated one's: its width over its text's advance by
+ *  `measure`; none for the page's own, PDF.js's); `classes`, a translated run's face's class for its span (its weight, style and
+ *  small capitals as drawn); `text`, what its layer's spans hold of the Page, for the selection's paint (textLayerOf,
+ *  layerText) */
+export function laidOver(
+  content: Omit<TextContent, 'items'>,
+  stream: readonly Piece[],
+  page: Page,
+  laid: ReadonlyMap<number, Laid>,
+  faces: Faces,
+  measure: Measure,
+): {
+  content: TextContent
+  inserted: number
+  translated: number[]
+  owners: (Owner[] | null)[]
+  scales: (number | null)[]
+  classes: (string | null)[]
+  text: Omit<LayerText, 'spans'>
+} {
+  const styles: Record<string, { fontFamily: string; ascent: number; descent: number; vertical: boolean }> = {
+    ...(content.styles as Record<string, { fontFamily: string; ascent: number; descent: number; vertical: boolean }>),
+  }
+  /** each translated font name's face: the CSS font its runs are measured in (Faces.fontOf) and the class they are drawn in */
+  const measured: Record<string, { font: string; cls: string | null }> = {}
   // ---- each member's block: its lines' items, a crop's the original's text under its source moved, else its own text
-  const droppedOf = new Map<number, TextItem[]>()
+  const droppedOf = new Map<number, Dropped[]>()
   const firstAt = new Map<number, number>(),
     lastAt = new Map<number, number>()
   stream.forEach((p, i) => {
@@ -401,7 +430,7 @@ export function laidText(
         translatedSet.add(t)
         mark(t)
         src.set(t, m.ord)
-        // (a run set along a direction is the layer's own boxes' to paint, highlight.ts: none of its member's laid text)
+        // (a run set along a direction is the layer's own boxes' to paint, selection.ts: none of its member's laid text)
         if (!dir) own.owners.set(t, [[0, it.s.length, m.ord, from, it.s.length]])
         if (face) own.space.set(t, () => measure(' ', faces.fontOf(face), size * faceScale(face)))
         xs.push(t)
@@ -435,14 +464,15 @@ export function laidText(
       b = lastAt.get(ord) as number
     for (let i = a + 1; i < b; i++) {
       const p = stream[i] as Piece
-      if (p.kind !== 'kept' || !isText(p.e) || moved.has(i)) continue
+      if (p.kind !== 'kept' || !isText(p.e) || moved.has(i) || (p.held && p.held.ord !== ord)) continue
       const it = p.e
       const [, , , , e, f] = it.transform as number[]
       const sz = sizeOf(it)
       const li = ls.findIndex(
-        (l) =>
-          (l.y < (f as number) - 0.5 * sz && (e as number) >= l.x0 - EPS && (e as number) <= l.x1 + EPS) ||
-          (Math.abs(l.y - (f as number)) <= 0.5 * sz && l.x0 >= (e as number) - EPS),
+        p.held?.before ??
+          ((l) =>
+            (l.y < (f as number) - 0.5 * sz && (e as number) >= l.x0 - EPS && (e as number) <= l.x1 + EPS) ||
+            (Math.abs(l.y - (f as number)) <= 0.5 * sz && l.x0 >= (e as number) - EPS)),
       )
       moved.add(i)
       if (li < 0) after.set(ord, [...(after.get(ord) ?? []), it])
@@ -486,7 +516,6 @@ export function laidText(
   const { translated, owners, scales, classes } = spansOf(merged, translatedSet, own, measured, measure)
   return {
     content: { ...content, items: merged as TextContent['items'], styles: styles as TextContent['styles'] },
-    dropped,
     inserted,
     translated,
     owners,
@@ -683,7 +712,7 @@ export function releaseText(root: HTMLElement): void {
   }
 }
 
-/** what a laid page's text layer holds, for the selection's paint (highlight.ts): the Page it was made of, its spans (one a text
+/** what a laid page's text layer holds, for the selection's paint (selection.ts): the Page it was made of, its spans (one a text
  *  item, in order: PDF.js's own text mapping), the characters of a member's laid text each holds (laidText's `owners`), and
  *  where a laid item draws its text (edgeAt over the reader's measure and faces) */
 export type LayerText = {
@@ -691,6 +720,8 @@ export type LayerText = {
   spans: readonly HTMLElement[]
   owners: readonly (Owner[] | null)[]
   edge: (it: Item, u: number) => number
+  /** where a box of that Page is on its file's page, for a Page that is laid as its reader sees it (a glance's: glyphs.ts `onFile`) */
+  onto?: (box: Box) => Box
 }
 const layerTexts = new WeakMap<HTMLElement, LayerText>()
 /** a laid page's text layer's text (textLayerOf's), or undefined for any other element */

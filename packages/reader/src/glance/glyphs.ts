@@ -86,6 +86,15 @@ const seenFrom = (page: PDFPageProxy): Matrix => {
   const scale = 1 / page.userUnit
   return by(seenAt(page, scale).transform, page.getViewport({ scale }).transform)
 }
+/** where a box of the page as its reader sees it is in the file's own points (a page that is not turned, its box from 0: where it is) */
+export function onFile(page: PDFPageProxy): (box: Box) => Box {
+  const own = page.getViewport({ scale: 1 / page.userUnit })
+  const at = (x: number, y: number) => own.convertToPdfPoint(x, own.height - y) as [number, number]
+  return ([x0, y0, x1, y1]) => {
+    const [[a, b], [c, d]] = [at(x0, y0), at(x1, y1)]
+    return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)]
+  }
+}
 const START = {
   at: ONE,
   text: ONE,
@@ -163,6 +172,8 @@ function inkOf(face: any, g: Exclude<Drawn, number>, ops: typeof OPS): Box | nul
 /** the text a glyph stands for: a ligature's letters, a unit's sign the letter it is (micro, ohm); one with ink and no
  *  character (TeX's large bars, angles and braces, at a tab's code or a return's) a private sign */
 const told = (s: string) => (!s.trim() ? '\ue000' : /[\u00b5\u2126\ufb00-\ufb06]/.test(s) ? s.normalize('NFKC') : s)
+/** a text as a reader copies it: a private sign is no character */
+export const copyOf = (s: string) => s.replaceAll('\ue000', '')
 
 /** the most of a page that is walked, of its text (its steps and its glyphs together), of its level lines and of what else it
  *  draws, each by itself: 10 ms of the main thread at a quarter of its speed. Four of 1,302 pages of papers have more (figures of

@@ -1760,10 +1760,50 @@ the tables' or the figures' toggle off, half of their text is told (a table's lo
 
 A page's glance is a cover of the original in its slot (`stack.ts` `CoverContent`, named by the content of arXiv's page): it fades in
 once over arXiv's page, stands whatever draws that page under it, and gives way to the layer's page or to another glance of the page,
-in the one way a picture of a slot gives way (§11.8). It takes no press and no drag (its whole box stands over the page: `styles.ts`), so
-the page under it keeps its links, and its words, which are what is selected: arXiv's, not the translation's; the
-boxes PDF.js draws round them are not shown there (`styles.ts`), for they stand where arXiv's words stand, not the translation's.
-Its text is rendered as the final pages' is (§11.8's fixed probe): one
+in the one way a picture of a slot gives way (§11.8). Its box takes no press and no drag of its own (`styles.ts`), so the page under
+it keeps its links, which stand over the glance's words; neither the boxes PDF.js draws round them nor its wash as one is pointed at
+are shown there (`styles.ts`), for they stand where arXiv's words stand, not the translation's.
+
+**Its words are selected, copied and found as the final page's are** (2026-12-31, the owner's request; `words.ts`): it has the final
+page's own text layer over it (§11.11), and the page's under it is out of the page as long as that is there, so that a reader, a search
+and a screen reader meet one copy of each word, the one drawn. Before, what was selected there was arXiv's English under the translation.
+- **What it holds.** The lines read off the page, in the order they were read; a block's translation where its first line was;
+  a line that stays arXiv's as it is, ended where it ends, but for one that has the next beside it on its baseline (a table's
+  cells), which has a blank. A formula is copied as the characters PDF.js reads in it, as on the final page; a sign that is no
+  character of any face (TeX's large braces) is left out of the copy. What the walk does not read (text set along another
+  direction, a page past the walk's bound) is not in it. Nor is a line that stays arXiv's and has a word read from the right (Hebrew,
+  Arabic): the page draws its letters from the left, and the walk, which has them in that order, would have it copied backwards.
+  The line before it ends there.
+- **What it knows is told, not found again.** Each line read goes into the layer's stream where it stands, with the block it is of. The
+  reading says of each run which formula's ink it is part of (`Block.math`), and of a row held inside a paragraph which two lines
+  it stands between; the layer is given both (§11.11, "Over a glance"). Found again from the crop's box, a large sign that hangs
+  from a baseline of its own was left out of its formula's copy, and a display narrower or further to the side than the line after
+  it came after the paragraph's end. A block told whole at its first line put there what stands at the head of the next column (a
+  figure's number, a formula) as well, past all the paragraph.
+- **When it is laid.** Once the page's glance is before its reader (the stack's `area`, told of a slot in view alone), when neither
+  pane has scrolled for `SETTLE_MS`, in a turn of the main thread at background priority (`stack.ts` `atRest`), and no more: words
+  are selected on a view that stands. The near pages the same for that long, the wait of what is laid ahead (§11.8), are no such
+  word: a page of a slow scroll comes near every half second, and the words laid between two cost that scroll its frames
+  (2026-12-31, 52 pages at 1,300 px/s on a desktop: 10 of each touch a laying; frames past 16.7 ms 12, 14, 11 a round against 6,
+  6, 9 without the words). They go on changing, too, after the scroll has ended. The time is that of either pane's scroll events (the
+  panes' `scrolled`), not the follower's word of a rest: that is told of the driver's own scroll alone, and never comes after a
+  page gone to, a click that levels the panes, or a scroll the other pane is taken up in. It does not wait for the pages beside it
+  to be drawn, as a page laid ahead does: PDF.js leaves a page scrolled past half drawn and takes it up again only as the reader
+  turns back, so that a page's words might have waited for good. No picture waits for it, nor does the code of the first (a chunk of
+  its own). Not as the pointer comes to the page: a search, a keyboard, a screen reader and a finger held down ask for the words
+  with no pointer before them. A page scrolled past before the panes stood has none then: it is told of anew as it comes back into
+  view, and has them as any page. None is laid for a picture on its way out. It goes with its cover, by `releaseText`.
+- **Until it is there, the page's own.** arXiv's text layer goes out of the page in the task the glance's is put in, and not before
+  (`data-axt-glance="words"`, `styles.ts`): until then, and for good where the glance's cannot be laid or its code cannot be had, a
+  search and a screen reader have what they had before there was one, and so they have between one glance's words and the next's. The
+  pointer has none of it from the moment a glance is over it: nobody can see those words, and a reader who drags over the
+  translation before its own are there would hold them, and take what they copy for it. The focus, had it been in them, goes to the
+  page's region, as it does where a final page takes a glance's place. Side by side there may be none under a glance: a page of the
+  right shown as a copy of the left's has no text layer of its own.
+- **The page's change under a hand.** A page whose words are held or selected keeps its picture until they are let go (§11.8), one
+  glance for a fuller one as well as for the final page.
+
+A glance's text is rendered as the final pages' is (§11.8's fixed probe): one
 answer for the faces both draw in (`decidedFor`), asked while a page's translation is awaited, which the layer's code takes as
 it is. The glance never waits for it: one drawn before it is in stands in geometricPrecision until it is (its face a file of its
 own: held up for 6.5 s, it kept the glance off the page until the layer came). Decided by the layer's code alone, a glance on
@@ -1988,6 +2028,7 @@ reader today: no host is built with it on.
   `nolay.faces<n>` / `nolay.stopped` (laid with the blocks the check left and those it took out, or not: none left, fonts that did not come, the glance
   stopped meanwhile); `shown.b<blocks>` / `draw.nopixels` / `draw.failed` (a line of it on the page, or none: arXiv's page with no pixels in its slot, or the drawing failed, for want of a canvas above all);
   `ground` / `noground` (the page without its text in the covers, at each drawing; or not: it could not be painted, or its cover went first);
+  `words` / `words.failed` (its text to select, copy and find is over it, or could not be laid);
   `final` (the page's final layout shown in its slot). No word of the paper is in it. On the website's page one line
   reads it: `Object.fromEntries(Object.entries(__reader.probe()).filter(([k]) => k.startsWith('at.')))`.
 
@@ -2995,8 +3036,9 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   page with nothing of the kinds turned is the one it was, not laid or drawn again; of one that has some, those of the kind turned off
   are the original's in its record at once (`without`), and it is drawn so; one turned on waits for its page as any. Another
   document, or a layer of other parts, ends the records: their places are no longer the page's. What a picture stands on beside its
-  canvas, the highlight's layer and the selection's paint, lives with the layer's code, which is taken with the first layer
-  ready and let go as the visit ends, never with a layer (`session/machine.ts` `code`), and the served faces of its text and
+  canvas is the visit's too: the highlight's layer lives with the layer's code, which is taken with the first layer
+  ready and let go as the visit ends, never with a layer (`session/machine.ts` `code`); the selection's paint is made with the first
+  text layer of ours there is, a glance's or a laid page's (§11.11); and the served faces of its text and
   their sheet are the visit's own, made by whichever wants them first, the glance (§8.2) or that code, and gone as the reader
   closes (`reader.ts` `servedOf`). Let go with a layer refused, 14 % of a page's pixels changed as its text fell to the
   system's faces, and a selection lost its paint. A selection on it lasts until the new page takes its place. Keeping the document instead, until the new page
@@ -3287,7 +3329,7 @@ for a head, and `composed(null, options)` is the one call). No host calls the do
   before (a jump) reads on forward. The window is read again once its pages are laid, so a reader who moves on moves it, and a
   run whose pages are no longer ahead, or that lays the other way, is given up. It is background work, by the lesson of
   `WAVE_SLOTS` above (work the reader is not waiting on must not take the line or the thread from a page the reader is waiting
-  on). The window is begun once the near places have stayed where they are `AHEAD_SETTLE_MS` (150 ms: a page of a steady
+  on). The window is begun once the near places have stayed where they are `SETTLE_MS` (`stack.ts` `atRest`, 150 ms: a page of a steady
   scroll comes near every half second or so, a fling's every tenth), in a turn of the main thread at background priority
   (`scheduler.postTask`'s `background`, run once nothing of a higher priority waits; a task where the browser has no
   scheduler), and only while the view's own pages hold nothing: no near page asked of the door or being put in place, and none
@@ -3855,7 +3897,7 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
   made at: a text rendering whose advances move a little with the size the span is laid out at (geometricPrecision on the
   runner: the footnote line's text 456.2 pt at 8.6 CSS px for its 457.2 drawn) leaves that difference at another zoom.
 - **The selection's paint** (the owner's approval of 2026-11-30, the selection's prototype "P with the width fix"; compose/
-  highlight.ts, styles.ts). A laid page's own layer paints no selection (`::selection` transparent on it alone; the original's
+  selection.ts, styles.ts). A laid page's own layer paints no selection (`::selection` transparent on it alone; the original's
   pages are PDF.js's, which paints theirs by its own selection rendering), and the reader paints it in the highlight's layer
   (§17): one band a line from the selection's first character on it to its last, merged across the line's spans and what stands
   between them (a crop inside the range, the room between two runs), a selection of several ranges (Firefox's Ctrl and a drag)
@@ -3869,10 +3911,10 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
   font's height (Firefox: a CJK face's box taller than the line's pitch), with a line-break mark after every span the selection
   runs past (Chromium) and the gaps between the spans filled (WebKit): ragged, twice-painted and past the line on every
   translated page (lane sel-look's measurements of 2026-11-30). The selection itself is the browser's, untouched: what is
-  selected, the copy, the keyboard, a screen reader, the touch handles. `rangeBands` (highlight.ts) gives the bands of any
+  selected, the copy, the keyboard, a screen reader, the touch handles. `rangeBands` (selection.ts) gives the bands of any
   range of a member's laid text on a page (its lines' items' texts in order, a crop with no copy text one character): the
   selection's, and what a highlight a reader keeps and a find's hit will paint. Read once a frame of the selection's changes
-  (`selectionchange`), as a page is laid or drawn again and as it comes near or goes far (a selection made before a page came
+  (`selectionchange`), as the paint is made, as a page is laid or drawn again and as it comes near or goes far (a selection made before a page came
   near holds it, unchanged; a drawing kept off the view comes back as it was, told neither), and on the laid pages near the view
   alone; drawn again from what was read at a new scale (a zoom step, a pinch's commit, a resize),
   with the page about its origin as the highlight's shapes; a layer out of layout through a zoom's steps keeps its kept spans'
@@ -3891,6 +3933,20 @@ Decided 2026-10-24 (the owner's request of 2026-10-23; the route note that draft
   11,323 device pixels painted between); the copy (and PDF.js's copy handler's), the accessibility
   tree, the spans, the links reached over the layer, a double and a triple click and the left pane as the line before them
   gave (s1-columns in de and in zh); forced colours. Unit rows: `packages/reader/tests/selection.test.ts`.
+- **Over a glance** (§8.2; 2026-12-31, `glance/words.ts`). The same layer by the same hand: `laidText` is two steps, the stream of the
+  page's own text with the runs its layout took out of it (`streamOf`, by the optional content groups), and the laid text set into it
+  (`laidOver`); a glance has no group, and gives `laidOver` the lines its reading gave, each of a block it laid a run of that block's.
+  A final page's text content says neither which formula an item is of nor which lines a kept item stands between, and `laidOver`
+  reads both off their boxes; a glance's reading knows them, and says so on the item (`Dropped.of`, the ink of its formula) and on the
+  piece (`held`, whose it is and the line it goes before), which are then taken as they are.
+  Its Page is in the space the reader sees, from 0 and upright, where the selection's paint is in the file's: the layer's text says
+  where a box of it is there (`LayerText.onto`). A drawing on its way out (`inert`) has no part in the paint. The paint is the text layer's,
+  not the highlight's: one a reader, made with the first layer of ours there is (`reader.ts` `paints`), so a paper that never has a
+  final page has it too, and it reads the selection there is as it is made.
+- **A drag over a link** (2026-12-31, styles.ts). While the reader presses anywhere in the reader, no link but the one pressed takes
+  the pointer (`:active`), on a laid page, on a glance and on the original. A link stands over the words it is of, in a layer of its own:
+  with the pointer on it the selection's end left the text for the end of the layer. PDF.js's own rule for it
+  (`.textLayer.selecting ~ .annotationLayer`) reaches the links beside its own text layer alone.
 - **Not in v1.** Right-to-left targets. Selection on a page turned a quarter (`/Rotate`) is PDF.js's own box and rotation rule,
   not checked in a browser yet (the sample has none). The SVG's text out of Firefox's and WebKit's find. A zoom does not measure the spans again (PDF.js scales them by CSS; their widths were
   measured once). The composed page's text content holds the hidden units' text too (PDF.js extracts text whatever a group's
@@ -5066,7 +5122,8 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'148'`: a web address's `%` is a character in a bibliography written in the body too, §18.135; 147 `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'149'`: a web address's `%` is a character in a bibliography written in the body too, §18.135; 148 in a bibliography entry a `\natexlab` and a field command whose definition
+names no argument are commands, never text, and a character by its code (`\char'100`) takes its number, §18.118; 147 `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set
 as a paragraph of its own keeps its rows, §18.135; 146 the entries of the main job's list are units beside another bibliography
 job's, §19.13, and a page whose form holds a source unit's text beside other ink is wrapped, its figures' text units, the figure
 units after it numbered on with them, §19.12; 145 a figure two pages paint, one form, is no page's figure units, and the
@@ -5551,12 +5608,17 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
-- 148: a marked compile that is not the paper is made once more (2026-12-31, `fix/compile-once-more`, on `fix/words-as-written`), no
+- 149: a marked compile that is not the paper is made once more (2026-12-31, `fix/compile-once-more`, on `fix/words-as-written`), no
   field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays (the bytes of the
   marks are 147's: `marks/marked-bytes.test.ts`). Units (§18.135): a web address's `%` is a character in a bibliography
   written in the body too, as 73 has it for the text round it, so in a paper with one the entries after it are units and the units
   after them numbered on with them. Which units carry marks: where the first compile is the paper, all, as before; else all but those
   on the lines TeX's errors name.
+- 148: what a bibliography's command prints is TeX's to say (2026-12-31, `fix/what-tex-prints`), no field added; TRANSLATE_VERSION
+  stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays. Units (§18.118): a `\natexlab{a}`, and a
+  `\bibinfo{title}{…}` whose definition in force names none of its arguments, are one placeholder each and no text of the entry,
+  so what is sent for it changes; a `\char'100`, `\char"40` or ``\char`\@`` takes its number with it, as `\char64` did. No unit is
+  added or numbered otherwise. The probe asks of no paper's macro that holds an alignment tab.
 - 147: the marks that broke papers (2026-12-30, `fix/marks-never-break`, on rebuild/v2 at 717b67bbe), no field added;
   TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays by the coordinator's ruling. The
   marks digest moves: every marked request is another (§18.135). Units: the keys and values of `\setkeys` and `\tikzstyle` are
@@ -13222,6 +13284,23 @@ names); under `[3][]{#3}` it sets "Ann Lee", the field name no text; under `\def
 value's group taken and dropped (the closing piece holds it); `\showarticletitle{…}` under `[2][]{#2}` sets the title. A
 standard command whose definition neither the paper nor the head gives, or whose body sets no single argument, keeps its fixed
 slot (`BIB_TEXT`), as before.
+
+**What it prints is TeX's to say (PIPELINE 148).** A definition whose body names none of the call's arguments sets no text of the
+entry's as far as the source tells: AASTeX 7 without its `longbib` option makes `\bibinfo` `\unskip\unskip\unskip`, and its
+2608.10088v1 prints no title of its 86 entries. Read by the fixed slot, the title was text: sent to the translator, and looked for
+on a page that has none. Such a call is one placeholder. So is every `\natexlab{a}` of an entry, whoever defines it: the letter
+holds nothing to translate, and natbib makes the command empty where citations are numbers, after which the style's
+`\providecommand\natexlab[1]{#1}` defines nothing. Neither the class nor its option is read: the call is asked in the mark
+probe's ink section with the paper's other macros (`inkSamples`), inkless where TeX sets nothing, else ink of its own. A definition
+that sets the title (`{#2}`, REVTeX's and ACM's) keeps the pair and its translation; where the option prints the title, it stays
+the original's ink. A class the paper does not ship is not read: its `\bibinfo` keeps the fixed slot.
+
+**Each question's errors are its own.** TeX stops at a hundred errors and starts its count again where a paragraph ends (tex.web
+§1096), so every sample of the probe is followed by an empty paragraph. One sample can err a hundred times by itself: a table's
+head asked outside its table (`\tablehead{\colhead{…} & …}`, 14 columns) errs at each tab and each cell, in each of the boxes
+it is set in; TeX stopped there, and every later question of the paper went unanswered, in the ink section or among the pairs of
+a macro and what follows it. A paper's macro that holds an alignment tab no backslash escapes is asked nothing, in any section
+(`unasked`), as one that opens a conditional it does not close; a citation's key or an address with a `&` is asked as before.
 
 **A refusal states the ownership's verdict.** `locate/place.ts` read the instrument's `why` (the ownership's verdict: `marks`, a
 placeholder it could not delimit; `spell`, glyphs that spell no source of the unit; `across`) only for a unit with no glyph; a

@@ -69,7 +69,7 @@ vi.mock('../src/glance/read.ts', async (real) => ({
           ...(read.formula ? [['e1', { kind: 'other', ink: [[1, ...read.formula, 700]] }]] : []),
           ...read.displays.map((id) => [id, { kind: 'display', ink: [], keep: 1 }]),
         ],
-        math: read.figure ? first[0]?.runs.slice(1) : [],
+        math: new Map(read.figure ? first[0]?.runs.slice(1).map((r) => [r, null]) : []),
       },
       ...(read.second
         ? [
@@ -77,7 +77,7 @@ vi.mock('../src/glance/read.ts', async (real) => ({
               unit: { id: read.secondUnit, kind: 'para', content: [{ t: 'text', s: 'Another line of it.' }] },
               lines: [line(400, read.colour)],
               els: [],
-              math: [],
+              math: new Map(),
               of: read.kinds,
             },
           ]
@@ -343,8 +343,11 @@ const FILE = fileOf('a')
 const deps = (p: ReturnType<typeof pane>, o: Partial<GlanceDeps> = {}): GlanceDeps => ({
   root: document.createElement('div'),
   stack: p.stack,
+  scrolledAt: () => 0,
   doc: () => FILE as never,
   ops: {} as never,
+  kit: {} as never,
+  paints: () => {},
   served: { faces: { ready: async () => {}, classOf: () => 'f' } } as never,
   lay: async () => lay,
   ask: async (units) => units.map((u) => ({ id: u.id, ok: true, content: u.content, by: 'mt' }) as never),
@@ -1702,6 +1705,100 @@ describe('a page’s glance, its slot’s cover', () => {
     // (and nothing read of the page out of view, nor of the page drawn once it is stopped: no work of the
     // glance's ahead of the reader, nor ahead of the final page's)
     expect(FILE.getPage.mock.calls).toEqual([[57]])
+  })
+})
+
+describe('a glance’s words, to select, copy and find', () => {
+  /** PDF.js's builder: each layer it has made, and those it was told to let go */
+  const layers = { made: [] as HTMLElement[], gone: [] as HTMLElement[] }
+  class TextLayerBuilder {
+    div = Object.assign(document.createElement('div'), { className: 'textLayer' })
+    async render() {
+      layers.made.push(this.div)
+    }
+    cancel() {
+      layers.gone.push(this.div)
+    }
+  }
+  const kit = { viewer: { TextLayerBuilder } } as never
+  const faces = { ready: async () => {}, classOf: () => 'f', familyOf: () => 'serif', fontOf: () => '100px serif' }
+  const o = {
+    kit,
+    served: { faces } as never,
+    lay: async (): Promise<Lay> => (part, rows) => {
+      const page = lay(part, rows)
+      return { ...page, members: page.members.map((m) => ({ ...m, off: 1 })) }
+    },
+  }
+  const words = (el?: HTMLElement) => [...(el?.querySelectorAll(':scope > .textLayer') ?? [])]
+  const seen = (p: ReturnType<typeof pane>, n: number) => p.tell('area', { n, seen: [0, 0, 612, 792] })
+  /** (their code asked for and there, as at a reader's second page) */
+  const come = async () => {
+    await import('../src/glance/words.ts')
+    for (let i = 0; i < 5; i++) await settled()
+  }
+  beforeEach(() => Object.assign(layers, { made: [], gone: [] }))
+
+  it('come once it is before its reader, never on its way there: none as it is drawn, nor for a page out of view, and one layer however often it is looked at', async () => {
+    const p = pane()
+    p.show(1, 'left')
+    p.show(2, 'left')
+    glance(deps(p, o))
+    await come()
+    expect([p.over(1), p.over(2), layers.made].map((x) => x.length)).toEqual([1, 1, 0])
+    seen(p, 1)
+    // (in a turn of its own: nothing of them in the stack's frame)
+    expect(layers.made).toEqual([])
+    seen(p, 1)
+    await come()
+    seen(p, 1)
+    await come()
+    expect(words(p.over(1)[0])).toEqual(layers.made)
+    expect([layers.made, words(p.over(2)[0]), layers.gone].map((x) => x.length)).toEqual([1, 0, 0])
+  })
+
+  it('go with it, out of PDF.js’s registry too: as its final page comes, and as its page goes far', async () => {
+    const p = pane()
+    p.show(1, 'left')
+    p.show(2, 'left')
+    glance(deps(p, o))
+    await come()
+    seen(p, 1)
+    seen(p, 2)
+    await come()
+    expect(layers.made).toHaveLength(2)
+    p.show(1, 'laid:1')
+    expect(layers.gone).toEqual([layers.made[0]])
+    p.gone(2)
+    expect(layers.gone).toEqual(layers.made)
+  })
+
+  it('are not made for one that went before their turn, and no listener is left of it', async () => {
+    const p = pane()
+    p.show(1, 'left')
+    glance(deps(p, o))
+    await come()
+    const heard = p.heard.length
+    seen(p, 1)
+    p.gone(1)
+    await come()
+    expect([layers.made, p.heard.length < heard]).toEqual([[], true])
+    p.show(1, 'left')
+    await come()
+    p.gone(1)
+    seen(p, 1)
+    await come()
+    expect(layers.made).toEqual([])
+  })
+
+  it('are all a reader selects there, and the page’s links stand over them as over the final page’s: the original’s own text under it is out of the page', () => {
+    expect(SHEET).toMatch(/\.axt-over\[data-axt-glance\] \{ pointer-events: none/)
+    expect(SHEET).toMatch(/\.axt-over\[data-axt-glance\] > \.textLayer \{ pointer-events: auto/)
+    // (from when they are there, and no sooner: one-picture.test.ts asks this rule of a page)
+    expect(SHEET).toMatch(
+      /\[data-axt-glance="words"\]:not\(\[inert\]\) ~ \.axt-slot-view > \.page > \.textLayer \{ display: none/,
+    )
+    expect(SHEET).toMatch(/\[data-axt-glance\] ~ \.axt-slot-view \.annotationLayer \{ z-index: 2/)
   })
 })
 
