@@ -65,8 +65,8 @@ export async function wordsOn(
     const own = taken.get(l)
     if (typeof own === 'number') return [{ kind: 'run', ord: own, items: itemsOf(l.runs, inks) }]
     // (a line that stays the page's ends, but where the next stands beside it, a table's next cell or the words after a number: a blank
-    // then, as wide as one)
-    const next = known[i + 1]
+    // then, as wide as one; with one left out between the two it ends too)
+    const next = known[i + 1] === lines[lines.indexOf(l) + 1] ? known[i + 1] : undefined
     const gap = next && Math.abs(next.base - l.base) < 0.5 * l.size ? next.x0 - l.x1 : 0
     const blank = { ...(l.runs.at(-1) as Run), s: ' ', at: [], x1: l.x1 + Math.min(gap, l.size / 4) }
     const items = itemsOf(gap > 0 ? [...l.runs, blank] : l.runs, inks)

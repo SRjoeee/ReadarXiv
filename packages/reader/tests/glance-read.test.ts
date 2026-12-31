@@ -1898,8 +1898,10 @@ describe('the words its reader copies, laid by the typesetter itself', () => {
     return { original, blocks, lines, part, laid: laid as unknown as Page }
   }
   /** all that is selected of it, its lines' ends as blanks */
-  const copied = async (items: Item[], said: string[], bars: Box[] = []) => {
-    const { original, blocks, lines, laid } = translated(items, said, bars)
+  const copied = async (...page: Parameters<typeof translated>) => (await whole(...page)).replace(/\s+/g, ' ').trim()
+  /** the same, each line ended as the layer ends it */
+  const whole = async (...page: Parameters<typeof translated>) => {
+    const { original, blocks, lines, laid } = translated(...page)
     const el = document.createElement('div')
     await wordsOn(
       el,
@@ -1921,7 +1923,7 @@ describe('the words its reader copies, laid by the typesetter itself', () => {
       },
       new AbortController().signal,
     )
-    return el.textContent.replace(/\s+/g, ' ').trim()
+    return el.textContent
   }
 
   it('have every sign of a formula, one that hangs from its own baseline as well', async () => {
@@ -1978,6 +1980,11 @@ describe('the words its reader copies, laid by the typesetter itself', () => {
       ['0.4', 72, 600, 10],
     ]
     expect(await copied(page, ['Vorher.'])).toBe('Vorher. 0.2 0.4')
+    // (the line before it ends there, wherever the next one stands: of another column at its height, or of the row below)
+    const cell = (s: string, x: number, y: number): Item => [s, x, y, 10]
+    const [first, he] = [cell('0.2', 72, 650), 'םולש']
+    expect(await whole([first, cell(he, 72, 630), cell('0.4', 330, 650)], [])).toBe('0.2\n0.4\n')
+    expect(await whole([first, cell(he, 120, 650), cell('0.4', 72, 630)], [])).toBe('0.2\n0.4\n')
   })
 
   it('stand in crops that hold the ink of their formula or label whole, one crop each, as the layer finds them by', () => {

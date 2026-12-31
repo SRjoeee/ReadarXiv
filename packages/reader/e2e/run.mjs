@@ -20000,12 +20000,10 @@ await check(
           const { width } = document.querySelector('#right .axt-slot').getBoundingClientRect()
           return { at: view.sides.right.page, target: rows.target, top: scrollTop, tall: clientHeight, width }
         })
-      /** one step taken, its end reached (`there`, of the right pane before it and now), and every page in view read in its glance then: the
-       *  one text layer to be seen on it its own, made since the step began, and all selected in it the lines drawn there, `lang` theirs */
+      /** one step taken, its end reached (`there`, of the right pane before it and now) and no scale on its way, and every page in view read in
+       *  its glance then: the one text layer to be seen on it its own, whenever it was made, and all selected in it the lines drawn there,
+       *  `lang` theirs */
       const step = async (what, go, there, lang) => {
-        await page.evaluate(() => {
-          for (const x of document.querySelectorAll('#right .textLayer')) x.dataset.was = ''
-        })
         const was = await right()
         await go()
         const until = Date.now() + 15_000
@@ -20023,10 +20021,11 @@ await check(
             })
             const own = (p) => {
               const [layer, ...more] = [...p.querySelectorAll('.textLayer')].filter((t) => t.checkVisibility())
-              if (!layer?.matches('[data-axt-glance]:not([inert]) > .textLayer:not([data-was])')) return false
+              if (!layer?.matches('[data-axt-glance]:not([inert]) > .textLayer')) return false
               return !more.length && !!layer.querySelector(`span[lang="${lang}"]`)
             }
-            return slots.length > 0 && slots.every(own) && slots.map((p) => Number(p.dataset.pageNumber))
+            const still = !document.querySelector('[data-axt-scaling]')
+            return still && slots.length > 0 && slots.every(own) && slots.map((p) => Number(p.dataset.pageNumber))
           },
           lang,
         ).catch(() => {
@@ -20062,7 +20061,7 @@ await check(
       })
       await step('the wheel over the translation', () => wheel('right', 40), further, target)
       await step('the wheel over the original', () => wheel('left', 40), further, target)
-      const to12 = (_, now) => now.at === 12
+      const to12 = (was, now) => was.at !== 12 && now.at === 12
       await step('a page gone to', () => go({ do: 'page', side: 'right', page: 12 }), to12, target)
       const both = async () => {
         await wheel('right', 30)

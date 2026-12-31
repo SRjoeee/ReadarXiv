@@ -1773,6 +1773,7 @@ and a screen reader meet one copy of each word, the one drawn. Before, what was 
   character of any face (TeX's large braces) is left out of the copy. What the walk does not read (text set along another
   direction, a page past the walk's bound) is not in it. Nor is a line that stays arXiv's and has a word read from the right (Hebrew,
   Arabic): the page draws its letters from the left, and the walk, which has them in that order, would have it copied backwards.
+  The line before it ends there.
 - **What it knows is told, not found again.** Each line read goes into the layer's stream where it stands, with the block it is of. The
   reading says of each run which formula's ink it is part of (`Block.math`), and of a row held inside a paragraph which two lines
   it stands between; the layer is given both (§11.11, "Over a glance"). Found again from the crop's box, a large sign that hangs
