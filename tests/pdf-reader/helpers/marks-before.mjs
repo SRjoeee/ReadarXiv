@@ -20,7 +20,7 @@
 // into, and sets nothing there. The native cases (lab/pdf/spikes/
 // layout-marks-cases.mjs) hold every text item of the page in place; the corpus check (Task 2) measures the layout
 // lines they carry and lose, and fails on a loss of no accepted cause.
-import { BACKREF_LIST, calledAt, frontMarks, identifierSource, lastTexLog, markUnits, NO_ARG_COMMANDS } from '../../../packages/engine/src/source/latex-front.ts'
+import { BACKREF_LIST, calledAt, frontMarks, identifierSource, lastTexLog, markUnits, NO_ARG_COMMANDS, writtenSource } from '../../../packages/engine/src/source/latex-front.ts'
 import { textless } from '../../../packages/engine/src/source/arg-roles.ts'
 import { symbolText } from '../../../packages/engine/src/source/text-symbols.ts'
 import { INK_FREE_LEAD, prefixWord } from '../../../packages/engine/src/source/tex-kernel.ts'
@@ -208,11 +208,12 @@ function pairOf(pieces, q) {
   return [m, gap, at]
 }
 // (AMENDED with the engine's rule of PDF-READER §18.136: the prefix a piece stands after, past the white space TeX skips after it
-// where the prefix follows text and white space after it, or a tie)
+// where the source before the prefix, read as TeX reads it, ends in white space of its own, or a tie)
+const ENDS_SPACED = /(?:~|[ \t\r\n](?<!(?<!\\)(?:\\\\)*\\(?!@[ \t\r\n])[A-Za-z@]+[ \t\r\n]+))$/
 function prefixAt(pieces, k) {
-  const gap = pieces[k - 1], at = gap?.t === 'text' && gapOf(gap.s) !== null ? k - 2 : k - 1, p = pieces[at], before = pieces[at - 1]
-  if (at < k - 1 && !(before?.t === 'text' ? /\S[ \t\r\n]+$/.test(before.s) : before?.src === '~')) return -1
-  return p?.t === 'ph' && prefixWord(p.src) ? at : -1
+  const gap = pieces[k - 1], at = gap?.t === 'text' && gapOf(gap.s) !== null ? k - 2 : k - 1, p = pieces[at]
+  if (p?.t !== 'ph' || !prefixWord(p.src)) return -1
+  return at === k - 1 || ENDS_SPACED.test(writtenSource({ pieces: pieces.slice(0, at) })) ? at : -1
 }
 // ---- the probe document: sections, each writing tagged rows
 /** the TeX that writes one row: `LAYOUT-PROBE 1 <tag> <fields…>`, fields separated by spaces, each written by TeX (a

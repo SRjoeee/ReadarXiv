@@ -100,7 +100,46 @@ describe('\\protect applies to the command after it, past the white space TeX sk
     ],
     ['after another control word', 'One characterization\\relax \\protect \\ref{ours} with more words.'],
     ['at a line of its own', 'One characterization\\relax\n\\protect \\ref{ours} with more words.'],
+    ['past a comment', 'One characterization\\relax %\n  \\protect \\ref{ours} with more words.'],
+    ["a symbol's command", 'One word of ours\\textbackslash \\protect \\ref{ours} with more words.'],
   ])('past white space a control word before it skipped, as before: %s', (_, body) => {
+    expect(written(body, { switches: ANSWERED })).not.toMatch(/\\axtpma\{[^}]*\}\\protect/)
+  })
+  // (TeX's rule read on the source before the prefix, whatever pieces it is cut in: the white space after a control word is
+  // skipped, and a line's indent after a comment; all other white space is set)
+  const APART = /\\axtpma\{p\d+\.\d+a\}\\protect\s+\\(?:ref|cite)/
+  it.each([
+    ['a group', 'The results are given in \\emph{Section} \\protect \\ref{ours} and explained in detail.'],
+    ['a formula', 'The curve for $x$ \\protect \\ref{ours} is shown below.'],
+    [
+      'a formula, in a caption',
+      '\\begin{figure}\\caption{Our results for $x$ \\protect \\cite{ours} in the low limit.}\\end{figure}',
+    ],
+    [
+      'a group, in a caption',
+      '\\begin{figure}\\caption{The result in \\emph{Section} \\protect \\ref{ours} for ours.}\\end{figure}',
+    ],
+    ['a group of no command', 'Our own words {more here} \\protect \\ref{ours} go on.'],
+    ['a group a control word ends', 'Our own {words\\relax} \\protect \\ref{ours} go on.'],
+    ['an empty group after a control word', 'Our own words\\relax{} \\protect \\ref{ours} go on.'],
+    ['a word, a comment between', 'Our own words %\n  \\protect \\ref{ours} go on.'],
+    [
+      "a word at its line's end, a comment's line between",
+      'Our own words\n% old words\n  \\protect \\ref{ours} go on.',
+    ],
+    ['a control symbol', 'Our own words\\@ \\protect \\ref{ours} go on.'],
+    ['a sign a symbol sets', 'Our own 5\\% \\protect \\ref{ours} go on.'],
+    ['a control space', 'Our own words\\ \\protect \\ref{ours} go on.'],
+    ['a word right after a forced break', 'Our own\\\\words \\protect \\ref{ours} go on.'],
+    ['a tie and a space', 'Our own words~ \\protect \\ref{ours} go on.'],
+  ])('past white space TeX sets after %s: the point before the pair', (_, body) => {
+    expect(written(body, { switches: { ...ANSWERED, '\\cite': '00000000' } })).toMatch(APART)
+  })
+  it.each([
+    ['a word', 'Our own words%\n  \\protect \\ref{ours} go on.'],
+    ['a group', 'Our own {words}%\n  \\protect \\ref{ours} go on.'],
+    ['a formula', 'Our own $x$%\n  \\protect \\ref{ours} go on.'],
+  ])("past a line's indent TeX skips after a comment, glued to %s: as before, no point", (_, body) => {
     expect(written(body, { switches: ANSWERED })).not.toMatch(/\\axtpma\{[^}]*\}\\protect/)
   })
   // (the shapes of the nine paragraphs the rule was made for, a heading and captions)

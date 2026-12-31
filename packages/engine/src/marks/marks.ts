@@ -533,17 +533,19 @@ function pairOf(pieces: readonly Piece[], q: number): [m: PhPiece, gap: '' | ' '
     return null
   return prefixAt(pieces, at) < 0 ? [m, gap, at] : null
 }
+/** a tie, or white space TeX sets, at the end of a source: TeX skips the white space after a control word, and no other's (not a
+ *  control symbol's, `\@ `; the `\\` before a word is one) */
+const ENDS_SPACED = /(?:~|[ \t\r\n](?<!(?<!\\)(?:\\\\)*\\(?!@[ \t\r\n])[A-Za-z@]+[ \t\r\n]+))$/
 /** the prefix (PREFIX_WORDS: \protect) the piece at `k` of a unit's pieces stands after, right after it or past the white space
  *  TeX skips after a control word (gapOf: never a blank line), by index, or -1: the pair is one command to TeX. Past white space
- *  only where the prefix follows text and white space after it, or a tie: a mark glued to a word, or to its comma, lets TeX
- *  break it where the paper's did not, and white space right after a control word is none TeX sets (`word\relax \protect …`) */
+ *  only where the source before the prefix, read as TeX reads it (writtenSource: its comments out), ends in white space of its
+ *  own (ENDS_SPACED): a mark glued to a word, or to its comma, lets TeX break it where the paper's did not */
 function prefixAt(pieces: readonly Piece[], k: number): number {
   const gap = pieces[k - 1],
     at = gap?.t === 'text' && gapOf(gap.s) !== null ? k - 2 : k - 1,
-    p = pieces[at],
-    before = pieces[at - 1]
-  if (at < k - 1 && !(before?.t === 'text' ? /\S[ \t\r\n]+$/.test(before.s) : before?.src === '~')) return -1
-  return p?.t === 'ph' && prefixWord(p.src) ? at : -1
+    p = pieces[at]
+  if (p?.t !== 'ph' || !prefixWord(p.src)) return -1
+  return at === k - 1 || ENDS_SPACED.test(writtenSource({ pieces: pieces.slice(0, at) } as SourceUnit)) ? at : -1
 }
 // ---- the probe document: sections, each writing tagged rows
 /** the TeX that writes one row: `LAYOUT-PROBE 1 <tag> <fields…>`, fields separated by spaces, each written by TeX (a
