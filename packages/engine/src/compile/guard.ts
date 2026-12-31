@@ -86,7 +86,7 @@ export function firstError(log: string | null | undefined): string | null {
  *  line 465.`, which a package's message may say too), before its first empty line, with what TeX shows of it */
 const lineIn = (text: string) => {
   const own = /^.*(?:\n.+)*/.exec(text)![0],
-    at = /^l\.(\d+)(?: (?:\.\.\.)?(.*))?$/m.exec(own) ?? /^! Incomplete \S+; all text was ignored after line (\d+)/.exec(own)
+    at = /^l\.(\d+)(?: (?:\.\.\.)?(.*))?$/m.exec(own) ?? /^! Incomplete \S+; all text .* after line (\d+)/.exec(own)
   return at && { line: Number(at[1]), said: at[2]?.trimEnd() ?? '' }
 }
 /** the line that ends the message of an error of LaTeX's, a package's or LaTeX3's (latex.ltx \GenericError, expl3-code.tex
