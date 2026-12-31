@@ -10577,11 +10577,6 @@ function cellBox(pieces: readonly SourcePiece<WalkFile>[], at: number): number {
  *  so that what the start mark stands before is never passed over there */
 export const firstWordPiece = (src: string): boolean =>
   INLINE.test(src) || identifierSource(src) || KEPT_NUMBER.test(src)
-/** a unit's source from its start to its words, where that is a group of its number's call alone, with our point before it once the
- *  unit is marked, and the opening of a bare group in an italic, slanted or bold face of its own (latex.ltx's \\itshape, \\em,
- *  \\slshape and \\bfseries, article.cls's \\it, \\sl and \\bf), `{\\ours{1}}{\\it` (headStartOf) */
-const NUMBER_THEN_FACE =
-  /^\s*\{(?:(?:\\protect)?\\axthpk\{[\w.]+\})?\\[A-Za-z@]+\s*\{\d+\}\s*\}\s*\{\\(?:it|itshape|em|sl|slshape|bf|bfseries)$/
 /** startOf's reading of a unit's head, a cell's box aside */
 function headStartOf(pieces: readonly SourcePiece<WalkFile>[]): [number, number] {
   let startAt = -1,
@@ -10624,11 +10619,6 @@ function headStartOf(pieces: readonly SourcePiece<WalkFile>[]): [number, number]
         (pieces[q]!.t === 'close' || (pieces[q]!.t === 'text' && !/[^ \t\r\n]/.test(pieces[q]!.s!)))
       )
         q++
-      // (or, after the unit's number alone in a group, a bare group of words in a face of their own, `{\\ours{1}}{\\it Department …}`:
-      // the mark before the first word, where it goes in a unit that opens with that group. A number and a face of its own, so that
-      // nothing the paper sets before the word may kern or join with it; anything else before, between or after: as before)
-      const head = pieces.slice(0, q + 2).map((x) => x.src ?? x.s)
-      if (NUMBER_THEN_FACE.test(head.join('')) && /\S/.test(pieces[q + 2]?.s ?? '')) q += 2
       if (pieces[q]?.t === 'text') {
         k = q - 1
         continue

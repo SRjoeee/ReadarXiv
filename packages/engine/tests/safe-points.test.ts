@@ -1,12 +1,12 @@
 // Points the marking left out where TeX reads nothing past the place they go (docs/PDF-READER.md §18.136), each with the shapes
 // beside it that keep the marking of before: mathtools' `\noeqref`, a `\protect` parted from its command by the white space TeX
-// skips, a call whose every use holds a comment, a paragraph that opens with two groups, and a display a paper's shorthand sets
+// skips, a footnote whose every call holds a comment, and a display a paper's shorthand sets
 // among displays. Content of our own, through the source reader, the samples and the marking with TeX's answers given.
 import { describe, expect, it } from 'vitest'
-import { openPaper, originalFiles } from '../src/compile/live.ts'
+import { openPaper } from '../src/compile/live.ts'
 import { aheadSamples, followsOf, LAYOUT_CLASSES, layoutMarking, probeSamples } from '../src/marks/marks.ts'
 import type { MarkingOptions } from '../src/marks/marks.ts'
-import { type SourceUnit, startOf } from '../src/source/latex-front.ts'
+import type { SourceUnit } from '../src/source/latex-front.ts'
 
 const enc = (s: string) => new TextEncoder().encode(s)
 type Ph = { t: string; s?: string; src?: string }
@@ -128,45 +128,6 @@ describe('a footnote whose every call holds a comment is asked about as the pape
     ['an escaped percent sign', '\\footnotemark[5\\%\nof it]'],
   ])('%s: not asked', (_, call) => {
     expect(asked(`Our own words ${call} go on.`)).toEqual([])
-  })
-})
-
-describe('a paragraph that opens with its number in a group and its words in a group of a face of their own', () => {
-  /** what stands before the start mark, from the paragraph's first piece */
-  const before = (body: string) => {
-    const u = open(body, '\\newcommand{\\ours}[1]{$^{#1}$}').units[0]!,
-      [at, cut] = startOf(u.pieces as never)
-    if (at < 0) return null
-    const src = (p: Ph) => p.src ?? p.s ?? ''
-    return (u.pieces as Ph[]).slice(0, at).map(src).join('') + src(u.pieces[at] as Ph).slice(0, Math.max(cut, 0))
-  }
-  it('begins at the first word of the second group', () => {
-    expect(before('{\\ours{1}}{\\it Our own institute, our own city, and our words}')).toBe('{\\ours{1}}{\\it ')
-    expect(before('{\\ours{1}} {\\bf\nOur own institute, our own city, and our words}')).toBe('{\\ours{1}} {\\bf\n')
-  })
-  it('the marked TeX has the start mark there, the number with a point of its own before it', () => {
-    const paper = open(
-      '{\\ours{1}}{\\it Our own institute, our own city, and our words}',
-      '\\newcommand{\\ours}[1]{$^{#1}$}',
-    )
-    const tex = new TextDecoder().decode(originalFiles(paper, { layout: LAYOUT_CLASSES }).get('main.tex'))
-    expect(tex).toContain('{\\axthpk{p0.1a}\\ours{1}}{\\it \\leavevmode\\axtmark{0s}Our own institute')
-  })
-  it.each([
-    ['a macro before the first word', '{\\ours{1}}{\\it \\foo Our own institute and our own city}'],
-    ['a declaration that keeps the face', '{\\ours{1}}{\\rm Our own institute and our own city}'],
-    ['no declaration', '{\\ours{1}}{Our own institute and our own city}'],
-    ['a group a command opens', '{\\ours{1}}\\textbf{Our own institute and our own city}'],
-    ['a command with no number', '{\\ours}{\\it Our own institute and our own city}'],
-    ['letters, which may join with the word', '{\\ours{f}}{\\it fine words of our own institute}'],
-    [
-      'both inside another group, of a face of its own',
-      '{\\itshape{\\ours{1}}{\\it Our own institute and our own city}}',
-    ],
-    ['a declaration before both', '\\itshape{\\ours{1}}{\\it Our own institute and our own city}'],
-    ['a third group', '{\\ours{1}}{\\it {\\bf Our own institute and our own city}}'],
-  ])('%s: no start mark, as before', (_, body) => {
-    expect(before(body)).toBe(null)
   })
 })
 
