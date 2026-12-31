@@ -3,18 +3,15 @@
 // empty where citations are numbers, whatever the style's `\providecommand\natexlab[1]{#1}` says after it. Read as text, a title
 // and a letter TeX never set were the entry's words: sent to the translator, and past the ink of arXiv's page. Such a call is one
 // placeholder, asked of TeX with the paper's other macros (marks.ts inkSamples): inkless where it sets nothing, its ink its own
-// where it sets something. And the questions are asked so that each is answered: a source with an alignment tab outside its table
-// errs once a tab and more a cell, and TeX stops at a hundred errors, every later question with it: such a one is asked after all the
-// others. Content of our own.
+// where it sets something. And one question's errors are its own: a source with an alignment tab outside its table errs once a tab, in
+// each of the boxes it is set in, and TeX stops for good at a hundred errors since a paragraph last ended, every later question with
+// it: TeX's count starts again after each box. Content of our own.
 import { describe, expect, it } from 'vitest'
 import { openPaper } from '../../src/compile/live.ts'
 import { sourceUnitsOf } from '../../src/front.ts'
 import { classesOf, inklessPieces } from '../../src/instrument/instrument.ts'
 import {
-  carrySamples,
   inkSamples,
-  inkSection,
-  leadSamples,
   markProbeTex,
   type ProbeSample,
   probeSamples,
@@ -159,7 +156,6 @@ describe('a character by its code', () => {
 })
 
 describe('one question’s errors are its own', () => {
-  const head = (n: number) => `\\tablehead{${Array.from({ length: n }, (_, i) => `\\colhead{C${i}}`).join(' & ')}}`
   const paper = (body: string) =>
     openPaper(
       new Map([
@@ -172,65 +168,45 @@ describe('one question’s errors are its own', () => {
       ]),
     )
 
-  /** the questions of a probe's document, in the order TeX meets them: the section and the number each has in it */
-  const order = (tex: string) =>
-    [...tex.matchAll(/LAYOUT-PROBE 1 (punct|ink|ahead|display)-at (\d+)/g)]
-      .map((m) => `${m[1]} ${m[2]}`)
-      .filter((x, i, all) => x !== all[i - 1])
-
-  it('one that holds an alignment tab is asked after all the others, by the number it has, the fewer its tabs the sooner', () => {
-    const p = paper(
-      `Some words here ${head(14)} and \\river{} after them, ${head(3)} \\river{} a paragraph.\n\nMore of our words \\tablehead{A \\& B} there.`,
-    )
-    const ink = inkSamples(p.units),
-      samples = probeSamples(p.units, p.project.complete)
-    const asked = order(markProbeTex(samples, ink, leadSamples(p.units, ink), carrySamples(p.units)))
-    const at = (src: string) => {
-      expect(ink).toContain(src)
-      return asked.indexOf(`ink ${ink.indexOf(src)}`)
-    }
-    expect(new Set(asked).size).toBe(asked.length)
-    expect(at('\\tablehead{A \\& B}')).toBeLessThan(at(head(3)))
-    expect(at(head(3))).toBeLessThan(at(head(14)))
-    // (nothing asked without a tab stands after one with)
-    const pairs = samples.flatMap((s) => (s.ahead ? [s] : []))
-    pairs.forEach((s, i) => {
-      if (`${s.src}${s.follows}`.includes('\\colhead')) return
-      expect(asked.indexOf(`ahead ${i}`)).toBeLessThan(at(head(3)))
-    })
-  })
-
-  it('in every section, whatever command it stands in', () => {
-    const cite = (key: string) => ({ src: `\\cite{${key}}`, call: false, command: '\\cite' }) as ProbeSample
-    const pair = (src: string) =>
-      ({ key: src, src, gap: ' ', follows: '$x$', math: true, lead: '', ahead: true }) as unknown as ProbeSample
-    const tex = markProbeTex(
-      [cite('a&b'), cite('c'), { ...cite('d'), own: true } as ProbeSample, pair('\\one{a&b&c&d}'), pair('\\two')],
+  const cite = (key: string) => ({ src: `\\cite{${key}}`, call: false, command: '\\cite' }) as ProbeSample
+  const pair = (src: string) =>
+    ({ key: src, src, gap: ' ', follows: '$x$', math: true, lead: '', ahead: true }) as unknown as ProbeSample
+  /** a probe of every section, a question with an alignment tab first in each */
+  const probe = () =>
+    markProbeTex(
+      [cite('a&b'), cite('c'), { ...cite('d&e'), own: true } as ProbeSample, pair('\\one{a&b&c&d}'), pair('\\two')],
       ['\\three{a & b & c}', '\\four'],
       ['\\five{a\\\\&b\\&c}', '\\six'],
       ['\\seven{\\url{http://a.org/?a&b&c&d&e}}', '\\eight'],
     )
-    expect(order(tex)).toEqual([
-      ...['punct 1', 'ink 1', 'punct 2', 'ink 3', 'ahead 1', 'display 1'],
-      ...['punct 0', 'ink 2', 'ink 0', 'ahead 0', 'display 0'],
+
+  it('asked in the order of their numbers, whatever a source holds, each section from one base of the footnote counter', () => {
+    const asked = [...probe().matchAll(/LAYOUT-PROBE 1 (punct|ink|ahead|display)-at (\d+)/g)]
+      .map((m) => `${m[1]} ${m[2]}`)
+      .filter((x, i, all) => x !== all[i - 1])
+    expect(asked).toEqual([
+      ...['punct 0', 'punct 1', 'ink 0', 'ink 1', 'punct 2', 'ink 2', 'ink 3'],
+      ...['ahead 0', 'ahead 1', 'display 0', 'display 1'],
     ])
+    // (the asked commands', the paper's own and the pairs': a base read again between two questions would be the count the one before
+    // it left)
+    expect(probe().match(/\\edef\\axt@qfn\{/g)).toHaveLength(3)
   })
 
-  it('a paper that asks none is asked as before', () => {
-    const p = paper('Some words here \\river{} and \\tablehead{A \\& B} after them, a paragraph.')
-    const ink = inkSamples(p.units)
-    expect(markProbeTex([], ink)).toContain(inkSection(ink))
+  it('TeX’s count of errors starts again after each box, by an empty paragraph in a box let go', () => {
+    const tex = probe()
+    const boxes = tex.match(/\\setbox\\axt@[qi]box\\hbox\{|\\setbox\\axt@dbox\\vbox\{/g)!
+    expect(tex.match(/\\axt@unwind(?:\\xdef\\axt@q[a-gmpw]\{|\\begingroup\\showboxbreadth|\\par\})/g)).toHaveLength(boxes.length)
+    // (what each section defines first, its own: the last thing the unwinding runs, no group of the sample's left)
+    const sections = tex.match(/\\gdef\\axt@afresh\{\\begingroup\\setbox\\z@\\vbox\{\\everypar\{\}\\RawNoindent\}\\endgroup\}/g)
+    expect(sections).toHaveLength(6)
+    expect(tex.match(/\\gdef\\axt@unwind\{\\global\\let\\axt@unwound\\axt@afresh\\ifnum/g)).toHaveLength(6)
   })
 
   it('a formula right after a matrix of the paper’s own is asked about', () => {
     const p = paper('Here our results include \\tablehead{a & b} $x>2$ in a paragraph of this work.')
     expect(probeSamples(p.units, p.project.complete).flatMap((x) => ('follows' in x ? [x.follows] : []))).toContain('$x>2$')
     expect(inkSamples(p.units)).toContain('\\tablehead{a & b}')
-  })
-
-  it('an empty paragraph stands after each question, where TeX counts its errors anew', () => {
-    const tex = inkSection(['\\one', '\\two', '\\three'])
-    expect(tex.match(/LAYOUT-PROBE 1 ink-end \d+\}\\noindent\\par/g)).toHaveLength(3)
   })
 
   it('a question of many errors gives no answer, and those after it theirs', () => {

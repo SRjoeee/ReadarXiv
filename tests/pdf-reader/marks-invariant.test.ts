@@ -124,14 +124,14 @@ describe.skipIf(!docker)('the marked original sets every text item where the pap
     expect(r.marked).toEqual(r.own)
     expect(r.marksOf('\\foo{one}{two}')).toBe('a')
   }, 900_000)
-  it('a complete macro whose call is more errors than TeX goes on past, asked about last: the probe\'s other answers stand', async () => {
+  it('a complete macro whose call errs in every box it is asked in, more errors in all than TeX goes on past: no answer of its own, the probe\'s others stand', async () => {
     // (\\bad's four undefined commands, in each of the punctuation test's 32 boxes, make more than the hundred errors one
-    // paragraph may hold, and TeX stops: \\nothing's ink answer, asked before, says it sets none, and it has no mark)
+    // paragraph may hold: TeX's count starts again after each box, and it goes on. \\nothing's ink answer says it sets none, and it has no mark)
     const r = await compare(doc('\\newcommand\\bad{\\axtundefA\\axtundefA\\axtundefA\\axtundefA x}\\newcommand\\nothing{\\relax}', `A word\\nothing{} here, and \\bad{} there \\cite{a}.`))
     expect(r.marked).toEqual(r.own)
     expect(r.inkless).toContain('\\nothing{}')
     expect(r.switches['\\cite']).toBe('00000000')
-    expect(r.switches['\\bad']).toBeUndefined()
+    expect(r.switches['\\bad']).toBe('xxxxxxx0')
     expect(r.marksOf('\\nothing{}')).toBe('')
   }, 900_000)
   it('the front matter\'s units, marked as any unit: an author block\'s names and places and its \\thanks notes, set in \\maketitle', async () => {
