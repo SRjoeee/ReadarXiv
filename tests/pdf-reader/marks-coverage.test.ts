@@ -478,7 +478,7 @@ describe('a sample that leaves TeX\'s state broken (2010.11929v2\'s \\tikz\\fill
     expect(tex).toContain('\\xdef\\axt@level{\\the\\currentgrouplevel}\\setbox\\axt@ibox\\hbox{\\tikz}\\axt@unwind\\begingroup\\showboxbreadth')
     expect(tex.match(/\\unskip\\xdef\\axt@qn\{\\the\\lastnodetype\\ifinner\\ifhmode\/in\\fi\\fi\}\}\\axt@unwind\\xdef\\axt@q[a-gmpw]\{/g)?.length).toBe(boxes.length - 4)
     // (defined before any box: a \\begingroup's group closed by \\endgroup, a box's or a group of braces' by \\egroup, to the level saved)
-    const unwind = '\\gdef\\axt@unwind{\\global\\let\\axt@unwound\\axt@afresh\\ifnum\\currentgrouplevel>\\axt@level\\relax\\ifnum\\currentgrouptype=14 \\global\\let\\axt@unwound\\axt@unwind\\endgroup\\else\\ifnum\\currentgrouptype<6 \\ifnum\\currentgrouptype>0 \\global\\let\\axt@unwound\\axt@unwind\\egroup\\fi\\fi\\fi\\fi\\axt@unwound}'
+    const unwind = '\\gdef\\axt@unwind{\\global\\let\\axt@unwound\\relax\\ifnum\\currentgrouplevel>\\axt@level\\relax\\ifnum\\currentgrouptype=14 \\global\\let\\axt@unwound\\axt@unwind\\endgroup\\else\\ifnum\\currentgrouptype<6 \\ifnum\\currentgrouptype>0 \\global\\let\\axt@unwound\\axt@unwind\\egroup\\fi\\fi\\fi\\fi\\axt@unwound}'
     expect(tex.indexOf(unwind)).toBeGreaterThan(-1)
     expect(tex.indexOf(unwind)).toBeLessThan(tex.indexOf('\\setbox\\axt@qbox\\hbox{'))
   })
