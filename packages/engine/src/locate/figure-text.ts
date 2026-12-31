@@ -1070,15 +1070,19 @@ export function containersOf(
 export function closedPath(segs: ArrayLike<number> | null | undefined): boolean {
   if (!segs || segs.length < 12) return false
   const deg = new Map<string, number>()
-  // (`!`: i in range by the loop's test)
-  for (let i = 0; i + 3 < segs.length; i += 4)
-    for (const [x, y] of [
-      [segs[i]!, segs[i + 1]!],
-      [segs[i + 2]!, segs[i + 3]!],
-    ] as const) {
-      const k = `${Math.round(x * 100)}|${Math.round(y * 100)}`
-      deg.set(k, (deg.get(k) ?? 0) + 1)
-    }
+  const end = (x: number, y: number) => {
+    const k = `${Math.round(x * 100)}|${Math.round(y * 100)}`
+    deg.set(k, (deg.get(k) ?? 0) + 1)
+  }
+  // (`!`: i in range by the loop's test. Where a segment starts exactly where the one before it ended, the two ends are one
+  // point counted twice, which leaves every count as odd or even as it was: a polyline's joints are not looked up)
+  let i = 0
+  for (; i + 3 < segs.length; i += 4) {
+    if (i && segs[i] === segs[i - 2] && segs[i + 1] === segs[i - 1]) continue
+    if (i) end(segs[i - 2]!, segs[i - 1]!)
+    end(segs[i]!, segs[i + 1]!)
+  }
+  end(segs[i - 2]!, segs[i - 1]!)
   for (const d of deg.values()) if (d % 2) return false
   return true
 }

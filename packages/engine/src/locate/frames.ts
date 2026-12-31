@@ -82,21 +82,15 @@ export function framesOnPage(raw: PaintedPage | null | undefined, page: DocPage)
   for (let b = 0; b < K.length; b++) {
     if ((K[b] as number) < 0) continue
     const sh = shapes.get(b)
-    // (nothing closes in fewer than three segments: closedPath)
-    if (!sh || sh.segs.length < 12) continue
+    if (!sh || !closedPath(sh.segs)) continue
     const box = boxOf(b)
     if (box[2] - box[0] >= 0.9 * W && box[3] - box[1] >= 0.75 * H) continue
     let holds = false
-    // (asked in the order of what each costs: whether the glyph stands in the box, four numbers; whether the path closes, its
-    // segments read once for the path; whether the glyph is inside it, its segments read again for every glyph)
-    let closed: boolean | undefined
     for (let k = firstAt(box[1]); k < mids.length && !holds; k++) {
       const g = mids[k] as (typeof mids)[number]
       if (g[1] > box[3]) break
-      if (!(g[2] >= box[0] && g[4] <= box[2] && g[3] >= box[1] && g[5] <= box[3])) continue
-      closed ??= closedPath(sh.segs)
-      if (!closed) break
-      holds = interiorOf(sh.segs, g[0], g[1])
+      if (g[2] >= box[0] && g[4] <= box[2] && g[3] >= box[1] && g[5] <= box[3] && interiorOf(sh.segs, g[0], g[1]))
+        holds = true
     }
     if (!holds) continue
     const frame: PaintedFrame = { b, box, segs: sh.segs, stroke: sh.stroke, hw: sh.hw, seen: true }
