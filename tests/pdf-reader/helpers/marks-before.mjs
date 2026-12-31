@@ -208,10 +208,10 @@ function pairOf(pieces, q) {
   return [m, gap, at]
 }
 // (AMENDED with the engine's rule of PDF-READER §18.136: the prefix a piece stands after, past the white space TeX skips after it
-// where the prefix follows white space, or a tie)
+// where the prefix follows text and white space after it, or a tie)
 function prefixAt(pieces, k) {
   const gap = pieces[k - 1], at = gap?.t === 'text' && gapOf(gap.s) !== null ? k - 2 : k - 1, p = pieces[at], before = pieces[at - 1]
-  if (at < k - 1 && !(before?.t === 'text' ? /\s$/.test(before.s) : before?.src === '~')) return -1
+  if (at < k - 1 && !(before?.t === 'text' ? /\S[ \t\r\n]+$/.test(before.s) : before?.src === '~')) return -1
   return p?.t === 'ph' && prefixWord(p.src) ? at : -1
 }
 // ---- the probe document: sections, each writing tagged rows
