@@ -867,6 +867,18 @@ describe('locate states the facts on arXiv’s page', () => {
     expect(el?.keep).toBe(1)
     expect(located.groups[0]!.glyphs.at(-1)).toBeNull()
   })
+  it('reads the ink beside a line in the page’s stream order, whatever baselines it stands on', () => {
+    // (a line as narrow as the reading's tolerance, 0.01: a glyph on it is both left and right of it, and is read as left only
+    // while it moves the left side in. The first of the two in the stream stands on the higher baseline)
+    const B = docOf([{ lines: [101, 100, 100].map((y) => ({ text: 'X', x: 100, y })) }])
+    B.pages[0]!.glyphs.forEach((gl, j) => {
+      gl.x1 = gl.ix1 = [100.004, 100.01, 100.01][j]!
+    })
+    const u: InstrumentUnit = { id: unitId('para', [text('X')]), kind: 'para', content: [text('X')] }
+    const ins = instrument(B, [u], (_, n) => [n === 2 ? 0 : -1, ROLE.text, -1])
+    ins.tex.frames = [{ block: [72, 540], columns: [[72, 540]], foot: 100 }]
+    expect(locate(ins, B, align(B, B)).members[0]!.room.side).toEqual([100.01, 540])
+  })
 })
 
 describe('an element’s own brackets (T12’s stated half)', () => {

@@ -1100,28 +1100,21 @@ function readLineFlags(fx: FactsIndex, r: MemberReading): void {
 
 /** the room beside its lines, a cell's band and walls, a figure text's room */
 function readRoom(fx: FactsIndex, r: MemberReading): void {
-  const { inkA, m, owned, boxes, ownedBox, staysOn, blockOf } = fx
+  const { owned, boxes, ownedBox, staysOn, blockOf } = fx
   const { mem, unit } = r
   // -- room beside its lines, a cell's band
   const mine = new Set(mem.textBoxes.map(([p, j]) => `${p}|${j}`))
   for (const l of mem.elBoxes.values()) for (const [p, j] of l) mine.add(`${p}|${j}`)
-  const foreignCache = new Map<number, InkBox[]>()
-  const foreign = (p: number) => {
-    let f = foreignCache.get(p)
-    if (f) return f
-    f = []
-    const o = m.offA[p - 1] as number
-    // (a glyph nothing of which is shown, wholly outside its clip or at an alpha of 0, is no ink beside it: 1706.03762v7 p13's
-    // heading, whose side would stop at a figure's title clipped out of its form)
-    inkA.pages[p - 1]!.glyphs.forEach((g, j) => {
-      const c = owned.member(o + j)
-      if (isInk(g) && !g.unseen && c !== mem.ord && c !== mem.leader)
-        f!.push({ x0: g.x0, x1: g.x1, y0: g.bottom, y1: g.top, y: g.y })
-    })
-    for (const b of boxes(p)) if (!mine.has(`${p}|${b.j}`)) f.push(b)
-    foreignCache.set(p, f)
-    return f
-  }
+  // (a glyph nothing of which is shown, wholly outside its clip or at an alpha of 0, is no ink beside it: 1706.03762v7 p13's
+  // heading, whose side would stop at a figure's title clipped out of its form)
+  const foreign = (l: Line, band: number) =>
+    fx
+      .bandOn(l[0], l[4] - band, l[4] + band)
+      .filter((g) => {
+        const c = owned.member(g.a)
+        return c !== mem.ord && c !== mem.leader && !fx.gA(g.a).unseen
+      })
+      .sort((a, b) => a.a - b.a)
   const side = sideOf(
     mem.lines,
     foreign,
