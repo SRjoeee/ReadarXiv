@@ -1,7 +1,6 @@
 // Points the marking left out where TeX reads nothing past the place they go (docs/PDF-READER.md §18.136), each with the shapes
-// beside it that keep the marking of before: mathtools' `\noeqref`, a `\protect` parted from its command by the white space TeX
-// skips, a footnote whose every call holds a comment, and a display a paper's shorthand sets
-// among displays. Content of our own, through the source reader, the samples and the marking with TeX's answers given.
+// beside it that keep the marking of before: mathtools' `\noeqref`, a footnote whose every call holds a comment, and a display a
+// paper's shorthand sets among displays. Content of our own, through the source reader, the samples and the marking with TeX's answers given.
 import { describe, expect, it } from 'vitest'
 import { openPaper } from '../src/compile/live.ts'
 import { aheadSamples, followsOf, LAYOUT_CLASSES, layoutMarking, probeSamples } from '../src/marks/marks.ts'
@@ -21,7 +20,6 @@ const written = (body: string, o: MarkingOptions = {}, preamble = '') =>
   layoutMarking(open(body, preamble).units, LAYOUT_CLASSES, o)
     .units.map((u) => (u.pieces as Ph[]).map((p) => p.src ?? p.s ?? '').join(''))
     .join('\n')
-const ANSWERED = { '\\ref': '00000000' }
 
 describe("mathtools' \\noeqref reads nothing after it", () => {
   const body = (call = '\\noeqref{ours}') =>
@@ -55,110 +53,6 @@ describe("mathtools' \\noeqref reads nothing after it", () => {
     const o = (code: string) => ({ ...none, switches: { [pair.key]: code } })
     expect(written(text, o('2'), PRE)).not.toContain('\\axtpmm')
     expect(written(text, o('0'), PRE)).toMatch(/\\noeqref\{ours\} \\axtpmm\{p0\.\d+a\}\$x\$/)
-  })
-})
-
-describe('\\protect applies to the command after it, past the white space TeX skips after a control word', () => {
-  const marked = (gap: string, call = '\\ref{ours}') =>
-    written(`Our own words read \\protect${gap}${call} here and go on.`, { switches: ANSWERED })
-
-  it.each([
-    ['none', ''],
-    ['a space', ' '],
-    ['spaces and a tab', ' \t '],
-    ["one line's end", '\n  '],
-  ])('%s between them: the point before the pair, never inside it', (_, gap) => {
-    expect(marked(gap)).toMatch(/read \\axtpma\{p0\.\d+a\}\\protect\s*\\ref\{ours\}\\axtpm\{p0\.\d+b\} here/)
-  })
-  it("a blank line between them ends the paragraph: no point of the pair's", () => {
-    expect(marked('\n\n')).not.toMatch(/\\axtpma\{[^}]*\}\\protect/)
-  })
-  it('after a tie, as after a space: the word before it has ended', () => {
-    expect(written('Our own words of Eqs.~\\protect \\ref{ours} go on.', { switches: ANSWERED })).toMatch(
-      /Eqs\.~\\axtpma\{p0\.\d+a\}\\protect \\ref\{ours\}\\axtpm\{p0\.\d+b\} go on/,
-    )
-  })
-  it.each([
-    ['a word', 'words'],
-    ['a word and its comma', 'words,'],
-    ['an opening bracket', 'words ('],
-    ['a formula', 'words $x$'],
-  ])('glued to %s: as before, no point where TeX would break the word it stands in', (_, end) => {
-    const glued = (gap: string) =>
-      /\\axtpma\{[^}]*\}\\protect/.test(
-        written(`Our own ${end}\\protect${gap}\\ref{ours} go on.`, { switches: ANSWERED }),
-      )
-    expect([glued(' '), glued('\n')]).toEqual([false, false])
-  })
-  // (the white space the source writes there is none on the page: TeX skipped it, and the word before still stands against the
-  // prefix. A point let TeX break that word: a page fewer than arXiv's, and the paper's preparation refused)
-  it.each([
-    ['in a narrow column', 'Our characterization\\ignorespaces \\protect \\textsuperscript{1} with more words.'],
-    [
-      'in an article of two',
-      'a complete characterization\\ignorespaces \\protect \\textsuperscript{1} of these complex systems.',
-    ],
-    ['after another control word', 'One characterization\\relax \\protect \\ref{ours} with more words.'],
-    ['at a line of its own', 'One characterization\\relax\n\\protect \\ref{ours} with more words.'],
-    ['past a comment', 'One characterization\\relax %\n  \\protect \\ref{ours} with more words.'],
-    ["a symbol's command", 'One word of ours\\textbackslash \\protect \\ref{ours} with more words.'],
-  ])('past white space a control word before it skipped, as before: %s', (_, body) => {
-    expect(written(body, { switches: ANSWERED })).not.toMatch(/\\axtpma\{[^}]*\}\\protect/)
-  })
-  // (TeX's rule read on the source before the prefix, whatever pieces it is cut in: the white space after a control word is
-  // skipped, and a line's indent after a comment; all other white space is set)
-  const APART = /\\axtpma\{p\d+\.\d+a\}\\protect\s+\\(?:ref|cite)/
-  it.each([
-    ['a group', 'The results are given in \\emph{Section} \\protect \\ref{ours} and explained in detail.'],
-    ['a formula', 'The curve for $x$ \\protect \\ref{ours} is shown below.'],
-    [
-      'a formula, in a caption',
-      '\\begin{figure}\\caption{Our results for $x$ \\protect \\cite{ours} in the low limit.}\\end{figure}',
-    ],
-    [
-      'a group, in a caption',
-      '\\begin{figure}\\caption{The result in \\emph{Section} \\protect \\ref{ours} for ours.}\\end{figure}',
-    ],
-    ['a group of no command', 'Our own words {more here} \\protect \\ref{ours} go on.'],
-    ['a group a control word ends', 'Our own {words\\relax} \\protect \\ref{ours} go on.'],
-    ['an empty group after a control word', 'Our own words\\relax{} \\protect \\ref{ours} go on.'],
-    ['a word, a comment between', 'Our own words %\n  \\protect \\ref{ours} go on.'],
-    [
-      "a word at its line's end, a comment's line between",
-      'Our own words\n% old words\n  \\protect \\ref{ours} go on.',
-    ],
-    ['a control symbol', 'Our own words\\@ \\protect \\ref{ours} go on.'],
-    ['a sign a symbol sets', 'Our own 5\\% \\protect \\ref{ours} go on.'],
-    ['a control space', 'Our own words\\ \\protect \\ref{ours} go on.'],
-    ['a word right after a forced break', 'Our own\\\\words \\protect \\ref{ours} go on.'],
-    ['a tie and a space', 'Our own words~ \\protect \\ref{ours} go on.'],
-  ])('past white space TeX sets after %s: the point before the pair', (_, body) => {
-    expect(written(body, { switches: { ...ANSWERED, '\\cite': '00000000' } })).toMatch(APART)
-  })
-  it.each([
-    ['a word', 'Our own words%\n  \\protect \\ref{ours} go on.'],
-    ['a group', 'Our own {words}%\n  \\protect \\ref{ours} go on.'],
-    ['a formula', 'Our own $x$%\n  \\protect \\ref{ours} go on.'],
-  ])("past a line's indent TeX skips after a comment, glued to %s: as before, no point", (_, body) => {
-    expect(written(body, { switches: ANSWERED })).not.toMatch(/\\axtpma\{[^}]*\}\\protect/)
-  })
-  // (the shapes of the nine paragraphs the rule was made for, a heading and captions)
-  it.each([
-    ['a heading, a line between', '\\section{Proofs of our Theorems 1 and \\protect\n\\ref{ours}}'],
-    ['a reference', '\\begin{figure}\\caption{Same as Figure \\protect \\ref{ours}, but larger.}\\end{figure}'],
-    ['a reference and the stop', '\\begin{figure}\\caption{Symbols as in Figure \\protect \\ref{ours}.}\\end{figure}'],
-    ['a citation', '\\begin{figure}\\caption{Our simulations of \\protect \\cite{ours}.}\\end{figure}'],
-    ['its options', '\\begin{figure}\\caption{Our torque \\protect \\cite[e.g.][]{ours} here.}\\end{figure}'],
-  ])('after a word and a space, in %s: the point before the pair', (_, body) => {
-    expect(written(body, { switches: { ...ANSWERED, '\\cite': '00000000' } })).toMatch(
-      /\\axtpma\{p\d+\.\d+a\}\\protect\s\\(?:ref|cite)/,
-    )
-  })
-  it('the look-ahead pairs read the prefix by the same rule: a macro after one is asked about in neither form', () => {
-    const asked = (gap: string) =>
-      aheadSamples(open(`Our own words \\protect${gap}\\ours $x$ go on.`).units).map((s) => s.src)
-    expect([asked(''), asked(' '), asked('\n')]).toEqual([[], [], []])
-    expect(asked('\\relax ')).toEqual(['\\ours'])
   })
 })
 

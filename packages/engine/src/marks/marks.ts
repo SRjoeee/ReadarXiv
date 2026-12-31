@@ -531,21 +531,8 @@ function pairOf(pieces: readonly Piece[], q: number): [m: PhPiece, gap: '' | ' '
     m.src.length > COMPLETE_SRC_MAX
   )
     return null
-  return prefixAt(pieces, at) < 0 ? [m, gap, at] : null
-}
-/** a tie, or white space TeX sets, at the end of a source: TeX skips the white space after a control word, and no other's (not a
- *  control symbol's, `\@ `; the `\\` before a word is one) */
-const ENDS_SPACED = /(?:~|[ \t\r\n](?<!(?<!\\)(?:\\\\)*\\(?!@[ \t\r\n])[A-Za-z@]+[ \t\r\n]+))$/
-/** the prefix (PREFIX_WORDS: \protect) the piece at `k` of a unit's pieces stands after, right after it or past the white space
- *  TeX skips after a control word (gapOf: never a blank line), by index, or -1: the pair is one command to TeX. Past white space
- *  only where the source before the prefix, read as TeX reads it (writtenSource: its comments out), ends in white space of its
- *  own (ENDS_SPACED): a mark glued to a word, or to its comma, lets TeX break it where the paper's did not */
-function prefixAt(pieces: readonly Piece[], k: number): number {
-  const gap = pieces[k - 1],
-    at = gap?.t === 'text' && gapOf(gap.s) !== null ? k - 2 : k - 1,
-    p = pieces[at]
-  if (p?.t !== 'ph' || !prefixWord(p.src)) return -1
-  return at === k - 1 || ENDS_SPACED.test(writtenSource({ pieces: pieces.slice(0, at) } as SourceUnit)) ? at : -1
+  if (at > 0 && pieces[at - 1]!.t === 'ph' && prefixWord(pieces[at - 1]!.src)) return null
+  return [m, gap, at]
 }
 // ---- the probe document: sections, each writing tagged rows
 /** the TeX that writes one row: `LAYOUT-PROBE 1 <tag> <fields…>`, fields separated by spaces, each written by TeX (a
@@ -3690,8 +3677,7 @@ export function layoutMarking(
       if (backrefPiece(p)) return own(u) && on.has('macro') ? [{ t: 'ph', src: `\\axtbrname{p${i}.${k}}` }] : []
       // (`spaced`: white space alone between the piece before and this one; after a prefix (PREFIX_WORDS: \protect), the piece
       // before the prefix's, the pair one command whose marks stand before the prefix)
-      const prefix = prefixAt(u.pieces, k),
-        prefixed = prefix >= 0
+      const prefixed = k > 0 && prefixWord(u.pieces[k - 1]!.t === 'ph' ? u.pieces[k - 1]!.src : null)
       const after = prefixed ? beforePrefix : last,
         spaced = prefixed ? gapBefore : gap
       if (p.t !== 'text' || /[^ \t\r\n]/.test(p.s)) {
@@ -3753,7 +3739,7 @@ export function layoutMarking(
       // word ends where it ended (an author's `Zhou\\textsuperscript{1}`, 2610.21924v1 u1: its affiliations had no mark, the
       // author line English). Not past a prefix, which \\axt@boxy would see in the command's place
       // (the piece before a prefix's, past it: the pair is one command, glued to the word before it as the command alone would be)
-      const before = u.pieces[(prefixed ? prefix : k) - 1],
+      const before = u.pieces[prefixed ? k - 2 : k - 1],
         next = u.pieces[k + 1]
       if (
         cls === 'macro' &&
@@ -3931,9 +3917,14 @@ export function layoutMarking(
     }
     // (a prefixed piece's opening mark before its prefix)
     for (let k = 1; k < out.length; k++) {
-      const at = prefixAt(u.pieces, k)
-      if (at < 0 || out[at]!.length !== 1 || out[k]!.length < 2 || out[k]![0] === u.pieces[k]) continue
-      out[at] = [out[k]![0]!, ...out[at]!]
+      if (
+        !prefixWord(u.pieces[k - 1]!.t === 'ph' ? u.pieces[k - 1]!.src : null) ||
+        out[k - 1]!.length !== 1 ||
+        out[k]!.length < 2 ||
+        out[k]![0] === u.pieces[k]
+      )
+        continue
+      out[k - 1] = [out[k]![0]!, ...out[k - 1]!]
       out[k] = out[k]!.slice(1)
     }
     // (a paper's macro with no mark of its own at the unit's head, before its start mark, where TeX sets its ink: \\axthpk, its
@@ -3947,7 +3938,8 @@ export function layoutMarking(
       const head = headEnd(u.pieces, 0)
       const lastText = u.pieces.findLastIndex((p) => p.t === 'text' && /[^ \t\r\n]/.test(p.s))
       for (const k of bare) {
-        if (out[k]!.length !== 1 || prefixAt(u.pieces, k) >= 0) continue
+        if (out[k]!.length !== 1 || (k > 0 && prefixWord(u.pieces[k - 1]!.t === 'ph' ? u.pieces[k - 1]!.src : null)))
+          continue
         if (k < head) out[k] = [{ t: 'ph', src: `${lead}\\axthpk{p${i}.${k}a}` }, ...out[k]!]
         // (right after the last text alone: the end mark stands between the two, nothing of the paper's — `\\urldef\\tempurl`,
         // whose first defines the next token, 2608.25210v2's .bbl)

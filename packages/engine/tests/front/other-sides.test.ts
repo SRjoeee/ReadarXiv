@@ -111,11 +111,11 @@ describe("a mark set before a unit's first word, smaller than it and on its base
 describe('a placeholder that may read the token after it: a prefix past white space, \\xspace (marks/marks.ts LOOKS_AHEAD)', () => {
   const marked = (body: string) =>
     layoutMarking(unitsOf(body), MARK_CLASSES, {}).units.map((u) => shown(u.pieces as Piece[]).trim())
-  it("gives the piece after \\protect no mark between the two where white space stands there: TeX skips it, the pair one command", () => {
+  it("gives the piece after \\protect no mark where white space stands between them: TeX skips it, the pair one command", () => {
     // (TeX's tokenizer skips the space after a control word: `\protect \eqref` is `\protect\eqref`, and a mark between them would
-    // take the \protect and be written to the list of figures as itself; the pair's marks stand before the prefix, §18.136)
+    // take the \protect and be written to the list of figures as itself)
     expect(marked('\\begin{figure}\\caption{See \\protect \\eqref{eq:1} for the words here.}\\end{figure}')).toEqual([
-      'See [\\axtpma{p0.3a}][\\protect] [\\eqref{eq:1}][\\axtpm{p0.3b}] for the words here.',
+      'See [\\protect] [\\eqref{eq:1}] for the words here.',
     ])
     // (glued, the pair's marks stand before the prefix)
     expect(marked('\\begin{figure}\\caption{See \\protect\\eqref{eq:1} for the words here.}\\end{figure}')).toEqual([
