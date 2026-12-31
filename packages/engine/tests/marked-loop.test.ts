@@ -327,6 +327,16 @@ describe('where the marked paper is not the paper, it is compiled once more with
     expect(pdfOf(made)).toMatchObject({ unmarked: [0] })
   })
 
+  it("a line a package's message names in the words of TeX's open conditional is not where the error stopped", async () => {
+    const first = await marked('We use'),
+      second = await marked('Another')
+    const log = `${TEX}! Package ours Error: Some text was ignored after line ${first.n}.\n\nType  H <return>  for immediate help.\nl.${second.n} ${second.said}\n\n! Emergency stop.\n`
+    const { asked, made } = await run(paperOf(), [draftOf({ 'main.aux': AUX }, log), draftOf(), fullOf()])
+    expect(main(asked[2])).toContain('\\axtmark{0s}')
+    expect(main(asked[2])).not.toContain('\\axtmark{1s}')
+    expect(pdfOf(made)).toMatchObject({ unmarked: [1] })
+  })
+
   it("the same where TeX comes to the end with other pages than arXiv's; an error on a page that is arXiv's is no fault", async () => {
     const { n, said } = await marked('Another')
     const error = `! Undefined control sequence.\nl.${n} ${said}\n\n`

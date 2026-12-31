@@ -59,6 +59,10 @@ describe('what a compile\'s log says', () => {
     for (const [log, is] of [
       [ofPackage, [two]],
       [ofLaTeX3, [ours]],
+      // (a line a package's own words name, in the words of TeX's `Incomplete \\if…`, is not where the error stopped)
+      [`! Package ours Error: Some text was ignored after line 499.\n\nSee the ours package documentation for explanation.\nType  H <return>  for immediate help.\n${context}l.24 \\leavevmode\n                {}\nRecovering\n\n`, [{ line: 24, said: '\\leavevmode' }]],
+      [`! Package ours Error: text was ignored after line 22.\n\nType  H <return>  for immediate help.\nl.20 ...original results\n\n`, [{ line: 20, said: 'original results' }]],
+      ['! Incomplete \\ifx; all text was ignored after line 465.\n<inserted text> \n                \\fi \n<*> main.tex\n\n', [{ line: 465, said: '' }]],
       // (what the paper itself writes to the log is still no error's: before one, after one, between two)
       [[ofPaper, ofTeX, ofPaper, ofPackage, ofPaper, unnamed, ofPaper, ofLaTeX3, ofPaper].join(''), [foo, two, ours]],
       // (TeX's own error has named its line: not what the paper writes after it, were it such a line and a number, nor an error of
