@@ -251,11 +251,12 @@ export const NO_DRIVER_GROUP = ['pdftex.def', 'luatex.def']
  *      so the pixel itself where a picture is set again;
  *    - a JPEG where the driver does not read one as it reads a PNG (a pdftex.def of the paper's own);
  *    - a picture set by another way in (\pgfimage, a \pdfximage of the paper's).
- *  TeX holds open the file of every picture it has read and not written, and nothing closes one but its writing. A draft pass
- *  writes none, for graphicx's draft option sets a frame in a picture's place after its size is read, so it ends with every
- *  picture of the paper open. \immediate writes the pixel, and closes its file, where it is read: a full pass then holds no
- *  picture the draft before it did not, and a paper whose draft a host has the files for has them here, but for the pixel's own
- *  and the PDF's */
+ *  TeX holds open the file of every picture it has read and not written. \immediate writes the pixel, and closes its file, where
+ *  it is read; the paper's own picture, read and never set, stays open to the pass's end. So it does in a draft pass whose
+ *  pictures are frames (graphicx's draft option sets one after the picture's size is read), and a host that has the files for
+ *  that draft has them here, but for the pixel's own and the PDF's. A draft that sets its pictures all the same (graphicx's
+ *  final option, a picture's draft=false), closing them page by page, or that never reads them (nccpic's) says nothing of it: a
+ *  full pass that dies of too many, as of anything else, is asked again without these lines (reducedFiles) */
 export const BLANK_BITMAPS = [
   '\\makeatletter\\def\\axt@bitmap#1{\\axt@read{#1}\\edef\\axt@made{\\pdfrefximage\\the\\pdflastximage}',
   '\\expandafter\\ifx\\csname#1 image\\Gin@attr@hash\\endcsname\\axt@made\\ifnum\\pdflastximagecolordepth>\\@ne',
@@ -692,13 +693,14 @@ export function originalFiles(
 }
 /** a marked request's files reduced (DESIGN §16's Q2; compile/paper.ts markedOfPaper `reduce`): its main file's points'
  *  TeX without the optional classes' (POINTS_TEX_REDUCED in POINTS_TEX's place) and without the statements after them (the bytes
- *  originalFiles `reduced` writes), every
- *  other file, the carried ones among them, as it is; a main file of no layout marks as it is */
+ *  originalFiles `reduced` writes), a full pass's without BLANK_BITMAPS and the pixel it sets, so that it writes the paper's own
+ *  bitmaps; every other file, the carried ones among them, as it is; a main file of no layout marks as it is */
 export function reducedFiles(files: ReadonlyMap<string, Uint8Array>, main: string): Map<string, Uint8Array> {
   const out = new Map(files),
     bytes = files.get(main)
+  out.delete(BLANK_PNG[0])
   if (bytes) {
-    const text = latin1(bytes).split(POINTS_TEX).join(POINTS_TEX_REDUCED)
+    const text = latin1(bytes).replace(BLANK_BITMAPS, '').split(POINTS_TEX).join(POINTS_TEX_REDUCED)
     // (and the statements after the layout marks, which state no ownership and no text: originalFiles writes none reduced)
     const statements = LAYOUT_TEX_REDUCED + STATEMENTS_TEX
     out.set(main, latin1Bytes(STATEMENTS_TEX ? text.split(statements).join(LAYOUT_TEX_REDUCED) : text))

@@ -159,7 +159,8 @@ export interface MarkedCompileOptions {
    *  (compiled.ts compiledOf); without `converge`, not read */
   asks?: boolean
   /** a full pass under pdfTeX writes a blank pixel for each of the paper's bitmaps (live.ts BLANK_BITMAPS): its PDF is read for
-   *  where things stand, never shown. The prepare's (compiled.ts compiledOf); without it, the bitmaps */
+   *  where things stand, never shown; none does once a marked request died (`reduce`). The prepare's (compiled.ts compiledOf);
+   *  without it, the bitmaps */
   blank?: boolean
   compileBudgetMs?: number | null
   filesBound?: { count: number; bytes: number } | null
@@ -671,9 +672,9 @@ export async function markedOfPaper(
   /**
    * A marked request (the loop's passes, its fallback, the `rerun` request, the guard's remedies, the final pass), asked. With
    * `reduce`, one that died is asked once more with its files reduced (live.ts reducedFiles: the optional classes' points left
-   * out, the files carried with it as they were), where the budget holds one; from then on every marked request of the paper is
-   * reduced (filesOf), the marked original's files made again so (what the guard reads them by). Once: a reduced request that
-   * dies is judged as it is. Without `reduce`, `asked` as it is
+   * out, the paper's own bitmaps in a full pass, the files carried with it as they were), where the budget holds one; from then
+   * on every marked request of the paper is reduced (filesOf, `blanks`), the marked original's files made again so (what the
+   * guard reads them by). Once: a reduced request that dies is judged as it is. Without `reduce`, `asked` as it is
    */
   const markedAsk = async (req: CompileRequest): Promise<Compiled> => {
     const c = await asked(req)
@@ -709,7 +710,7 @@ export async function markedOfPaper(
         everyPass,
         bib,
         settled,
-        blanks,
+        blanks: () => blanks && !reduced,
         seed: carried,
         asks: plan?.asked.length
           ? { files: () => filesOf(g.unmarked, g.names, {}, plan), asked: plan.asked, answered }
@@ -1418,8 +1419,8 @@ async function convergeThenMark(
     /** the bibliography pass 1 settles, told to every later request (markedOfPaper's) */
     bib: { bbl: Map<string, Uint8Array> | null }
     settled: WeakSet<Compiled>
-    /** whether a full pass writes no bitmap (markedOfPaper's) */
-    blanks: boolean
+    /** whether a full pass writes no bitmap (markedOfPaper's): none does once a marked request died */
+    blanks: () => boolean
     seed?: ReadonlyMap<string, Uint8Array> | null
     /** the asks pass 1 carries (markedOfPaper `asks`): its files with them, the samples asked, and what to do with the answers */
     asks?: {
@@ -1446,7 +1447,7 @@ async function convergeThenMark(
   let made: [Map<string, Uint8Array>, Map<string, Uint8Array> | null] | null = null
   const fullNow = () => {
     const m = markedNow()
-    if (made?.[0] !== m) made = [m, madeFull(new Map(m), main, blanks)]
+    if (made?.[0] !== m) made = [m, madeFull(new Map(m), main, blanks())]
     return made[1]
   }
   /** a pass (the first a draft of the marked files, every later one the final pass's files in full) and the files it was given

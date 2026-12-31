@@ -405,6 +405,32 @@ describe('`blank`: a full pass writes a blank pixel in the place of each bitmap 
     },
   )
 
+  it.each([
+    ["a full pass of the loop's", 2, () => [draftOf({ 'main.aux': AUX }), died(), ...passes.slice(1)]],
+    [
+      'the final pass, after five that did not settle',
+      6,
+      () => [
+        draftOf({ 'main.aux': AUX }),
+        ...[2, 3, 4, 5].map((n) => fullOf({ 'main.aux': `\\relax \n\\newlabel{s}{{1}{${n}}}\n` })),
+        died(null),
+        finalOf(),
+      ],
+    ],
+    ['the draft, which writes none', 1, () => [died(), ...passes]],
+  ])(
+    'the request asked again after a death holds none of it, nor does any after that: each is the one made without `blank` (%s)',
+    async (_, dead, answers) => {
+      const { asked, made } = await q1(holding(), answers(), { blank: true, reduce: true })
+      const plain = await q1(holding(), answers(), { reduce: true })
+      expect(asked).toHaveLength(answers().length + 1)
+      expect(asked[dead]!.overrides.has(pixel)).toBe(dead > 1)
+      expect(asked.slice(dead + 1).map(requestDigest)).toEqual(plain.asked.slice(dead + 1).map(requestDigest))
+      expect(resultDigest(made)).toEqual(resultDigest(plain.made))
+      expect(pdfOf(made)).toMatchObject({ guard: { reduced: true } })
+    },
+  )
+
   it('no request moves by a byte without `blank`, under another engine, or for a paper that holds no bitmap', async () => {
     for (const [paper, o] of [
       [holding, {}],

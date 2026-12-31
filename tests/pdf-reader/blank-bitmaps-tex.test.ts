@@ -1,12 +1,14 @@
 // @vitest-environment node
 // A full pass that writes a blank pixel in the place of a paper's bitmaps (packages/engine/src/compile/live.ts BLANK_BITMAPS)
 // sets what the pass that writes the bitmaps sets: a paper of our own that includes bitmaps in every way they can stand and
-// reads their files itself, compiled in the pinned TeX Live image with each first line, read as the instrument reads B. Docker
-// and the image are needed: without them the cases are skipped.
+// reads their files itself, compiled in the pinned TeX Live image with each first line, read as the instrument reads B. And a paper
+// that such a pass ends TeX on is typeset without it (paper.ts `reduce`). Docker and the image are needed: without them the cases
+// are skipped.
 import { crc32, deflateSync } from 'node:zlib'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
-import { BLANK_BITMAPS, BLANK_PNG, NO_DRIVER_GROUP } from '../../packages/engine/src/compile/live.ts'
+import { BLANK_BITMAPS, BLANK_PNG, type CompileRequest, NO_DRIVER_GROUP, openPaper } from '../../packages/engine/src/compile/live.ts'
+import { markedOfPaper } from '../../packages/engine/src/compile/paper.ts'
 import { readPdf } from '../../packages/engine/src/read.ts'
 import { docker, runPdflatex } from './helpers/tex'
 
@@ -78,12 +80,42 @@ describe.skipIf(!docker)('a pass that writes no bitmap', () => {
     expect(blank.widths).toContain(1)
   }, 300_000)
 
-  it('holds no more files open than the pass that writes them: 600 pictures on a page, 1,024 files to a compile (the website\'s NOFILE)', async () => {
+  it('sets the pixel for each of 600 pictures on a page within 1,024 files (the website\'s NOFILE), and is read as the pass that writes them', async () => {
     const paper = String.raw`\documentclass{article}\usepackage{graphicx}\begin{document}\count1=0 \loop\ifnum\count1<600 \includegraphics[width=8pt]{p\the\count1} \advance\count1 1 \repeat\end{document}`
     const [ours, blank] = await both(paper, Array.from({ length: 600 }, (_, i) => [`p${i}.png`, png(false)]), ['--ulimit', 'nofile=1024:1024'])
     expect(blank.read).toEqual(ours.read)
     expect(ours.widths).toEqual(Array(600).fill(100))
     expect(blank.widths).toEqual(Array(600).fill(1))
+  }, 300_000)
+
+  // graphicx's final option, a picture's draft=false: a draft pass sets the paper's own pictures, and closes each page's as the page
+  // ends; a full pass that sets the pixel in their place holds them all to its end
+  it.each([
+    ["graphicx's final option", '[final]', (k: string) => `\\includegraphics[width=8pt]{${k}}`, 120],
+    ["each picture's draft=false", '', (k: string) => `\\includegraphics[draft=false,width=8pt]{${k}}`, 120],
+    ['the final option, a picture set twice, read twice', '[final]', (k: string) => ['false', 'true'].map((i) => `\\includegraphics[interpolate=${i},width=8pt]{${k}}`).join(' '), 60],
+  ])('one that dies, for want of files here, is asked again with the paper\'s own pictures, in the loop and as the final pass (%s)', async (_, option, set, n) => {
+    const names = Array.from({ length: n }, (_, i) => `p${i}.png`)
+    const lines = names.map((k, i) => `${set(k)}${(i + 1) % 10 ? '' : '\n\n\\clearpage'}`)
+    const paper = `\\documentclass{article}\\usepackage${option}{graphicx}\n\\begin{document}\nWords before the pictures.\n\n${lines.join('\n')}\nWords after them.\n\\end{document}\n`
+    const files = new Map<string, Uint8Array>([['main.tex', Buffer.from(paper)], ...names.map((k): [string, Uint8Array] => [k, png(false)])])
+    // (the loop, and without it the final pass)
+    for (const converge of [true, false]) {
+      const asked: { blank: boolean; whole: boolean }[] = []
+      const made = await markedOfPaper(openPaper(files), {
+        converge, reduce: true, blank: true,
+        compile: async ({ main, rerun, overrides }: CompileRequest) => {
+          const { ok, pdf, log, written } = await runPdflatex(new Map([...files, ...overrides]), rerun ? 3 : 1, main, ['--ulimit', 'nofile=64:64'])
+          asked.push({ blank: overrides.has(BLANK_PNG[0]), whole: /^Output written/m.test(log) })
+          return { ok, pdf, log, files: written }
+        },
+      })
+      // (the first is the probe, which makes no page)
+      expect(asked.slice(1).filter((q) => !q.whole)).toEqual([{ blank: true, whole: false }])
+      expect(asked.at(-1)).toEqual({ blank: false, whole: true })
+      expect(made).toMatchObject({ guard: { reduced: true } })
+      expect(new Set(widths((made as { base: { pdf: Uint8Array } }).base.pdf))).toEqual(new Set([100]))
+    }
   }, 300_000)
 
   it('keeps a JPEG as a driver of the paper\'s own reads it, where that is not as the driver reads a PNG', async () => {
