@@ -491,9 +491,13 @@ function dviOf(name) {
   }
   return pages
 }
-/** what two latex jobs' TeX set otherwise (dviOf): the pages, then each character or rule not where the other has it */
-function dviMoved(a, b) {
+/** what two latex jobs' TeX set otherwise (dviOf): the pages, then each character or rule not where the other has it. A
+ *  listing counts only while it holds the pages its job's PDF has (`pages`: the two PDFs' counts): where dvitype is missing
+ *  or failed main.typ holds its complaint and no page, and two listings of no page are not two that agree */
+function dviMoved(a, b, pages) {
   if (!a || !b) return ['no DVI listing']
+  const unread = [a, b].flatMap((x, i) => (x.length && x.length === pages[i] ? [] : [`the ${i ? 'second' : 'first'} DVI listing holds ${x.length} pages, its PDF ${pages[i]}`]))
+  if (unread.length) return unread
   if (a.length !== b.length) return [`${a.length} pages → ${b.length}`]
   const out = []
   a.forEach((pa, p) => { const pb = b[p]; if (pa.length !== pb.length) out.push(`page ${p + 1}: ${pa.length} items → ${pb.length}`); else pa.forEach((x, i) => { if (x !== pb[i]) out.push(`page ${p + 1} ${x} → ${pb[i]}`) }) })
@@ -979,7 +983,7 @@ for (const [name, engine, hyper] of SOUL_ONLY || SHARED_ONLY || FRONT_ONLY ? sou
   check(`${label}: no error in the paper's compile, v0 or v1`, !errors.length, JSON.stringify(errors.slice(0, 4)))
   if (engine === 'latex') {
     // (under latex what TeX set is its DVI, every character and rule to the sp)
-    const dp = dviMoved(dviOf(`${key}-plain`), dviOf(`${key}-v1`)), d0 = dviMoved(dviOf(`${key}-v0`), dviOf(`${key}-v1`))
+    const dp = dviMoved(dviOf(`${key}-plain`), dviOf(`${key}-v1`), [p.pages.length, b.pages.length]), d0 = dviMoved(dviOf(`${key}-v0`), dviOf(`${key}-v1`), [a.pages.length, b.pages.length])
     check(`${label}: TeX's DVI of v1 the paper's and v0's`, !dp.length && !d0.length, JSON.stringify({ paper: dp.slice(0, 4), v0: d0.slice(0, 4) }))
   } else {
     const mp = moved(p, b), m0 = moved(a, b)
@@ -1032,7 +1036,7 @@ for (const [name, , engine] of stays) {
     const marks = [...b.dests.keys()].filter(k => /^(?:[pth]\d|n\d+\.\d+[ab])/.test(k)).length
     if (engine === 'latex') {
       // (under latex what TeX set is its DVI, every character and rule to the sp; the PDF dvipdfmx draws of it a note)
-      const dm = dviMoved(dviOf(`${key}-v0`), dviOf(`${key}-v1`))
+      const dm = dviMoved(dviOf(`${key}-v0`), dviOf(`${key}-v1`), [a.pages.length, b.pages.length])
       check(`${label}: TeX's DVI`, !dm.length && !newErrors.length && marks > 0, JSON.stringify({ moved: dm.slice(0, 6), newErrors, layoutMarks: marks }))
       if (m.length) console.log(`note ${label}: dvipdfmx draws ${m.length} text items otherwise, e.g. ${m.slice(0, 2).join('; ')}`)
     } else check(label, !m.length && !newErrors.length && marks > 0, JSON.stringify({ moved: m.slice(0, 6), newErrors, layoutMarks: marks }))
@@ -1315,7 +1319,7 @@ for (const s of NAMES_ONLY || UNMARK_ONLY || WRAPPERS_ONLY ? [] : LOST_ONLY ? st
     const tol = s.engine === 'xelatex' ? 0.002 : 0.001
     if (s.engine === 'latex') {
       // (under latex what TeX set is its DVI, to the sp; dvipdfmx draws a glyph with no special before it by its own reckoning)
-      const dm = dviMoved(dviOf(`${s.key}-v1`), dviOf(`${s.key}-v1np`))
+      const dm = dviMoved(dviOf(`${s.key}-v1`), dviOf(`${s.key}-v1np`), [a.pages.length, b.pages.length])
       check(`${label}: TeX's DVI the same as the compile's with no point, every destination the same`, !dm.length && JSON.stringify(a.dests) === JSON.stringify(b.dests) && points > a.dests.length, JSON.stringify({ moved: dm.slice(0, 6), dests: [a.dests.length, b.dests.length], points }))
       console.log(`note ${label}: dvipdfmx's glyphs and boxes ${d.why ?? `within ${d.worst.toFixed(4)} pt of the compile with no point, ${d.over} past 0.001`}`)
     } else check(`${label}: every glyph and box within ${tol} pt of the compile with no point, every destination the same`, !d.why && d.worst <= tol && JSON.stringify(a.dests) === JSON.stringify(b.dests) && points > a.dests.length, JSON.stringify({ ...d, dests: [a.dests.length, b.dests.length], points }))
