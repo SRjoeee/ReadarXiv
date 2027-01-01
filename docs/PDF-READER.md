@@ -7618,9 +7618,16 @@ states, for each, what TeX knows (layout/marks.mjs POINTS_TEX); one move of the 
   `\xspace` last in it looks at the token after it, and looks past the end's macro at the one it would have met (made a token
   it adds no space before, a caption of a class that measures `\hbox{#1: #2}` lost the space the original has); and a maker
   that leaves its separator out of a caption with no text asks that of the text's tokens, caption.sty by `\caption@if@empty`,
-  amsart by what stands after the first: an empty text is handed on with no point in it. Held by
-  `lab/pdf/spikes/layout-marks-cases.mjs` (a caption's text to its ends), under the four engines: each of the three, taken
-  out, moves a line there.
+  amsart by what stands after the first: an empty text is handed on with no point in it. Whether it is empty is asked of its
+  spelling (`\detokenize`), and no token of the author's stands in a conditional, which would run it: a group first in the
+  text broke the compile (`{\iftrue …\else …\fi}`) or was printed twice (`{\protect\bf …}`, for `\protect` is `\relax` where
+  TeX typesets). Held by `lab/pdf/spikes/layout-marks-cases.mjs` (a caption's text to its ends), under the four engines: each
+  of the four, taken out, moves a line there.
+  A point parts a run of text, and the run after it begins at a place of its own, which XeTeX, LuaTeX and dvipdfmx round;
+  under pdfTeX nothing moves. So the words of a macro's caption stand where those of the same caption written in the source
+  do, whose own marks part the run at the same two places. Over 65 documents of ours, 52 of them written both ways, by the
+  compile image: at most 0.121 pt from the plain compile under XeLaTeX, 0.0088 under LuaLaTeX and 0.149 under latex, as the
+  marks there were before; no letter, line or page else.
 - **Today's reader keeps an own-line label as before.** Today's layer sets a float's relabel as its first line's start; a
   label on a line of its own would be carried into the text's line and its own line left blank, so it relabels a label only
   on its unit's first line (`layer2.mjs` labelOnFirstLine) and keeps any other as the original's ink, as before the label was
@@ -10302,15 +10309,16 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   such line, about 646 were a table's names, variables and numbers, or code. So one is made only where TeX or the source says
   both, never by a wording, a distance or a size:
   - **A caption**: its label and its text as TeX states them, by the points its maker's call is wrapped with (§18.34): from
-    `ka<n>` to `ks<n>` the label, from there to `kz<n>` the text (two at one place are one caption). Where TeX set no end
-    none is made: what follows is not told from it. These are the captions whose whole text is a call the reader keeps
-    (`\caption{\new{…}}`, `\new` = `\textcolor{black}{#1}\xspace`) or whose maker is the paper's own (`\mycaptionof` =
-    `\captionof{#1}{#2}`). The label is the unit's label, as a caption's of the source is: the original's ink, sent to no
-    translator, drawn anew in the target's word where the rules name it, the lines hung from it where the class hangs them
-    (§18.29), and no sentence of the text ends in it. The end was first read off the page, by two proofs: the end of the
-    paragraph begun at the label's place, or, for a caption that fits its line, one line up to its float's end. They held for
-    the 82 captions below and took a table set in its caption's own paragraph for the caption's words ("Table 1: Results",
-    then a `tabular` and no `\par`), and the label had no end at all. TeX states both, and neither proof is read any more.
+    `ka<n>` to `ks<n>` the label, from there to `kz<n>` the text (two at one place are one point). The three are read in a
+    row or not at all: a caption TeX set no end of, or no label, is none, and takes no point of the one beside it. These are
+    the captions whose whole text is a call the reader keeps (`\caption{\new{…}}`, `\new` = `\textcolor{black}{#1}\xspace`)
+    or whose maker is the paper's own (`\mycaptionof` = `\captionof{#1}{#2}`). The label is the unit's label, as a caption's
+    of the source is: the original's ink, sent to no translator, drawn anew in the target's word where the rules name it, the
+    lines hung from it where the class hangs them (§18.29), and no sentence of the text ends in it. The end was first read
+    off the page, by two proofs: the end of the paragraph begun at the label's place, or, for a caption that fits its line,
+    one line up to its float's end. They held for the 82 captions below and took a table set in its caption's own paragraph
+    for the caption's words ("Table 1: Results", then a `tabular` and no `\par`), and the label had no end at all. TeX states
+    both, and neither proof is read any more.
   - **A heading**: a paragraph whose first piece that prints is a macro's call of one argument, plain words. `place.ts` holds
     its ink before the paragraph's as the original's; the ink must be that argument character for character, at most one mark
     that ends a sentence after it, and that mark or the paragraph's label ("3.1", which stays the original's ink, as every
@@ -10326,17 +10334,17 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
     number holds the letter set against it too ("5" of "Fig. 5a"): the maker makes no group that parts a word, and the link
     of `\ref{…}a` had none.
   - **It changes nothing of the others.** The paragraph after a heading begins past it, and that is written only once the
-    heading is a unit. A glyph a block kept as written holds is no free ink. The page's columns are read by the members the
-    source and the page gave (`readBy`), a whole none of them, and a caption made so is none of the texts about an abstract's
-    title (§18.131): a figure's between the two hid it. Setting every caption aside from the column count, old or new, was
-    tried first, for a figure's small captions are poor evidence of a page's columns: over 812 papers it changed the column
-    of members on 90 pages of 57, 62 to TeX's own count and 27 away from it. A heading made so is of the kind `heading`, a
-    caption of the kind `caption`, as the source's are, so body text on its row stands past it, as past the source's, and it
-    stands in no flow with another member, as a cell and a figure's text do: it is whole, and read to its own end. (Two
-    figures side by side on a page whose columns the text did not tell had their captions laid as one line, the right one
-    under the left figure.) The captions the source gives keep their flows as they were. One reading still takes the whole's
-    lines with the others': on a page TeX states no frame of, and of too few lines to tell its measure, a line's room is the
-    extent of all the page's members, so an old line there may be given more width than it had.
+    heading is a unit. A glyph a block kept as written holds is no free ink. The page's columns, and the title over an
+    abstract (§18.131), are read by the members the source and the page gave (`readBy`), a whole none of them: a figure's
+    caption between the two hid the title. Setting every caption aside from the column count, old or new, was tried first,
+    for a figure's small captions are poor evidence of a page's columns: over 812 papers it changed the column of members on
+    90 pages of 57, 62 to TeX's own count and 27 away from it. A heading made so is of the kind `heading`, a caption of the
+    kind `caption`, as the source's are, so body text on its row stands past it, as past the source's, and it stands in no
+    flow with another member, as a cell and a figure's text do: it is whole, and read to its own end. (Two figures side by
+    side on a page whose columns the text did not tell had their captions laid as one line, the right one under the left
+    figure.) The captions the source gives keep their flows as they were. One reading still takes the whole's lines with the
+    others': on a page TeX states no frame of, and of too few lines to tell its measure, a line's room is the extent of all
+    the page's members, so an old line there may be given more width than it had.
   - **Its words are its own**: the ink units' rule that a unit of the same letters as another takes that one's words (§19.10)
     is not asked of it. Letters alone are compared, so 2609.35143v1's "Curated guidance." took a unit's "Curated guidance":
     its full stop was not sent, and stood after the translation as the original's own ".", where every other heading's is
@@ -10347,18 +10355,19 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   (2608.18836v2's `\figcap`).
   Known limits. A caption whose text ends in a line break (`\\`, `\newline`) has no stated end (§18.34), nor one of several
   lines whose text ends its own paragraph (a blank line before its brace): neither is made. Of the captions counted in §18.34
-  6 in 5 papers end in the one and 40 in 22 papers in the other, nearly all of them the source reader's. A caption of a code
-  or a name alone stays the original's, its label with it: 2312.01091v1's "Algorithm 1: S-1" and 2608.25210v2's
-  `\caption{\code{top-k-provenance}}`, five in all over the 814 papers of the lab, none in the 465 §18.34 counts. They are
-  plain `\caption`s, of which the source reader makes no unit either. Its test is not the one here, though: it takes two
-  letters together for a word, and a text read off the page is kept where it holds no ordinary word, as a cell's (§18.72), so
-  a caption whose whole text is a name in such a call (`\own{GPT-4}`) would stay where `\caption{GPT-4}` is sent. None of the
-  814 papers has one. A macro that adds a stop to a word of the sentence (`\honor{Dr} Smith`) is taken for a heading; the
-  papers measured hold none. And a list's mark (`\item`'s "1.", "–", "•", "(a)") is a label by its form, as a heading's
-  number is, for the source reader does not say which units begin an item: `\item \tool{Foo} is a …`, where the reader keeps
-  the call one placeholder, makes Foo a unit. No sentence is parted by it: the item's words were a unit beginning with that
-  placeholder before, Foo the original's ink, and the same words are sent now. 2608.01465v1's three (`\item
-  \unbar{upper-line}:`) are heads of their items.
+  6 in 5 papers end in the one and 40 in 22 papers in the other, nearly all of them the source reader's. Nor is one whose
+  maker sets the label as a list's mark, jmlr2e's for a caption longer than a line: TeX begins the text's paragraph before it
+  sets the mark, so the text's point stands before the label's. A caption of a code or a name alone stays the original's, its
+  label with it: 2312.01091v1's "Algorithm 1: S-1" and 2608.25210v2's `\caption{\code{top-k-provenance}}`, five in all over
+  the 814 papers of the lab, none in the 465 §18.34 counts. They are plain `\caption`s, of which the source reader makes no
+  unit either. Its test is not the one here, though: it takes two letters together for a word, and a text read off the page
+  is kept where it holds no ordinary word, as a cell's (§18.72), so a caption whose whole text is a name in such a call
+  (`\own{GPT-4}`) would stay where `\caption{GPT-4}` is sent. None of the 814 papers has one. A macro that adds a stop to a
+  word of the sentence (`\honor{Dr} Smith`) is taken for a heading; the papers measured hold none. And a list's mark
+  (`\item`'s "1.", "–", "•", "(a)") is a label by its form, as a heading's number is, for the source reader does not say
+  which units begin an item: `\item \tool{Foo} is a …`, where the reader keeps the call one placeholder, makes Foo a unit. No
+  sentence is parted by it: the item's words were a unit beginning with that placeholder before, Foo the original's ink, and
+  the same words are sent now. 2608.01465v1's three (`\item \unbar{upper-line}:`) are heads of their items.
   Measured twice. Over 495 papers, both engines over the same compiles, while a caption's end was still read off the page:
   the 146 of the development set with a candidate, and 349 the rules had not seen when they were first frozen (the review's
   findings changed them after). 213 units in 28 papers: 131 headings of 12 macros in 13 papers and 82 captions in 16, each
@@ -10368,11 +10377,12 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   points of the label and the end, 141 papers compiled again: the 16 with a caption, 53 of the lab's own round, 2610.30769v1
   (pdfTeX's crash with points after every box, §18.66) and 71 chosen for what a point could change, 27 that begin a caption
   with a `\label`, 6 with an empty one and 38 for their classes. Each has the pages and the passes it had, and none of their
-  9,073,011 glyphs moves at all (131 by pdfLaTeX, 5 by XeLaTeX, 5 by latex; none by LuaLaTeX, which `layout-marks-cases.mjs`
-  alone holds). The 82 ends the page gave are TeX's own, each. 77 of them are made now, their labels apart; the other 5 are
-  the names alone of the known limits; 3 more are made, right on their pages. The headings are the same 131. Of the members
-  there were one differs: a cell of 1602.05629v4, kept as written, whose ink had taken in the caption after it and is its own
-  now.
+  9,073,011 glyphs moves at all (131 by pdfLaTeX, 5 by XeLaTeX and 5 by latex, whose captions are all the source reader's,
+  parted there by its own marks already; none by LuaLaTeX, which no paper of the lab's 814 is set by and
+  `layout-marks-cases.mjs` alone holds). The 82 ends the page gave are TeX's own, each. 77 of them are made now, their labels
+  apart; the other 5 are the names alone of the known limits; 3 more are made, right on their pages. The headings are the
+  same 131. Of the members there were one differs: a cell of 1602.05629v4, kept as written, whose ink had taken in the
+  caption after it and is its own now.
   What the paragraph laid after its heading costs, over the about 6,550 places of the 27 papers, by the widths of three
   stand-ins: a Chinese one, 1 place no longer grown with its page (12.25 to 11.96 pt, its original's size); an alphabet at
   0.42 em a letter, 28 so and 45 set larger; none under its original's size. At 0.62 em, a translation much longer than its

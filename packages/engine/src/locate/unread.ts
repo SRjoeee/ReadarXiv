@@ -44,8 +44,9 @@ export function headingOf(
 }
 
 /** the captions none of whose ink is another's (`free`), as TeX states them by three points (marks/marks.ts POINTS): one before the
- *  label (`ka<n>`), one before the text (`ks<n>`) and one at its end (`kz<n>`). None where TeX set no end (a text that ends in
- *  a line break, `\\`): what follows is not told from it. A maker that hands its caption on to another sets two points at a place */
+ *  label (`ka<n>`), one before the text (`ks<n>`), one at its end (`kz<n>`), the three in a row. TeX may leave any out (the first a
+ *  starred caption's, the last a text's that ends in a line break): what is left is none. A maker that hands its caption on to
+ *  another sets two points at a place, which are one */
 export function captionsOf(pages: readonly InkPage[], free: (page: number, g: number) => boolean): Unread[] {
   return pages.flatMap((pg, i) => {
     const G = pg.glyphs ?? []
@@ -54,19 +55,15 @@ export function captionsOf(pages: readonly InkPage[], free: (page: number, g: nu
       for (let g = from; g < to; g++) if (/\S/u.test(G[g]!.u ?? '')) out.push(g)
       return out
     }
-    const out: Unread[] = []
-    let label = -1
-    let from = -1
-    for (const { name, glyph } of pg.points ?? []) {
-      const is = /^k([asz])\d+$/.exec(name)?.[1]
-      if (is === 'a') label = glyph
-      if (is === 'a' || is === 's') from = glyph
-      if (is !== 'z' || label < 0) continue
-      const c = { page: i + 1, text: inked(from, glyph), label: inked(label, from), kind: 'caption' }
-      if (c.text.length && [...c.label, ...c.text].every((g) => free(i + 1, g))) out.push(c)
-      label = -1
-    }
-    return out
+    const at = (pg.points ?? [])
+      .flatMap(({ name, glyph }) => (/^k[asz]\d+$/.test(name) ? [{ is: name.charAt(1), glyph }] : []))
+      .filter((p, k, all) => p.is !== all[k - 1]?.is || p.glyph !== all[k - 1]!.glyph)
+    return at.flatMap((a, k) => {
+      const [s, z] = [at[k + 1], at[k + 2]]
+      if (!s || !z || a.is + s.is + z.is !== 'asz') return []
+      const c = { page: i + 1, text: inked(s.glyph, z.glyph), label: inked(a.glyph, s.glyph), kind: 'caption' }
+      return c.text.length && [...c.label, ...c.text].every((g) => free(i + 1, g)) ? [c] : []
+    })
   })
 }
 
@@ -143,10 +140,9 @@ export function unreadUnits(
     // short second line may stand under alone)
     const lines = cut.flatMap((l) => {
       const gs = l.page === c.page ? l.gs.filter((g) => all.has(g)) : []
+      if (!gs.length) return []
       const over = (gs[0] === c.text[0] ? [...c.label, ...gs] : gs).map((g) => pg.glyphs![g]!)
-      return gs.length
-        ? [{ ...l, gs, x0: Math.min(...over.map((x) => x.x0)), x1: Math.max(...over.map((x) => x.x1)) }]
-        : []
+      return [{ ...l, gs, x0: Math.min(...over.map((x) => x.x0)), x1: Math.max(...over.map((x) => x.x1)) }]
     })
     const [u] = inkUnitsOf(pages, { lines }, { from: o.from + out.length, links })
     if (!u || o.kept(u.pieces)) continue

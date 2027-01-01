@@ -7,7 +7,7 @@ import { align } from '../src/align/align.ts'
 import type { Doc, DocMarks } from '../src/doc.ts'
 import type { PageInk } from '../src/ink.ts'
 import { type Instrument, type InstrumentUnit, ownersOf, ROLE } from '../src/instrument.ts'
-import { headingOf } from '../src/locate/unread.ts'
+import { captionsOf, headingOf } from '../src/locate/unread.ts'
 import { docOf, type LineSpec, type PageSpec } from './helpers/doc.ts'
 import { locate } from './helpers/locate.ts'
 
@@ -211,6 +211,19 @@ describe('the heading a macro of the paper’s sets before its paragraph', () =>
     const again = unitOf('heading', [text('Our own heading')])
     const { made } = run({ units: [...c.units, again], lines: [...c.lines, ['Our own heading', 2, T]] })
     expect(made).toEqual([plain('Our own heading.')])
+  })
+  it('hides no abstract’s title, and is none: one between the two, or one of that word', () => {
+    for (const name of ['Model settings', 'Abstract']) {
+      const t = heading(`\\runin{${name}}`, `${name}.`)
+      const { L } = run({
+        lines: [[{ text: 'Abstract', x: 72, y: 682 }], ...t.lines, [{ text: 'Short body', x: 72, y: 644 }, 2, T]],
+        units: [...t.units, unitOf('abstract', [text('Short body')])],
+        ends: [0, 1, 3, 4],
+      })
+      const named = L.members.filter((m) => m.name === 'abstract')
+      expect(named.map((m) => [m.kind, m.lines[0]!.slice(2, 5)])).toEqual([['name', [72, 72 + 6 * 8, 682]]])
+      expect(L.members.at(-1)).toMatchObject({ kind: 'heading' })
+    }
   })
   it('is read past an element that prints nothing and a line end before it', () => {
     const before = [macro('a', '\\label{sec:ours}'), text('\n')]
@@ -430,6 +443,36 @@ describe('a caption no source unit is', () => {
       ['name', 'abstract'],
       ['caption', undefined],
     ])
+  })
+  it('is made of its own three points alone, whatever captions stand beside it: every row of two and of three', () => {
+    // (each as its maker writes it: a point or the same point twice, then the ink up to the next)
+    const kinds = {
+      whole: ['a', 'Figure 1:', 's', 'words', 'z'],
+      endless: ['a', 'Figure 2:', 's', 'a break'],
+      starred: ['s', 'no label', 'z'],
+      starredEndless: ['s', 'neither'],
+      twice: ['aa', 'Figure 3:', 'ss', 'two makers', 'zz'],
+      // (a label that is its list's: TeX begins the text's paragraph, then sets it, jmlr2e's)
+      listed: ['s', '', 'a', 'Figure 4: in a list', 'z'],
+      // (no text, in caption.sty's hands)
+      empty: ['aa', 'Figure 5', 'ss', '', 'zz'],
+    }
+    const names = Object.keys(kinds) as (keyof typeof kinds)[]
+    const rows = names.flatMap((a) => names.flatMap((b) => [[a, b], ...names.map((c) => [a, b, c])]))
+    for (const row of rows) {
+      const page = { glyphs: [] as { u: string }[], points: [] as { name: string; glyph: number }[] }
+      for (const part of row.flatMap((k) => kinds[k])) {
+        if (!/^[asz]{1,2}$/.test(part)) page.glyphs.push(...Array.from(part, (u) => ({ u })))
+        else for (const is of part) page.points.push({ name: `k${is}${page.points.length}`, glyph: page.glyphs.length })
+      }
+      const said = (gs: number[]) => gs.map((g) => page.glyphs[g]!.u).join('')
+      const made = captionsOf([page] as unknown as Parameters<typeof captionsOf>[0], () => true)
+      const want = { whole: ['Figure1:', 'words'], twice: ['Figure3:', 'twomakers'] } as Record<string, string[]>
+      expect([row, made.map((c) => [said(c.label), said(c.text)])]).toEqual([
+        row,
+        row.flatMap((k) => (want[k] ? [want[k]] : [])),
+      ])
+    }
   })
   it('hides no abstract’s title: one between the two, a figure’s over the abstract, is none of the texts it is looked for among', () => {
     const said = 'A paragraph of ours'

@@ -2422,17 +2422,19 @@ const POINTS = [
   // before it; a class that sets its caption maker inside its float's environment, after the document began (Elsevier's
   // cas-common: \\@makecaption its figure's or its table's own at the environment's start, 2610.21084v1), has it wrapped again
   // as each float begins (\\@xfloat, every float's way in, its arguments passed on untouched), in the float's own group: an
-  // assignment, no node, nothing where the maker is a wrapper already. A wrapper assigns and expands nothing before the original runs (longtable's sets its \\multispan first), the
-  // label's own tokens and parameters as they were (algorithm2e's \\fnum@algocf reads one). The text is the argument after the
-  // label. An empty one is handed on as it is, for a maker leaves its separator out by a test of its tokens: caption.sty's own
-  // (\\caption@if@empty, in a group of its own, where it is), else whether anything stands after the first, LaTeX's \\ignorespaces
-  // (amsart's \\@cdr). longtable's wrapper, which must expand to its maker's \\multispan, asks nothing, and where caption.sty is,
-  // the maker inside it marks the text. Two makers of one caption
-  // (caption.sty's \\@makecaption hands its label on to \\caption@@make) set two points side by side, nothing between them. Typeset
-  // only (\\protect \\@typeset@protect: nothing in a moving argument or a file); in vertical mode it waits for the paragraph the label begins
-  // (LaTeX's para/begin, once), so that no node is put on a vertical list; never while the gate is off (a list of figures, the
-  // output routine). A measured copy's point goes with its box: the label TeX ships carries one. The label is what TeX set from
-  // the point to the caption's start mark, whatever line it stands on (own/own.ts, PDF-READER §18.34).
+  // assignment, no node, nothing where the maker is a wrapper already. A wrapper assigns and expands nothing before the
+  // original runs (longtable's sets its \\multispan first), the label's own tokens and parameters as they were (algorithm2e's
+  // \\fnum@algocf reads one). The text is the argument after the label. An empty one is handed on as it is, for a maker leaves
+  // its separator out by a test of its tokens: caption.sty's own (\\caption@if@empty, in a group of its own, where it is),
+  // else whether anything stands after the first, LaTeX's \\ignorespaces (amsart's \\@cdr): what does, spelt (\\detokenize),
+  // is compared as a string, and no token of the author's stands in a conditional, which would run it (`{\\iftrue …}`,
+  // `{\\protect\\bf …}`, \\protect here \\relax). longtable's wrapper, which must expand to its maker's \\multispan, asks
+  // nothing, and where caption.sty is, the maker inside it marks the text. Two makers of one caption (caption.sty's
+  // \\@makecaption hands its label on to \\caption@@make) set two points side by side, nothing between them. Typeset only
+  // (\\protect \\@typeset@protect: nothing in a moving argument or a file); in vertical mode it waits for the paragraph the
+  // label begins (LaTeX's para/begin, once), so that no node is put on a vertical list; never while the gate is off (a list of
+  // figures, the output routine). A measured copy's point goes with its box: the label TeX ships carries one. The label is
+  // what TeX set from the point to the caption's start mark, whatever line it stands on (own/own.ts, PDF-READER §18.34).
   // Each point stands before the space it meets (\\axt@tail, below), which what is first in the text looks at: \\label{…} takes the
   // space after it out where one is before it. The end stands as a paragraph's does (`qe`): after the text's last content, before
   // its last glue, kerns and penalties, and before each space more the same way (`… .} }` ends in two); none where a glue that
@@ -2441,7 +2443,7 @@ const POINTS = [
   '\\gdef\\axt@kn{0}\\global\\let\\axt@kw\\@empty\\def\\axt@kpt#1{\\xdef\\axt@kn{\\the\\numexpr\\axt@kn+1\\relax}\\axt@point{k#1\\axt@kn}}\\def\\axt@klate{\\let\\axt@kx\\axt@kw\\global\\let\\axt@kw\\@empty\\ifaxt@off\\else\\ifhmode\\axt@kx\\fi\\fi}',
   '\\protected\\def\\axt@k#1{\\ifaxt@off\\else\\ifhmode\\axt@tail{\\axt@kpt#1}\\else\\ifvmode\\ifdefined\\AddToHookNext\\ifx\\axt@kw\\@empty\\AddToHookNext{para/begin}{\\axt@klate}\\fi\\g@addto@macro\\axt@kw{\\axt@kpt#1}\\fi\\fi\\fi\\fi}\\def\\axt@kf#1{\\ifx\\protect\\@typeset@protect\\axt@k#1\\fi}',
   '\\protected\\def\\axt@ke{\\ifx\\protect\\@typeset@protect\\ifaxt@off\\else\\ifhmode\\axt@kz\\fi\\fi\\fi}\\def\\axt@kz{\\axt@tail{\\if0\\axt@pet\\ifnum\\lastnodetype=11 \\ifnum\\gluestretchorder\\lastskip=\\z@\\begingroup\\axt@kz\\endgroup\\fi\\fi\\else\\axt@kpt z\\fi}}',
-  '\\long\\def\\axt@kg#1#2#3\\@nil{\\ifx\\relax#2\\relax\\else\\let\\caption@ifempty\\@gobbletwo\\fi}\\long\\def\\axt@kq#1{\\begingroup\\ifdefined\\caption@if@empty\\caption@if@empty{#1}\\else\\axt@kg#1\\relax\\relax\\@nil\\fi\\expandafter\\endgroup\\ifx\\caption@ifempty\\@gobbletwo\\expandafter\\@firstoftwo\\else\\expandafter\\@secondoftwo\\fi}\\long\\def\\axt@km#1#2#3{\\axt@kq{#3}{#1{\\axt@kf a#2}{\\axt@kf s#3\\axt@ke}}{#1{\\axt@kf a#2}{#3}}}',
+  '\\long\\def\\axt@kg#1#2#3\\@nil{\\edef\\axt@kt{\\detokenize{#2}}\\ifx\\axt@kt\\@empty\\else\\let\\caption@ifempty\\@gobbletwo\\fi}\\long\\def\\axt@ki#1{\\axt@kg#1{}{}\\@nil}\\long\\def\\axt@kq#1{\\begingroup\\ifdefined\\caption@if@empty\\expandafter\\caption@if@empty\\else\\expandafter\\axt@ki\\fi{#1}\\expandafter\\endgroup\\ifx\\caption@ifempty\\@gobbletwo\\expandafter\\@firstoftwo\\else\\expandafter\\@secondoftwo\\fi}\\long\\def\\axt@km#1#2#3{\\axt@kq{#3}{#1{\\axt@kf a#2}{\\axt@kf s#3\\axt@ke}}{#1{\\axt@kf a#2}{#3}}}',
   '\\def\\axt@kmcw{\\axt@km\\axt@kmc}\\def\\axt@kmfw{\\axt@km\\axt@kmf}\\def\\axt@kmfr{\\ifdefined\\@makecaption\\ifx\\@makecaption\\axt@kmcw\\else\\ifx\\@makecaption\\axt@kmfw\\else\\let\\axt@kmf\\@makecaption\\let\\@makecaption\\axt@kmfw\\fi\\fi\\fi}',
   '\\ifdefined\\AddToHook\\AddToHook{begindocument/end}{\\ifdefined\\@makecaption\\let\\axt@kmc\\@makecaption\\let\\@makecaption\\axt@kmcw\\fi\\ifdefined\\@xfloat\\let\\axt@kxf\\@xfloat\\def\\@xfloat{\\axt@kmfr\\axt@kxf}\\fi\\ifdefined\\LT@makecaption\\let\\axt@klt\\LT@makecaption\\ifdefined\\caption@@make\\long\\def\\LT@makecaption#1#2#3{\\axt@klt#1{\\axt@kf a#2}{#3}}\\else\\long\\def\\LT@makecaption#1#2#3{\\axt@klt#1{\\axt@kf a#2}{\\axt@kf s#3\\axt@ke}}\\fi\\fi\\ifdefined\\floatc@plain\\let\\axt@kfp\\floatc@plain\\def\\floatc@plain{\\axt@km\\axt@kfp}\\fi\\ifdefined\\floatc@ruled\\let\\axt@kfr\\floatc@ruled\\def\\floatc@ruled{\\axt@km\\axt@kfr}\\fi\\ifdefined\\algocf@captiontext\\let\\axt@kac\\algocf@captiontext\\def\\algocf@captiontext{\\axt@km\\axt@kac}\\fi\\ifdefined\\caption@@make\\let\\axt@kcc\\caption@@make\\def\\caption@@make{\\axt@km\\axt@kcc}\\fi\\ifdefined\\@xspace\\let\\axt@xs\\@xspace\\def\\@xspace{\\ifx\\@let@token\\axt@ke\\expandafter\\axt@xk\\else\\expandafter\\axt@xs\\fi}\\def\\axt@xk#1{#1\\futurelet\\@let@token\\@xspace}\\fi}\\fi',
   '\\AtBeginDocument{\\ifdefined\\pgfsys@beginpicture\\let\\axt@pgfbp\\pgfsys@beginpicture\\def\\pgfsys@beginpicture{\\axt@pgfbp\\axt@point{zs}}\\let\\axt@pgfep\\pgfsys@endpicture\\def\\pgfsys@endpicture{\\axt@point{ze}\\axt@pgfep}\\fi}',
