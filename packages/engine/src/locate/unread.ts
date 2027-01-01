@@ -8,7 +8,6 @@ import type { InkGlyph, InkLink, InkPage, TodayInkUnit } from './ink-units.ts'
 import { claimInk, INK_KIND, inkUnitsOf, wide } from './ink-units.ts'
 import type { InstrumentUnit } from '../instrument.ts'
 import { type LedgerPage, ledgerOf, type TodayOwn, type TodayPiece } from './ledger.ts'
-import type { Member } from './work.ts'
 
 /** the glyphs of one such whole that print something, by their index on their page (1-based): its words', and the number before
  *  them, its label; the kind of the unit it is made; whether TeX set it on one line (`row`) */
@@ -18,11 +17,6 @@ export interface Unread {
   label: number[]
   kind: string
   row?: true
-}
-/** a heading, and the paragraph it stands before: once it is made, that one's first glyph on B is `bFirst`, past it */
-export interface Heading extends Unread {
-  body: Member
-  bFirst: number
 }
 
 /** a call of one argument that holds no command and no group */

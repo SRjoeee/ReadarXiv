@@ -14,7 +14,7 @@ import type { DestPoint } from './dests.ts'
 import type { TargetKind } from '@readarxiv/format'
 import type { PaintedFrame } from './frames.ts'
 import type { FloatLine } from './ledger.ts'
-import type { Heading } from './unread.ts'
+import type { Unread } from './unread.ts'
 import type { Word } from './words.ts'
 
 /** where a located unit stands on A against B */
@@ -438,8 +438,9 @@ export interface Work {
   readonly members: Member[]
   readonly units: InstrumentUnit[]
   readonly stats: Located['stats']
-  /** the headings a macro sets before a paragraph the source states without them (unread.ts) */
-  readonly headings: Heading[]
+  /** the headings a macro sets before a paragraph the source states without them (unread.ts), each with that paragraph: once it
+   *  is made, the paragraph's first glyph on B is `bFirst`, past it */
+  readonly headings: (Unread & { body: Member; bFirst: number })[]
   readonly jointPiece: Set<string>
   readonly displays: DisplayLine[]
   readonly floatLines: FloatLine[]
