@@ -323,10 +323,10 @@ const SHARED = {
  * (\noindent) that the paper's blank line ends with nothing in it: TeX drops such a paragraph whole, and a node of ours at its
  * start makes it a line, every line after it one \baselineskip lower than the paper's (a page more in a paper of twenty); the
  * same for an environment begun in a paragraph that holds nothing yet, or a glue alone (which LaTeX's paragraph end takes off).
- * So the marks set nothing where the environment begins (the point `fm<n>` they set there is gone: the author block ends at the
- * abstract's title by its text, packages/engine/src/locate/author-block.ts), and these documents hold that none comes back:
- * the shapes of an abstract's opening, each compiled with the prepare's marked compile's statements too (a paragraph's end, a
- * forced break) and judged as soul's groups are, no text item of the marked compile moved. ONLY=front: these alone
+ * So the marks set nothing where the environment begins (the point `fm<n>` they set there is gone: a class's own heading over
+ * the abstract is named by its text, packages/engine/src/locate/abstract-titles.ts), and these documents hold that none comes
+ * back: the shapes of an abstract's opening, each compiled with the prepare's marked compile's statements too (a paragraph's
+ * end, a forced break) and judged as soul's groups are, no text item of the marked compile moved. ONLY=front: these alone
  */
 const frontBody = (text, open = '\n\n', lead = '') => `${lead}\\begin{abstract}${open}${text}\n\\end{abstract}\n\n${prose(60, i => (i % 9 ? '' : ` $x_{${i}}$`))}.`
 const fronted = (pre, text = `${prose(40, () => '')}.`, open = '\n\n', lead = '') => doc(pre, `\\title{A title}\\author{An author}\\maketitle\n${frontBody(text, open, lead)}`)

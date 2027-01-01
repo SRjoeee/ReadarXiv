@@ -10660,7 +10660,7 @@ bytes it was.
   its column's measure. The maintainer on the parity sheet, 2026-11-08, of 2610.22065v1 p1 (zh), whose ACM reference line
   production ran 16 pt past its column into the gutter: 「这个主站文字超出范围了」 ("here the main site's text runs past its bounds").
 - **The forced break's line** (`marks.ts` BREAKS_TEX; the point class `forced-break`, optional; `ink.ts` FORCED_BREAK, kept apart
-  as `breaks` with `fm<n>`'s and `qe<n>`'s, so that no reader of the marks' points meets it; `facts-pass.ts` readElements).
+  as `breaks`, as `qe<n>`'s are, so that no reader of the marks' points meets it; `facts-pass.ts` readElements).
   LaTeX's `\@gnewline` (every `\\` and `\newline` in a paragraph) sets a point `kb<n>` after its own `\unskip`, before
   `\nobreak\hfil\break`: past the line's last glyph, the kernel's own `\unskip` then finding the point and taking nothing. A
   break the marking gives no mark (an invisible piece) is placed by its neighbours' points as before; inside their window, where
@@ -18139,18 +18139,22 @@ lines) follows it, the original's with it off, translated with it on (the author
   line, MR 5's baseline test: JCAP's "Abstract."); where a graphic no unit owns (an image, a rule, a form's or a picture's text)
   stands between the block's last name or place and that unit, the block ends there (egpubl's teaser and its caption, elsarticle's
   `\hrule` over its abstract's heading), a graphic followed by more of the block being the block's (2610.19159v1's GitHub icon
-  before its places' links); and where TeX begins a front matter environment that is no author's (the abstract, the keywords,
-  IEEEtran's index terms: the marked compile's point `fm<n>` at the environment's before hook, `layout/marks.mjs` POINTS_TEX),
-  the block ends there, so that a heading a class sets for that element from a literal of its own on a line of its own, no babel
-  name (spconf's "ABSTRACT", 2610.20967v1; jmlr's "Abstract", 2610.21201v1), is the element's: the stream alone cannot tell it
-  from the block's own last lines (22065's notes, JCAP's e-mail line), TeX can. The point is armed at the environment's
-  before hook from `\begin{document}` on and set at the start of the next paragraph TeX begins (para/begin: the element's
-  heading or its text), as a babel name's start in vertical mode waits: never a node of the main vertical list, whose
-  `\lastskip` `\addvspace` reads and from which TeX takes nothing back (1706.03762v7's `\begin{abstract}` after a penalty
-  already on the page: "You can't use `\unpenalty` in vertical mode", tried first), so that every position is as before
-  (stage 1a's glyph proofs over the 92 papers below); one an environment sets in a box it keeps (elsarticle's `\absbox`) is set
-  in that box, before its heading; one whose environment keeps its text for the title block (acmart's, REVTeX's abstract) is
-  disarmed where `\maketitle` runs first. A subtitle before the names is the title's. Where the title is drawn inside a pgf picture (a framed
+  before its places' links). A heading a class sets for the abstract from a literal of its own on a line of its own, no babel
+  name (spconf's "ABSTRACT", 2610.20967v1; jmlr's "Abstract", 2610.21201v1), is ink of the stretch as the block's own last
+  lines are (22065's notes, JCAP's e-mail line): the stream cannot tell the two apart, and nothing of the compile is asked to.
+  The word "abstract" alone right over the abstract is named the abstract's title whatever ink it was (§18.131,
+  `locate/abstract-titles.ts`, which reads the page after the block is made); a heading of another word over it is the names'
+  (it follows their toggle and stays as the paper prints it while they are off; none in the 465 stored papers). Until
+  2027-01-01 a mark of the compile said where such an environment begins (the point `fm<n>`, armed at the before hook of the
+  abstract, the keywords and IEEEtran's index terms and set at the start of the next paragraph TeX began; the block ended
+  there). It is gone for what it moved: a node at a paragraph's start makes a line of a paragraph TeX drops whole (an
+  abstract whose class opens it with `\noindent` and whose source goes on with a blank line; an environment begun in a
+  paragraph that holds nothing yet), so our copy set the abstract one `\baselineskip` lower than the paper does, a page more
+  than the original where the last page was full, and the full translation was refused (`cannot-typeset`). The front group of
+  the TeX gate (`lab/pdf/spikes/layout-marks-cases.mjs`, `ONLY=front`) holds that no line comes back at an environment's
+  opening. Read again with the point unseen, the 465 stored compiles give every unit and every page's part as before; the
+  block's stretch takes the heading in (spconf's in eight papers, Interspeech's in two), and each is the abstract's title as
+  before. A subtitle before the names is the title's. Where the title is drawn inside a pgf picture (a framed
   title box: 2604.14228v3's and alta's tcolorbox), the block is the rest of that picture, the frame TeX states its end, every unit
   inside keeping its kind and its run-in label (alta's "Abstract.", "Keywords:"). Its ink (the glyphs no unit owns in it, no
   figure's) is cut into ink units as before and each all of whose glyphs are the block's is of the names (`inknames`), a note's,
