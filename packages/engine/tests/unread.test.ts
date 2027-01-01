@@ -387,7 +387,7 @@ describe('a caption no source unit is', () => {
     expect(run(two).made).toEqual([made('(b) Our second part')])
   })
   it('stands apart from the text beside it, and is no title of it: that text, and the title over it, stay as they were', () => {
-    const said = 'A paragraph at right'
+    const said = 'A paragraph of ours'
     const beside = (kind: string, title: boolean): Case => {
       const t = Number(title)
       return {
@@ -409,6 +409,19 @@ describe('a caption no source unit is', () => {
     expect(para.made).toEqual([made('Figure 1. Caption')])
     expect(para.L.flows).toEqual([[0], [1], [2]])
     expect(para.sources[1]!.join).toBeUndefined()
+    // (the text before it on the row, its paragraph's end between the two)
+    const after = run({
+      lines: [[{ text: said, x: 72, y: 655 }, 1, T], [{ text: 'Figure 1. Caption', x: 200, y: 655 }]],
+      units: [unitOf('para', [text(said)])],
+      points: [
+        ['fs2', 1],
+        ['ka1', 1],
+        ['fe2', 2],
+      ],
+      ends: [0, 1],
+    })
+    expect(after.made).toEqual([made('Figure 1. Caption')])
+    expect(after.L.flows).toEqual([[0], [1], [2]])
     const titled = run(beside('abstract', true))
     expect(titled.L.members.slice(2).map((m) => [m.kind, m.name])).toEqual([
       ['name', 'abstract'],
@@ -429,6 +442,23 @@ describe('a caption no source unit is', () => {
     })
     expect(six).toHaveLength(6)
     expect(sources[0]!.lines.map((l) => l[1])).toEqual([0])
+  })
+  it('changes nothing of the captions the source gives: the page’s columns read by them, the label before one on its row', () => {
+    const body = 'Body words of ours over the whole of the one column of it.'
+    const parts = [0, 1, 2].flatMap((k) => [100, 380].map((x) => ({ text: `(a) Our part ${k}`, x, y: 600 - 30 * k })))
+    const six = run({
+      first: { line: { text: body }, unit: unitOf('para', [text(body)]) },
+      lines: parts.map((l, k) => [l, k + 1, T]),
+      units: parts.map((l) => unitOf('caption', [text(l.text)])),
+    })
+    expect(six.sources.map((m) => m.lines[0]![1])).toEqual([2, 0, 1, 0, 1, 0, 1])
+    const labelled = run({
+      lines: [[{ text: 'Algorithm 1:', x: 72, y: 660 }], [{ text: 'Our own words', x: 150, y: 660 }, 1, T]],
+      units: [unitOf('caption', [text('Our own words')])],
+      ends: [0, 2],
+    })
+    expect(labelled.made).toEqual([plain('Algorithm 1:')])
+    expect(labelled.L.flows).toEqual([[0], [2, 1]])
   })
   it('leaves a block kept as written its ink: a listing’s name after its label', () => {
     refused({

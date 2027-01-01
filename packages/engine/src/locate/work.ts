@@ -423,6 +423,7 @@ interface Pitch {
  * - `headings`: written by 1 placeUnits (place.ts); read by 4 unitsMadeOnA.
  * - `jointPiece`: written by 4 unitsMadeOnA; read by 6 lineGeometry.
  * - `displays`, `floatLines`: written by 4 unitsMadeOnA; read by close.
+ * - `readBy`: written by 4 unitsMadeOnA; read by 4b abstractTitles and 8 frameMeasures.
  * - `trailSep`, `runShared`: written by 2 claimTrails; read by 6 lineGeometry.
  * - `pitch`: written by 3 keepArtefacts; read by 4 unitsMadeOnA.
  * - `flows`, `ties`: written by 13 flowsAndTies; read by 14 rowAligns and close (`flows`), close (`ties`).
@@ -448,6 +449,8 @@ export interface Work {
 
 /** the fields of the record one phase assigns once (Work's comment names each one's writer and readers) */
 interface Assigned {
+  /** the members the page is read by: all but the wholes no source unit is (unread.ts), which change nothing of the others */
+  readBy: readonly Member[]
   trailSep: Map<number, number>
   /** the pieces after an author's name whose ink is the run their first piece holds (trails.ts runOf), by `${unit}|${piece}` */
   runShared: Set<string>

@@ -206,6 +206,8 @@ export type DisplayLine = [number, number, number, number, number, number, numbe
  *  unit is, unread.ts), their indices from `ins.units.length` on (an echo's index, of a source unit or of an ink unit before it, in that one list) */
 export function inkOf(o: InkInput): {
   made: Made[]
+  /** how many of them, the last, are the wholes of unread.ts */
+  wholes: number
   stats: InkStats
   /** the float lines the ledger states (FloatLine; InkStats.ledger counts them all) */
   floatLines: FloatLine[]
@@ -725,6 +727,7 @@ export function inkOf(o: InkInput): {
   return {
     displays,
     made,
+    wholes: last.length,
     stats: {
       ink: ink.length + unread.length,
       kept: kept.length,
