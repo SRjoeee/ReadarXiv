@@ -2213,43 +2213,38 @@ describe('locate: the units no source unit is, made on A by today’s rule', () 
     expect(L.members[1]!.kind).toBe('author')
   })
 
-  it('ends the author block where TeX begins the abstract environment, its literal heading no line of the block (2610.20967v1)', () => {
-    // (spconf's \abstract sets "ABSTRACT" itself, no babel name: the marked compile's point `fm<n>` at the start of the paragraph
-    // the environment begins, on B, kept apart from the marks' points (DocMarks `fronts`), carried onto A before the heading's
-    // first glyph)
-    const text = ['A Title', 'Ann Lee', 'Some University', 'ABSTRACT', 'Abstract text here', 'Body text here']
-    const at = (k: number) => text.slice(0, k).join('').length
-    // (the heading set apart under the block, as the environment's skip sets it)
-    const lines = text.map((t, i) => (i < 3 ? t : { text: t, y: 700 - 12 * i - 24 }))
-    const { B, A } = pair({
-      lines,
-      points: [
-        ['bs1', 0],
-        ['be1', text.join('').length],
-      ],
-    })
-    B.pages[0]!.marks = {
-      paras: [],
-      paraEnds: [],
-      regions: [],
-      pictures: [],
-      fronts: [{ name: 'fm1', glyph: at(3), box: 0 }],
+  it('names the abstract’s title a class sets from a literal of its own under the names, no ink of theirs (2610.20967v1)', () => {
+    // (spconf's \abstract sets "ABSTRACT" itself, no babel name and no unit: ink of the author block's stretch, which no mark of
+    // the compile ends before it, and the one text right before the abstract's)
+    const headed = (word: string) => {
+      const text = ['A Title', 'Ann Lee', 'Some University', word, 'Abstract text here', 'Body text here']
+      // (the heading set apart under the block, as the environment's skip sets it)
+      const lines = text.map((t, i) => (i < 3 ? t : { text: t, y: 700 - 12 * i - 24 }))
+      const { B, A } = pair({
+        lines,
+        points: [
+          ['bs1', 0],
+          ['be1', text.join('').length],
+        ],
+      })
+      const title = { ...unitOf('heading', 'A Title'), title: true as const, front: true as const }
+      const units = [
+        title,
+        unitOf('author', 'Ann Lee'),
+        unitOf('abstract', 'Abstract text here'),
+        unitOf('para', 'Body text here'),
+      ]
+      const ins = instrumentOf(B, units, [[0, 1, -1, -1, 2, 3]])
+      const L = locate(ins, A, align(B, A), { pages: rawOf(A) })
+      const made = L.members.filter((m) => m.unit >= units.length)
+      const textOf = (m: (typeof made)[number]) =>
+        L.units[m.unit]!.content.map((p) => (p.t === 'text' ? p.s : '')).join('')
+      expect(made.find((m) => /University/.test(textOf(m)))!.kind).toBe('inknames')
+      return made.find((m) => new RegExp(word, 'i').test(textOf(m)))
     }
-    const title = { ...unitOf('heading', 'A Title'), title: true as const, front: true as const }
-    const units = [
-      title,
-      unitOf('author', 'Ann Lee'),
-      unitOf('abstract', 'Abstract text here'),
-      unitOf('para', 'Body text here'),
-    ]
-    const ins = instrumentOf(B, units, [[0, 1, -1, -1, 2, 3]])
-    const L = locate(ins, A, align(B, A), { pages: rawOf(A) })
-    const made = L.members.filter((m) => m.unit >= units.length)
-    const textOf = (m: (typeof made)[number]) =>
-      L.units[m.unit]!.content.map((p) => (p.t === 'text' ? p.s : '')).join('')
-    expect(made.find((m) => /University/.test(textOf(m)))!.kind).toBe('inknames')
-    // (the one text right before the abstract's: its title, a name's (§18.131))
-    expect(made.find((m) => /abstract/i.test(textOf(m)))).toMatchObject({ kind: 'name', name: 'abstract' })
+    // (its title, a name's (§18.131); a heading of another word is ink of the names, the toggle's)
+    expect(headed('ABSTRACT')).toMatchObject({ kind: 'name', name: 'abstract' })
+    expect(headed('SUMMARY')).toMatchObject({ kind: 'inknames' })
   })
 
   it('leaves what a class prints from the author data away from the block the text it is (acmart’s reference format)', () => {

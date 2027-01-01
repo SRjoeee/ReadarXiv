@@ -7,10 +7,12 @@
 // less that unit's run-in label (the glyphs before it on its first line, as own/own.ts MR 5 reads a label: JCAP's "Abstract."); and
 // where a graphic no unit owns (an image, a rule, a form's or a picture's text) stands between the block's last name or place
 // and that unit, the block ends at the graphic (egpubl's teaser and its caption under the names, elsarticle's \hrule over its
-// abstract's heading), one followed by more of the block being the block's (an icon before a link of its places); and where TeX
-// begins a front matter environment no author's (the abstract, the keywords: the marked compile's `fm<n>` point), the block
-// ends there, a heading its class sets from a literal of its own, no babel name, on a line of its own before the element's
-// text being the element's (spconf's "ABSTRACT", jmlr's "Abstract"). A subtitle before the names is the title's. Where the title is drawn inside a picture (a framed title box: 2604.14228v3's tcolorbox, the title, the names, the
+// abstract's heading), one followed by more of the block being the block's (an icon before a link of its places). A heading a
+// class sets over that unit from a literal of its own, no babel name and no unit, on a line of its own (spconf's "ABSTRACT",
+// Interspeech's "Abstract"), is ink of the stretch as the names' last lines are, which the stream alone cannot tell it from:
+// the word "abstract" there is named the abstract's title whatever ink it was (abstract-titles.ts), and no mark of the
+// compile says where the abstract's environment begins: a node set there makes a line of a paragraph TeX drops (§19.13).
+// A subtitle before the names is the title's. Where the title is drawn inside a picture (a framed title box: 2604.14228v3's tcolorbox, the title, the names, the
 // abstract and the correspondence line inside one pgf picture), the block is the rest of that picture: its frame is the block's
 // end TeX states; the abstract inside it keeps its own kind as any unit does, and so does every unit's run-in label (alta's
 // "Abstract." and "Keywords:").
@@ -39,9 +41,6 @@ export interface BlockPage {
   graphicBefore?: (j: number) => boolean
   /** whether a glyph no unit owns is of an ink unit of the names (the ink units' rule 8: its letters an author unit's words) */
   named?: (j: number) => boolean
-  /** where TeX begins a front matter environment no author's (the marked compile's `fm<n>` points: the abstract, the keywords),
-   *  each the glyph its point stands before */
-  ends?: readonly number[]
 }
 /** a source unit as the block reads it */
 interface BlockUnit {
@@ -97,11 +96,8 @@ export function authorBlockOf(pages: readonly BlockPage[], units: readonly Block
   let first = -1
   let keep = last
   let graphic = -1
-  // (the first front matter environment TeX begins after the title: one before it, a title block's kept abstract, ends nothing)
   let cut = pg.n
-  for (const e of pg.ends ?? []) if (e > last && e < cut) cut = e
-  const stop = cut
-  for (let j = last + 1; j < stop; j++) {
+  for (let j = last + 1; j < pg.n; j++) {
     const u = pg.owner(j)
     // (a graphic no unit owns: before the glyph, or the glyph a form or a picture shows)
     if (graphic < 0 && first >= 0 && (pg.graphicBefore?.(j) || (u < 0 && (pg.form(j) || pg.pid(j) !== undefined))))
@@ -130,7 +126,7 @@ export function authorBlockOf(pages: readonly BlockPage[], units: readonly Block
     graphic = -1
     break
   }
-  // (a graphic no more of the block followed, up to the page's end or the environment's point)
+  // (a graphic no more of the block followed, up to the page's end)
   if (graphic >= 0) cut = graphic
   const within = (j: number) => first >= 0 && j >= first && j < cut
   return { page, within, has: (j) => within(j) && unowned(j) && !pg.form(j) && pg.pid(j) === undefined }

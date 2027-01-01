@@ -331,7 +331,6 @@ export function inkOf(o: InkInput): {
                 return false
               },
               ...(named ? { named: (j: number) => named(i, j) } : {}),
-              ends: carried[i]!.fronts.map((x) => x.glyph),
             }
           }),
           ins.units,
@@ -1096,8 +1095,6 @@ interface Carried {
   afterB: Int32Array
   regions: { kind: string; from: number; to: number }[]
   pictures: DocPoint[]
-  /** where TeX begins a front matter environment no author's (DocMarks `fronts`) */
-  fronts: DocPoint[]
   /** where TeX ends a line at a forced break (DocMarks `breaks`, B's `kb<n>`): an ink unit's break element (ink-units.ts) */
   breaks: DocPoint[]
 }
@@ -1113,7 +1110,6 @@ export function carry(B: Doc, inkA: Doc, m: Mapping, pageA: Int32Array): Carried
     afterB: new Int32Array(2 * inkA.pages[i]!.glyphs.length).fill(-1),
     regions: [],
     pictures: [],
-    fronts: [],
     breaks: [],
   }))
   B.pages.forEach((pg, p) => {
@@ -1230,10 +1226,6 @@ export function carry(B: Doc, inkA: Doc, m: Mapping, pageA: Int32Array): Carried
     for (const x of marks.pictures) {
       const w = put(x)
       if (w) out[w[0] - 1]!.pictures.push(w[1])
-    }
-    for (const x of marks.fronts ?? []) {
-      const w = put(x)
-      if (w) out[w[0] - 1]!.fronts.push(w[1])
     }
     for (const x of marks.breaks ?? []) {
       const w = put(x)
