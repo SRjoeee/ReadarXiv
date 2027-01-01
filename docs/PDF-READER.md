@@ -7624,19 +7624,30 @@ states, for each, what TeX knows (layout/marks.mjs POINTS_TEX); one move of the 
   TeX typesets). Held by `lab/pdf/spikes/layout-marks-cases.mjs` (a caption's text to its ends), under the four engines: each
   of the four, taken out, moves a line there.
   A point parts a run of text, and the run after it begins at a place of its own, which XeTeX, LuaTeX and dvipdfmx round;
-  under pdfTeX nothing moves. So the words of a macro's caption stand where those of the same caption written in the source
-  do, whose own marks part the run at the same two places. Over 65 documents of ours, 52 of them written both ways, by the
+  under pdfTeX nothing moves. A reader sees arXiv's PDF, never the marked one, which only says where things stand: so what is
+  held is the locate's result, and the distance to what the marks there were make of the same caption written in the source,
+  whose own marks part the run at the same two places. Over 65 documents of ours, 52 of them written both ways, by the
   compile image: at most 0.121 pt from the plain compile under XeLaTeX, 0.0088 under LuaLaTeX and 0.149 under latex, as the
-  marks there were before; no letter, line or page else.
+  marks there were before; no letter, line or page else. floatrow's captions alone had no mark of ours in their text, either
+  way: at most 0.0486 pt where there was none. The locate pairs the two PDFs' glyphs by their order and their key and
+  compares no coordinate of the one with the other's (`align/align.ts`): every member the documents had keeps its words, its
+  glyphs' places, its lines and its cuts, and the marked compile's glyphs moved at random, each by up to 1 pt along both axes
+  or 2 pt along x alone, change none of them. One reading follows the distance as it is, the page's text frame, carried to
+  arXiv's page by the shift most of its glyphs share (`locate/work.ts` framesOnA): on a page that holds nearly nothing but
+  such captions it moves with them, by 0.01 and 0.04 pt in two documents, and the same where the caption is written in the
+  source. And one statement is made more often: of a command that sets no ink, first or last in a caption (`\label`,
+  `\small`), that it set none, for the stream's nearest point, of whatever it is the point (`instrument.ts` boundedEmpty,
+  which passes over none), now stands directly beside it. It is true, and no byte of the bundle changes with it.
 - **Today's reader keeps an own-line label as before.** Today's layer sets a float's relabel as its first line's start; a
   label on a line of its own would be carried into the text's line and its own line left blank, so it relabels a label only
   on its unit's first line (`layer2.mjs` labelOnFirstLine) and keeps any other as the original's ink, as before the label was
   found. v2 lays it as a row of its own (below). The flag is today's layer's alone, no rule of reading: it goes with that layer
   at the cut-over and is never carried into v2.
-- **Each point read by its own reader alone** (stream.mjs `READ_ALONE`): `ka<k>` by own.mjs MR 5 and, with `ks<k>` and `kz<k>`,
-  by `locate/unread.ts`, `fn<n>` by the ledger; every other reading passes over them as over a bracket (the mark sequence an opening alone reads to, headInk's point before, the
-  sequence points, instrument.mjs's stop): 2406.06525v1 p6's cell superscript, an opening alone after its cell's end mark,
-  lost its ink where the caption's label point stood before the next mark.
+- **Each point read by its own reader alone** (stream.mjs `READ_ALONE`): `ka<k>` by own.mjs MR 5 and, with `ks<k>` and
+  `kz<k>`, by `locate/unread.ts`, `fn<n>` by the ledger; every other reading but boundedEmpty's (above) passes over them as
+  over a bracket (the mark sequence an opening alone reads to, headInk's point before, the sequence points, instrument.mjs's
+  stop): 2406.06525v1 p6's cell superscript, an opening alone after its cell's end mark, lost its ink where the caption's
+  label point stood before the next mark.
 - **A label on a line of its own** (`Label.align`, FORMAT 1's optional field). It stands on none of the caption's lines, so the
   part states no `line`, and states how TeX set that line against its measure, read as any line's alignment is (`alignOf`'s
   centring; flush right where it ends at its measure's end and starts within it; else flush left): the label line's own, never
@@ -10357,14 +10368,20 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   lines whose text ends its own paragraph (a blank line before its brace): neither is made. Of the captions counted in §18.34
   6 in 5 papers end in the one and 40 in 22 papers in the other, nearly all of them the source reader's. Nor is one whose
   maker sets the label as a list's mark, jmlr2e's for a caption longer than a line: TeX begins the text's paragraph before it
-  sets the mark, so the text's point stands before the label's. A caption of a code or a name alone stays the original's, its
-  label with it: 2312.01091v1's "Algorithm 1: S-1" and 2608.25210v2's `\caption{\code{top-k-provenance}}`, five in all over
-  the 814 papers of the lab, none in the 465 §18.34 counts. They are plain `\caption`s, of which the source reader makes no
-  unit either. Its test is not the one here, though: it takes two letters together for a word, and a text read off the page
-  is kept where it holds no ordinary word, as a cell's (§18.72), so a caption whose whole text is a name in such a call
-  (`\own{GPT-4}`) would stay where `\caption{GPT-4}` is sent. None of the 814 papers has one. A macro that adds a stop to a
-  word of the sentence (`\honor{Dr} Smith`) is taken for a heading; the papers measured hold none. And a list's mark
-  (`\item`'s "1.", "–", "•", "(a)") is a label by its form, as a heading's number is, for the source reader does not say
+  sets the mark, so the text's point stands before the label's. Two orders more come of captions without words: one of no
+  text, where caption.sty is not loaded, has its label's point alone, and one whose text sets no ink and ends in a line break
+  its label's and its text's; a `\caption*` directly after it, no other point of a caption between, then completes the row
+  for both. Of the first six documents were compiled and none made a wrong unit (the text was a longtable's, the body's
+  already); of the second one was, and the starred caption's text was made with the label of the one before. None of the 161
+  papers compiled has either. One number for a caption's three points would rule both out, at a level more in the writer: it
+  waits for a paper that has one (the coordinator's ruling, 2027-01-02). A caption of a code or a name alone stays the
+  original's, its label with it: 2312.01091v1's "Algorithm 1: S-1" and 2608.25210v2's `\caption{\code{top-k-provenance}}`,
+  five in all over the 814 papers of the lab, none in the 465 §18.34 counts. They are plain `\caption`s, of which the source
+  reader makes no unit either. Its test is not the one here, though: it takes two letters together for a word, and a text
+  read off the page is kept where it holds no ordinary word, as a cell's (§18.72), so a caption whose whole text is a name in
+  such a call (`\own{GPT-4}`) would stay where `\caption{GPT-4}` is sent. None of the 814 papers has one. A macro that adds a
+  stop to a word of the sentence (`\honor{Dr} Smith`) is taken for a heading; the papers measured hold none. And a list's
+  mark (`\item`'s "1.", "–", "•", "(a)") is a label by its form, as a heading's number is, for the source reader does not say
   which units begin an item: `\item \tool{Foo} is a …`, where the reader keeps the call one placeholder, makes Foo a unit. No
   sentence is parted by it: the item's words were a unit beginning with that placeholder before, Foo the original's ink, and
   the same words are sent now. 2608.01465v1's three (`\item \unbar{upper-line}:`) are heads of their items.
