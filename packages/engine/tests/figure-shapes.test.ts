@@ -1,7 +1,13 @@
 // The figure texts' reading of a page's paths (today/figure-text.mjs figureUnitsOf): a page's `shapes` are read while its own
 // figure texts are, and never after, so that a reader may let them go page by page (`done`, locate's ink step: lane mem-back).
 import { describe, expect, it } from 'vitest'
-import { containersOf, type FigureGlyph, figureUnitsOf, type TodayShape } from '../src/locate/figure-text.ts'
+import {
+  closedPath,
+  containersOf,
+  type FigureGlyph,
+  figureUnitsOf,
+  type TodayShape,
+} from '../src/locate/figure-text.ts'
 import { figureLinesOf } from '../src/locate/figure-lines.ts'
 
 /** a page of one word at (100, 100), 10 pt, in a figure, a stroke `at` across from it (its room on the line reads it) */
@@ -190,6 +196,14 @@ describe('figure-text: the closed paths that hold units alone (F3’s container 
     expect(containersOf(pg([rect(1, 83, 676, 117, 698)]), units, 1).map((h: { b: number }) => h.b)).toEqual([])
     // (a box round two of its lines: a node of its own however tight, which holds them; the diamond none)
     expect(containersOf(pg([rect(1, 78, 670, 122, 695)]), units, 1).map((h: { b: number }) => h.b)).toEqual([1])
+  })
+})
+
+describe('closedPath', () => {
+  it('holds a joint closed where its two ends are one point to the hundredth of a unit, however the numbers differ', () => {
+    const triangle = (x: number) => [0, 0, 10, 0, x, 0, 10, 10, 10, 10, 0, 0]
+    expect(closedPath(triangle(10.004))).toBe(true)
+    expect(closedPath(triangle(10.006))).toBe(false)
   })
 })
 

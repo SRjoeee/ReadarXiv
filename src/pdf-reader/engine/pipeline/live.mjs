@@ -5,7 +5,7 @@ import { inAuthorBlock, lastTexLog } from '../source/latex-front.mjs'
 import { authorsTranslated } from '../translate/kept.mjs'
 import { nameCells } from '../translate/mt.mjs'
 import { auxLines, closed, openPaper as openSource } from '@readarxiv/engine/today/compile/live.ts'
-export { stoppedShort, ranThrough, DRAFT_OPTION, NO_DRIVER_GROUP, listsMissing, notFound, bblProvides, probeFiles, markedPreamble, originalFiles } from '@readarxiv/engine/today/compile/live.ts'
+export { stoppedShort, ranThrough, DRAFT_OPTION, NO_DRIVER_GROUP, listsMissing, notFound, bblProvides, probeFiles, originalFiles } from '@readarxiv/engine/today/compile/live.ts'
 
 /** a paper as today's reader keeps it: the engine package's (compile/live.ts openPaper), and `kept`, the units today's name rule
  *  keeps as the original (translate/mt.mjs nameCells: a table's cell or a figure text of names or markup tokens alone). The rebuilt

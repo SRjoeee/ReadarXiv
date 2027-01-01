@@ -137,12 +137,11 @@ export const TOKENS_PAGE = 15_000, SPANNED_PER_TOKEN = 2
  *  PDF units no PDF's */
 export const TOKEN_SCALE = 1000, TOKEN_LIMIT = 100_000
 /** why a part has no layout, as the part records it in place of its layout (`layout: { refused, why }`, `why` WHY_MAX code
- *  units at most), for a reader to say and a sweep to count, never to draw by: TeX's — `compile` (the paper's own source does
- *  not make arXiv's pages here: a missing package, an error of its own, a compile the host stopped; and every cause nobody
- *  judged: a marked original of fewer pages than arXiv's PDF where the host gave the guard no page count, no compile left to
- *  tell whose fault it is, a compile that threw), `texlive` (as compile, the paper declaring another TeX Live year than the
- *  box's), `engine` (a compiler the host does not run, as `engines` or its answer names it) —; ours — `marks` (the marked original is not the paper and the layout guard could not mend it, or the mark probe,
- *  the marks' reading or the maker failed) —; and `carry` (no unit of our compile laid: no page with a unit on it arXiv's
+ *  units at most), for a reader to say and a sweep to count, never to draw by: TeX's — `compile` (the paper does not run through
+ *  here with arXiv's pages: a missing package, an error of its own, one of our marks that the second compile did not take away),
+ *  `texlive` (no longer written; stored records hold it: as compile, the paper declaring another TeX Live year than the box's),
+ *  `engine` (a compiler the host does not run, as `engines` names it) —; ours — `marks` (the mark probe, the marks' reading or
+ *  the maker failed) —; and `carry` (no unit of our compile laid: no page with a unit on it arXiv's
  *  page, layout/make.mjs drawable); BUNDLE 8's, where our compile is no base page — `final` (the final pass of the
  *  marked original failed, or did not place every mark where the draft did, or the compile budget held none), `boxes` (a page
  *  of ours is not arXiv's size, or the page counts differ), `wrap` (our pages could not be wrapped by optional content: layout/

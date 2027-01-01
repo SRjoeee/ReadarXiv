@@ -106,6 +106,17 @@ describe('a unit whose text TeX set turned', () => {
     expect(r.units.get(0)?.turn).toBeUndefined()
     expect(turnedGroups(r)?.[0]?.every((g) => g === null)).toBe(true)
   })
+  it('never gives one unit level text and turned text together, though the turned word is one its source writes', () => {
+    // (the word-for-word check reads a unit's turned glyphs after its level ones, locate/place.ts: with both, out of their order)
+    const pages = [page([{ pt: '0s' }, 'We ', { turned: 'never' }, ' agree.', { pt: '0e' }])]
+    for (const source of ['We never agree.', 'We agree.', 'We agree.never']) {
+      const r = ownOf(pages, { units: [{ kind: 'para', pieces: [text(source)] }], turned: true })
+      expect(turnedGroups(r)?.[0]?.every((g) => g === null)).toBe(true)
+    }
+    // (blank level text is none: the unit's text is its turned word)
+    const r = ownOf([page([{ pt: '0s' }, ' ', { turned: 'never' }, ' ', { pt: '0e' }])], { units: [{ kind: 'para', pieces: [text('never')] }], turned: true })
+    expect(turnedGroups(r)?.[0]).toEqual(Array(5).fill('u0'))
+  })
   it('owns a caption set turned with a reference inside it: the reference’s turned glyph between its points is its placeholder’s', () => {
     const pages = [page([{ pt: '0s' }, { turned: 'Steps of the run, Sect. ' }, { pt: 'p0.1a' }, { turned: '4' }, { pt: 'p0.1b' }, { pt: '0e' }])]
     const units: OwnUnit[] = [{ kind: 'caption', pieces: [text('Steps of the run, Sect. '), ph('\\ref{sec:run}')] }]

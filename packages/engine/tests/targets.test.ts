@@ -483,8 +483,8 @@ describe('a stated box holds the whole of what it names, or the target is not st
     const url: El = { kind: 'symbol', ink: [] }
     const w = workOf([{ ...note(url), classes: [['u', { cls: 'other' }]] }])
     expect(of(w, 'Hfootnote.1', { page: 1, x: 290, y: 110 }).refused).toEqual([['footnote', 'unstated']])
-    // (an inked element of no ink whose class states its text, a text macro's: its glyphs the unit's text)
-    const mac: El = { kind: 'other', ink: [] }
+    // (an inked element of no ink whose text is stated, a macro's: its glyphs the unit's text)
+    const mac: El = { kind: 'other', ink: [], text: 'x' }
     const v = workOf([{ ...note(mac), classes: [['u', { cls: 'umacro', text: 'x' }]] }])
     expect(of(v, 'Hfootnote.1', { page: 1, x: 290, y: 110 }).t).toHaveLength(1)
   })

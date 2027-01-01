@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { markedOfPaper } from '../../packages/engine/src/compile/paper.ts'
 import { openPaper } from '../../packages/engine/src/compile/live.ts'
 import { aheadKey } from '../../packages/engine/src/marks/marks.ts'
-import { docker, runPdflatex } from './helpers/tex'
+import { docker, hostOf, runPdflatex } from './helpers/tex'
 
 // "The marks do not move the page": a marked original as the layout compile makes it (markedOfPaper: the probe, its answers to
 // the marking, the marked compile), against the paper compiled as it is, in the pinned TeX Live image, offline: every text item
@@ -14,9 +14,6 @@ import { docker, runPdflatex } from './helpers/tex'
 // word (TeX hyphenates no word a box follows, and one a mark's whatsit follows) — each in a narrow measure, so that some line
 // breaks in the word it is about
 
-type Request = { main: string; rerun: boolean; overrides: Map<string, Uint8Array> }
-/** a compile in the image: the paper's files and the request's, pdflatex once, or three times where it is rerun */
-const compiler = (files: Map<string, Uint8Array>) => ({ main, rerun, overrides }: Request) => runPdflatex(new Map([...files, ...overrides]), rerun ? 3 : 1, main)
 /** every text item of a PDF, its text and its place, by page */
 const itemsOf = async (pdf: Uint8Array) => {
   const doc = await getDocument({ data: pdf.slice(), verbosity: 0 }).promise
@@ -47,10 +44,10 @@ const pointsOf = async (pdf: Uint8Array) => {
  *  closing one, of the first piece of that source */
 async function compare(tex: string) {
   const files = new Map([['main.tex', new TextEncoder().encode(tex)]])
-  const paper = openPaper(files), compile = compiler(files)
-  const made = await markedOfPaper(paper, { compile: compile as never, final: false })
-  if (!('pdf' in made) || !made.pdf) throw new Error(`no marked original: ${JSON.stringify(made).slice(0, 300)}`)
-  const own = await compile({ main: 'main.tex', rerun: true, overrides: new Map() })
+  const paper = openPaper(files)
+  const made = await markedOfPaper(paper, { compile: hostOf(files).compile })
+  if (!('pdf' in made)) throw new Error(`no marked original: ${made.why}`)
+  const own = await runPdflatex(files)
   const dests = await destsOf(made.pdf)
   const marksOf = (src: string) => {
     for (const [i, u] of paper.units.entries()) for (const [k, p] of (u.pieces as { t: string; src?: string }[]).entries()) if (p.t === 'ph' && p.src === src) return `${dests.has(`axt-p${i}.${k}a`) ? 'a' : ''}${dests.has(`axt-p${i}.${k}b`) ? 'b' : ''}`

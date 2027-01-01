@@ -604,7 +604,6 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
     ...(outline.length ? { outline } : {}),
     ...(numbers.length ? { numbers } : {}),
     ...(input.recovered?.length ? { recovered: input.recovered } : {}),
-    ...(input.ins.made.reduced ? { reduced: true as const } : {}),
     ...(targets.length ? { targets } : {}),
   }
   const { bytes, digest } = write('head', head)

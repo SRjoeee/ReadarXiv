@@ -63,9 +63,10 @@ export interface Member {
   /** the elements (by piece id) of a symbol's class whose ink is not that symbol as its reading draws it (a letter or digit among
    *  its glyphs, or a raise or a drop the reading does not draw): drawn as their ink, a formula's (bundle.ts classed) */
   asInk?: Set<string>
-  /** its elements stated by the text TeX set where the document uses their macro (PieceClass.told, geometry.ts): no glyph of
-   *  theirs, no style read off one */
-  told?: Set<string>
+  /** what each of its commands without ink of its own prints in its text, by piece id, where that is known (place.ts
+   *  readAsItsSource, which held the unit's words to it): the B glyphs of the text that are its, the text TeX was seen to set for it,
+   *  '' nothing. The one reading of it: its element is stated by it (stateSet) */
+  sets?: ReadonlyMap<string, readonly number[] | string>
   /** the share an element's faked small capitals are set at, by its id, where its text is in TeX's case for them (facts.ts
    *  elementCase): its style states it (facts-pass, El.style.sc) */
   smallCaps?: Map<string, number>
@@ -672,12 +673,26 @@ export function classed(el: El, c: PieceClass | undefined, asInk = false): El {
   if (c.colour !== undefined) out.colour = c.colour
   if (c.nested) out.nested = 1
   if (c.tie) out.tie = 1
-  // (a text macro's text, where its own glyphs gave it none: the probe's, what TeX sets for it)
-  if (c.text !== undefined && out.text === undefined && !out.ink.length) out.text = c.text
   return out
 }
 
 export const INKED_CLASSES = new Set(['cite', 'num', 'other', 'display', 'macro', 'umacro'])
+
+/** States an element of no ink, `stated` its class, by what TeX set for it (`set`, Member.sets): '' nothing in the unit's text; the
+ *  text it was seen to set; outside the unit's text, before its start (`outside`, the instrument's): El.keep, its ink never erased.
+ *  Neither, of a class drawn from its ink: its ink was not found, and the typesetter leaves the unit the original's. An empty ink
+ *  read as TeX's nothing would leave 2608.25210v2 p7's algorithm erased under one line, 2402.10294v1's reference [1] drawn without
+ *  its year. A symbol is drawn from its source, but where its sign is in the ink of the piece before it (2509.03767v1's
+ *  `\Ri$\sim$3.9`, its ∼ drawn twice), and where TeX set it before the unit's start, as a space there: the unit's edge the start mark
+ *  passes over, its ink the original's, kept with the label (PDF-READER §18.83; 2610.19159v1's 44 items of a hand-made list,
+ *  `\noindent\textbullet\ The …`, read "• •") */
+export function stateSet(el: El, stated: string, set: readonly number[] | string | undefined, outside: boolean) {
+  if (el.ink.length || el.text !== undefined) return
+  const inked = INKED_CLASSES.has(stated)
+  if (set === '' && inked) el.text = ''
+  else if (outside && (inked || stated === 'symbol' || stated === 'space')) el.keep = 1
+  else if (typeof set === 'string' && (inked || (set === '' && stated === 'symbol'))) el.text = set
+}
 
 /** a unit's pieces by id, spans opened */
 export function piecesOf(content: readonly Piece[], out = new Map<string, Piece>()): Map<string, Piece> {

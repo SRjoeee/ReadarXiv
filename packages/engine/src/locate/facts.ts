@@ -915,7 +915,7 @@ export interface InkBox {
  */
 export function sideOf(
   lines: readonly Line[],
-  foreign: (page: number) => readonly InkBox[],
+  foreign: (l: Line, band: number) => readonly Pick<InkBox, 'x0' | 'x1' | 'y'>[],
   block: (l: Line) => [number, number],
   walls?: (page: number) => readonly InkBox[],
 ): { side: [number, number]; wall: 0 | 1 | 2 | 3 } | undefined {
@@ -931,7 +931,7 @@ export function sideOf(
     let leftWall = false,
       rightWall = false
     const band = 0.4 * (l[10] ?? l[5] - l[6])
-    for (const k of foreign(l[0])) {
+    for (const k of foreign(l, band)) {
       if (k.y === undefined || Math.abs(k.y - l[4]) >= band) continue
       if (k.x1 <= l[2] + 0.01 && k.x1 > left) left = k.x1
       else if (k.x0 >= l[3] - 0.01 && k.x0 < right) right = k.x0

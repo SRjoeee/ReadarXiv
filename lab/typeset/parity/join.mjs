@@ -93,7 +93,7 @@ export function candidateKeptElements(paper, dumps = L1_DUMPS) {
 }
 /**
  * The units the candidate's prepare made no member of the part for, each with its statement (its dump's units of state
- * `unlaid`, not `replaced`: { kind, why }, "unlocated: text past its source"), by today's ord. A unit with no member has no
+ * `unlaid`, not `replaced`: { kind, why }, "unlocated: not its source's words"), by today's ord. A unit with no member has no
  * Page, no facts and no join of v2's: this is what states it. Each joined to the one unit of today's (`today`, today's prepare
  * dump's units: { ord, kind, pieces }) no member is joined to (`joined`, today's ords), of its kind, whose words are its words
  * (wordsOf over each piece's text or source, sameWords: one front end reads as an element what the other reads as text,

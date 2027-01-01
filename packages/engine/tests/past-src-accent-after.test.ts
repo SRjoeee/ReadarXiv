@@ -4,7 +4,7 @@
 // with), so its opening point alone is read to the text after it (followsOf's `want`, the first WANT characters of that text).
 // Compared glyph by glyph in NFKC (stream.ts textStarts, charOf), the spacing accent was a combining mark alone and never the
 // letter "é": the text after the display was not found, its reading LOST, its rows left in the text's range, and the paragraph
-// stayed the original's (`unlocated: text past its source`). Both sides are compared as Unicode decomposes them (NFKD), a mark
+// stayed the original's (`unlocated: not its source's words`). Both sides are compared as Unicode decomposes them (NFKD), a mark
 // set as a glyph of its own standing with its letter. The stream is written here as B ships it (each glyph 5 pt wide at 10 pt),
 // in content of our own.
 import { describe, expect, it } from 'vitest'
