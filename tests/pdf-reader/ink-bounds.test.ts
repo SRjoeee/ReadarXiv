@@ -38,8 +38,31 @@ interface Ink {
   packGlyphs(glyphs: unknown, o?: Rec): unknown
 }
 const NOW = E as unknown as Ink
-const BEFORE = B as unknown as Ink
+/** the copy's answer less its `fronts`: where TeX began a front matter environment (`fm<n>`), a list of its own in the copy and
+ *  no key of the walk's since the marked compile sets no such point (PDF-READER §19.13); no input here holds one */
+function lessFronts(a: Rec): Rec {
+  if (!a || typeof a !== 'object' || !('fronts' in a)) return a
+  const { fronts, ...rest } = a
+  expect(fronts).toEqual([])
+  return rest
+}
+const BEFORE = {
+  ...B,
+  pageInk: (...x: Parameters<Ink['pageInk']>) => lessFronts((B as unknown as Ink).pageInk(...x)),
+  inkReader: (...x: Parameters<Ink['inkReader']>) => {
+    const r = (B as unknown as Ink).inkReader(...x)
+    return { read: (f, a) => r.read(f, a), end: () => lessFronts(r.end()) } satisfies Reader
+  },
+} as unknown as Ink
 const O = OPS as unknown as Record<string, number>
+/** a PDF.js list less the points of a front matter environment's start (`axt-fm<n>`): a marked PDF of the repository made
+ *  before the marked compile stopped setting them holds one, which the copy kept apart and the walk has no reading of */
+function lessFrontPoints(got: List): List {
+  // (an intent's name as PDF.js gives it: a string, or a name's object)
+  const nameOf = (a: unknown) => (typeof a === 'string' ? a : String((a as { name?: unknown } | null)?.name))
+  const keep = Array.from(got.fnArray, (fn, j) => fn !== O.setRenderingIntent || !/^axt-fm\d+$/.test(nameOf((got.argsArray[j] as unknown[] | null)?.[0])))
+  return { fnArray: Array.from(got.fnArray).filter((_, j) => keep[j]), argsArray: Array.from(got.argsArray).filter((_, j) => keep[j]) }
+}
 
 /** a seeded generator (mulberry32): the same inputs on every run */
 function rng(seed: number) {
@@ -309,7 +332,7 @@ function objectsOf(seed: number, withHas: boolean): Objects {
 
 const GLYPH_CHARS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'z', '', undefined, 7] as const
 const FONTS = [['F1'], 'F1', 'F1', 'F1', 'F1', 'F2', 'F3', 'F4', 'F4', 'FV', 'FW', 'FI', 'T3', 'T3', 'T3', 'T3', 'T3o', 'T3x', 'T3n', 'T3t', 'S', 'N', 'Z', 'X', 'missing', 5, undefined]
-const POINTS = ['zs', 'ze', 'q1', 'q2', 'qe1c', 'qe2j', 'fm1', 'cds1', 'cde1', 'dps2', 'dpe2', 'dts3', 'dte3', 'dms4', 'dme4', 'bs1', 'be1', 'm1', 'x.y-2']
+const POINTS = ['zs', 'ze', 'q1', 'q2', 'qe1c', 'qe2j', 'm2', 'cds1', 'cde1', 'dps2', 'dpe2', 'dts3', 'dte3', 'dms4', 'dme4', 'bs1', 'be1', 'm1', 'x.y-2']
 /** a synthetic page's list: scenes of text, paths, forms, groups, annotations, images and points, with arguments of every shape
  *  PDF.js writes and of shapes it does not (a short or absent argument, a container of another kind), unbalanced at random */
 function listOf(next: () => number): List {
@@ -545,8 +568,7 @@ describe("pageInk's walk reads every page of the repository's PDFs as it did bef
       const doc = await task.promise
       for (let p = 1; p <= doc.numPages; p++) {
         const page = await doc.getPage(p)
-        const got = (await page.getOperatorList()) as unknown as List
-        const list = { fnArray: [...got.fnArray], argsArray: [...got.argsArray] }
+        const list = lessFrontPoints((await page.getOperatorList()) as unknown as List)
         const objs = page.commonObjs as unknown as Objects
         expect(inkDifference(list, objs, [1, 1000]), `${f} page ${p}`).toBeNull()
         glyphs += (BEFORE.pageInk(O, list, objs, { rotate: 0 }).glyphs as unknown[]).length

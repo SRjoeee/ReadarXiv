@@ -150,57 +150,6 @@ describe.skipIf(!docker)("a heading's marks through what a class does with its t
   }, 1_800_000)
 })
 
-describe.skipIf(!docker)("what the marks read at \\maketitle is no hook on the paper's command", () => {
-  // (a class that sets its title as the document begins leaves \\maketitle \\relax, one that names its command otherwise never
-  // defines it: LaTeX hangs no generic hook on it, and said so in every compile of ours)
-  it.concurrent.each([
-    ['a title set as the document begins', '\\AtBeginDocument{\\maketitle}', ''],
-    ['a class with no such command', '\\let\\maketitle\\relax', ''],
-    ['a command whose text TeX cannot read again', '\\catcode`\\!=11 \\let\\our!title\\maketitle\\def\\maketitle#1.{\\our!title}\\catcode`\\!=12 ', '\\maketitle.\n'],
-  ])('%s: the marked compile has no error', async (_, preamble, title) => {
-    const r = await prepared(`\\documentclass{article}
-\\title{Our own title}\\author{Ann Author}\\date{}
-${preamble}
-\\begin{document}
-${title}\\begin{abstract}Our own abstract.\\end{abstract}
-Our own paragraph.
-\\end{document}
-`)
-    expect(r.log.match(/^! .*/gm) ?? []).toEqual([])
-    expect((await pointsOf(r.pdf)).get('fm1')).toBe(1)
-    expect(await itemsOf(r.pdf)).toEqual(await itemsOf(r.own))
-  }, 300_000)
-
-  // (a template that stores the command before it runs it: the wrap of ours is protected as LaTeX's commands that must not
-  // expand there are)
-  const HEADING = '{\\noindent Our own heading.\\par}'
-  it.concurrent.each([
-    ['a protected title, stored by \\edef', `\\protected\\def\\maketitle${HEADING}`, '\\edef\\go{\\maketitle}\\go'],
-    ['the same in a command of the paper\'s', `\\protected\\def\\maketitle${HEADING}\\def\\emit{\\edef\\go{\\maketitle}\\go}`, '\\emit'],
-    ['a title LaTeX made a document command', `\\RenewDocumentCommand\\maketitle{}${HEADING}`, '\\edef\\go{\\maketitle}\\go'],
-    ['the same in a command of the paper\'s own', `\\RenewDocumentCommand\\maketitle{}${HEADING}\\def\\emit{\\edef\\go{\\maketitle}\\go}`, '\\emit'],
-    ["a protected title, stored by LaTeX's \\protected@edef", `\\protected\\def\\maketitle${HEADING}\\makeatletter\\def\\emit{\\protected@edef\\go{\\maketitle}\\go}\\makeatother`, '\\emit'],
-    ['a robust title, stored so', `\\DeclareRobustCommand\\maketitle${HEADING}\\makeatletter\\def\\emit{\\protected@edef\\go{\\maketitle}\\go}\\makeatother`, '\\emit'],
-  ])('%s: it is run as the paper runs it', async (_, preamble, title) => {
-    const r = await prepared(`\\documentclass{article}\n${preamble}\n\\begin{document}\n${title}\n\nOur own paragraph.\n\\end{document}\n`)
-    expect(r.log.match(/^! .*/gm) ?? []).toEqual([])
-    expect(await itemsOf(r.pdf)).toEqual(await itemsOf(r.own))
-  }, 300_000)
-
-  it.concurrent('an abstract the class keeps for its title: no point where the title begins', async () => {
-    const r = await prepared(`\\documentclass{article}
-\\title{\\leavevmode Our own title}\\author{Ann Author}\\date{}
-\\RenewDocumentEnvironment{abstract}{+b}{\\gdef\\ourabstract{#1}}{}
-\\begin{document}
-\\begin{abstract}Our own abstract.\\end{abstract}
-\\maketitle
-\\ourabstract
-\\end{document}
-`)
-    expect((await pointsOf(r.pdf)).has('fm1')).toBe(false)
-  }, 300_000)
-})
-
 describe.skipIf(!docker)('the compile these tests read', () => {
   it('a final pass that dies is said, with its number and TeX\'s exit code: an earlier pass\'s PDF is not taken for it', async () => {
     // (a document of our own that counts its passes in a file of its own and stops TeX at its third: the second pass's PDF

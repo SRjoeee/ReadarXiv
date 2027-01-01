@@ -28,7 +28,10 @@
 //                                                                  the run-in leads' stream case, F; ONLY=dvi: the DVI
 //                                                                  cases alone, every document under latex; ONLY=soul:
 //                                                                  soul's groups alone, marked by the rebuilt engine;
-//                                                                  ONLY=shared: the names shared with the packages alone)
+//                                                                  ONLY=shared: the names shared with the packages alone;
+//                                                                  ONLY=front: the front matter environments alone;
+//                                                                  CASES=<regex>: of the rebuilt groups, the documents so
+//                                                                  named; HYPER=0: none of them with hyperref)
 // NATIVE_TEX=1 compiles with this machine's TeX Live in place of Docker's (lab/pdf/spikes/native-tex/: its NATIVE_TEX_BIN,
 // NATIVE_TEXMFLOCAL and NATIVE_TEXMFVAR), the jobs one after another as in the container; a compile so is not the image's
 // package versions byte for byte
@@ -71,6 +74,8 @@ const DVI_ONLY = process.env.ONLY === 'dvi'
 const SOUL_ONLY = process.env.ONLY === 'soul'
 /** the names shared with the packages alone (SHARED) */
 const SHARED_ONLY = process.env.ONLY === 'shared'
+/** the front matter environments alone (FRONT) */
+const FRONT_ONLY = process.env.ONLY === 'front'
 /** this machine's TeX Live in place of Docker's */
 const NATIVE = process.env.NATIVE_TEX === '1'
 const dir = mkdtempSync(join(tmpdir(), 'layout-marks-cases-'))
@@ -313,6 +318,44 @@ const SHARED = {
   "shared: a formula and a citation on ulem's line": doc('\\usepackage[normalem]{ulem}', `${prose(4, () => '')} \\uline{${prose(12, i => (i % 3 ? '' : ` $x_{${i}}$\\hspace{3pt}~\\emph{one}`))}} ${prose(6, () => '')}\\cite{a}.\n\n${BIB}`),
   'shared: numbered lines': doc('\\usepackage{lineno}\\linenumbers', `${prose(30, i => (i % 4 ? '' : ` \\emph{one} $x_{${i}}$`))}\\\\[2pt] \\textit{f}\\cite{a} ${prose(9, () => '')}\\pagebreak[1] $y$ ${prose(9, () => '')}.\n\n${BIB}`),
 }
+/**
+ * A front matter environment (the abstract) and the paragraphs TeX builds. A class's abstract may begin a paragraph of its own
+ * (\noindent) that the paper's blank line ends with nothing in it: TeX drops such a paragraph whole, and a node of ours at its
+ * start makes it a line, every line after it one \baselineskip lower than the paper's (a page more in a paper of twenty); the
+ * same for an environment begun in a paragraph that holds nothing yet, or a glue alone (which LaTeX's paragraph end takes off).
+ * So the marks set nothing where the environment begins (the point `fm<n>` they set there is gone: a class's own heading over
+ * the abstract is named by its text, packages/engine/src/locate/abstract-titles.ts), and these documents hold that none comes
+ * back: the shapes of an abstract's opening, each compiled with the prepare's marked compile's statements too (a paragraph's
+ * end, a forced break) and judged as soul's groups are, no text item of the marked compile moved. ONLY=front: these alone
+ */
+const frontBody = (text, open = '\n\n', lead = '') => `${lead}\\begin{abstract}${open}${text}\n\\end{abstract}\n\n${prose(60, i => (i % 9 ? '' : ` $x_{${i}}$`))}.`
+const fronted = (pre, text = `${prose(40, () => '')}.`, open = '\n\n', lead = '') => doc(pre, `\\title{A title}\\author{An author}\\maketitle\n${frontBody(text, open, lead)}`)
+/** a heading TeX sets as a box of the vertical list, no paragraph of its own */
+const SUMMARY = '\\par\\centerline{\\bfseries Summary}\\vspace{6pt}'
+const FRONT = {
+  // (the shape of the paper that gained a page: \noindent\itshape, then the paper's blank line)
+  'front: an environment whose own first paragraph is empty': fronted('\\renewenvironment{abstract}{\\par\\centerline{\\bfseries Summary}\\vspace{6pt}\\noindent\\itshape\\ignorespaces}{\\par}'),
+  'front: an environment that begins with its heading': fronted(''),
+  'front: an environment begun in a paragraph that has nothing yet': fronted('', undefined, '\n', '\\noindent'),
+  'front: a heading of a word of the class before a vertical space': fronted('\\renewenvironment{abstract}{\\begin{center}{\\bfseries\\large Summary\\vspace{-.5em}\\vspace{2pt}}\\end{center}}{\\par}', undefined, '\n'),
+  'front: an environment begun inside a paragraph that holds something': fronted('\\renewenvironment{abstract}{{\\bfseries Summary.}\\enspace\\ignorespaces}{\\par}', undefined, '\n', '\\noindent Opening words '),
+  // (the class's own \trivlist takes the glue off and ends the paragraph: TeX builds no line for it, nor with the marks)
+  'front: an environment begun in a paragraph that holds a glue alone': fronted('', undefined, '\n', '\\noindent\\quad'),
+  'front: a first paragraph of a label alone before the heading': fronted('\\renewenvironment{abstract}{\\par\\noindent\\label{abs}\\par\\noindent{\\bfseries Summary}\\par\\noindent\\ignorespaces}{\\par}', undefined, '\n'),
+  'front: a first paragraph of a rule alone before the heading': fronted('\\renewenvironment{abstract}{\\par\\noindent\\rule{\\linewidth}{0.4pt}\\par\\noindent{\\bfseries Summary}\\par\\noindent\\ignorespaces}{\\par}', undefined, '\n'),
+  // (a list's first paragraph takes its last box off, the indentation's: \noindent leaves it none to take)
+  'front: an unindented first paragraph in a list': fronted(`\\renewenvironment{abstract}{${SUMMARY}\\list{}{\\itemindent 2em\\leftmargin 2em\\rightmargin 2em}\\item\\relax\\noindent\\ignorespaces}{\\endlist}`, undefined, '\n'),
+  'front: a first paragraph that ends in a raised box': fronted(`\\renewenvironment{abstract}{${SUMMARY}\\noindent\\ignorespaces}{\\par}`, `${prose(12, () => '')} \\raisebox{3pt}{up}%`, '\n'),
+  'front: a heading run in with its text': fronted('\\renewenvironment{abstract}{\\par\\noindent{\\bfseries Summary.}\\enspace\\ignorespaces}{\\par}', undefined, '\n'),
+  // (a forced break ends the heading's line: the statements' point of it, `kb<n>`)
+  'front: a heading and its text in one paragraph, on two lines': fronted('\\renewenvironment{abstract}{\\par\\noindent{\\bfseries Summary}\\\\\\ignorespaces}{\\par}', undefined, '\n'),
+  'front: a forced break in a box the class measures, before the heading': fronted('\\renewenvironment{abstract}{\\par\\noindent\\settowidth{\\dimen0}{Summary\\\\Details}{\\bfseries Summary}\\\\\\ignorespaces}{\\par}', undefined, '\n'),
+  'front: a spacing macro of the kernel kept in an edef by the class': fronted('\\makeatletter\\renewenvironment{abstract}{\\par\\noindent{\\bfseries Summary\\relax\\edef\\keptsp{\\@bsphack}\\keptsp\\@esphack}\\par\\noindent\\ignorespaces}{\\par}\\makeatother', undefined, '\n'),
+  'front: an indented first paragraph under a heading box': fronted(`\\renewenvironment{abstract}{${SUMMARY}}{\\par}`, undefined, '\n'),
+  // (classes that set the abstract in a box of their own, or keep it for the title block)
+  'front: elsarticle': doc('', `\\begin{frontmatter}\\title{A title}\\author{An author}\n${frontBody(`${prose(40, () => '')}.`, '\n').replace('\\end{abstract}\n', '\\end{abstract}\n\\end{frontmatter}\n')}`, '\\documentclass{elsarticle}'),
+  'front: revtex': doc('', `\\title{A title}\\author{An author}\n${frontBody(`${prose(40, () => '')}.`, '\n').replace('\\end{abstract}\n', '\\end{abstract}\n\\maketitle\n')}`, '\\documentclass{revtex4-2}'),
+}
 
 // ---------------------------------------------------------------- compiling
 /** each job in its own directory, all in one container: `passes` runs of `engine`, the terminal kept. XeLaTeX's own run
@@ -341,7 +384,7 @@ function queue(name, src, { engine = 'pdflatex', passes = 2, variants = ['v0', '
   if (engine === 'latex') files = { ...files, '00README.json': JSON.stringify({ sources: [{ usage: 'toplevel', filename: 'main.tex' }], process: { compiler: 'latex' } }) }
   const all = new Map([['main.tex', new TextEncoder().encode(src)], ...Object.entries(files).map(([f, t]) => [f, new TextEncoder().encode(t)])])
   const paper = rebuilt ? openRebuilt(all) : openPaper(all)
-  if ((SOUL_ONLY && !name.startsWith('soul-')) || (SHARED_ONLY && !name.startsWith('shared-')) || (STREAM_ONLY && !name.startsWith('stream-')) || (RUNIN_ONLY && !name.startsWith('stream-F-')) || (NAMES_ONLY && !name.startsWith('names-')) || (UNMARK_ONLY && !name.startsWith('unmark-')) || (WRAPPERS_ONLY && !name.startsWith('wrappers-')) || (LOST_ONLY && !name.startsWith('stay-an-inline-formula-first-after-a-display') && !name.startsWith('stay-a-piece-first-after-a-display') && !name.startsWith('stay-a-paper-s-macro-first-after-a-display') && !/^stay-(?:a-display-of-the-paper-s-own-after-a-display|two-displays-in-a-row|a-macro-that-sets-nothing-after-a-display|an-environment-that-skips-the-spaces-after-it|a-display-inside-a-paragraph-and-one-ending-it)(?:-|$)/.test(name) && !name.startsWith('stay-a-superscript-or-a-box-glued-to-a-word') && !name.startsWith('stream-E-')) || (DVI_ONLY && !/-latex(?:-hyperref)?$/.test(name))) return paper
+  if ((SOUL_ONLY && !name.startsWith('soul-')) || (SHARED_ONLY && !name.startsWith('shared-')) || (FRONT_ONLY && !name.startsWith('front-')) || (STREAM_ONLY && !name.startsWith('stream-')) || (RUNIN_ONLY && !name.startsWith('stream-F-')) || (NAMES_ONLY && !name.startsWith('names-')) || (UNMARK_ONLY && !name.startsWith('unmark-')) || (WRAPPERS_ONLY && !name.startsWith('wrappers-')) || (LOST_ONLY && !name.startsWith('stay-an-inline-formula-first-after-a-display') && !name.startsWith('stay-a-piece-first-after-a-display') && !name.startsWith('stay-a-paper-s-macro-first-after-a-display') && !/^stay-(?:a-display-of-the-paper-s-own-after-a-display|two-displays-in-a-row|a-macro-that-sets-nothing-after-a-display|an-environment-that-skips-the-spaces-after-it|a-display-inside-a-paragraph-and-one-ending-it)(?:-|$)/.test(name) && !name.startsWith('stay-a-superscript-or-a-box-glued-to-a-word') && !name.startsWith('stream-E-')) || (DVI_ONLY && !/-latex(?:-hyperref)?$/.test(name))) return paper
   queued.push({ name, paper, engine, passes, variants, own, trace, files: all, rebuilt })
   return paper
 }
@@ -357,7 +400,9 @@ function prepare() {
       // whose box begins apart, the pieces a carrier stands before, the macros that read nothing past their arguments)
       const log = lastTexLog(read(`${q.name}-probe`, 'log', 'latin1') ?? '')
       const { inkless, apart } = readInkAnswers(log, q.paper.units)
-      const marked = { layout: REBUILT_CLASSES, switches: rebuiltSwitches(log, rebuiltSamples(q.paper.units, q.paper.project.complete)), inkless, complete: completeCalled(q.paper.units, q.paper.project.complete), apart, quiet: readDisplayProbe(log, carrySamples(q.paper.units)) }
+      // (the front matter environments' documents with the statements the prepare's marked compile makes: a paragraph's end
+      // and a forced break's point are theirs)
+      const marked = { layout: REBUILT_CLASSES, switches: rebuiltSwitches(log, rebuiltSamples(q.paper.units, q.paper.project.complete)), inkless, complete: completeCalled(q.paper.units, q.paper.project.complete), apart, quiet: readDisplayProbe(log, carrySamples(q.paper.units)), ...(q.name.startsWith('front-') ? { statements: true } : {}) }
       for (const v of q.variants) {
         const d = join(dir, `${q.name}-${v}`)
         mkdirSync(d, { recursive: true })
@@ -446,9 +491,13 @@ function dviOf(name) {
   }
   return pages
 }
-/** what two latex jobs' TeX set otherwise (dviOf): the pages, then each character or rule not where the other has it */
-function dviMoved(a, b) {
+/** what two latex jobs' TeX set otherwise (dviOf): the pages, then each character or rule not where the other has it. A
+ *  listing counts only while it holds the pages its job's PDF has (`pages`: the two PDFs' counts): where dvitype is missing
+ *  or failed main.typ holds its complaint and no page, and two listings of no page are not two that agree */
+function dviMoved(a, b, pages) {
   if (!a || !b) return ['no DVI listing']
+  const unread = [a, b].flatMap((x, i) => (x.length && x.length === pages[i] ? [] : [`the ${i ? 'second' : 'first'} DVI listing holds ${x.length} pages, its PDF ${pages[i]}`]))
+  if (unread.length) return unread
   if (a.length !== b.length) return [`${a.length} pages → ${b.length}`]
   const out = []
   a.forEach((pa, p) => { const pb = b[p]; if (pa.length !== pb.length) out.push(`page ${p + 1}: ${pa.length} items → ${pb.length}`); else pa.forEach((x, i) => { if (x !== pb[i]) out.push(`page ${p + 1} ${x} → ${pb[i]}`) }) })
@@ -456,10 +505,11 @@ function dviMoved(a, b) {
 }
 const READ_LINE = /^(?:AXT-|Missing character: |! LaTeX Error: Unicode character )/
 /** what the layout marks themselves write to the log (LAYOUT_TEX: a unit's alignment, a run's colour, a column's body as TeX
- *  shipped it, a cell's end (\\axt@te); refsTex: a label's type and its names), which v0, with none of them, cannot write: their
- *  readings, not something they change (AXT-BODY since 70232b1c0, the references' since refsTex and AXT-CELL since the cells'
- *  statements: every case's check read them as changes, a cell's case at the base among them) */
-const MARKS_OWN_LINE = /^AXT-(?:ALIGN|COLOUR|BODY|REF|REFNAME|REFLANG|CELL) /
+ *  shipped it, a cell's end (\\axt@te), a unit's skips where they change; refsTex: a label's type and its names; and, in the
+ *  documents compiled with them, STATEMENTS_TEX: a separation, a glue, a measure, a whole page), which v0, with none of them,
+ *  cannot write: their readings, not something they change (AXT-BODY since 70232b1c0, the references' since refsTex and
+ *  AXT-CELL since the cells' statements: every case's check read them as changes, a cell's case at the base among them) */
+const MARKS_OWN_LINE = /^AXT-(?:ALIGN|COLOUR|BODY|REF|REFNAME|REFLANG|CELL|SKIPS|SECT|GLUE|MEASURE|WHOLE) /
 /** the log lines the run reads (live.mjs readingsOf) but the layout marks' own, and LaTeX's warnings and errors */
 const readLog = name => lastTexLog(read(name, 'log', 'latin1') ?? '').split('\n').filter(l => (READ_LINE.test(l) && !MARKS_OWN_LINE.test(l)) || /^(?:LaTeX|Package \S+|Class \S+) Warning|^! /.test(l))
 const errorsOf = name => (read(name, 'log', 'latin1') ?? '').match(/^! .*/gm) ?? []
@@ -473,9 +523,10 @@ for (const [name, src, engine] of stays) {
   queue(stayKey(name, engine), src, { engine })
   queue(`${stayKey(name, engine)}-hyperref`, src.replace('\n\\begin{document}', '\n\\usepackage{hyperref}\n\\begin{document}'), { engine })
 }
-/** each document of SOUL and SHARED under each engine (latex too), with hyperref and without, read and marked by the rebuilt engine */
-const REBUILT = { ...SOUL, ...SHARED }
+/** each document of SOUL, SHARED and FRONT under each engine (latex too), with hyperref and without, read and marked by the rebuilt engine */
+const REBUILT = { ...SOUL, ...SHARED, ...FRONT }
 const souls = Object.keys(REBUILT).flatMap(name => [...ENGINES3, 'latex'].flatMap(engine => [false, true].map(hyper => [name, engine, hyper])))
+  .filter(([n, , h]) => (!process.env.CASES || new RegExp(process.env.CASES).test(n)) && !(process.env.HYPER === '0' && h))
 const soulKey = (name, engine, hyper) => `${name.split(':')[0]}-${Object.keys(REBUILT).indexOf(name)}-${engine}${hyper ? '-hyperref' : ''}`
 for (const [name, engine, hyper] of souls) {
   const v = REBUILT[name], src = typeof v === 'string' ? v : v.src
@@ -924,7 +975,7 @@ const bareSoulMarks = text => {
   }
   return out
 }
-for (const [name, engine, hyper] of SOUL_ONLY || SHARED_ONLY ? souls.filter(([n]) => n.startsWith(`${process.env.ONLY}:`)) : !(STREAM_ONLY || NAMES_ONLY || UNMARK_ONLY || WRAPPERS_ONLY || LOST_ONLY || DVI_ONLY) ? souls : []) {
+for (const [name, engine, hyper] of SOUL_ONLY || SHARED_ONLY || FRONT_ONLY ? souls.filter(([n]) => n.startsWith(`${process.env.ONLY}:`)) : !(STREAM_ONLY || NAMES_ONLY || UNMARK_ONLY || WRAPPERS_ONLY || LOST_ONLY || DVI_ONLY) ? souls : []) {
   const key = soulKey(name, engine, hyper), label = `${name} (${engine}${hyper ? ', with hyperref' : ''})`
   const [p, a, b] = [await pdfOf(`${key}-plain`), await pdfOf(`${key}-v0`), await pdfOf(`${key}-v1`)]
   if (!p || !a || !b) { check(`${label}: a PDF of the paper, v0 and v1`, false, JSON.stringify({ plain: !!p, v0: !!a, v1: !!b })); continue }
@@ -932,7 +983,7 @@ for (const [name, engine, hyper] of SOUL_ONLY || SHARED_ONLY ? souls.filter(([n]
   check(`${label}: no error in the paper's compile, v0 or v1`, !errors.length, JSON.stringify(errors.slice(0, 4)))
   if (engine === 'latex') {
     // (under latex what TeX set is its DVI, every character and rule to the sp)
-    const dp = dviMoved(dviOf(`${key}-plain`), dviOf(`${key}-v1`)), d0 = dviMoved(dviOf(`${key}-v0`), dviOf(`${key}-v1`))
+    const dp = dviMoved(dviOf(`${key}-plain`), dviOf(`${key}-v1`), [p.pages.length, b.pages.length]), d0 = dviMoved(dviOf(`${key}-v0`), dviOf(`${key}-v1`), [a.pages.length, b.pages.length])
     check(`${label}: TeX's DVI of v1 the paper's and v0's`, !dp.length && !d0.length, JSON.stringify({ paper: dp.slice(0, 4), v0: d0.slice(0, 4) }))
   } else {
     const mp = moved(p, b), m0 = moved(a, b)
@@ -955,7 +1006,7 @@ for (const [name, engine, hyper] of SOUL_ONLY || SHARED_ONLY ? souls.filter(([n]
   check(`${label}: no mark of ours bare in a soul argument; every boxed formula's points set`, !bare.length && boxed.size > 0 && !unset.length, JSON.stringify({ bare: bare.slice(0, 2), boxed: boxed.size, written: written.length, unset: unset.slice(0, 6) }))
   console.log(`note ${label}: ${boxed.size} boxed formulas, ${written.length} of their points written, ${written.length - unset.length} set; ${[...b.dests.keys()].length} points in all`)
 }
-if (SOUL_ONLY || SHARED_ONLY) {
+if (SOUL_ONLY || SHARED_ONLY || FRONT_ONLY) {
   if (!process.env.KEEP) rmSync(dir, { recursive: true, force: true })
   console.log(failed ? `${failed} failed` : 'all ok')
   process.exit(failed ? 1 : 0)
@@ -985,7 +1036,7 @@ for (const [name, , engine] of stays) {
     const marks = [...b.dests.keys()].filter(k => /^(?:[pth]\d|n\d+\.\d+[ab])/.test(k)).length
     if (engine === 'latex') {
       // (under latex what TeX set is its DVI, every character and rule to the sp; the PDF dvipdfmx draws of it a note)
-      const dm = dviMoved(dviOf(`${key}-v0`), dviOf(`${key}-v1`))
+      const dm = dviMoved(dviOf(`${key}-v0`), dviOf(`${key}-v1`), [a.pages.length, b.pages.length])
       check(`${label}: TeX's DVI`, !dm.length && !newErrors.length && marks > 0, JSON.stringify({ moved: dm.slice(0, 6), newErrors, layoutMarks: marks }))
       if (m.length) console.log(`note ${label}: dvipdfmx draws ${m.length} text items otherwise, e.g. ${m.slice(0, 2).join('; ')}`)
     } else check(label, !m.length && !newErrors.length && marks > 0, JSON.stringify({ moved: m.slice(0, 6), newErrors, layoutMarks: marks }))
@@ -1268,7 +1319,7 @@ for (const s of NAMES_ONLY || UNMARK_ONLY || WRAPPERS_ONLY ? [] : LOST_ONLY ? st
     const tol = s.engine === 'xelatex' ? 0.002 : 0.001
     if (s.engine === 'latex') {
       // (under latex what TeX set is its DVI, to the sp; dvipdfmx draws a glyph with no special before it by its own reckoning)
-      const dm = dviMoved(dviOf(`${s.key}-v1`), dviOf(`${s.key}-v1np`))
+      const dm = dviMoved(dviOf(`${s.key}-v1`), dviOf(`${s.key}-v1np`), [a.pages.length, b.pages.length])
       check(`${label}: TeX's DVI the same as the compile's with no point, every destination the same`, !dm.length && JSON.stringify(a.dests) === JSON.stringify(b.dests) && points > a.dests.length, JSON.stringify({ moved: dm.slice(0, 6), dests: [a.dests.length, b.dests.length], points }))
       console.log(`note ${label}: dvipdfmx's glyphs and boxes ${d.why ?? `within ${d.worst.toFixed(4)} pt of the compile with no point, ${d.over} past 0.001`}`)
     } else check(`${label}: every glyph and box within ${tol} pt of the compile with no point, every destination the same`, !d.why && d.worst <= tol && JSON.stringify(a.dests) === JSON.stringify(b.dests) && points > a.dests.length, JSON.stringify({ ...d, dests: [a.dests.length, b.dests.length], points }))
