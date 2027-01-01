@@ -10291,8 +10291,11 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   - **All of it or none**: every glyph, every box painted among them and every link over a part of them has its place in the one
     unit the ink units' maker cuts of them, and no two glyphs set one over the other are in two of its pieces. Anything else
     leaves the whole the original's. 2509.01799v2's six captions with `\bar{v}` are so left: the page's bar is a glyph of the
-    text face, its letter a formula's, and a translation would set them apart.
-  The paragraph after such a heading is laid from where the translated heading ends, as after any run-in head. Not read: a
+    text face, its letter a formula's, and a translation would set them apart; and 2509.02920v1's Figure 3, whose words soul
+    highlights, the highlight boxes of no unit's. A link over a number holds the letter set against it too ("5" of "Fig. 5a"):
+    the maker makes no group that parts a word, and the link of `\ref{…}a` had none.
+  The paragraph after such a heading is laid from where the translated heading ends, as after any run-in head, and at one size
+  with it: its first glyph is the one past them (`bFirst`), by which the flows find the unit TeX set right before it. Not read: a
   table's header (TeX states no cell the reader does not know), and a caption set by no caption command (2608.18836v2's `\figcap`).
   Known limit: a macro that adds a stop to a word of the sentence (`\honor{Dr} Smith`) is taken for a heading; the papers measured
   hold none.
