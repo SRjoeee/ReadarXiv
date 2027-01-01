@@ -60,7 +60,7 @@ describe.skipIf(!docker)("the sentence's own stop before an end mark is set once
     expect(made.asked.filter((q) => q.overrides.has(BLANK_PNG[0]))).not.toHaveLength(0)
     expect(endOf('pictured argument')).toMatch(/picturedargument\.#$/)
     const [, unit] = placedHolding(made, 'pictured argument')[0]!
-    const [[, x0, y0, x1, y1]] = unit.els.flatMap(([, el]) => el.ink) as [[number, number, number, number, number]]
+    const [, x0, y0, x1, y1] = unit.els!.flatMap(([, el]) => el.ink)[0]!
     // (0.17 cm in points)
     for (const side of [x1 - x0, y1 - y0]) expect(side).toBeCloseTo((0.17 * 72) / 2.54, 1)
   })
