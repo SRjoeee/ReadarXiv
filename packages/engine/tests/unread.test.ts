@@ -7,6 +7,7 @@ import { align } from '../src/align/align.ts'
 import type { Doc, DocMarks } from '../src/doc.ts'
 import type { PageInk } from '../src/ink.ts'
 import { type Instrument, type InstrumentUnit, ownersOf, ROLE } from '../src/instrument.ts'
+import { headingOf } from '../src/locate/unread.ts'
 import { docOf, type LineSpec, type PageSpec } from './helpers/doc.ts'
 import { locate } from './helpers/locate.ts'
 
@@ -191,13 +192,25 @@ describe('the heading a macro of the paper’s sets before its paragraph', () =>
     expect(run(heading('\\runin{Our heading}{Ours}', 'Our heading.')).made).toEqual([])
   })
   it('is none where the page prints other than the argument: another case, more than one mark, its first words alone', () => {
-    expect(run(heading('\\runin{Our own heading}', 'OUR OWN HEADING.')).made).toEqual([])
+    expect(run(heading('\\runin{Our own heading}', 'Our new heading.')).made).toEqual([])
+    expect(run(heading('\\runin{Our own heading}', 'Our Own Heading.')).made).toEqual([])
     expect(run(heading('\\runin{Our own heading}', 'Our own heading. ...')).made).toEqual([])
     expect(run(heading('\\runin{Our own heading}', 'Our own.')).made).toEqual([])
   })
   it('is none where a line drawn inside it is no part of the unit: under it, the translation would leave it', () => {
     const c = heading('\\runin{Our own heading}', 'Our own heading.')
     expect(run({ ...c, boxes: [[8, 1, 72, 640, 300, 641]] }).made).toEqual([])
+  })
+  it('is none where a mark of the class stands in the middle of it, or it stands on two pages', () => {
+    const c = heading('\\runin{Our own heading}', ['Our own', 'heading.'])
+    const [a, b, rest] = c.lines as [Case['lines'][number], Case['lines'][number], Case['lines'][number]]
+    expect(run({ ...c, lines: [a, [{ text: '3.1', x: 40, y: 660 }, 1, N], b, rest] }).made).toEqual([])
+    const held = [...'Our own heading.'].map((u, g) => ({ page: 1, g, u, label: false }))
+    expect(headingOf(c.units[0]!, held)).toMatchObject({ page: 1, label: [] })
+    expect(headingOf(c.units[0]!, [...held.slice(0, 8), ...held.slice(8).map((x) => ({ ...x, page: 2 }))])).toBeNull()
+  })
+  it('is none where its words are kept as written wherever they stand: a name of letters and digits', () => {
+    expect(run(heading('\\runin{ResNet-50}', 'ResNet-50.')).made).toEqual([])
   })
   it('is none in a unit of another kind', () => {
     const c = heading('\\runin{Our own heading}', 'Our own heading.')
@@ -221,6 +234,30 @@ describe('a caption no source unit is', () => {
 
   it('is one unit from TeX’s caption point, named twice at one place, to its paragraph’s end', () => {
     expect(run(caption).made).toEqual([whole])
+  })
+  it('ends with its own paragraph, the words its float holds after that the float’s', () => {
+    const lines: Case['lines'] = [...caption.lines.slice(0, 2), ['A note of ours under it'], caption.lines[2]!]
+    const points: Case['points'] = [...caption.points!.slice(0, 3), ['fe2', 3]]
+    expect(run({ ...caption, lines, points, ends: [2, 3] }).made).toEqual([whole])
+  })
+  it('stands beside another on its line: each its own unit, or neither', () => {
+    const beside = (x: number): Case => ({
+      ...caption,
+      lines: [
+        [{ text: '(a) Our first part', y: 688 }],
+        [{ text: '(b) Our second part', x, y: 688 }],
+        caption.lines[2]!,
+      ],
+      points: [
+        ['fs2', 0],
+        ['ka1', 0],
+        ['ka2', 1],
+        ['fe2', 2],
+      ],
+      ends: [1, 2],
+    })
+    expect(run(beside(330)).made).toEqual([plain('(a) Our first part'), plain('(b) Our second part')])
+    expect(run(beside(190)).made).toEqual([])
   })
   it('ends with its float where its own paragraph has no end before that, or none at all', () => {
     expect(run({ ...caption, ends: [3] }).made).toEqual([whole])
@@ -287,6 +324,14 @@ describe('a caption no source unit is', () => {
     // (the body's paragraph, then the rows': the caption, set in a box of its own, is in neither, and TeX states no end of it)
     expect(run({ ...caption, lines, starts: [-1, 1], ends: [2] }).made).toEqual([])
   })
+  it('is none in an included picture', () => {
+    const shown: Case['lines'] = [
+      [{ text: 'Figure 1: Our own words', form: true }],
+      ['that go on below it.'],
+      ['More body words here', 1, T],
+    ]
+    expect(run({ ...caption, lines: shown }).made.filter((m) => m.kind === 'inkorphan')).toEqual([])
+  })
   it('is none where a letter and the mark over it would part, the one its text’s and the other a formula’s', () => {
     const bar: Case['lines'] = [
       [{ text: 'Figure 1: The speed', y: 688 }],
@@ -313,6 +358,10 @@ describe('a caption no source unit is', () => {
     const over = { rect: [72 + 6 * 10, 685, 72 + 6 * 13, 697] }
     const linked = run({ ...caption, annotations: [{ ...over, url: 'https://example.org/ours' }] })
     expect(linked.made).toEqual([{ ...whole, said: 'Figure 1: <Our> own words that go on below it.' }])
+    // (one over the whole of it is the whole unit's)
+    expect(
+      run({ ...caption, annotations: [{ rect: [60, 660, 400, 700], url: 'https://example.org/ours' }] }).made,
+    ).toEqual([whole])
     // (an explicit destination names no target a group can state)
     expect(run({ ...caption, annotations: [{ ...over, dest: [{ num: 1, gen: 0 }, { name: 'Fit' }] }] }).made).toEqual(
       [],

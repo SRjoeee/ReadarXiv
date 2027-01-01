@@ -17,13 +17,13 @@ export interface Unread {
   label: number[]
 }
 
-/** a call of one argument, plain words */
-const ONE_PLAIN = /^\\[A-Za-z@]+\s*\{([^\\{}$&#^_~%]*)\}$/u
+/** a call of one argument that holds no command and no group */
+const ONE_PLAIN = /^\\[A-Za-z@]+\s*\{([^\\{}]+)\}$/u
 const printed = (s: string) => s.normalize('NFKC').replace(/\s+/g, '').replace(/[‘’]/g, "'")
 
 /** the heading the ink before a unit's text is, an element's of no piece after the unit's label (`held`: each glyph's page, index,
  *  character and whether it is the label's), or null: the unit a paragraph whose first piece that prints is a macro's call of one
- *  argument, plain words with a letter among them, and the ink that argument character for character, and at most one mark that
+ *  argument, plain words, and the ink that argument character for character, and at most one mark that
  *  ends a sentence more. That mark or the label tells a heading from a word of the sentence (`\ac{PD}`). Known limit: a macro
  *  that adds a stop to a word of the sentence (`\honor{Dr} Smith`) */
 export function headingOf(
@@ -37,7 +37,7 @@ export function headingOf(
   const text = ink.filter((x) => !x.label)
   const label = ink.slice(0, ink.length - text.length)
   const more = printed(text.map((x) => x.u).join(''))
-  if (unit.kind !== 'para' || !/\p{L}/u.test(said) || !more.startsWith(said)) return null
+  if (unit.kind !== 'para' || !said || !more.startsWith(said)) return null
   if (!label.every((x) => x.label) || ink.some((x) => x.page !== ink[0]!.page)) return null
   if (more === said ? !label.length : !/^\p{Sentence_Terminal}$/u.test(more.slice(said.length))) return null
   return { page: ink[0]!.page, text: text.map((x) => x.g), label: label.map((x) => x.g) }
@@ -75,8 +75,7 @@ function holdsWhole(
 ) {
   const piece = new Map<number, number>(u.glyphs.text.map(([, g]) => [g, -1]))
   for (const [k, gs] of u.glyphs.runs ?? []) for (const [, g] of gs) piece.set(g, k)
-  if (piece.size !== c.text.length || c.text.some((g) => !piece.has(g) || (G[g] as { form?: boolean }).form))
-    return false
+  if (piece.size !== c.text.length || !c.text.every((g) => piece.has(g))) return false
   const over = (a: InkGlyph, b: InkGlyph) =>
     (a.x0 + a.x1) / 2 > b.x0 && (a.x0 + a.x1) / 2 < b.x1 && Math.abs(a.y - b.y) < b.size
   for (let i = 1; i < c.text.length; i++) {
@@ -120,8 +119,8 @@ export function unreadUnits(
     const pg = pages[i]! as InkPage & { boxAt: ArrayLike<number> }
     const mine = new Set(c.text)
     const lines = cut.filter((l) => l.page === c.page && l.gs.some((g) => mine.has(g)))
-    const [u, more] = inkUnitsOf(pages, { lines }, { units: o.units, from: o.from + out.length, links: o.links })
-    if (!u || more || o.kept(u.pieces)) continue
+    const [u] = inkUnitsOf(pages, { lines }, { units: o.units, from: o.from + out.length, links: o.links })
+    if (!u || o.kept(u.pieces)) continue
     if (!holdsWhole(u, c, pg.glyphs!, o.annotations?.[i] ?? [], o.links?.[i] ?? [])) continue
     const label = c.label.map((g): [number, number] => [c.page, g])
     u.glyphs.text.push(...label)
