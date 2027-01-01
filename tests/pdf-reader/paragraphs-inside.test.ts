@@ -87,7 +87,11 @@ ${after} ${FINAL.repeat(2)}`, 'relsize,longtable'))
 
   // (a line's natural break after it is no paragraph's end: the formula and the words after it are one sentence)
   it.concurrent.each([12, 15])('a formula the line breaks after goes with its sentence (%i letters)', async (n) => {
-    const m = await prepareWhole(doc(`\\hyphenpenalty=10000\\exhyphenpenalty=10000\\raggedright
+    // (each setting on its own line: two on one are read as a number and its unit, the second's value as text, and the paragraph
+    // stays the original's)
+    const m = await prepareWhole(doc(`\\hyphenpenalty=10000
+\\exhyphenpenalty=10000
+\\raggedright
 The next paragraph reports the estimator.
 \\textscale{.9}{\\par Brief introduction\\par}
 $\\mathrm{${'abcd'.repeat(n)}}$ unambiguously identifies the selected parameter in the report.`))

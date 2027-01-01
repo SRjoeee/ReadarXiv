@@ -13,8 +13,9 @@
 // lower case: a ligature is its letters, an accent TeX sets as a glyph of its own is none). A word is placed where every
 // letter of it is matched and its glyphs' letters follow one another with no break between: its first glyph's line (the
 // index in the member's lines) and x0, from the opening brackets and quotes set against it (Unicode's Ps, Pi: the page's text
-// runs them in one token with the word, so that "(See" begins at its "("). One that is not (a word TeX never set, a word a macro's own text stands across) is
-// stated at line -1: a row's start there is found at its sentence's next word placed (lay/lit.ts startsOnA, LATE).
+// runs them in one token with the word, so that "(See" begins at its "("). One that is not (a word the page sets apart, a word a
+// macro's own text stands across) is stated at line -1: a row's start there is found at its sentence's next word placed
+// (lay/lit.ts startsOnA, LATE).
 import type { KnownKind, Piece } from '@readarxiv/format'
 import { lcs } from '../align/myers.ts'
 import type { DocGlyph } from '../doc.ts'

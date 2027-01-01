@@ -584,8 +584,8 @@ describe('locate', () => {
     // as three flows by the columns a line's x tells, the line never laid as one. B's stream brackets each column's body
     // (LAYOUT_TEX `bs<n>`, `be<n>`) and each float (`fs<n>`, `fe<n>`): none between two members, they are no two columns')
     const cells = ['WSJ only', 'semi', 'multi'].flatMap((t, k) => [
-      { text: t, x: 120, y: 600 - 12 * k },
-      { text: t, x: 400, y: 600 - 12 * k },
+      { text: `${t} a`, x: 120, y: 600 - 12 * k },
+      { text: `${t} b`, x: 400, y: 600 - 12 * k },
     ])
     const lines = [
       { text: 'Siyuan Wang', x: 200, y: 700 },
@@ -597,7 +597,7 @@ describe('locate', () => {
       unitOf('author', 'Siyuan Wang'),
       unitOf('author', 'Jiacheng Lu'),
       unitOf('author', 'Zeyu Zhang'),
-      ...cells.map((c, k) => unitOf('cell', `${c.text} ${k}`)),
+      ...cells.map((c) => unitOf('cell', c.text)),
     ]
     const own = [0, 1, 2, ...cells.map((_, k) => 3 + k)]
     const at = (points: [string, number][]) => {
@@ -619,8 +619,8 @@ describe('locate', () => {
     // columns, the head's line in the left half, its paragraph's first line over both; the columns as the names' binding
     // reads them, a line over both of either)
     const cells = ['WSJ only', 'semi', 'multi'].flatMap((t, k) => [
-      { text: t, x: 120, y: 600 - 12 * k },
-      { text: t, x: 400, y: 600 - 12 * k },
+      { text: `${t} a`, x: 120, y: 600 - 12 * k },
+      { text: `${t} b`, x: 400, y: 600 - 12 * k },
     ])
     const B2 = docOf([
       {
@@ -639,7 +639,7 @@ describe('locate', () => {
         'para',
         'We are grateful to Nal Kalchbrenner and Stephan Gouws for their fruitful comments and corrections and inspiration.',
       ),
-      ...cells.map((c, k) => unitOf('cell', `${c.text} ${k}`)),
+      ...cells.map((c) => unitOf('cell', c.text)),
     ]
     const own = [0, 1, 1, 1, ...cells.map((_, k) => 2 + k)]
     const L = locate(instrumentOf(B2, units2, [own]), B2, align(B2, B2))
@@ -651,8 +651,8 @@ describe('locate', () => {
     // (the author block's three columns of names on one baseline, the middle one over the page's middle: no run-in head, two
     // boxes TeX set in one row, each its own flow)
     const cells = ['WSJ only', 'semi', 'multi'].flatMap((t, k) => [
-      { text: t, x: 120, y: 600 - 12 * k },
-      { text: t, x: 400, y: 600 - 12 * k },
+      { text: `${t} a`, x: 120, y: 600 - 12 * k },
+      { text: `${t} b`, x: 400, y: 600 - 12 * k },
     ])
     const B2 = docOf([
       {
@@ -662,7 +662,7 @@ describe('locate', () => {
     const units2 = [
       unitOf('author', 'Ashish Vaswani'),
       unitOf('author', 'Noam Shazeer'),
-      ...cells.map((c, k) => unitOf('cell', `${c.text} ${k}`)),
+      ...cells.map((c) => unitOf('cell', c.text)),
     ]
     const L = locate(instrumentOf(B2, units2, [[0, 1, ...cells.map((_, k) => 2 + k)]]), B2, align(B2, B2))
     expect(L.members.slice(0, 2).map((m) => m.lines[0]![1])).toEqual([0, 2])
@@ -906,7 +906,7 @@ describe('locate: a line’s measure is TeX’s text frame (Instrument.tex.frame
 
 describe('locate: a line’s writing direction (LINE_FLAG.RTL)', () => {
   it('flags the lines of a unit whose paragraph runs right to left, its first strong letter’s (UAX #9 P2-P3)', () => {
-    const B = docOf([{ lines: ['abc', 'def', '(1) xyz'] }])
+    const B = docOf([{ lines: ['שלום עולם', '(1) مرحبا', '(1) xyz'] }])
     const units = [
       unitOf('para', 'שלום עולם'),
       {
@@ -2985,22 +2985,22 @@ describe('a paragraph TeX opened inside a unit (C13, C15: SpanAt.opens, El.opens
   })
   it('states the element whose first glyph opens TeX’s paragraph, and none whose own glyphs the end falls inside', () => {
     const B = docOf([{ lines: ['A first paragraph ends.', 'X and the second one', 'runs on'] }])
-    const content = [
-      text('A first paragraph ends. '),
-      { t: 'el' as const, id: '3', kind: 'other', src: '\\figmark' },
-      text(' and the second one runs on'),
-    ]
-    const units: InstrumentUnit[] = [
-      { id: unitId('para', content), kind: 'para', content, classes: [['3', { cls: 'other' }]] },
-    ]
-    const at = partOf(owned(B, units, [[23, 3]], [23]), B)
+    const marked = (before: string): InstrumentUnit[] => {
+      const content = [
+        text(before),
+        { t: 'el' as const, id: '3', kind: 'other', src: '\\figmark' },
+        text(' and the second one runs on'),
+      ]
+      return [{ id: unitId('para', content), kind: 'para', content, classes: [['3', { cls: 'other' }]] }]
+    }
+    const at = partOf(owned(B, marked('A first paragraph ends. '), [[23, 3]], [23]), B)
     expect(at.els?.find(([id]) => id === '3')?.[1].opens).toBe(1)
     // (the element's ink from "ends." on: the paragraph TeX ended inside it opened at none of the unit's pieces)
     const inside = partOf(
       owned(
         B,
-        units,
-        [17, 18, 19, 20, 21, 22, 23].map((g) => [g, 3] as [number, number]),
+        marked('A first paragraph '),
+        [18, 19, 20, 21, 22, 23].map((g) => [g, 3] as [number, number]),
         [23],
       ),
       B,
@@ -3074,9 +3074,12 @@ describe('a paragraph TeX opened inside a unit (C13, C15: SpanAt.opens, El.opens
     const B = docOf([{ lines: ['A first paragraph ends.', 'Title The second one', 'runs on'] }])
     const stats = (units: InstrumentUnit[], ends: number[]) => locate(owned(B, units, [], ends), B, align(B, B)).stats
     expect(stats(runIn([text('A first paragraph ends.')], []), [23]).opensUnstated).toBeUndefined()
-    // (the source's text before the open is not B's before the end: the group's content is what TeX's paragraph begins with;
-    // a heading places no words, so no first word states it either)
-    const heading = runIn([text('A first paragraph closes.')], []).map((u) => ({ ...u, kind: 'heading' }))
+    // (the source's text before the open is not all of B's before the end, a macro's text among it: the group's content is what
+    // TeX's paragraph begins with; a heading places no words, so no first word states it either)
+    const heading = runIn(
+      [text('A first paragraph '), { t: 'el' as const, id: '5', kind: 'macro', src: '\\how' }, text('.')],
+      [['5', { cls: 'umacro', text: 'ends' }]],
+    ).map((u) => ({ ...u, kind: 'heading' }))
     expect(stats(heading, [23]).opensUnstated).toEqual({ anchored: 1, plain: 0 })
     // (an end inside the second paragraph's text, at no group's open and no element, in a heading: no word placed)
     expect(
@@ -3319,8 +3322,8 @@ describe('a paragraph TeX opened inside a unit, stated by its first word (design
     expect(other.flows[0]!.paras).toBeUndefined()
     expect(other.L.stats.opensStated).toEqual({ span: 0, el: 0, break: 0, region: 1, text: 0, words: 0 })
   })
-  it('counts plain, and lists, a paragraph whose first word is not placed on A (letters TeX did not set in order)', () => {
-    const B = docOf([{ lines: ['A first paragraph ends.', 'Teh second one', 'runs on'] }])
+  it('counts plain, and lists, a paragraph whose first word is not placed on A (a word the page sets apart)', () => {
+    const B = docOf([{ lines: ['A first paragraph ends.', 'T he second one', 'runs on'] }])
     const { L, flows } = partOf(owned(B, [plain], [[0, 0, 0]], [], [23]), B)
     expect(flows[0]!.paras).toBeUndefined()
     expect(L.stats.opensUnstated).toEqual({ anchored: 0, plain: 1 })
@@ -3328,8 +3331,8 @@ describe('a paragraph TeX opened inside a unit, stated by its first word (design
   })
   it('counts no end that stands before the member’s first word: no point inside its text (2a, case i)', () => {
     // (a bibliography entry whose first glyph the instrument owns is the entry before it's last stop, set on that entry's line,
-    // then TeX's paragraph end, then its label as text (no piece of the projection), then its first word: 2610.20716v1's five)
-    const B = docOf([{ lines: [{ text: '.', x: 300 }, '[8]M. Ishak and L. Medina'] }])
+    // then TeX's paragraph end, then its first word)
+    const B = docOf([{ lines: [{ text: '.', x: 300 }, 'M. Ishak and L. Medina'] }])
     const u = para([text('  M. Ishak and L. Medina')], { kind: 'reference' })
     const { L, flows } = partOf(owned(B, [{ ...u, id: unitId('reference', u.content) }], [[0, 0]], [], [1]), B)
     expect(flows[0]!.paras).toBeUndefined()
@@ -4157,34 +4160,22 @@ describe('an element’s ink is what TeX set for it', () => {
     const L = locate(ins, B, align(B, B))
     expect(L.members[0]).toMatchObject({ located: false, cause: 'element not found' })
     expect(L.members[1]).toMatchObject({ located: true })
-  })
-
-  it('leaves a unit the original’s whose text holds more letters than its source writes: another piece’s ink (math.md R3)', () => {
-    // (2608.25210v2 p7's Algorithm 1 again, its formulas and keywords marked by no point: 200 letters claimed as its text where its
-    // text pieces write 6 ("Return"); its text group would erase them and no translation draws them. TeX sets a text's letters as
-    // written, a ligature's one glyph for its two, an accent and its letter one: no more letters, ever)
-    const B = docOf([
-      { lines: [{ text: 'Return rank(T) if x', y: 700 }] },
-      { lines: [{ text: 'the ﬁrst élan ˇc', y: 700 }] },
-    ])
-    const units = [
-      paraOf(
-        [text('Return '), el('1', '$\\mathrm{rank}(T)$'), text(' if '), el('3', '$x$')],
-        [
-          ['1', { cls: 'other' }],
-          ['3', { cls: 'other' }],
-        ],
-      ),
-      paraOf([text('the first élan č')], []),
+    // (a box of its own is its ink, whatever glyph no unit owns stands between its points)
+    const C = docOf([{ lines: ['Return *'], boxes: [[7, 1, 114, 690, 120, 710]] }])
+    const boxed = paraOf([text('Return '), el('1', '\\includegraphics{a}')], [['1', { cls: 'other' }]])
+    const own = ownedBy(C, [boxed], [[[0, T, -1]]], [[[0, E, 1]]])
+    own.glyphs[0]!.unit[7] = -1
+    own.glyphs[0]!.role[7] = 0
+    own.places = [
+      { unit: 0, piece: '1', page: 1, glyph: 7, end: false },
+      { unit: 0, piece: '1', page: 1, glyph: 8, end: true },
     ]
-    const L = locate(ownedBy(B, units, [[[0, T, -1]], [[1, T, -1]]]), B, align(B, B))
-    expect(L.members[0]).toMatchObject({ located: false, cause: 'text past its source' })
-    expect(L.members[1]).toMatchObject({ located: true })
+    expect(locate(own, C, align(C, C)).members[0]).toMatchObject({ located: true })
   })
 
   it("states the ownership's own verdict where it gave one, the unit refused all the same (its reason, no state)", () => {
     // (the ownership had already found a placeholder it could not delimit ('marks') or glyphs that spell no source of the unit
-    // ('spell'): the letters rule refuses the same unit, and the reason states the ownership's verdict first; never the bare
+    // ('spell'): the words rule refuses the same unit, and the reason states the ownership's verdict first; never the bare
     // 'marks', which says the unit owns no glyph of B and is asked no row (bundle.ts))
     const B = docOf([{ lines: [{ text: 'Return rank(T) if x', y: 700 }] }])
     for (const why of ['marks', 'spell'] as const) {
@@ -4199,7 +4190,7 @@ describe('an element’s ink is what TeX set for it', () => {
         why,
       }
       const L = locate(ownedBy(B, [unit], [[[0, T, -1]]]), B, align(B, B))
-      expect(L.members[0]).toMatchObject({ located: false, cause: `${why}: text past its source` })
+      expect(L.members[0]).toMatchObject({ located: false, cause: `${why}: not its source's words` })
     }
   })
 })
@@ -4407,16 +4398,16 @@ describe('the places on A where a sentence may begin (Placed.words, Unit.sentenc
       [17, 0, 72 + 16 * 6],
     ])
   })
-  it('places a word where its letters are the page’s in order, a macro’s text beside it none of its; one TeX never set at -1', () => {
+  it('places a word where its letters are the page’s in order, a macro’s text beside it none of its; one the page sets apart at -1', () => {
     // (a text macro set as "BERT" before the unit's own "-based": the word "based" at its own "b", never at BERT's; and "two",
-    // which the compile never printed, not placed)
-    const B = docOf([{ lines: ['BERT-based models. They', 'work. One three.'] }])
+    // a space's width inside it on the page, not placed)
+    const B = docOf([{ lines: ['BERT-based models. They', 'work. One tw o three.'] }])
     const content = [
       { t: 'el' as const, id: '0', kind: 'macro', src: '\\bert' },
       text('-based models. They work. One two three.'),
     ]
-    // (its class as the front states a text macro whose glyphs are the unit's text: the probe's text, which the unit's letter
-    // count reads, rc-ink's conservation: without it "BERT" is 4 letters no piece writes and the unit stays the original's)
+    // (its class as the front states a text macro whose glyphs are the unit's text: the probe's text, without which "BERT" is a
+    // word no piece writes and the unit stays the original's)
     const u: InstrumentUnit = {
       id: unitId('para', content),
       kind: 'para',
@@ -4433,7 +4424,7 @@ describe('the places on A where a sentence may begin (Placed.words, Unit.sentenc
     expect(at('They')).toEqual([off('They'), 0, 72 + 19 * 6])
     expect(at('work')).toEqual([off('work'), 1, 72])
     expect(at('two')).toEqual([off('two'), -1, 0])
-    expect(at('three')).toEqual([off('three'), 1, 72 + 10 * 6])
+    expect(at('three')).toEqual([off('three'), 1, 72 + 15 * 6])
   })
 })
 

@@ -1329,7 +1329,7 @@ export function readInkDecorated(
  * ligature (a slot standing for two characters), a formula, a rule, leaders, a character of any other font or slot, an error,
  * no answer. By source, where every ask of it TeX answered gives the same text: elsarticle's `\sep` in its keywords, `\unskip,
  * ` (`\T1/… ,`, then its space's glue), ",". What the reading states of an element whose ink nothing on the page bounds
- * (locate/geometry.ts: PieceClass.told)
+ * (locate/place.ts: PieceClass.told)
  */
 export function readAskTexts(
   log: string | null | undefined,

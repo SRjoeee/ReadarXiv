@@ -284,7 +284,7 @@ describe('layoutMarking', () => {
   })
   it('an identifier gets both marks, a code mark’s, whatever follows it: a forced break, another element (2608.25210v2 p3, 2610.22195v1)', () => {
     // (as a paper's macro it had its opening mark alone, its end told by the text after it: a forced break or another element
-    // after it told none, its glyphs were read as the unit's text and the unit was left unlocated, "text past its source". It
+    // after it told none, its glyphs were read as the unit's text and the unit was left unlocated, "not its source's words". It
     // reads nothing after it; one that ends in a text symbol, `\}`, after which TeX skips no space, keeps its closing mark too)
     const { units: marked } = layoutMarking([unit('para', [text('A\n'), ph('\\{root\\_question\\}'), ph('\\\\[4pt]'), text('\n'), ph('llm\\_equal\\_human'), text(': Are '), ph('[sentence\\_1]'), ph('$x$')])], MARK_CLASSES)
     // (its opening mark \axthpk's: in vertical mode, where a box's paragraph opens with it (2608.25210v2 p3's \mypython box,

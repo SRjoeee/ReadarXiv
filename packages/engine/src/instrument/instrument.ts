@@ -2039,7 +2039,7 @@ export function splitInkOf(
  * TeX of no paper's macro there, AHEAD_FOLLOWS, which "is found by the text TeX sets for it"); own.ts reads such a piece by the
  * probe's text where it has one (ownedOf's `split`). Where the probe gave none (readInkTexts refuses a listing of a rule: soul's
  * ground), or the piece is drawn from its ink (a paper's macro with an argument: classesOf's `other`, which holds no text), the
- * ownership left its glyphs its unit's text, and locate held the unit whole, its text past its source: 2111.09276v1's Figure 1
+ * ownership left its glyphs its unit's text, and locate held the unit whole, its text not its source's words: 2111.09276v1's Figure 1
  * caption, `\\hlyellow{high}\\hlblue{lighted}` in one word, its three sentences the original's. TeX states what such a piece sets:
  * the probe's text of its source (`texts`, readInkTexts'; `decorated`, readInkDecorated's: the characters it set beside a box of
  * no width of its own, a ground, an underline, a stroke). And where it stands: from its opening point; else right after the ink

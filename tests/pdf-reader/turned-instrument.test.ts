@@ -3,7 +3,7 @@
 // `/axt-<name> ri`), its pages read by PDF.js as the box reads them (readPdf with `turned`).
 // (1) The spell check's verdict reaches the unit's statement: a unit the ownership refuses as `spell` stays the original's for
 // THAT reason (InstrumentUnit.why), as one it refuses as `marks` does (instrument.ts stated `why` for `marks` alone, so the
-// prepare's dump read `no ink` or `text past its source` for a spell refusal: the cause lost).
+// prepare's dump read `no ink` or `not its source's words` for a spell refusal: the cause lost).
 // (2) A table cell whose text TeX set turned (\rotatebox{90}{…}: a rotation in the content stream) is owned by its turned glyphs
 // between its points, and the instrument states them its own (Instrument.turned), as it states a level glyph's owner.
 import * as PL from '@cantoo/pdf-lib'

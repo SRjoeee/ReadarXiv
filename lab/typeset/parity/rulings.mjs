@@ -792,7 +792,7 @@ export const RULINGS = [
         v2 = new Set(d.asOriginal?.v2 ?? [])
       const cells = d.cells ?? []
       // (a cell the prepare made no member of, no Page lays and v2's join does not reach: its state the candidate's own statement
-      // of it (its dump's unit `unlaid`, the state its `why` names: "unlocated: text past its source", 2610.40576v1 p17 t240),
+      // of it (its dump's unit `unlaid`, the state its `why` names: "unlocated: not its source's words", 2610.40576v1 p17 t240),
       // the original's by itself)
       const memberOf = (key) => {
         const ord = cellOrd(key, x)
