@@ -802,34 +802,41 @@ describe('LAYOUT_TEX', () => {
     for (const word of ['\\newcount', '\\newbox', '\\newdimen', '\\typeout', '\n', '%']) expect(POINTS_TEX).not.toContain(word)
   })
 
-  it('LAYOUT_TEX sets a point before a caption\'s label where TeX sets it: each caption maker hands its original the label with it', () => {
+  it('LAYOUT_TEX sets a point before a caption\'s label, one before its text and one at its end, where TeX sets them: each caption maker hands its original the two with them', () => {
     // (the label is \fnum@<type>, an argument of every caption maker: LaTeX's and every class's \@makecaption #1, longtable's
-    // \LT@makecaption #2, float.sty's styles #1, algorithm2e's \algocf@captiontext #1. Each, once the document begins, passes the
-    // original its label with `\axt@kf` before it: nothing assigned or expanded before the original runs, the label's own tokens
-    // and parameters as they were)
+    // \LT@makecaption #2, float.sty's styles #1, algorithm2e's \algocf@captiontext #1; the text is the argument after it. Each,
+    // once the document begins, passes the original its label with `\axt@kf a` before it, and its text between `\axt@kf s` and
+    // `\axt@ke`, the label's and the text's own tokens and parameters as they were; an empty text with no point in it, which a
+    // maker's own test of it would read (amsart's ".", caption.sty's separator))
     const at = POINTS_TEX.indexOf('\\AddToHook{begindocument/end}{\\ifdefined\\@makecaption')
     expect(at).toBeGreaterThan(0)
     const hook = POINTS_TEX.slice(at)
-    expect(POINTS_TEX).toContain('\\long\\def\\axt@kmcw#1#2{\\axt@kmc{\\axt@kf#1}{#2}}')
+    expect(POINTS_TEX).toContain('\\long\\def\\axt@km#1#2#3{\\axt@kq{#3}{#1{\\axt@kf a#2}{\\axt@kf s#3\\axt@ke}}{#1{\\axt@kf a#2}{#3}}}')
+    expect(POINTS_TEX).toContain('\\def\\axt@kmcw{\\axt@km\\axt@kmc}')
     expect(hook).toContain('\\ifdefined\\@makecaption\\let\\axt@kmc\\@makecaption\\let\\@makecaption\\axt@kmcw\\fi')
-    expect(hook).toContain('\\let\\axt@klt\\LT@makecaption\\long\\def\\LT@makecaption#1#2#3{\\axt@klt#1{\\axt@kf#2}{#3}}')
-    expect(hook).toContain('\\let\\axt@kfp\\floatc@plain\\long\\def\\floatc@plain#1#2{\\axt@kfp{\\axt@kf#1}{#2}}')
-    expect(hook).toContain('\\let\\axt@kfr\\floatc@ruled\\long\\def\\floatc@ruled#1#2{\\axt@kfr{\\axt@kf#1}{#2}}')
-    expect(hook).toContain('\\let\\axt@kac\\algocf@captiontext\\long\\def\\algocf@captiontext#1#2{\\axt@kac{\\axt@kf#1}{#2}}')
-    expect(hook).toContain('\\let\\axt@kcc\\caption@@make\\long\\def\\caption@@make#1#2{\\axt@kcc{\\axt@kf#1}{#2}}')
+    // (longtable's original must expand to its \multispan, so its wrapper asks nothing of the text: where caption.sty is, the
+    // maker inside it marks the text)
+    expect(hook).toContain('\\let\\axt@klt\\LT@makecaption\\ifdefined\\caption@@make\\long\\def\\LT@makecaption#1#2#3{\\axt@klt#1{\\axt@kf a#2}{#3}}\\else\\long\\def\\LT@makecaption#1#2#3{\\axt@klt#1{\\axt@kf a#2}{\\axt@kf s#3\\axt@ke}}\\fi')
+    expect(hook).toContain('\\let\\axt@kfp\\floatc@plain\\def\\floatc@plain{\\axt@km\\axt@kfp}')
+    expect(hook).toContain('\\let\\axt@kfr\\floatc@ruled\\def\\floatc@ruled{\\axt@km\\axt@kfr}')
+    expect(hook).toContain('\\let\\axt@kac\\algocf@captiontext\\def\\algocf@captiontext{\\axt@km\\axt@kac}')
+    expect(hook).toContain('\\let\\axt@kcc\\caption@@make\\def\\caption@@make{\\axt@km\\axt@kcc}')
     // (a class that sets its caption maker inside its float's environment, after the document began: Elsevier's cas-common sets
     // \@makecaption to its figure's or its table's own at the environment's start, 2610.21084v1's 21 captions. Each float, as
     // it begins (\@xfloat, every float's and every class's way in, its arguments passed on untouched), hands that maker its label
     // the same way, in the float's own group: an assignment, no node, nothing where the maker is already a wrapper)
-    expect(POINTS_TEX).toContain('\\long\\def\\axt@kmfw#1#2{\\axt@kmf{\\axt@kf#1}{#2}}')
+    expect(POINTS_TEX).toContain('\\def\\axt@kmfw{\\axt@km\\axt@kmf}')
     expect(POINTS_TEX).toContain('\\def\\axt@kmfr{\\ifdefined\\@makecaption\\ifx\\@makecaption\\axt@kmcw\\else\\ifx\\@makecaption\\axt@kmfw\\else\\let\\axt@kmf\\@makecaption\\let\\@makecaption\\axt@kmfw\\fi\\fi\\fi}')
     expect(hook).toContain('\\ifdefined\\@xfloat\\let\\axt@kxf\\@xfloat\\def\\@xfloat{\\axt@kmfr\\axt@kxf}\\fi')
     expect(POINTS_TEX.slice(POINTS_TEX.indexOf('\\def\\axt@kmfr'))).not.toMatch(/^[^}]*axt@point/)
     // (typeset only: nothing in a moving argument or a file; never while the gate is off; in vertical mode, at the paragraph
-    // the label begins, once)
-    expect(POINTS_TEX).toContain('\\def\\axt@kf{\\ifx\\protect\\@typeset@protect\\axt@ka\\fi}')
-    expect(POINTS_TEX).toContain('\\protected\\def\\axt@ka{\\ifaxt@off\\else\\ifhmode\\axt@kpt\\else\\ifvmode\\ifdefined\\AddToHookNext\\ifaxt@kwait\\else\\global\\axt@kwaittrue\\AddToHookNext{para/begin}{\\axt@klate}\\fi\\fi\\fi\\fi\\fi}')
-    expect(POINTS_TEX).toContain('\\def\\axt@kpt{\\xdef\\axt@kn{\\the\\numexpr\\axt@kn+1\\relax}\\axt@point{ka\\axt@kn}}')
+    // the label begins, each point that waits for it once)
+    expect(POINTS_TEX).toContain('\\def\\axt@kf#1{\\ifx\\protect\\@typeset@protect\\axt@k#1\\fi}')
+    expect(POINTS_TEX).toContain('\\protected\\def\\axt@k#1{\\ifaxt@off\\else\\ifhmode\\axt@tail{\\axt@kpt#1}\\else\\ifvmode\\ifdefined\\AddToHookNext\\ifx\\axt@kw\\@empty\\AddToHookNext{para/begin}{\\axt@klate}\\fi\\g@addto@macro\\axt@kw{\\axt@kpt#1}\\fi\\fi\\fi\\fi}')
+    expect(POINTS_TEX).toContain('\\def\\axt@kpt#1{\\xdef\\axt@kn{\\the\\numexpr\\axt@kn+1\\relax}\\axt@point{k#1\\axt@kn}}')
+    // (the text's end as a paragraph's: before the glue, kerns and penalties it ends in (\axt@tail), and before each finite glue
+    // more; none where a glue that fills is left)
+    expect(POINTS_TEX).toContain('\\def\\axt@kz{\\axt@tail{\\if0\\axt@pet\\ifnum\\axt@@lastnodetype=11 \\ifnum\\gluestretchorder\\axt@@lastskip=\\z@\\begingroup\\axt@kz\\endgroup\\fi\\fi\\else\\axt@kpt z\\fi}}')
   })
 })
 

@@ -10380,8 +10380,8 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   paragraph tied to it, as with every run-in head. No ink meets another's at any of them that did not before. Laid from the
   original's start instead, the Chinese left more than 2 em empty after 58 of the development set's 102 headings, 9.5 em at
   most. All but the points is read after TeX, in locate. The points are the marks', among the files the stored instrument is
-  keyed by, so a paper compiled before them is compiled again; `PIPELINE_VERSION`, today's engine's, says nothing of either
-  (§18.131).
+  keyed by, so a paper compiled before them is compiled again. PIPELINE moves (the marks, which today's engine sets too): the
+  integration's.
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the
