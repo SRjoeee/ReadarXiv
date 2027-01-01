@@ -321,38 +321,73 @@ describe('an abstract takes no argument unless the paper defines it with one (a 
   })
 })
 
-describe('a note before a unit\'s first word is passed over: the start mark stands before that word (an abstract that began with a footnote in braces had none)', () => {
+describe('a group of notes alone before a unit\'s first word is no part of the unit: its notes are units of their own and the words after it begin theirs (an abstract that opens `{\\footnote{…}}`, once the group is the body\'s, stayed the original\'s whole: the note\'s call stood before its first word)', () => {
+  const NOTE = 'A note of our own.', WORDS = 'Words of the paragraph go on.'
+  const tex = (body: string) => `\\documentclass{article}\n\\begin{document}\n${body}\n\nA paragraph of the body.\n\\end{document}\n`
+  type Read = Unit & { nested?: boolean }
+  /** each unit: its kind, its text, its pieces' types, and whether it is written inside another unit */
+  const read = (body: string) => (loadProject(inMemory(new Map([['main.tex', new TextEncoder().encode(tex(body))]])), 'main.tex').units as Read[]).map(u => [u.kind, textOf(u).trim(), u.pieces.map(p => p.t).join(' '), !!u.nested])
+  const marked = (body: string) => new TextDecoder('latin1').decode(originalFiles(openPaper(new Map([['main.tex', new TextEncoder().encode(tex(body))]]))).get('main.tex'))
+  const LAST = ['para', 'A paragraph of the body.', 'text', false]
+  const CUT = [['footnote', NOTE, 'text', false], ['para', WORDS, 'text', false], LAST]
+
+  it('a group that holds a note alone: the note a unit of its own, the paragraph its words, as where the note is written bare', () => {
+    expect(read(`{\\footnote{${NOTE}}}\n${WORDS}`)).toEqual(CUT)
+    expect(read(`\\footnote{${NOTE}}\n${WORDS}`)).toEqual(CUT)
+    // (an abstract's first words after it, the shape of the paper)
+    expect(read(`\\begin{abstract}\n{\\footnote{${NOTE}}}\n${WORDS}\n\\end{abstract}`)).toEqual([['footnote', NOTE, 'text', false], ['abstract', WORDS, 'text', false], LAST])
+    // (each with its own two marks, the note's inside its argument, the paragraph's before its first word)
+    const text = marked(`{\\footnote{${NOTE}}}\n${WORDS}`)
+    expect(text).toMatch(/\{\\footnote\{\\leavevmode\\axtmark\{(\d+)s\}A note of our own\.\\axtend\{\1e\}\}\}\n\\leavevmode\\axtmark\{(\d+)s\}Words of the paragraph go on\.\\axtend\{\2e\}/)
+  })
+
+  it('a command\'s group that holds a note alone, and a group inside the group: the same', () => {
+    expect(read(`\\textit{\\footnote{${NOTE}}} ${WORDS}`)).toEqual(CUT)
+    expect(read(`{{\\footnote{${NOTE}}}}\n${WORDS}`)).toEqual(CUT)
+  })
+
+  it('two notes in the group: two units of their own', () => {
+    expect(read(`{\\footnote{${NOTE}}\\footnote{Another note of ours.}}\n${WORDS}`)).toEqual([['footnote', NOTE, 'text', false], ['footnote', 'Another note of ours.', 'text', false], ['para', WORDS, 'text', false], LAST])
+  })
+
+  it('white space and a \\label beside the note in the group set nothing: the same', () => {
+    for (const group of [`{ \\footnote{${NOTE}} }`, `{\n\\footnote{${NOTE}}\n}`, `{\\label{fn:ours}\\footnote{${NOTE}}}`, `{\\footnote{${NOTE}}\\label{fn:ours}}`, `{ \\label{fn:ours} \\footnote{${NOTE}} }`])
+      expect(read(`${group}\n${WORDS}`), group).toEqual(CUT)
+  })
+
+  it('words after the note in its group, or a command beside it there, keep the group the unit\'s and the note written inside it', () => {
+    expect(read(`{\\footnote{${NOTE}} words in the group} and after.`)).toEqual([['footnote', NOTE, 'text', true], ['para', 'words in the group and after.', 'open nested text close text', false], LAST])
+    expect(read(`{words in the group\\footnote{${NOTE}}} and after.`)).toEqual([['footnote', NOTE, 'text', true], ['para', 'words in the group and after.', 'open text nested close text', false], LAST])
+    expect(read(`{\\small\\footnote{${NOTE}}} ${WORDS}`)).toEqual([['footnote', NOTE, 'text', true], ['para', WORDS, 'open ph nested close text', false], LAST])
+  })
+
+  it('no word after the group: no unit, the note a unit of its own', () => {
+    expect(read(`{\\footnote{${NOTE}}}`)).toEqual([['footnote', NOTE, 'text', false], LAST])
+  })
+})
+
+describe('a note before a unit\'s first word is passed over where its start mark is put, as a command is (a paragraph that opens with a \\footnotetext whose mark the paper puts out had no start mark: the note\'s call, which sets nothing, was not stated so, and the paragraph stayed the original\'s)', () => {
   const dec = (b: Uint8Array | undefined) => new TextDecoder('latin1').decode(b)
   const marked = (body: string) => dec(originalFiles(openPaper(new Map([['main.tex', new TextEncoder().encode(`\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`)]]))).get('main.tex'))
   const NOTE = /\\footnote(?:text)?\{\\leavevmode\\axtmark\{(\d+)s\}A note of our own\.\\axtend\{\1e\}\}/
 
-  it('a footnote in braces first: the paragraph\'s start mark after the group, before its first word', () => {
-    const text = marked('{\\footnote{A note of our own.}} Words of the paragraph go on.')
-    expect(text).toMatch(NOTE)
-    expect(text).toMatch(/\{\\footnote\{[^\n]*\}\} \\leavevmode\\axtmark\{(\d+)s\}Words of the paragraph go on\.\\axtend\{\1e\}/)
-  })
-
-  it('a note in a group the paper opens by \\begingroup, its mark put out: the start mark after \\endgroup, before the first word', () => {
+  it('a note between \\begingroup and \\endgroup, its mark put out: the start mark after \\endgroup, before the first word', () => {
     const text = marked('\\begingroup\\renewcommand{\\thefootnote}{}%\n\\footnotetext{A note of our own.}%\n\\endgroup\nWords of the paragraph go on.')
     expect(text).toMatch(NOTE)
     expect(text).toMatch(/\\endgroup\n\\leavevmode\\axtmark\{(\d+)s\}Words of the paragraph go on\.\\axtend\{\1e\}/)
   })
 
-  it('the first word in the group the note stands in: the mark before that word, inside the group', () => {
+  it('a note after a command passed over, and one in the group the first word stands in: the mark before that word', () => {
+    expect(marked('\\noindent\\footnotetext{A note of our own.}Words of the paragraph go on.')).toMatch(/\\noindent\\footnotetext\{[^\n]*\}\\leavevmode\\axtmark\{(\d+)s\}Words of the paragraph go on\.\\axtend\{\1e\}/)
     expect(marked('\\textit{\\footnote{A note of our own.}Words in the note\'s group} and after.')).toMatch(/\\textit\{\\footnote\{[^\n]*\}\\leavevmode\\axtmark\{(\d+)s\}Words in the note's group\} and after\.\\axtend\{\1e\}/)
   })
 
-  it('a word in the note\'s own argument is the note\'s first, never passed over: its mark stays before it, and a note alone in its paragraph makes no unit round it', () => {
-    // (the two shapes above: the note's start mark inside its argument, none before the note command)
-    for (const body of ['{\\footnote{A note of our own.}} Words of the paragraph go on.', '\\begingroup\\footnotetext{A note of our own.}\\endgroup\nWords of the paragraph go on.']) {
+  it('a word in the note\'s own argument is the note\'s first, never passed over: its start mark stays before it, none before the note\'s command', () => {
+    for (const body of ['\\begingroup\\footnotetext{A note of our own.}\\endgroup\nWords of the paragraph go on.', '\\noindent\\footnotetext{A note of our own.}Words of the paragraph go on.', '\\textit{\\footnote{A note of our own.}Words in the note\'s group} and after.']) {
       const text = marked(body)
       expect(text, body).toMatch(NOTE)
       expect(text.slice(text.indexOf('\\begin{document}'), text.search(/\\footnote/)), body).not.toMatch(/\\axtmark/)
     }
-    const alone = marked('{\\footnote{A note of our own.}}\n\nWords of the next paragraph.')
-    expect(alone).toMatch(NOTE)
-    expect(alone).toMatch(/\{\\footnote\{[^\n]*\}\}\n\n\\leavevmode\\axtmark\{(\d+)s\}Words of the next paragraph\.\\axtend\{\1e\}/)
-    expect(alone.match(/\\axtmark\{\d+s\}/g)).toHaveLength(2)
   })
 })
 

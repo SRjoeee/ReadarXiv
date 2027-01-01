@@ -5770,6 +5770,29 @@ class Builder<F extends WalkFile = WalkFile> {
   }
   close(id: number, src: string, end: number) {
     if (this.cur) {
+      // (a group that began the unit and held notes alone, white space, a `\\label` and groups of the same beside them: no
+      // part of a unit. Its notes are units of their own and the words after it begin theirs, as after a note written bare;
+      // with no word after it there is no unit, as flush has it for a paragraph of a note alone. Kept in the unit, the note's
+      // call stood before the unit's first word: set before the start point, it was no element's ink and the unit the
+      // original's whole, an abstract that opens `{\\footnote{…}}` once the group is the body's (arg-roles.ts CURATED_ENVS))
+      const P = this.cur.pieces
+      if (
+        P[0]?.t === 'open' &&
+        P[0].id === id &&
+        P.every(
+          (p) =>
+            p.t === 'nested' ||
+            p.t === 'open' ||
+            p.t === 'close' ||
+            (p.t === 'text' && !p.s.trim()) ||
+            (p.t === 'ph' && /^\\label\s*\{[^{}]*\}$/.test(p.src)),
+        ) &&
+        P.some((p) => p.t === 'nested')
+      ) {
+        for (const p of P) if (p.t === 'nested') delete p.unit.nested
+        this.cur = null
+        return
+      }
       this.cur.pieces.push({ t: 'close', id, src })
       this.cur.end = end
     }
@@ -10528,10 +10551,13 @@ function readProject(
  * first ink) that comes first; before the macro when the word is glued to one (\\name's: between the two the
  * mark would cost the kern, and a macro that looks ahead, as \\xspace does, would see the mark). Any other command at
  * the head of the paragraph is passed over — \\noindent, \\vspace, a run-in heading macro — since \\leavevmode ahead of
- * it would start the paragraph early and indent or move it; and so is a note that stands before the first word, in a group
- * or after such a command (`{\\footnote{…}}` first in an abstract; `\\begingroup … \\footnotetext{…}\\endgroup`
- * first in a paragraph): a unit of its own with its own marks, whose words are never this unit's first (with no start
- * mark the unit's ink was not its source's words, the paragraph English). A text piece is cut after its leading space, which is
+ * it would start the paragraph early and indent or move it; and so is a note that stands before the first word, after such a
+ * command or in the group that word stands in (`\\begingroup\\renewcommand{\\thefootnote}{}\\footnotetext{…}\\endgroup`
+ * first in a paragraph): a unit of its own with its own marks, whose words are never this unit's first. With the start
+ * point after it, a call that sets nothing is bounded and stated so (instrument.ts boundedEmpty) and the unit is laid; with
+ * no start mark the call was not found and the unit stayed the original's whole. A call that sets its mark there stands
+ * before the start point and is no element's ink: such a unit is the original's whole (PDF-READER §18.140's known limit; a
+ * group of notes alone is no part of the unit at all, Builder.close). A text piece is cut after its leading space, which is
  * ASCII, so the cut never falls inside a UTF-8 sequence of source text read as latin1. A group that closes before the
  * first word holding the unit's first letter as a command alone (LETTER_GROUP: `{\\L}ukasz Kaiser`, a row of
  * 1706.03762v7's \\author, which had no start mark): the mark goes before the group, so that the letter is the unit's
@@ -10670,7 +10696,7 @@ function headStartOf(pieces: readonly SourcePiece<WalkFile>[]): [number, number]
       startCut = -1
       break
     }
-    // (a note before the first word: passed over as a command is)
+    // (a note before the first word: passed over as a command is, the start mark before the word after it)
     if (p.t === 'nested') continue
     if (p.t !== 'ph') break
   }
