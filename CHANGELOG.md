@@ -4,6 +4,7 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 
 ## Unreleased
 
+- Fixed: in the PDF reader, with the authors' names translated, a small mark a paper draws after a name, such as an ORCID icon, stays beside its name. It had stayed where the original name ended: apart from the translated name, or under the next one.
 - Fixed: in the PDF reader, a paragraph is no longer left in the original because of one note, citation or formula in it that the paper writes in an unusual way, as papers in two older ACM styles do with every citation. And a line of the translation no longer covers the authors' notes at the foot of a first page.
 - Fixed: in the PDF reader, a sentence that ends before a closing square of the paper's own no longer has a second full stop after the square.
 - Fixed: in the PDF reader, a translation is no longer put over a sentence it does not translate, or drawn with numbers the page does not print, where our copy of the paper set other words than the paper writes. Such a passage stays in the original language.

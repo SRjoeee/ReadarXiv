@@ -3,7 +3,8 @@
 // of both: a claiming phase takes ink for a member here, and the table and the member's lists are written together; a reading
 // phase asks who owns a glyph. Made of three arrays (A's size, A's partners on B, B's units), it knows no record of locate's.
 // After the last claim it is frozen: a write then throws. The check states what the lists and the wrap's groups say against
-// the table (Located.disagreements).
+// the table (Located.disagreements). A box has no owner in the table, and one place in the lists: one member's, in one role
+// (`take` refuses a claim over a box some list holds, and `boxTaken` says so to a phase before it picks one).
 import type { Piece } from '@readarxiv/format'
 import type { InstrumentUnit } from '../instrument.ts'
 import { type Disagreement, type Index, type Located, type Member, piecesOf } from './work.ts'
@@ -55,6 +56,8 @@ export interface Owned {
   taken(a: number): boolean
   /** the source unit it is (ink.ts `ownerOf`): its member's unit, else its partner's unit on B; -1 none */
   unit(a: number): number
+  /** some member's list holds box `i` of A's page `p`, in any role: no other claim's to pick (an ink unit's rule, a group's box) */
+  boxTaken(p: number, i: number): boolean
   /** the check: what the members' lists and the wrap's groups state against the table */
   check(members: readonly Member[], groups: Located['groups']): Disagreement[]
 }
@@ -62,8 +65,10 @@ export interface Owned {
 /** what a claiming phase is handed */
 export interface Claims extends Owned {
   /** the member takes this ink: every glyph of `text`, `label` and `els` is its own, and each list given is appended to the
-   *  member's, in the order given (an element new to the member after its others) */
-  take(mem: Member, ink: Partial<Ink>): void
+   *  member's, in the order given (an element new to the member after its others). A box is one member's, in one role: a claim
+   *  that holds a box some list holds already is refused whole, nothing written, and answers false (a mark a trail took is no
+   *  end mark after it) */
+  take(mem: Member, ink: Partial<Ink>): boolean
   /** glyph `a` stays A's ink inside a unit that stays the original's: no member's, and not free */
   hold(a: number): void
   /** unit `u` is not placed and gives up its glyphs' partners on A (members.ts: set in a paragraph that sets a unit again) */
@@ -101,6 +106,10 @@ export function ownershipOf(of: { size: number; aToB: ArrayLike<number>; unitB: 
   const released = new Set<number>()
   /** the glyphs a `takeAsStated` left on one side alone (listed and not claimed, or claimed and not listed) */
   const carried = new Set<number>()
+  /** A's boxes the members' lists hold, by page and index */
+  const listed = new Set<string>()
+  const boxesIn = (ink: Partial<Ink>) =>
+    [ink.textBoxes ?? [], ink.labelBoxes ?? [], ...(ink.elBoxes?.values() ?? [])].flat().map(([p, i]) => `${p}:${i}`)
   let frozen = false
   const open = () => {
     if (frozen) throw new Error('locate: ownership written after its freeze')
@@ -136,10 +145,14 @@ export function ownershipOf(of: { size: number; aToB: ArrayLike<number>; unitB: 
       l.push(x)
     }
   }
-  /** the lists appended; the glyphs of `text`, `label` and `els` written to the table as the member's where `own` */
-  const write = (mem: Member, ink: Partial<Ink>, own: boolean) => {
+  /** the lists appended; the glyphs of `text`, `label` and `els` written to the table as the member's where `own`, and such a
+   *  claim over a box some list holds refused whole before anything is written: false */
+  const write = (mem: Member, ink: Partial<Ink>, own: boolean): boolean => {
     open()
+    const boxes = boxesIn(ink)
+    if (own && boxes.some((x) => listed.has(x))) return false
     unitOf[mem.ord] = mem.unit
+    for (const x of boxes) listed.add(x)
     const to = listsOf(mem)
     const claim = own
       ? (a: number) => {
@@ -165,8 +178,9 @@ export function ownershipOf(of: { size: number; aToB: ArrayLike<number>; unitB: 
     for (const x of ink.turned ?? []) to.turned.push(x)
     for (const [id, l] of ink.turnedEls ?? []) append(to.turnedEls, id, l)
     for (const x of ink.turnedLabel ?? []) to.turnedLabel.push(x)
+    return true
   }
-  const take = (mem: Member, ink: Partial<Ink>): void => write(mem, ink, true)
+  const take = (mem: Member, ink: Partial<Ink>): boolean => write(mem, ink, true)
   const takeAsStated = (mem: Member, ink: Partial<Ink>, claimed: readonly number[]): void => {
     write(mem, ink, false)
     for (const a of claimed) table[a] = mem.ord
@@ -212,6 +226,7 @@ export function ownershipOf(of: { size: number; aToB: ArrayLike<number>; unitB: 
   const dropElBoxes = (mem: Member, id: string, out: ReadonlySet<number>): void => {
     open()
     const to = listsOf(mem)
+    for (const [q, [p, i]] of (to.elBoxes.get(id) ?? []).entries()) if (out.has(q)) listed.delete(`${p}:${i}`)
     const kept = (to.elBoxes.get(id) ?? []).filter((_, q) => !out.has(q))
     const keptB = (to.elBoxesB.get(id) ?? []).filter((_, q) => !out.has(q))
     if (kept.length) {
@@ -281,7 +296,7 @@ export function ownershipOf(of: { size: number; aToB: ArrayLike<number>; unitB: 
     return out
   }
 
-  const owned: Owned = { member, free, taken, unit, check }
+  const owned: Owned = { member, free, taken, unit, boxTaken: (p, i) => listed.has(`${p}:${i}`), check }
   return {
     ...owned,
     take,

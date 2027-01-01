@@ -179,7 +179,7 @@ export function endMarks(w: Work, claims: Claims): void {
               boxes.map(([, , bp, bx]) => [bp, bx]),
             )
           }
-          claims.take(mem, { els, elBoxes, elBoxesB })
+          if (!claims.take(mem, { els, elBoxes, elBoxesB })) continue
           stats.ends = (stats.ends ?? 0) + 1
           mem.elements.push([
             END,

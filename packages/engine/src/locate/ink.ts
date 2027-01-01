@@ -96,6 +96,8 @@ export interface InkInput {
   pageA: Int32Array
   /** whether a glyph of A (global) is a source unit's: its partner's owner on B, a located member's claim, a held glyph */
   owned: (a: number) => boolean
+  /** whether a member's list holds box `i` of A's page `p` already (a mark a name's trail took): no ink unit's rule to claim */
+  boxTaken: (p: number, i: number) => boolean
   /** the pages of A our compile sets (align.ts setPagesOf): on one, a glyph with no partner on B is arXiv's ink */
   setA: readonly boolean[]
   /** the pages of A on which TeX set text of its own (align.ts textPagesOf): on any other, every glyph is an included file's
@@ -426,6 +428,7 @@ export function inkOf(o: InkInput): {
     if (u.kind === 'inknames') for (const [p, g] of [...u.glyphs.text, ...u.glyphs.ph]) namedAt.add(`${p - 1}|${g}`)
   const block = blockOf((i, j) => namedAt.has(`${i}|${j}`))
   if (block) nameBlock(ink, ledger, (p, g) => block.page === p - 1 && block.has(g))
+  for (const [i, row] of own.boxes.entries()) for (const b of row.keys()) if (o.boxTaken(i + 1, b)) row[b] = 'u'
   const boxesBefore = own.boxes.map((row) => [...row])
   claimInk(own, ink, pages)
   // (the orphan letters no unit owns once the ink units own theirs: invariant (o), ledger.ts inkLeft; a statement)
