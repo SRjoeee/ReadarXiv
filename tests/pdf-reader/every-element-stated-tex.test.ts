@@ -5,7 +5,7 @@ import { openPaper } from '../../packages/engine/src/compile/live.ts'
 import { markedOfPaper } from '../../packages/engine/src/compile/paper.ts'
 import { instrumentOf } from '../../packages/engine/src/instrument/instrument.ts'
 import { DOCUMENT_OPTIONS } from './helpers/ocg-pdfs'
-import { docker, runPdflatex, type TexRun } from './helpers/tex'
+import { docker, hostOf, runPdflatex } from './helpers/tex'
 
 // An element the marking reads as setting no ink (marks.ts classOf null: INVISIBLE, textless) is stated empty by the instrument
 // (instrument/instrument.ts inklessPieces), whatever class the element carries: an `\index{…}` and a `\color[HTML]{…}` the
@@ -15,7 +15,6 @@ import { docker, runPdflatex, type TexRun } from './helpers/tex'
 // own compile with them and without them setting the same text items in the same places (what "stated empty" claims: their
 // unit drawn with nothing in their place loses no ink of the original's)
 
-type Request = { main: string; rerun: boolean; overrides: Map<string, Uint8Array> }
 /** every text item of a PDF, its text and its place, by page */
 const itemsOf = async (pdf: Uint8Array) => {
   const doc = await getDocument({ data: pdf.slice(), verbosity: 0 }).promise
@@ -47,23 +46,14 @@ const WITHOUT = WITH.replace('\\index{entry!of ours}', '').replace('\\color[HTML
 async function stated(tex: string) {
   const files = new Map([['main.tex', enc(tex)]])
   const paper = openPaper(files)
-  const compiles: TexRun[] = []
-  const compile = async ({ main, rerun, overrides }: Request) => {
-    const c = await runPdflatex(new Map([...files, ...overrides]), rerun ? 3 : 1, main)
-    compiles.push(c)
-    return c
-  }
-  const made = await markedOfPaper(paper, { compile: compile as never, final: false })
-  if (!('pdf' in made) || !made.pdf) throw new Error(`no marked original: ${JSON.stringify(made).slice(0, 300)}`)
-  const pdf = made.pdf as Uint8Array
-  const last = compiles.find((c) => c.pdf && c.pdf.length === pdf.length && c.pdf.every((b, i) => b === pdf[i]))
-  const m = made as { options?: Record<string, unknown>; probeLog?: string }
+  const made = await markedOfPaper(paper, { compile: hostOf(files).compile })
+  if (!('pdf' in made)) throw new Error(`no marked original: ${made.why}`)
   const { instrument } = await instrumentOf({
     paper: paper as never,
-    finalPdf: pdf,
-    options: m.options ?? {},
-    log: last?.log ?? '',
-    probeLog: m.probeLog ?? null,
+    finalPdf: made.pdf,
+    options: made.options,
+    log: made.log,
+    probeLog: made.probeLog,
     pdfjs: { getDocument, OPS } as never,
     documentOptions: DOCUMENT_OPTIONS,
     made: { compiler: 'pdflatex', tree: '2025', front: 'today' },

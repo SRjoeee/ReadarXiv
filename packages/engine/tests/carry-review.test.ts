@@ -19,12 +19,13 @@ import {
   MARK_CLASSES,
   punctuationSection,
   readMarkProbe,
-  withoutOurMarks,
 } from '../src/marks/marks.ts'
 import type { SourceUnit } from '../src/source/latex-front.ts'
 
 const enc = (s: string) => new TextEncoder().encode(s)
 const dec = (b: Uint8Array | undefined) => new TextDecoder('latin1').decode(b)
+/** the marked source without its marks, each a control word of ours and its argument */
+const unmarked = (text: string) => text.replace(/(?:\\leavevmode\s*)?\\axt[a-z]+\s*\{[^{}]*\}/g, '')
 const paperOf = (body: string) =>
   openPaper(new Map([['main.tex', enc(`\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`)]]))
 
@@ -48,7 +49,7 @@ describe("the display probe is asked of a nested note the bytes the marked TeX h
       const paper = paperOf(body)
       const sample = carrySamples(paper.project.units).find((s) => s.startsWith('\\footnote{'))
       expect(sample).toBeDefined()
-      const marked = withoutOurMarks(dec(originalFiles(paper, { layout: LAYOUT_CLASSES }).get('main.tex')))
+      const marked = unmarked(dec(originalFiles(paper, { layout: LAYOUT_CLASSES }).get('main.tex')))
       expect(marked).toContain(sample)
       expect(sample).not.toMatch(/\\relax[A-Za-z]/)
     })

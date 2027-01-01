@@ -96,8 +96,8 @@ async function compile(sources, { once = false, files = false } = {}) {
       if (e?.code === 125) throw new Error(`docker could not run the compile (exit 125): ${String(e.stderr ?? '').trim().split('\n')[0] || 'no message'}; the image texlive/texlive:latest must be on this machine, and the maker never pulls it`)
     })
     const pdf = join(dir, `${stem}.pdf`), log = join(dir, `${stem}.log`)
-    // (`files`: every file the compile left, by its path, for the final pass made over them: layout/paper.mjs finalPass)
-    const left = files ? new Map(readdirSync(dir, { recursive: true }).filter(p => statSync(join(dir, p)).isFile()).map(p => [String(p), new Uint8Array(readFileSync(join(dir, p)))])) : null
+    // (`files`: what the compile wrote for the pass after it, its outputs and latexmk's own aside, as the box gives it)
+    const left = files ? new Map(readdirSync(dir, { recursive: true }).filter(p => statSync(join(dir, p)).isFile() && !/\.(?:pdf|log|fls|fdb_latexmk)$/.test(p)).map(p => [String(p), new Uint8Array(readFileSync(join(dir, p)))])) : null
     return existsSync(log) ? { pdf: existsSync(pdf) ? new Uint8Array(readFileSync(pdf)) : null, log: readFileSync(log, 'latin1'), ...(left ? { files: left } : {}) } : null
   } finally {
     rmSync(dir, { recursive: true, force: true })

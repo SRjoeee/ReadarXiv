@@ -10,8 +10,15 @@ import type { Head } from '@readarxiv/format'
 import { align, type Mapping } from './align/align.ts'
 import { type BundleObject, bundle } from './bundle/bundle.ts'
 import type { Doc } from './doc.ts'
-import type { PreparePdfJs } from './compiled.ts'
-import { type FrontHalf, originalFactsOf, type PrepareStage, prepareFront, type Refusal, treeOf } from './front.ts'
+import {
+  type FrontHalf,
+  originalFactsOf,
+  type PreparePdfJs,
+  type PrepareStage,
+  prepareFront,
+  type Refusal,
+  treeOf,
+} from './front.ts'
 import { handoverOf } from './compile/paper.ts'
 import type { Compiled, CompileRequest } from './compile/live.ts'
 import { classesOf } from './instrument/instrument.ts'
@@ -279,7 +286,7 @@ export interface PrepareHost extends Pick<PrepareDeps, 'PL' | 'deflate' | 'infla
 }
 
 /** a prepare's end: the instrument and the back half's tally where the bundle was made; else why not, with the served tree to
- *  hand the paper to where TeX failed on its own source here (`handover`, paper.ts handoverOf over the served trees not yet
+ *  hand the paper to where TeX could not make it here (`handover`, paper.ts handoverOf over the served trees not yet
  *  tried); else the tree the paper is compiled on where it is not the host's (nothing compiled) */
 export type PrepareEnd =
   | { ok: true; instrument: Instrument; tally: Tally }
@@ -292,7 +299,8 @@ type Fronted = { instrument: Instrument; original: Uint8Array }
 /**
  * The prepare: the inputs taken once (`take`), A read for what the front half asks of it, the tree decided (a paper of
  * another tree is answered with it, before any compile), the front half, then the back half, every object handed to the host
- * as it is made. A paper refused is its reason; nothing here throws past it but the host's own faults. `take` hands the
+ * as it is made. A paper refused is its reason; nothing here throws past it but the host's own faults, its compile's as
+ * paper.ts's HostFailure, whose `fault` says which. `take` hands the
  * inputs to the front half alone (frontOf): the source's files and what the front half makes beside the instrument (B among
  * its five objects) are reachable from its frame, which has ended when the back half runs, so that the back half's peak holds
  * A and the instrument alone (DESIGN §16, "What the back half holds"). Nulling a local of a running function would not do: a
@@ -389,7 +397,7 @@ async function frontOf(
     ...(tried.length ? { tried } : {}),
   })
   if (!r.ok) {
-    // (TeX's failure on the paper's own source here: the served tree it is handed to next, of those not yet tried; the
+    // (TeX could not make the paper here: the served tree it is handed to next, of those not yet tried; the
     // verdict itself stays here. On the hand-over's run this tree is the one left: none)
     const to = handoverOf(r.own, {
       declared: tree.declared,

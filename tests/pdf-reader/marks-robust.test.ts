@@ -1,13 +1,12 @@
 // @vitest-environment node
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
-import { marksOutOfPlace } from '../../packages/engine/src/compile/guard.ts'
 import { openPaper, originalFiles } from '../../packages/engine/src/compile/live.ts'
 import { markedOfPaper } from '../../packages/engine/src/compile/paper.ts'
 import { instrumentOf } from '../../packages/engine/src/instrument/instrument.ts'
 import { LAYOUT_CLASSES } from '../../packages/engine/src/marks/marks.ts'
 import { DOCUMENT_OPTIONS } from './helpers/ocg-pdfs'
-import { docker, runPdflatex, type TexRun } from './helpers/tex'
+import { docker, hostOf, runPdflatex, type TexRun } from './helpers/tex'
 
 // The marks survive what a class or a package does with a text before it sets it, and never reach a file TeX writes. A gated
 // mark of ours (LAYOUT_TEX's \axthmark, \axtpma, \axtpmm, \axtpm, \axthpk, \axttg, \axtcolour, CARRY_TEX's \axtpmd) is
@@ -18,17 +17,18 @@ import { docker, runPdflatex, type TexRun } from './helpers/tex'
 // with the same \protect. Each case here: our own content, the marked original as the prepare makes it (markedOfPaper: the
 // probe, its answers, the marked compile) or written by hand around the marked original's head, in the pinned TeX Live image,
 // offline. Asked: the heading's two points set once each, by the names the marking wrote, its alignment stated (AXT-ALIGN);
-// every text item where the paper's own compile sets it; and no gated mark in any file TeX wrote, none out of a list entry's
-// text (compile/guard.ts marksOutOfPlace)
+// every text item where the paper's own compile sets it; and no gated mark in any file TeX wrote
 
 /** the marks LaTeX's \protected@write must never write (a gated mark's name, its control word) */
 const GATED = /\\axt(?:pma|pmm|pmd|pm|hpk|tg|hmark|colour)(?![A-Za-z@])/
 type Compiled = Omit<TexRun, 'written'> & { written: Map<string, string> }
-type Request = { main: string; rerun: boolean; overrides: Map<string, Uint8Array> }
-/** a compile in the image: the files given, pdflatex `passes` times; every file it wrote but its PDF and log */
-async function compileIn(files: ReadonlyMap<string, Uint8Array>, passes = 3, main = 'main.tex'): Promise<Compiled> {
-  const { written, ...run } = await runPdflatex(files, passes, main)
-  return { ...run, written: new Map([...written].filter(([f]) => !files.has(f)).map(([f, b]) => [f, Buffer.from(b).toString('latin1')])) }
+/** every file a compile wrote but the paper's `files`, its PDF and its log, as text */
+const writtenOf = (run: TexRun, files: ReadonlyMap<string, Uint8Array>) =>
+  new Map([...run.written].filter(([f]) => !files.has(f)).map(([f, b]) => [f, Buffer.from(b).toString('latin1')]))
+/** a compile in the image: the files given, pdflatex three times; every file it wrote but its PDF and log */
+async function compileIn(files: ReadonlyMap<string, Uint8Array>): Promise<Compiled> {
+  const run = await runPdflatex(files)
+  return { ...run, written: writtenOf(run, files) }
 }
 /** every text item of a PDF, its text and its place, by page */
 const itemsOf = async (pdf: Uint8Array) => {
@@ -54,43 +54,23 @@ const pointsOf = async (pdf: Uint8Array) => {
   await doc.loadingTask.destroy()
   return out
 }
-/** a document as the prepare marks it: its marked original's final compile (markedOfPaper, with the files every pass wrote),
- *  the paper's own compile, and its units */
+/** a document as the prepare marks it (markedOfPaper), the files its last pass wrote, the paper's own compile, and its units */
 async function prepared(tex: string) {
   const files = new Map([['main.tex', new TextEncoder().encode(tex)]])
   const paper = openPaper(files)
-  const compiles: Compiled[] = []
-  const compile = async ({ main, rerun, overrides }: Request) => {
-    const c = await compileIn(new Map([...files, ...overrides]), rerun ? 3 : 1, main)
-    compiles.push(c)
-    return c
-  }
-  const made = await markedOfPaper(paper, { compile: compile as never, final: false })
-  if (!('pdf' in made) || !made.pdf) throw new Error(`no marked original: ${JSON.stringify(made).slice(0, 300)}`)
-  const pdf = made.pdf as Uint8Array
-  const last = compiles.find((c) => c.pdf && c.pdf.length === pdf.length && c.pdf.every((b, i) => b === pdf[i]))
+  const { runs, compile } = hostOf(files)
+  const made = await markedOfPaper(paper, { compile })
+  if (!('pdf' in made)) throw new Error(`no marked original: ${made.why}`)
   const own = await compileIn(files)
-  const m = made as { options?: Record<string, unknown>; probeLog?: string }
-  return {
-    paper,
-    pdf,
-    log: last?.log ?? '',
-    written: last?.written ?? new Map<string, string>(),
-    own: own.pdf!,
-    ownLog: own.log,
-    options: m.options ?? {},
-    probeLog: m.probeLog ?? null,
-  }
+  const { pdf, log, options, probeLog } = made
+  return { paper, pdf, log, written: writtenOf(runs.at(-1)!, files), own: own.pdf!, ownLog: own.log, options, probeLog }
 }
 /** the heading units' indices, in order */
 const headingsOf = (paper: ReturnType<typeof openPaper>) =>
   paper.units.flatMap((u, i) => (u.kind === 'heading' ? [i] : []))
-/** every written file's gated marks, and its marks out of a list entry's or a label's text: [file, what] */
+/** the written files that hold a gated mark: [file, the line] */
 const strays = (written: ReadonlyMap<string, string>) =>
-  [...written].flatMap(([f, t]) => [
-    ...(GATED.test(t) ? [[f, t.split('\n').find((l) => GATED.test(l))!]] : []),
-    ...marksOutOfPlace(t).map((m) => [f, m]),
-  ])
+  [...written].flatMap(([f, t]) => t.split('\n').filter((l) => GATED.test(l)).slice(0, 1).map((l) => [f, l]))
 
 describe.skipIf(!docker)("a heading's marks through what a class does with its text before it sets it", () => {
   it("a \\protected@edef, then \\uppercase, over a section's title (textcase's form, of no class): both points set once, by the names written, the alignment stated", async () => {

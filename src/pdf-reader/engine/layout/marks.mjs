@@ -55,7 +55,7 @@ const alignCode = (lo, ls, ro, rs, po, ps) => {
  * on one line, \centerline, a table's cell) tells nothing of its alignment, and has no entry; nor has one with no line (a
  * cell's own lines, `AXT-ALIGN t<i>`, and its column's class, AXT-CELL, are passed over: the engine's readAlign reads them). A
  * unit whose paragraphs TeX set in two alignments has none: its text set again elsewhere, from a file TeX wrote (an author's
- * name in an e-mail footnote, layout/guard.mjs copiesOutOfPlace), and the log does not say which paragraph is the unit's own,
+ * name in an e-mail footnote), and the log does not say which paragraph is the unit's own,
  * as readColours takes a piece set in two colours. A line not of the form is passed over: a log cut short or a template that
  * redefines what the marks sit in gives fewer entries, never a refusal
  */

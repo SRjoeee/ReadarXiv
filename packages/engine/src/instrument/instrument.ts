@@ -2311,7 +2311,7 @@ export function textsOf(texts: unknown): Map<string, string> | null {
 const OPENING_MARK = /^p(\d+)\.(\d+)a$/
 /**
  * TeX's statement of the displays it set at the units' pieces (PDF-READER §18.95), read off B: by unit index, the ids of the pieces
- * TeX set a display at. TeX states every display whose place it knew from the pass before (marks.ts POINTS 'display': `dps<n>`
+ * TeX set a display at. TeX states every display whose place it knew from the pass before (marks.ts POINTS: `dps<n>`
  * before its formula, `dpe<n>` its last thing; pageInk's display regions, read by points pageInk keeps out of a page's `points`).
  * Such a display is a piece's where its region holds the piece's ink by the one test of ink in a display (ink.ts inDisplay: of the
  * glyphs B's owners give the piece, ROLE.element, at least half inside a display and not in its text mode), and where it begins

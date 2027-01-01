@@ -10,19 +10,20 @@
 // prepareFront, whose readers of what is stored (instrumentOf, the units, which compiledOf is handed as a function) stay out
 // of the key. The orchestration of the two halves is prepare.ts's.
 import { BOUNDS, type PrepareStage as FormatStage, type Unit, unitId, write } from '@readarxiv/format'
-import { compiledOf, type PreparePdfJs } from './compiled.ts'
+import { compiledOf } from './compiled.ts'
 import type { OwnVerdict } from './compile/paper.ts'
 import { analyze } from './source/paper-meta.ts'
 import { bundleUnitsOf } from './instrument/units.ts'
 import type { Compiled, CompileRequest, Paper } from './compile/live.ts'
 import { contentOf, elementKindOf, entryOf, instrumentOf, unitFactsOf } from './instrument/instrument.ts'
-import { creationEpochOf } from './compile/base.ts'
+import { creationEpochOf, type PdfLike } from './compile/base.ts'
 import { inMemory } from './source/latex-front.ts'
 import { texLiveOfPdf } from './compile/guard.ts'
 import type { Instrument } from './instrument.ts'
 import { bySentence } from './locate/words.ts'
 import { setsTextOfItsOwn } from './align/align.ts'
 import type { OriginalFacts, PrepareWhy, StoredInstrument } from './plan.ts'
+import type { PdfDocument, PdfJs } from './read.ts'
 
 /** a paper refused, with the reason and a line of detail */
 export interface Refusal {
@@ -31,6 +32,12 @@ export interface Refusal {
 }
 /** the stages a prepare tells, in their order (`@readarxiv/format`'s PREPARE_STAGES past the source's fetch) */
 export type PrepareStage = Exclude<FormatStage, 'fetching'>
+
+/** PDF.js as a prepare reads every document with it: A and B as the back half reads them (read.ts), and what the front half
+ *  asks of A (its facts) */
+export interface PreparePdfJs extends PdfJs {
+  getDocument(src: Record<string, unknown>): { promise: Promise<PdfDocument & PdfLike>; destroy(): Promise<void> }
+}
 
 /** what the front half is given */
 export interface FrontInput {
@@ -52,8 +59,8 @@ export interface FrontInput {
   /** the served trees TeX refused the paper's own source on earlier in this prepare (compiled.ts CompiledInput `tried`) */
   tried?: readonly string[]
 }
-/** the front half's end: the instrument, with its five objects where TeX made them; or why there is none, with the unmarked
- *  original's verdict where the marked compile's refusal names one (compiled.ts CompiledResult `own`) */
+/** the front half's end: the instrument, with its five objects where TeX made them; or why there is none, with the marked
+ *  original's verdict where its refusal names one (compiled.ts CompiledResult `own`) */
 export type FrontResult =
   | { ok: true; instrument: Instrument; made: StoredInstrument | null }
   | ({ ok: false; own?: OwnVerdict } & Refusal)
@@ -178,8 +185,6 @@ export async function prepareFront(input: FrontInput): Promise<FrontResult> {
     stored: input.stored,
     compile: input.compile,
     engines: input.engines,
-    pdfjs: input.pdfjs,
-    documentOptions: input.documentOptions,
     stage: (s) => input.stage(s),
     note: (n, d) => input.note(n, d),
     units: (paper) => input.units(unitsObjects(sourceUnitsOf(paper))),
@@ -187,7 +192,7 @@ export async function prepareFront(input: FrontInput): Promise<FrontResult> {
     tried: input.tried ?? null,
   })
   if (!c.ok) return c
-  const { paper, finalPdf, log, options, made, reduced, probeLog } = c
+  const { paper, finalPdf, log, options, made, probeLog } = c
   input.stage('units')
   // (the mark probe's log, the compile's or the stored one's, handed to its readers in the instrument: `probeLog`)
   const given = {
@@ -201,8 +206,8 @@ export async function prepareFront(input: FrontInput): Promise<FrontResult> {
     made: { compiler: paper.meta.compiler ?? 'pdflatex', tree: input.tree, front: 'today' },
   }
   const r = await instrumentOf(given)
-  // (the PDF handed on, counted itself: the marked compile's checks read a log's count, and the final pass is a compile of its own.
-  // A package of several documents holds ours among arXiv's pages)
+  // (the PDF handed on, counted itself: the marked compile's test reads the log's count, which a log may lack. A package of several
+  // documents holds ours among arXiv's pages)
   const pages = r.instrument.ink.pages.length,
     N = input.original.pages
   if (pages > N || (pages < N && (paper.meta.toplevels ?? 1) <= 1))
@@ -218,9 +223,5 @@ export async function prepareFront(input: FrontInput): Promise<FrontResult> {
       detail:
         'TeX sets no text of its own: the source states no unit, and its pages hold nothing but graphics it includes',
     }
-  // (a reduced marked compile's B holds no optional class's points: said in the instrument's `made`, which the head states)
-  const instrument = reduced
-    ? { ...r.instrument, made: { ...r.instrument.made, reduced: true as const } }
-    : r.instrument
-  return { ok: true, instrument, made }
+  return { ok: true, instrument: r.instrument, made }
 }

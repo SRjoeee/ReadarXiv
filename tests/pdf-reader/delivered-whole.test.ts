@@ -37,9 +37,10 @@ const endOf = async (sources: Record<string, string>) => {
   const m = await prepareWhole(sources)
   return 'ok' in m.end && m.end.ok ? 'made' : 'why' in m.end ? `${m.end.why}: ${m.end.detail}` : JSON.stringify(m.end)
 }
-/** the paper's own source comes to no end of its document here */
-const NO_END = /the paper's own source .*does not run through.*: TeX states no error, and stops before the end of the document/
-const SHORT = /does not run through.*where the paper's own source makes \d+ pages/
+/** the marked compile and the one after it both stopped before the document's end, no error stated: the whole of what a refusal
+ *  says (no compile is made of the paper's own source to say whose stop it was, §18.135) */
+const NO_END =
+  /^cannot-typeset: the marked compile: compile: on TeX Live \d{4} the paper \(article\) does not run through: TeX states no error, and stops before the end of the document$/
 
 describe.skipIf(!docker)('a compile that ends early is refused, however its log closes', () => {
   const TABLE = '\\begin{tabular}{ll}\nAlpha & Failure \\\\\nBeta & Success \\\\\n\\end{tabular}\n'
@@ -59,7 +60,7 @@ describe.skipIf(!docker)('a compile that ends early is refused, however its log 
     ['before the references', paper(`${RESULTS.repeat(3)}\n\n\\checktitle\n\\begin{thebibliography}{9}\n\\bibitem{a} A. Author. A study of samples. 2020.\n\\end{thebibliography}\n`)],
     ['before a formula on its line', paper(`${RESULTS.repeat(3)}\n\nThus\\checkhere{} $\\mathrm{disease\\ free}\\ne\\mathrm{disease}$ in this table.\n`)],
   ])('%s', async (_, sources) => {
-    expect(await endOf(sources)).toMatch(SHORT)
+    expect(await endOf(sources)).toMatch(NO_END)
   }, 300_000)
 
   // (the paper's own source stops too, its figures frames: whose fault it is nothing tells, and the paper is not made)
@@ -77,7 +78,9 @@ describe.skipIf(!docker)('a compile that ends early is refused, however its log 
   const FIGURES = ['one', 'two'].map((k) => `\\begin{figure}[p]\\centering\\rule{4cm}{3cm}\\caption{An unusual ${k} figure.}\\end{figure}\n`).join('')
   const figured = (last: string) => paper(`We show a Large Sample Study here.\n\\clearpage\n${FIGURES}\\clearpage\nThe figures end here.\n${last}`)
   it.concurrent('the PDF delivered is counted, not the log of the compile before it', async () => {
-    expect(await endOf(figured('\\onemorepage\n'))).toBe("cannot-typeset: our compile's PDF has 4 pages, arXiv's 3")
+    expect(await endOf(figured('\\onemorepage\n'))).toMatch(
+      /^cannot-typeset: the marked compile: compile: on TeX Live \d{4} the paper \(article\) makes 4 pages, arXiv's PDF has 3$/,
+    )
   }, 300_000)
   it.concurrent('and one of as many pages is taken', async () => {
     expect(await endOf(figured(''))).toBe('made')
@@ -127,23 +130,34 @@ describe.skipIf(!docker)('a paper whose own class or file ends the document is w
   it.concurrent.each([
     ["\\stop at the document's end", ending(String.raw`\AtEndDocument{\clearpage\stop}`)],
     ['\\stop in its text, on the last of two pages', ending('', `${RESULTS.repeat(3)}\n\n\\clearpage\n${FINAL.repeat(2)}\\stop\n`)],
-  ])('%s is not told from a stop of ours, and the refusal says where it is', async (_, sources) => {
+  ])('%s is not told from a stop of ours, and the refusal says that TeX stopped', async (_, sources) => {
     expect(await endOf(sources)).toMatch(NO_END)
   }, 300_000)
 })
 
-// (a package that compares the name of the references with the one it knew says an error and stops where our name marks changed it:
-// the first remedy takes the name marks off with the unit the error stands in)
+// (a package that compares the name of the references with the one it knew says an error and stops where our name marks changed it.
+// The one compile more leaves out the name marks and those of the units on the lines TeX's errors name, both at once: §18.135)
 describe.skipIf(!docker)('a paper our marks stop is made once they are off', () => {
-  it.concurrent.each([
-    ['an error of the package\'s own', '\\PackageError{names}{Unexpected name}{}'],
-    ['a command nothing defines', '\\undefinedhere'],
-  ])('%s', async (_, error) => {
+  const START = 'Interpret these results under the usual conditions only if the label is unchanged.'
+  const END = 'All observations are valid.'
+  const stopped = (error: string) => {
     const names = `\\ProvidesPackage{names}\n\\let\\savedname\\refname\n\\def\\checklabel{\\let\\act\\relax\\ifx\\refname\\savedname\\else${error}\\let\\act\\stop\\fi\\act}\n`
-    const text = `${RESULTS.repeat(3)}\n\nInterpret these results under the usual conditions only if the label is unchanged.\\checklabel{} All observations are valid.\n\n${FINAL.repeat(2)}\n`
-    const m = await prepareWhole({ 'main.tex': `\\documentclass{article}\n\\usepackage{names}\n\\begin{document}\n${text}\\end{document}\n`, 'names.sty': names })
+    const text = `${RESULTS.repeat(3)}\n\n${START}\\checklabel{} ${END}\n\n${FINAL.repeat(2)}\n`
+    return { 'main.tex': `\\documentclass{article}\n\\usepackage{names}\n\\begin{document}\n${text}\\end{document}\n`, 'names.sty': names }
+  }
+  // (TeX names the line of the paragraph the check stands in, in an error of the package's own after its message: the paragraph is
+  // written without marks, and read off arXiv's page, whole and once)
+  it.concurrent.each([
+    ["an error of the package's own", '\\PackageError{names}{Unexpected name}{}'],
+    ['a command nothing defines', '\\undefinedhere'],
+  ])("%s: the paragraph on its line is the page's own words, the others the source's", async (_, error) => {
+    const m = await prepareWhole(stopped(error))
     expect('ok' in m.end && m.end.ok ? 'made' : m.end).toBe('made')
-    expect(paragraphPlaced(m, 'Interpret these results', 'All observations are valid.')).toBe(true)
+    expect(unitHolding(m, START)).toMatchObject({ kind: 'inkorphan', content: [{ t: 'text', s: `${START} ${END}` }] })
+    expect(m.units.filter((u) => JSON.stringify(u.content).includes('Interpret these results'))).toHaveLength(1)
+    expect(placedHolding(m, START).map(([page, x]) => [page, x.lines.length])).toEqual([[1, 2]])
+    expect(paragraphPlaced(m, 'Our results hold', 'the original protocol.')).toBe(true)
+    expect(paragraphPlaced(m, 'The final statement', 'the remaining assumptions.')).toBe(true)
   }, 300_000)
 })
 
