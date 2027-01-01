@@ -1,6 +1,6 @@
 // The statements the rebuilt prepare's marked compile makes and today's reader's does not (marks/marks.ts STATEMENTS_TEX: the
 // compile move's lane B): their TeX stands apart from every head today's reader writes, so that the marked TeX it makes is the
-// bytes it was (point-classes.test.ts holds those bytes as digests); the option that puts them after LAYOUT_TEX is the rebuilt
+// bytes it was (marked-bytes.test.ts holds those bytes as digests); the option that puts them after LAYOUT_TEX is the rebuilt
 // prepare's alone.
 import { describe, expect, it } from 'vitest'
 import { openPaper, originalFiles } from '../../src/compile/live.ts'

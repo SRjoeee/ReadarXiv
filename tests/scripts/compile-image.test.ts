@@ -15,7 +15,7 @@ const B = `texlive/texlive@sha256:${'b'.repeat(64)}`
 const pins = JSON.parse(readFileSync(join(import.meta.dirname, '../../lab/pdf/compile-images.json'), 'utf8'))
 /** the default year's pin */
 const pin = pins.images[pins.default]
-/** a compile cache key as layout-make.mjs, layer-fixtures.mjs and layout-paper-check.mjs build it: the identity, then the files */
+/** a compile cache key as layout-make.mjs and layer-fixtures.mjs build it: the identity, then the files */
 const keyOf = (identity: string, files: [string, string][]) => {
   const h = createHash('sha256').update(identity)
   for (const [p, b] of files) h.update(p).update(b)
@@ -76,7 +76,7 @@ describe('the identity in a compile cache key', () => {
   })
 
   it('is in the key of each cache that keys a compile by its files', () => {
-    for (const f of ['layout-make.mjs', 'layer-fixtures.mjs', 'layout-paper-check.mjs']) {
+    for (const f of ['layout-make.mjs', 'layer-fixtures.mjs']) {
       const text = readFileSync(join(import.meta.dirname, '../../lab/pdf/spikes', f), 'utf8')
       expect(text, f).toMatch(/createHash\('sha256'\)(\.update\(String\(EPOCH\)\))?\.update\((COMPILE_IDENTITY|IDENTITY)\)/)
       expect(text, f).not.toContain("'texlive/texlive:latest'")
@@ -125,7 +125,6 @@ describe('a native compile, the platform in the inspection and the key, and --im
     const dir = join(import.meta.dirname, '../../lab/pdf/spikes')
     expect(readFileSync(join(dir, 'layout-marks-gate.mjs'), 'utf8')).toMatch(/JSON\.stringify\(\[FORMAT, READ_HASH, image, COMPILE_IDENTITY,/)
     expect(readFileSync(join(dir, 'layout-marks-gate.mjs'), 'utf8')).toContain('await imageIdOf()')
-    expect(readFileSync(join(dir, 'layout-paper-check.mjs'), 'utf8')).toContain('compileIdentity(process.env, IMAGE, PLATFORM)')
     // (one identity helper for the lot: the platform is part of it)
     expect(identityOf(A, ['--platform', 'linux/arm64'])).not.toBe(identityOf(A, ['--platform', 'linux/amd64']))
   })
@@ -145,7 +144,6 @@ describe('a native compile, the platform in the inspection and the key, and --im
     expect(imageFromArg(B)).toBe(B)
     expect(() => imageFromArg('texlive/texlive:latest')).toThrow(/by digest/)
     expect(() => imageFromArg('texlive/texlive')).toThrow(/by digest/)
-    expect(readFileSync(join(import.meta.dirname, '../../lab/pdf/spikes/layout-paper-check.mjs'), 'utf8')).toContain("imageFromArg(argOf('image'))")
   })
 })
 

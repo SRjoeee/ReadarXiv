@@ -44,8 +44,8 @@ const why = e => String(e?.message ?? e).slice(0, 200)
 const PLAIN_WHY = Object.freeze({ compile: 'the marked compile was refused', texlive: 'the paper needs another TeX Live', engine: 'the host does not run the paper\'s compiler', marks: 'the marked original could not be read', final: 'there is no final pass of the marked original', boxes: 'our pages are not arXiv\'s', wrap: 'our pages could not be wrapped by optional content' })
 /**
  * Why a part has no layout, as its record says it (layer-proto/format.mjs LAYOUT_REFUSED: `{ refused, why }`, `why` within
- * WHY_MAX): the paper's refusal — the marked original's (layout/paper.mjs markedOfPaper's 'compile', 'texlive', 'engine',
- * 'marks', and the probe's), the page count's, the maker's ('carry': no unit laid, no page with a unit on it arXiv's page; its throw
+ * WHY_MAX): the paper's refusal — the marked original's (layout/paper.mjs markedOfPaper's 'compile' and 'engine',
+ * and the probe's; layoutMarksOfPaper's 'marks'), the page count's, the maker's ('carry': no unit laid, no page with a unit on it arXiv's page; its throw
  * 'failed', a refusal of its own; 'memory', 'clock' and 'crashed', the host's re-cut after a maker that died) — or the part's own (a verdict's 'read', a part's bound's 'part'). TeX's and the carry's say
  * so; every fault of the engine's own (the probe, the reading, the maker, a part's reader) is `marks`. Null for none
  */

@@ -10,10 +10,10 @@ import { rulesFor } from '../../../packages/typeset/src/rules-for.ts'
 import { runLatexmk } from './tex'
 
 /** the whole prepare over a paper of our own, TeX in Docker: arXiv's PDF is the paper's own compile, of `arxiv`'s files in the
- *  place of the paper's where the two are to differ */
+ *  place of the paper's where the two are to differ; `options`, docker's own for the prepare's compiles */
 export type Prepared = { end: PrepareEnd; A: Uint8Array; units: Unit[]; parts: Part[]; asked: CompileRequest[] }
-export async function prepareWhole(sources: Readonly<Record<string, string>>, arxiv: Readonly<Record<string, string>> = {}): Promise<Prepared> {
-  const bytes = (o: Readonly<Record<string, string>>) => new Map(Object.entries(o).map(([f, t]): [string, Uint8Array] => [f, new TextEncoder().encode(t)]))
+export async function prepareWhole(sources: Readonly<Record<string, string | Uint8Array>>, arxiv: Readonly<Record<string, string>> = {}, options: readonly string[] = []): Promise<Prepared> {
+  const bytes = (o: Readonly<Record<string, string | Uint8Array>>) => new Map(Object.entries(o).map(([f, t]): [string, Uint8Array] => [f, typeof t === 'string' ? new TextEncoder().encode(t) : t]))
   const files = bytes(sources)
   const A = (await runLatexmk(new Map([...files, ...bytes(arxiv)]), { rerun: true })).pdf!
   const made: Omit<Prepared, 'end'> = { A, units: [], parts: [], asked: [] }
@@ -29,7 +29,7 @@ export async function prepareWhole(sources: Readonly<Record<string, string>>, ar
     inflate: (b, limit) => new Uint8Array(inflateSync(b, { maxOutputLength: limit + 1 })),
     compile: (q) => {
       made.asked.push(q)
-      return runLatexmk(new Map([...files, ...q.overrides]), q)
+      return runLatexmk(new Map([...files, ...q.overrides]), q, options)
     },
     stage: () => {},
     units: async () => {},

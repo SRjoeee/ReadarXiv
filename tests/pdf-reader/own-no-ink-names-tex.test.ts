@@ -92,6 +92,35 @@ const TABLES_STY = String.raw`\ProvidesPackage{ourtables}
 \newcommand{\ourtable}[1]{\setcounter{table}{#1}\def\label##1{\textdagger}}
 `
 
+/** a paper whose class says by an option what a bibliography's commands print, as AASTeX 7's does: without `longbib` its `\bibinfo`
+ *  sets none of its arguments, and natbib's `\natexlab`, citations numbered, sets none either, though the bibliography provides one
+ *  that would */
+const LETTERS_PAPER = (options: string) => String.raw`\documentclass[${options}]{ourletters}
+\begin{document}
+Our paragraph of words of our own cites a work \cite{a} of ours and goes on with more words of ours to fill the line out.
+
+\begin{thebibliography}{1}
+\providecommand \natexlab [1]{#1}%
+\bibitem[Writer(2020{\natexlab{a}})]{a} Writer, A. 2020{\natexlab{a}}, \bibinfo{title}{A title of ours that runs on for a while}, Our Own River Journal, 12, 34
+\end{thebibliography}
+\end{document}
+`
+const LETTERS_CLS = String.raw`\ProvidesClass{ourletters}
+\newif\iflongbib
+\DeclareOption{longbib}{\longbibtrue\PassOptionsToPackage{authoryear}{natbib}}
+\DeclareOption{numbered}{\PassOptionsToPackage{numbers}{natbib}}
+\ProcessOptions
+\LoadClass{article}
+\RequirePackage{natbib}
+\newcommand{\bibinfo}[2]{#2}
+\AtBeginDocument{%
+  \iflongbib
+    \renewcommand\bibinfo[2]{#2}%
+  \else
+    \renewcommand\bibinfo[2]{\unskip\unskip\unskip}%
+  \fi}
+`
+
 type Made = { units: Unit[]; parts: Part[] }
 /** the prepare over the paper: arXiv's PDF its own compile, every object it makes read back */
 async function prepared(tex: string, more: readonly [string, string][] = []): Promise<Made> {
@@ -235,4 +264,32 @@ describe.skipIf(!docker)('a name the paper defines to write to a file, its liste
     expect(got.length).toBeGreaterThan(0)
     for (const g of got) expect({ ...g, inkStated: g.ink > 0 }).toMatchObject({ state: 'laid', inkStated: true })
   })
+})
+
+// (what a bibliography's command prints is its class's and its packages' to say, PDF-READER §18.118: the entry's title and the
+// letter after its year are asked of TeX with the paper's other macros)
+describe.skipIf(!docker)('a bibliography whose class says by an option what its commands print', () => {
+  let none: Made
+  let printed: Made
+  beforeAll(async () => {
+    const made = (options: string) => prepared(LETTERS_PAPER(options), [['ourletters.cls', LETTERS_CLS]])
+    ;[none, printed] = await Promise.all([made('numbered'), made('longbib')])
+  }, 900_000)
+  const text = (m: Made) => JSON.stringify(m.units.map((u) => u.content.map((p) => (p.t === 'text' ? p.s : ''))))
+  for (const [what, head] of [
+    ['its title', '\\bibinfo'],
+    ['the letter of its year', '\\natexlab'],
+  ] as const) {
+    it(`${what}, not printed: no text of the entry, no ink stated, the entry laid`, () => {
+      const got = readerGets(none, head)
+      expect(got.length).toBeGreaterThan(0)
+      for (const g of got) expect(g).toMatchObject({ state: 'laid', ink: 0 })
+      expect(text(none)).not.toContain('A title of ours')
+    })
+    it(`${what}, printed: its ink where TeX set it, the entry laid`, () => {
+      const got = readerGets(printed, head)
+      expect(got.length).toBeGreaterThan(0)
+      for (const g of got) expect({ ...g, inkStated: g.ink > 0 }).toMatchObject({ state: 'laid', inkStated: true })
+    })
+  }
 })

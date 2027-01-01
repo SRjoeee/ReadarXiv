@@ -28,7 +28,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as PL from '@cantoo/pdf-lib'
-import { analyze, inMemory, originalFactsOf, prepare, readArxiv, stateOf, treeOf } from '@readarxiv/engine'
+import { analyze, HostFailure, inMemory, originalFactsOf, prepare, readArxiv, stateOf, treeOf } from '@readarxiv/engine'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { deflate, inflate } from './codec.mjs'
 import { linkTargetsOf } from './link-targets.mjs'
@@ -99,8 +99,9 @@ async function compile(req) {
   return { ok: req.draft ? true : !!pdf?.length, pdf, log: readFileSync(join(dir, 'out.log'), 'latin1'), ...(files ? { files } : {}) }
 }
 const HOST_ENGINES = ['pdflatex', 'xelatex', 'lualatex', 'latex']
-/** what the box's jail leaves out of a compile's files (lab/pdf/spikes/cm-check.mjs's OUTPUTS): its outputs, the tools' logs */
-const OUTPUTS = /\.(?:pdf|xdv|dvi|log|blg|ilg|glg|fls|fdb_latexmk)$|\.synctex\.gz$/
+/** what the box's jail leaves out of a compile's files: its outputs, and the tools' logs but BibTeX's, which says whether it had a
+ *  database to read (PDF-READER §18.135) */
+const OUTPUTS = /\.(?:pdf|xdv|dvi|log|ilg|glg|fls|fdb_latexmk)$|\.synctex\.gz$/
 // (the box's bound on the files one compile gives back, which the marked compile's pass loop holds what it carries to: the
 // web's one answer's, 256 files and 8 MiB)
 const FILES_BOUND = { count: 256, bytes: 8 * 2 ** 20 }
@@ -148,6 +149,11 @@ const end = await prepare(() => ({ files: source, original: arxivBytes, stored: 
   },
   note: () => {},
   now: () => performance.now(),
+}).catch((e) => {
+  // (a compile the cache holds in part is no refusal of the paper's: the run failed)
+  if (!(e instanceof HostFailure)) throw e
+  console.log(`${id}: the host failed (${e.fault.why}): ${e.message}`)
+  process.exit(1)
 })
 const tBack = performance.now()
 if ('wrongTree' in end) throw new Error(`${id}: the prepare answers the tree ${end.wrongTree}, the lab decided ${year}`)

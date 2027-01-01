@@ -1,868 +1,530 @@
-// The marked compile's passes (compile/paper.ts markedOfPaper), on compile doubles: no TeX runs, every answer is written here.
-// Without `converge` (today's reader's, and the default): every request and every result byte is what the engine made at
-// d5673d033, held by digests taken there. With `converge` (Q1, design-performance Q1: the marked compile as the engine's pass
-// loop, convergeThenMark): pass 1 the marked files as a draft, every later pass the final main file in full, the first pass
-// that writes back the files it was given is B and the log; the fallbacks are today's request and its final pass; the bound.
-import { createHash } from 'node:crypto'
+// The marked compile (compile/paper.ts markedOfPaper) on compile doubles: no TeX runs, every answer is written here.
+//   - its passes: the first a draft of the marked files, every later one the whole page, each given every file the passes before it
+//     wrote, until a pass writes back what it was given: that pass is the marks' PDF, their log and the base page
+//   - the blank pixel a full pass of the first compile writes for each of the paper's bitmaps; one that does not run through with
+//     it is no pass
+//   - its one test, and what follows where it fails: TeX came to the document's end with arXiv's pages; else the units on the lines
+//     TeX's errors name are written as the paper has them and the paper is compiled once more; else it is refused with the verdict
+//     by which a host hands it to another TeX Live tree
 import { describe, expect, it } from 'vitest'
 import { DRIVER_OUTPUT_MARK } from '../src/compile/base.ts'
-import { type Compiled, type CompileRequest, DRAFT_OPTION, NO_DRIVER_GROUP, openPaper } from '../src/compile/live.ts'
+import {
+  BLANK_BITMAPS,
+  BLANK_PNG,
+  type Compiled,
+  type CompileRequest,
+  DRAFT_OPTION,
+  NO_DRIVER_GROUP,
+  openPaper,
+} from '../src/compile/live.ts'
 import { madeBibliography, type Marked, type MarkedCompileOptions, markedOfPaper } from '../src/compile/paper.ts'
-import { POINTS_TEX, POINTS_TEX_REDUCED } from '../src/marks/marks.ts'
 import { lastTexLog } from '../src/source/latex-front.ts'
 
 const enc = (s: string) => new TextEncoder().encode(s)
 const dec = (b: Uint8Array | null | undefined) => new TextDecoder().decode(b ?? new Uint8Array(0))
-const SOURCE =
-  '\\documentclass{article}\n\\begin{document}\nWe use the method of \\cite{a} as in Section~\\ref{s} here.\n\nAnother paragraph of words.\n\\end{document}\n'
+const FIRST = 'We use the method of \\cite{a} as in Section~\\ref{s} here.',
+  SECOND = 'Another paragraph of words.'
+const SOURCE = `\\documentclass{article}\n\\begin{document}\n${FIRST}\n\n${SECOND}\n\\end{document}\n`
 const readme = (compiler: string) =>
   JSON.stringify({ sources: [{ usage: 'toplevel', filename: 'main.tex' }], process: { compiler } })
-const paperOf = (more: Record<string, string> = {}) =>
-  openPaper(
-    new Map([['main.tex', enc(SOURCE)], ...Object.entries(more).map(([p, t]): [string, Uint8Array] => [p, enc(t)])]),
-  )
+const files = (o: Record<string, string>) =>
+  new Map(Object.entries(o).map(([p, t]): [string, Uint8Array] => [p, enc(t)]))
+const paperOf = (more: Record<string, string> = {}) => openPaper(files({ 'main.tex': SOURCE, ...more }))
 const TEX = 'This is pdfTeX, Version 3.141592653-2.6-1.40.27 (TeX Live 2025) (preloaded format=pdflatex)\n'
 const PROBE_LOG = `${TEX}LAYOUT-PROBE 1 lineskip 1.0pt 0.0pt\n`
-const PROBE: Compiled = { ok: true, log: PROBE_LOG }
+const LINES = 'AXT-SKIPS 0 3pt 0.0pt\n'
 /** a log TeX wrote to the document's end, `body` before its end line */
 const logOf = (body = '', pages = 1) =>
   `${TEX}${body}AXT-END\nOutput written on main.pdf (${pages} pages, 999 bytes).\n`
 const DAY = 1_760_531_400
-const files = (o: Record<string, string>) =>
-  new Map(Object.entries(o).map(([p, t]): [string, Uint8Array] => [p, enc(t)]))
 const AUX = '\\relax \n\\newlabel{s}{{1}{1}}\n'
 const AUX2 = '\\relax \n\\newlabel{s}{{1}{2}}\n'
-
-/** a compiler that answers in order and records what it was asked */
-function compiler(answers: (Compiled | Error)[]) {
-  const asked: CompileRequest[] = []
-  return {
-    asked,
-    compile: async (req: CompileRequest): Promise<Compiled> => {
-      asked.push(req)
-      const a = answers[asked.length - 1] ?? { ok: false, error: 'not asked for' }
-      if (a instanceof Error) throw a
-      return a
-    },
-  }
-}
-const sha = (s: string | Uint8Array) => createHash('sha256').update(s).digest('hex').slice(0, 16)
-/** a request as one digest: every field and every file it carries, in its order */
-const requestDigest = (q: CompileRequest) => {
-  const h = createHash('sha256')
-  const { overrides, ...rest } = q
-  h.update(
-    JSON.stringify(
-      Object.keys(rest)
-        .sort()
-        .map((k) => [k, (rest as Record<string, unknown>)[k]]),
-    ),
-  )
-  for (const [p, b] of overrides) h.update(`\n${p}\n`).update(b)
-  return h.digest('hex').slice(0, 16)
-}
-/** a result as digests of what a host reads of it */
-const resultDigest = (m: Marked) =>
-  'refused' in m
-    ? { refused: m.refused, why: m.why ?? null, guard: m.guard ?? null, ms: Object.keys(m.ms).sort() }
-    : {
-        pdf: sha(m.pdf),
-        log: sha(m.log),
-        options: sha(JSON.stringify(m.options, (_k, v) => (v instanceof Map ? [...v] : v instanceof Set ? [...v] : v))),
-        base: m.base ? ('pdf' in m.base ? { pdf: sha(m.base.pdf), log: sha(m.base.log) } : m.base) : null,
-        guard: m.guard ?? null,
-        cm: m.cm ?? null,
-        ms: Object.keys(m.ms).sort(),
-      }
-
-// ---------------------------------------------------------------- today's: no `converge`
-describe("without converge: today's requests and results, byte for byte (held at d5673d033)", () => {
-  const DRAFT = enc('%PDF-1.7 the marked original'),
-    AGAIN = enc('%PDF-1.7 the marked original again'),
-    FINAL = enc('%PDF-1.7 the final pass')
-  const WROTE = { 'main.aux': AUX, 'main.out': '\\BOOKMARK\n', 'main.pdf': 'pdf', 'main.log': 'log' }
-  const marked = (pdf = DRAFT): Compiled => ({
-    ok: true,
-    pdf,
-    log: logOf('AXT-SKIPS 0 3pt 0.0pt\n'),
-    files: files(WROTE),
-    ms: 100,
-  })
-  const final = (log = logOf()): Compiled => ({ ok: true, pdf: FINAL, log, ms: 100 })
-  const cases: [string, (o: Partial<MarkedCompileOptions>) => Promise<{ asked: CompileRequest[]; made: Marked }>][] = [
-    [
-      'a paper: the probe, every pass, the final pass',
-      async (o) => {
-        const c = compiler([PROBE, marked(), final()])
-        return { asked: c.asked, made: await markedOfPaper(paperOf(), { compile: c.compile, sourceDate: DAY, ...o }) }
-      },
-    ],
-    [
-      'its bibliography shipped',
-      async (o) => {
-        const c = compiler([PROBE, marked(), final()])
-        const paper = paperOf({ 'main.bbl': '\\begin{thebibliography}{1}\n\\bibitem{a} A.\n\\end{thebibliography}\n' })
-        return { asked: c.asked, made: await markedOfPaper(paper, { compile: c.compile, sourceDate: DAY, ...o }) }
-      },
-    ],
-    [
-      'a mark printed: the guard compiles it again, the final pass over the second',
-      async (o) => {
-        const c = compiler([PROBE, marked(DRAFT), marked(AGAIN), final()])
-        const textOf = async (pdf: Uint8Array) =>
-          dec(pdf) === dec(DRAFT)
-            ? ['We use the method of \\axtmark{0s}', 'Another']
-            : ['We use the method of', 'Another']
-        return {
-          asked: c.asked,
-          made: await markedOfPaper(paperOf(), { compile: c.compile, sourceDate: DAY, textOf, ...o }),
-        }
-      },
-    ],
-    [
-      'under latex: the driver output read',
-      async (o) => {
-        const c = compiler([PROBE, marked(), final(`${logOf()}${DRIVER_OUTPUT_MARK}\nmain.dvi -> main.pdf\n[1]\n`)])
-        const paper = paperOf({ '00README.json': readme('latex') })
-        return { asked: c.asked, made: await markedOfPaper(paper, { compile: c.compile, sourceDate: DAY, ...o }) }
-      },
-    ],
-    [
-      'no final pass asked',
-      async (o) => {
-        const c = compiler([PROBE, marked()])
-        return { asked: c.asked, made: await markedOfPaper(paperOf(), { compile: c.compile, final: false, ...o }) }
-      },
-    ],
-  ]
-  for (const [name, run] of cases)
-    it(name, async () => {
-      for (const converge of [undefined, false]) {
-        const { asked, made } = await run(converge === undefined ? {} : { converge })
-        const got = { asked: asked.map(requestDigest), made: resultDigest(made) }
-        expect(got, `converge ${converge}`).toEqual(GOLDEN_AT_BASE[name])
-      }
-    })
-})
-
-// ---------------------------------------------------------------- Q1: `converge`, the marked compile as the pass loop
 const P2 = enc('%PDF-1.7 pass 2'),
-  P3 = enc('%PDF-1.7 pass 3'),
-  FINAL = enc('%PDF-1.7 the final pass'),
-  TODAY = enc("%PDF-1.7 today's compile")
-const LINES = 'AXT-SKIPS 0 3pt 0.0pt\n'
+  P3 = enc('%PDF-1.7 pass 3')
 /** a draft's answer: TeX ran to the document's end, no PDF, the files it wrote */
-const draftOf = (o: Record<string, string>, log = logOf()): Compiled => ({
+const draftOf = (o: Record<string, string> = { 'main.aux': AUX }, log = logOf()): Compiled => ({
   ok: true,
   pdf: null,
   log,
   files: files(o),
-  ms: 100,
 })
 /** a full pass's answer: its PDF, its log, the files it wrote */
-const fullOf = (o: Record<string, string>, pdf = P2, log = logOf(LINES)): Compiled => ({
+const fullOf = (o: Record<string, string> = { 'main.aux': AUX }, pdf = P2, log = logOf(LINES)): Compiled => ({
   ok: true,
   pdf,
   log,
   files: files(o),
-  ms: 100,
 })
-/** today's one compile of the marked original (latexmk's every pass), with the files it wrote */
-const todayOf = (o: Record<string, string> = { 'main.aux': AUX }): Compiled => ({
-  ok: true,
-  pdf: TODAY,
-  log: logOf(LINES),
-  files: files(o),
-  ms: 100,
-})
-const finalOf = (log = logOf()): Compiled => ({ ok: true, pdf: FINAL, log, ms: 100 })
-type Run = { asked: CompileRequest[]; made: Marked }
-/** the marked compile of `paper`, the probe answered, then `answers` in order, on DAY */
+/** the marked compile of `paper` on DAY: the probe answered, then `answers` in order; what it asked, and what it made */
 const run = async (
   paper: ReturnType<typeof paperOf>,
   answers: (Compiled | Error)[],
   o: Partial<MarkedCompileOptions> = {},
-): Promise<Run> => {
-  const c = compiler([PROBE, ...answers])
-  return { asked: c.asked, made: await markedOfPaper(paper, { compile: c.compile, sourceDate: DAY, ...o }) }
+): Promise<{ asked: CompileRequest[]; made: Marked }> => {
+  const asked: CompileRequest[] = [],
+    all = [{ ok: true, log: PROBE_LOG }, ...answers]
+  const compile = async (q: CompileRequest): Promise<Compiled> => {
+    asked.push(q)
+    const a = all[asked.length - 1]
+    if (!a || a instanceof Error) throw a ?? new Error('not asked for')
+    return a
+  }
+  return { asked, made: await markedOfPaper(paper, { compile, sourceDate: DAY, ...o }) }
 }
-const today = (
-  paper: ReturnType<typeof paperOf>,
-  answers: (Compiled | Error)[],
-  o: Partial<MarkedCompileOptions> = {},
-) => run(paper, answers, o)
-const q1 = (paper: ReturnType<typeof paperOf>, answers: (Compiled | Error)[], o: Partial<MarkedCompileOptions> = {}) =>
-  run(paper, answers, { converge: true, ...o })
-/** a request's files as [path, text], by path */
+/** a request's files as [path, text], by path; its main file; itself without its files */
 const sorted = (q: CompileRequest | undefined) =>
   [...(q?.overrides ?? new Map<string, Uint8Array>())]
     .map(([p, b]) => [p, dec(b)])
     .sort((a, b) => (a[0]! < b[0]! ? -1 : 1))
-/** a request without its files */
+const main = (q: CompileRequest | undefined) => dec(q?.overrides.get('main.tex'))
 const shape = (q: CompileRequest | undefined) => {
   const { overrides: _, ...rest } = q ?? ({} as CompileRequest)
   return rest
 }
 /** the main file a full pass is given: the marked one's with graphicx's draft line made NO_DRIVER_GROUP's, one line for one */
-const fullMain = (marked: Uint8Array | undefined) => {
-  const t = dec(marked)
-  expect(t.startsWith(`${DRAFT_OPTION}\n`)).toBe(true)
-  return `${NO_DRIVER_GROUP}\n${t.slice(DRAFT_OPTION.length + 1)}`
+const fullMain = (marked: string) => {
+  expect(marked.startsWith(`${DRAFT_OPTION}\n`)).toBe(true)
+  return `${NO_DRIVER_GROUP}\n${marked.slice(DRAFT_OPTION.length + 1)}`
 }
 const pdfOf = (m: Marked) => {
   if (!('pdf' in m)) throw new Error(`refused: ${m.refused} ${m.why ?? ''}`)
   return m
 }
 
-describe("Q1 (converge): each pass reads what today's pass of the same number reads", () => {
-  it("pass 1 is today's marked files as a draft; pass 2 today's final pass's files in full; the first that writes back what it was given is B and the log, and no final pass follows", async () => {
-    const t = await today(paperOf(), [todayOf({ 'main.aux': AUX }), finalOf()])
-    const { asked, made } = await q1(paperOf(), [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX })])
+describe('the passes', () => {
+  it('the first a draft of the marked files, the second the whole page over what the first wrote; it writes that back, and is the marks and the base page at once', async () => {
+    const { asked, made } = await run(paperOf(), [draftOf(), fullOf()])
     expect(asked).toHaveLength(3)
-    expect(asked[0]).toEqual(t.asked[0])
-    // pass 1: today's marked files, one pass that writes no PDF, its files asked, BibTeX after it (the paper ships no
-    // bibliography), on the day
-    expect(asked[1]).toEqual({
-      main: 'main.tex',
-      engine: 'pdflatex',
-      rerun: false,
-      bibtex: true,
-      overrides: t.asked[1]!.overrides,
-      draft: true,
-      files: true,
-      sourceDate: DAY,
-    })
-    // pass 2: the files today's final pass is given over the same files written (the draft's line the drivers' hooks), in
-    // full, its files asked, no BibTeX (its input as the step last read it), on the day
-    expect(shape(asked[2])).toEqual({
-      main: 'main.tex',
-      engine: 'pdflatex',
-      rerun: false,
-      bibtex: false,
-      draft: false,
-      files: true,
-      sourceDate: DAY,
-    })
-    expect(sorted(asked[2])).toEqual(sorted(t.asked[2]))
-    expect(dec(asked[2]!.overrides.get('main.tex'))).toBe(fullMain(t.asked[1]!.overrides.get('main.tex')))
-    // B, the base page and the log are pass 2's, one pass
+    // (the draft: BibTeX after it, since the paper ships no bibliography; no request asks a host for a pass of its own)
+    const each = { main: 'main.tex', engine: 'pdflatex', rerun: false, files: true, sourceDate: DAY }
+    expect(shape(asked[1])).toEqual({ ...each, bibtex: true, draft: true })
+    expect(shape(asked[2])).toEqual({ ...each, bibtex: false, draft: false })
+    expect(main(asked[1])).toContain('\\axtmark{0s}')
+    expect(sorted(asked[2])).toEqual([
+      ['main.aux', AUX],
+      ['main.tex', fullMain(main(asked[1]))],
+    ])
     const m = pdfOf(made)
     expect(m.pdf).toBe(P2)
     expect(m.log).toBe(lastTexLog(logOf(LINES)))
-    expect(m.base).toEqual({ pdf: P2, log: lastTexLog(logOf(LINES)) })
-    expect(m.cm).toEqual({ drafts: 1, marked: 1, settled: true })
-    expect(m.ms).not.toHaveProperty('final')
-    // (the options the marks are read with: today's)
-    expect(m.options).toEqual(pdfOf(t.made).options)
+    expect(m.base).toEqual({ pdf: P2, log: m.log })
+    expect(m).not.toHaveProperty('unmarked')
+    // (the raw log the probe's answers were read from, for its other readers)
+    expect(m.probeLog).toBe(lastTexLog(PROBE_LOG))
   })
 
-  it('takes the first settled pass: one that wrote other files than it was given is compiled again in them', async () => {
-    const lines4 = logOf('AXT-SKIPS 0 4pt 0.0pt\n')
-    const t = await today(paperOf(), [todayOf({ 'main.aux': AUX2 }), finalOf()])
-    const { asked, made } = await q1(paperOf(), [
-      draftOf({ 'main.aux': AUX }),
-      fullOf({ 'main.aux': AUX2 }, P2),
-      fullOf({ 'main.aux': AUX2 }, P3, lines4),
+  it('one that wrote other files than it was given is followed by another over them', async () => {
+    const { asked, made } = await run(paperOf(), [
+      draftOf(),
+      fullOf({ 'main.aux': AUX2 }),
+      fullOf({ 'main.aux': AUX2 }, P3),
     ])
-    expect(asked).toHaveLength(4)
-    expect(dec(asked[2]!.overrides.get('main.aux'))).toBe(AUX)
-    // (pass 3 is given what pass 2 wrote: today's final pass's files where latexmk stopped there)
-    expect(sorted(asked[3])).toEqual(sorted(t.asked[2]))
-    const m = pdfOf(made)
-    expect(m.pdf).toBe(P3)
-    expect(m.base).toEqual({ pdf: P3, log: lastTexLog(lines4) })
-    expect(m.log).toContain('AXT-SKIPS 0 4pt 0.0pt')
-    expect(m.cm).toEqual({ drafts: 1, marked: 2, settled: true })
+    expect(asked.slice(1).map((q) => dec(q.overrides.get('main.aux')))).toEqual(['', AUX, AUX2])
+    expect(pdfOf(made)).toMatchObject({ pdf: P3, base: { pdf: P3 } })
   })
 
-  it("stops at five TeX passes, then one full pass more over the fifth's files (today's final pass): B that pass's, the log the fifth's", async () => {
-    const moving = (n: number) =>
-      fullOf({ 'main.aux': `\\relax \n\\newlabel{s}{{1}{${n}}}\n` }, P2, logOf(`AXT-SKIPS 0 ${n}pt 0.0pt\n`))
-    const { asked, made } = await q1(paperOf(), [
-      draftOf({ 'main.aux': AUX }),
-      moving(2),
-      moving(3),
-      moving(4),
-      moving(5),
-      finalOf(),
-    ])
-    // the probe, the draft, four full passes, the final pass
-    expect(asked).toHaveLength(7)
-    const fifth = asked[5]!,
-      last = asked[6]!
-    expect(shape(last)).toEqual({ main: 'main.tex', engine: 'pdflatex', rerun: false, bibtex: false, sourceDate: DAY })
-    expect(dec(last.overrides.get('main.aux'))).toBe('\\relax \n\\newlabel{s}{{1}{5}}\n')
-    expect(dec(last.overrides.get('main.tex'))).toBe(dec(fifth.overrides.get('main.tex')))
-    const m = pdfOf(made)
-    expect(m.base).toEqual({ pdf: FINAL, log: lastTexLog(logOf()) })
-    expect(m.log).toContain('AXT-SKIPS 0 5pt 0.0pt')
-    expect(m.cm).toEqual({ drafts: 1, marked: 4, settled: false })
+  it('five in all: a paper whose files never settle is the fifth', async () => {
+    const moving = (n: number) => fullOf({ 'main.aux': `\\relax \n\\newlabel{s}{{1}{${n}}}\n` }, enc(`%PDF pass ${n}`))
+    const { asked, made } = await run(paperOf(), [draftOf(), moving(2), moving(3), moving(4), moving(5)])
+    expect(asked).toHaveLength(6)
+    expect(dec(pdfOf(made).pdf)).toBe('%PDF pass 5')
   })
 
-  it('asks BibTeX after pass 1 where the paper ships no bibliography, then only where its input changed; none where it ships one', async () => {
-    const aux1 = '\\relax \n\\citation{a}\n\\bibdata{refs}\n\\bibstyle{plain}\n\\newlabel{s}{{1}{1}}\n'
-    const aux2 = '\\relax \n\\citation{a}\n\\citation{b}\n\\bibdata{refs}\n\\bibstyle{plain}\n\\newlabel{s}{{1}{1}}\n'
-    const bbl1 = '\\begin{thebibliography}{1}\n\\bibitem{a} A.\n\\end{thebibliography}\n'
-    const bbl2 = '\\begin{thebibliography}{2}\n\\bibitem{a} A.\n\\bibitem{b} B.\n\\end{thebibliography}\n'
-    const { asked, made } = await q1(paperOf({ 'refs.bib': '@article{a}' }), [
-      draftOf({ 'main.aux': aux1, 'main.bbl': bbl1 }),
-      // (a citation pass 1 had not written: the bibliography's input changed, so pass 3 runs the step)
-      fullOf({ 'main.aux': aux2 }),
-      fullOf({ 'main.aux': aux2, 'main.bbl': bbl2 }),
-      fullOf({ 'main.aux': aux2 }, P3),
-    ])
-    expect(asked.map((r) => r.bibtex)).toEqual([false, true, false, true, false])
-    expect(dec(asked[4]!.overrides.get('main.bbl'))).toBe(bbl2)
-    expect(pdfOf(made)).toMatchObject({ pdf: P3, cm: { drafts: 1, marked: 3, settled: true } })
-    const shipped = paperOf({ 'main.bbl': bbl1 })
-    const again = await q1(shipped, [
-      draftOf({ 'main.aux': aux1 }),
-      fullOf({ 'main.aux': aux2 }),
-      fullOf({ 'main.aux': aux2 }),
-    ])
-    expect(again.asked.map((r) => r.bibtex)).toEqual([false, false, false, false])
-  })
-
-  it("gives each pass every file the passes before returned, the latest copy of each, over the paper's own but never over its own", async () => {
+  it("each is given every file the passes before it wrote, the latest copy of each, over the paper's own and never over the marked ones", async () => {
     const paper = paperOf({ 'extra.sty': "% the paper's own\n" })
-    const toc = '\\relax \n\\@writefile{toc}{\\contentsline {section}{\\numberline {1}Intro}{1}{}}\n'
-    const { asked, made } = await q1(paper, [
-      draftOf({ 'main.aux': toc, 'main.toc': '', 'extra.sty': "% written by the paper's filecontents\n" }),
-      fullOf({ 'main.aux': toc, 'main.toc': 'T2\n' }),
-      fullOf({ 'main.aux': toc, 'main.toc': 'T2\n' }, P3),
+    const { asked } = await run(paper, [
+      draftOf({ 'main.aux': AUX, 'main.toc': '', 'extra.sty': "% the paper's filecontents\n", 'main.tex': '% TeX\n' }),
+      fullOf({ 'main.aux': AUX, 'main.toc': 'T2\n' }),
+      fullOf({ 'main.aux': AUX, 'main.toc': 'T2\n' }),
     ])
-    expect(pdfOf(made)).toMatchObject({ pdf: P3, cm: { drafts: 1, marked: 2, settled: true } })
-    expect(sorted(asked[3]).filter(([p]) => p !== 'main.tex')).toEqual([
-      ['extra.sty', "% written by the paper's filecontents\n"],
-      ['main.aux', toc],
+    expect(sorted(asked[3])).toEqual([
+      ['extra.sty', "% the paper's filecontents\n"],
+      ['main.aux', AUX],
+      ['main.tex', fullMain(main(asked[1]))],
       ['main.toc', 'T2\n'],
     ])
-    // (a file a pass wrote at a path of its own files — the original's copy, under openout_any=p — never replaces the pass's)
-    const over = await q1(paperOf(), [
-      draftOf({ 'main.aux': AUX, 'main.tex': '% written by the pass\n' }),
-      fullOf({ 'main.aux': AUX }),
-    ])
-    expect(dec(over.asked[2]!.overrides.get('main.tex'))).toBe(fullMain(over.asked[1]!.overrides.get('main.tex')))
   })
 
-  it("takes a list that differs only by a babel name's marks as the same, and a changed label as another", async () => {
-    const aux =
-      '\\relax \n\\@writefile{toc}{\\contentsline {section}{\\numberline {1}Contents}{1}{section.1}}\n\\newlabel{s}{{1}{1}}\n'
-    const named =
-      '\\relax \n\\@writefile{toc}{\\contentsline {section}{\\numberline {1}\\protect \\axtnma {contentsname}Contents\\protect \\axtnmb {contentsname}}{1}{section.1}}\n\\newlabel{s}{{1}{1}}\n'
-    const same = await q1(paperOf(), [draftOf({ 'main.aux': aux }), fullOf({ 'main.aux': named })])
-    expect(same.made).toMatchObject({ cm: { drafts: 1, marked: 1, settled: true } })
-    const label = await q1(paperOf(), [
-      draftOf({ 'main.aux': aux }),
-      fullOf({ 'main.aux': named.replace('{{1}{1}}', '{{1}{2}}') }),
-      fullOf({ 'main.aux': named.replace('{{1}{1}}', '{{1}{2}}') }),
-    ])
-    expect(label.made).toMatchObject({ cm: { drafts: 1, marked: 2, settled: true } })
+  it("a list that differs by a babel name's marks alone is the same; a changed label is another", async () => {
+    const toc = (name: string) =>
+      `\\relax \n\\@writefile{toc}{\\contentsline {section}{\\numberline {1}${name}}{1}{section.1}}\n`
+    const named = toc('\\protect \\axtnma {contentsname}Contents\\protect \\axtnmb {contentsname}')
+    const same = await run(paperOf(), [draftOf({ 'main.aux': toc('Contents') }), fullOf({ 'main.aux': named })])
+    expect(same.asked).toHaveLength(3)
+    const label = { 'main.aux': `${named}\\newlabel{s}{{1}{2}}\n` }
+    const other = await run(paperOf(), [draftOf({ 'main.aux': toc('Contents') }), fullOf(label), fullOf(label)])
+    expect(other.asked).toHaveLength(4)
   })
-})
 
-describe("Q1's fallbacks: today's request and its final pass, judged as today's", () => {
-  const BIB = { 'refs.bib': '@article{a}' }
-  const cases: [
-    string,
-    (Compiled | Error)[],
-    NonNullable<NonNullable<Marked['cm']>['fallback']>,
-    Partial<MarkedCompileOptions>?,
-  ][] = [
-    ['pass 1 not ok (a limit)', [{ ...draftOf({ 'main.aux': AUX }), ok: false, error: 'limit cpu' }], 'draft-failed'],
-    ['pass 1 stopped short', [draftOf({ 'main.aux': AUX }, `${TEX}! Emergency stop.\nAXT-END\n`)], 'draft-failed'],
-    ['pass 1 short of AXT-END', [draftOf({ 'main.aux': AUX }, `${TEX}the log of a halted pass\n`)], 'draft-failed'],
-    ['pass 1 returned no files', [{ ok: true, pdf: null, log: logOf() }], 'no-files'],
-    [
-      "a job of biblatex's beside the main one's (refsections under BibTeX)",
-      [
-        draftOf({
-          'main-blx.bib': '@Comment{$ biblatex control file $}\n@Control{biblatex-control,\n}\n',
-          'main.aux': '\\relax \n\\bibstyle{biblatex}\n\\bibdata{main-blx,refs}\n\\citation{biblatex-control}\n',
-          'main1-blx.aux':
-            '\\relax \n\\bibstyle{biblatex}\n\\bibdata{main-blx,refs}\n\\citation{biblatex-control}\n\\citation{a}\n',
-        }),
-      ],
-      'aux-jobs',
-    ],
-    ['a .bib the project lacks', [draftOf({ 'main.aux': `${AUX}\\bibdata{refs,more}\n` })], 'bib-missing'],
-    [
-      "pass 1's files past the host's bound",
-      [draftOf({ 'main.aux': AUX, 'a.dat': 'x', 'b.dat': 'x' })],
-      'files-bound',
-      { filesBound: { count: 2, bytes: 1e6 } },
-    ],
-    [
-      'the files carried past the bound by a later pass',
-      [draftOf({ 'main.aux': AUX, 'a.dat': 'x' }), fullOf({ 'main.aux': AUX2, 'b.dat': 'x', 'c.dat': 'x' })],
-      'files-bound',
-      { filesBound: { count: 3, bytes: 1e6 } },
-    ],
-    [
-      'a full pass that did not run through',
-      [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX }, P2, `${TEX}! Emergency stop.\n`)],
-      'pass-failed',
-    ],
-    [
-      'a full pass with no PDF',
-      [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX }, new Uint8Array(0))],
-      'pass-failed',
-    ],
-    [
-      'a full pass that returned no files',
-      [draftOf({ 'main.aux': AUX }), { ok: true, pdf: P2, log: logOf(LINES) }],
-      'no-files',
-    ],
-  ]
-  for (const [why, answers, fallback, o = {}] of cases)
-    it(`${why}: ${fallback}`, async () => {
-      const paper = () => paperOf(fallback === 'bib-missing' ? {} : BIB)
-      const t = await today(paper(), [todayOf(), finalOf()], o)
-      const { asked, made } = await q1(paper(), [...answers, todayOf(), finalOf()], o)
-      // today's request for the marked original and its final pass, exactly
-      expect(asked.slice(-2)).toEqual(t.asked.slice(1))
-      expect(asked).toHaveLength(answers.length + 3)
-      // and today's result, CM's record beside it
-      const { cm, ms, ...rest } = pdfOf(made)
-      const { ms: msToday, ...restToday } = pdfOf(t.made)
-      expect(rest).toEqual(restToday)
-      expect(Object.keys(ms).sort()).toEqual(Object.keys(msToday).sort())
-      expect(cm).toMatchObject({ drafts: 1, settled: false, fallback })
+  it('BibTeX runs again only where what it reads changed; not at all for a paper that ships its bibliography', async () => {
+    const cited = (...keys: string[]) => ({
+      'main.aux': `\\relax \n${keys.map((k) => `\\citation{${k}}\n`).join('')}\\bibdata{refs}\n\\bibstyle{plain}\n`,
     })
-
-  it("today's compile that fails after a fallback goes to the guard as today's: the same refusal, CM's record beside it", async () => {
-    const STOP = `${TEX}${LINES}! File ended while scanning use of \\next.\n! Emergency stop.\n`
-    const answer: Compiled = { ok: true, pdf: TODAY, log: STOP }
-    const unmarked: Compiled = { ok: true, pdf: TODAY, log: logOf('', 3) }
-    const t = await today(paperOf(), [answer, answer, unmarked])
-    expect(t.made).toMatchObject({ refused: 'marks' })
-    const { asked, made } = await q1(paperOf(), [draftOf({ 'main.aux': AUX }, STOP), answer, answer, unmarked])
-    expect(asked.slice(2)).toEqual(t.asked.slice(1))
-    const { cm, ms, ...rest } = made
-    const { ms: _, ...restToday } = t.made
-    expect(rest).toEqual(restToday)
-    expect(cm).toEqual({ drafts: 1, marked: 0, settled: false, fallback: 'draft-failed' })
-  })
-
-  it("a compile that throws is the compile's refusal, with CM's record", async () => {
-    const thrown = await q1(paperOf(), [draftOf({ 'main.aux': AUX }), new Error('the jail broke')])
-    expect(thrown.made).toEqual({
-      refused: 'compile',
-      why: 'the compile threw: the jail broke',
-      ms: { probe: expect.any(Number), compile: expect.any(Number) },
-      cm: { drafts: 1, marked: 1, settled: false },
+    const bbl = (...keys: string[]) =>
+      `\\begin{thebibliography}{1}\n${keys.map((k) => `\\bibitem{${k}} A.\n`).join('')}\\end{thebibliography}\n`
+    // (an aux beside the main job's names a \\bibdata too, but writes no citation of its own: biblatex's form, whose BibTeX is
+    // asked for as long as its input moves)
+    const blx = { 'main1-blx.aux': '\\relax \n\\bibdata{refs}\n' }
+    const control = (o: Record<string, string>) => ({
+      ...blx,
+      'main.aux': `${o['main.aux']}\\citation{biblatex-control}\n`,
     })
+    const { asked } = await run(paperOf({ 'refs.bib': '@article{a}' }), [
+      draftOf({ ...control(cited('a')), 'main.bbl': bbl('a') }),
+      fullOf(control(cited('a', 'b'))),
+      fullOf({ ...control(cited('a', 'b')), 'main.bbl': bbl('a', 'b') }),
+      fullOf(control(cited('a', 'b'))),
+    ])
+    expect(asked.map((q) => q.bibtex)).toEqual([false, true, false, true, false])
+    expect(dec(asked[4]!.overrides.get('main.bbl'))).toBe(bbl('a', 'b'))
+    const shipped = await run(paperOf({ 'main.bbl': bbl('a') }), [
+      draftOf(cited('a')),
+      fullOf(cited('a', 'b')),
+      fullOf(cited('a', 'b')),
+    ])
+    expect(shipped.asked.map((q) => q.bibtex)).toEqual([false, false, false, false])
   })
-})
 
-describe('Q1: what the settled pass is judged by', () => {
-  it("under latex, the driver's checks today's final pass makes are made of it", async () => {
+  it('a bibliography BibTeX says it could not open a .bib for is none: its .bbl is not handed on', async () => {
+    const aux = { 'main.aux': `${AUX}\\citation{a}\n\\bibstyle{plain}\n\\bibdata{refs,more}\n` },
+      empty = { 'main.bbl': '\\begin{thebibliography}{}\n\n\\end{thebibliography}\n' }
+    const said = (blg: string) =>
+      run(paperOf(), [draftOf({ ...aux, ...empty, 'main.blg': blg }), fullOf(aux)]).then(({ asked }) =>
+        asked[2]!.overrides.has('main.bbl'),
+      )
+    expect(await said("I couldn't open database file more.bib\n---line 4 of file main.aux\n")).toBe(false)
+    // (what BibTeX warns of an entry is no missing file, and a list it made short is the paper's)
+    expect(await said('Warning--I didn\'t find a database entry for "a"\n')).toBe(true)
+  })
+
+  it("the files of the bibliography's own pass are given to the first, and to every later one those no pass wrote again", async () => {
+    const aux = '\\relax \n\\citation{a}\n\\bibstyle{plain}\n\\bibdata{refs}\n',
+      bbl = '\\begin{thebibliography}{1}\n\n\\bibitem{a}\nA.~Author.\n\\newblock A title.\n\n\\end{thebibliography}\n'
+    const paper = paperOf({
+      'main.tex': SOURCE.replace('\\end{document}', '\\bibliography{refs}\n\\end{document}'),
+      'refs.bib': '@article{a}',
+    })
+    const wrote = files({ 'main.aux': aux, 'main.bbl': bbl, 'main.out': 'from the bibliography pass\n' })
+    const r = await madeBibliography(paper, {
+      compile: async () => ({ ok: true, pdf: null, log: logOf(), files: wrote }),
+    })
+    if (!('paper' in r)) throw new Error(`kept: ${r.kept}`)
+    expect(r.files).toBe(wrote)
+    const { asked } = await run(r.paper, [draftOf(), fullOf()], { carried: r.files })
+    expect(asked.slice(1).map((q) => dec(q.overrides.get('main.aux')))).toEqual([aux, AUX])
+    expect(asked.slice(1).map((q) => dec(q.overrides.get('main.out')))).toEqual(
+      Array(2).fill('from the bibliography pass\n'),
+    )
+    // (the marked files are the pass's own: the main one, and the .bbl that pass made, which is a shipped one from then on)
+    expect(main(asked[1])).toContain(DRAFT_OPTION)
+    for (const q of asked.slice(1)) {
+      expect(q.bibtex).toBe(false)
+      expect(dec(q.overrides.get('main.bbl'))).toMatch(/\\bibitem\{a\}[\s\S]*\\axtmark\{\d+s\}/)
+    }
+  })
+
+  it('under latex, a base page only where the driver said what it could not draw, and drew all', async () => {
     const paper = () => paperOf({ '00README.json': readme('latex') })
     const given = `${logOf(LINES)}${DRIVER_OUTPUT_MARK}\nmain.dvi -> main.pdf\n[1]\n`
-    const ok = await q1(paper(), [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX }, P2, given)])
-    expect(ok.asked).toHaveLength(3)
+    const ok = await run(paper(), [draftOf(), fullOf({ 'main.aux': AUX }, P2, given)])
     expect(pdfOf(ok.made).base).toEqual({ pdf: P2, log: lastTexLog(given) })
-    // (no driver's output given: the base page is none, as today's final pass with none is)
-    const none = await q1(paper(), [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX })])
-    const t = await today(paper(), [todayOf(), finalOf()])
-    expect(none.asked).toHaveLength(3)
-    expect(pdfOf(none.made).base).toEqual(pdfOf(t.made).base)
+    const none = await run(paper(), [draftOf(), fullOf()])
     expect(pdfOf(none.made).base).toMatchObject({ refused: 'final' })
   })
-
-  it("the guard reads it as it reads today's compile: a mark printed is mended by today's request, and the final pass is made over that", async () => {
-    const textOf = async (pdf: Uint8Array) =>
-      dec(pdf) === dec(P2) ? ['We use the method of \\axtmark{0s}', 'Another'] : ['We use the method of', 'Another']
-    const { asked, made } = await q1(
-      paperOf(),
-      [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX }), todayOf(), finalOf()],
-      {
-        textOf,
-      },
-    )
-    expect(asked).toHaveLength(5)
-    expect(shape(asked[3])).toEqual({
-      main: 'main.tex',
-      engine: 'pdflatex',
-      rerun: true,
-      bibtex: null,
-      files: true,
-      sourceDate: DAY,
-    })
-    expect(dec(asked[3]!.overrides.get('main.tex'))).not.toContain('\\axtmark{0s}')
-    expect(shape(asked[4])).toEqual({
-      main: 'main.tex',
-      engine: 'pdflatex',
-      rerun: false,
-      bibtex: false,
-      sourceDate: DAY,
-    })
-    expect(pdfOf(made)).toMatchObject({
-      pdf: TODAY,
-      base: { pdf: FINAL },
-      guard: { extra: 1, unmarked: [0], failed: ['text'] },
-      cm: { drafts: 1, marked: 1, settled: true },
-    })
-  })
 })
 
-describe("the probe's raw log, returned beside the answers read from it", () => {
-  it('with converge and without: the log the answers were read from', async () => {
-    for (const o of [{}, { converge: true }]) {
-      const answers =
-        'converge' in o ? [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX })] : [todayOf(), finalOf()]
-      const { made } = await run(paperOf(), answers, o)
-      expect(pdfOf(made).probeLog).toBe(lastTexLog(PROBE_LOG))
+describe('a full pass writes a blank pixel in the place of each bitmap (live.ts BLANK_BITMAPS)', () => {
+  const holding = (picture = 'fig/a.PNG', compiler = 'pdflatex') =>
+    paperOf({ '00README.json': readme(compiler), [picture]: 'a photograph', 'fig/c.pdf': 'a drawing' })
+  const [pixel, bytes] = BLANK_PNG
+  const moved = fullOf({ 'main.aux': AUX2 }),
+    passes = [draftOf(), moved, fullOf({ 'main.aux': AUX2 }, P3)]
+  /** a request as it is without the pixel: its files by path, and what else it says */
+  const plain = (q: CompileRequest) => {
+    const of = sorted(q).filter(([p]) => p !== pixel)
+    return { ...shape(q), files: of.map(([p, text]) => [p, text!.replace(BLANK_BITMAPS, '')]) }
+  }
+  /** an answer of a host that gives back the pixel with the files TeX wrote */
+  const whole = (c: Compiled): Compiled => ({ ...c, files: new Map([...c.files!, BLANK_PNG]) })
+  const blank = (q: CompileRequest) => [main(q).split('\n')[0]!.endsWith(BLANK_BITMAPS), q.overrides.get(pixel)]
+
+  it.each(['fig/a.PNG', 'b.jpg', 'c.jpeg'])(
+    "each is given the hook on its first line and the pixel, and is else what it is for a paper of no bitmap; the probe and the draft are not; no file of the paper's is replaced (%s)",
+    async (picture) => {
+      const { asked, made } = await run(holding(picture), [passes[0]!, ...passes.slice(1).map(whole)])
+      const none = await run(holding('a.eps'), passes)
+      expect(asked.map(blank)).toEqual([
+        [false, undefined],
+        [false, undefined],
+        [true, bytes],
+        [true, bytes],
+      ])
+      expect(main(asked[2]).startsWith(`${NO_DRIVER_GROUP}${BLANK_BITMAPS}\n`)).toBe(true)
+      expect(none.asked.map((q) => q.overrides.has(pixel))).toEqual(Array(4).fill(false))
+      expect(asked.map(plain)).toEqual(none.asked.map((q) => ({ ...shape(q), files: sorted(q) })))
+      for (const q of asked) expect(q.overrides.has(picture)).toBe(false)
+      expect(pdfOf(made)).toMatchObject({ pdf: P3, base: { pdf: P3 } })
+    },
+  )
+
+  /** a request whole, and a result without its times */
+  const entire = (q: CompileRequest) => ({ ...shape(q), files: sorted(q) })
+  const result = (m: Marked) => ({ ...m, ms: null })
+  /** what a full pass gives that writes other files than the one before it: the `n`th's PDF, and the label it wrote */
+  const moving = (n: number) => fullOf({ 'main.aux': `\\relax \n\\newlabel{s}{{1}{${n}}}\n` }, enc(`%PDF pass ${n}`))
+  /** a pass that did not run through: it wrote half its files */
+  const died = (log: string, pdf: Uint8Array | null = null) =>
+    whole({ ok: true, pdf, log, files: files({ 'main.aux': '\\relax \n\\newlab', 'main.toc': 'half' }) })
+  const SILENT = `${TEX}(./main.tex [1]`
+
+  it.each([
+    ['without a word', died(SILENT)],
+    [
+      "after an error of the paper's own, which TeX passed",
+      died(`${TEX}! LaTeX Error: Unknown float option \`H'.\n\nl.4 ${FIRST}\n\n(./main.tex [1]`),
+    ],
+    ["at the document's end, where TeX reads its fonts' files", died(`${TEX}AXT-END\n`)],
+    ['with the pages it had written', died(SILENT, P2)],
+    ['a host that says so', { ...died(SILENT), ok: false }],
+  ])(
+    'one that does not run through is made again over the same input: the next request is to the byte the same but for the hook and the pixel (%s)',
+    async (_, dead) => {
+      const { asked, made } = await run(holding(), [draftOf(), dead, ...passes.slice(1)])
+      const none = await run(holding('a.eps'), passes)
+      expect(asked.map((q) => q.overrides.has(pixel))).toEqual([false, false, true, false, false])
+      expect(entire(asked[3]!)).toEqual(plain(asked[2]!))
+      // (and here, where no pass before it held the pixel, the one a paper of no bitmap is asked for)
+      expect(asked.toSpliced(2, 1).map(entire)).toEqual(none.asked.map(entire))
+      expect(result(made)).toEqual(result(none.made))
+    },
+  )
+
+  it.each([2, 3, 4, 5])(
+    'nor is it counted: a paper whose files never settle has five passes of its own where the %sth is made again, and the fifth is what is handed on',
+    async (at) => {
+      const never = [draftOf(), moving(2), moving(3), moving(4), moving(5)]
+      const { asked, made } = await run(
+        holding(),
+        never.map((c, k) => (k && k < at - 1 ? whole(c) : c)).toSpliced(at - 1, 0, died(SILENT)),
+      )
+      const none = await run(holding('a.eps'), never)
+      // (the probe and the draft, the full passes to the one that died, and those after it, which write the paper's own)
+      expect(asked.map((q) => q.overrides.has(pixel))).toEqual([0, 1, 2, 3, 4, 5, 6].map((k) => k > 1 && k <= at))
+      expect(asked.slice(at + 1).map(entire)).toEqual(none.asked.slice(at).map(entire))
+      expect(asked.toSpliced(at, 1).map(plain)).toEqual(none.asked.map(entire))
+      expect(result(made)).toEqual(result(none.made))
+      expect(dec(pdfOf(made).pdf)).toBe('%PDF pass 5')
+    },
+  )
+
+  it("the paper's one compile more is asked for and unmarked by a pass that ran through, and writes the paper's own bitmaps", async () => {
+    // (the pass with the pixel dies after an error on the first paragraph's line; the paper's own, on the second's)
+    const line = async (words: string) => {
+      const lines = main((await run(holding('a.eps'), passes)).asked[1]).split('\n'),
+        n = lines.findIndex((l) => l.includes(words))
+      return `! Undefined control sequence.\nl.${n + 1} ${lines[n]}\n\n`
     }
+    const early = died(`${TEX}${await line('We use')}(./main.tex [1]`),
+      wrong = fullOf({ 'main.aux': AUX }, P2, logOf(await line('Another'), 2))
+    const again = [draftOf(), moved, fullOf({ 'main.aux': AUX2 }, P3)]
+    const { asked, made } = await run(holding(), [draftOf(), early, wrong, ...again], { pages: 1 })
+    const none = await run(holding('a.eps'), [draftOf(), wrong, ...again], { pages: 1 })
+    expect(asked.map((q) => q.overrides.has(pixel))).toEqual([false, false, true, false, false, false, false])
+    expect(asked.toSpliced(2, 1).map(entire)).toEqual(none.asked.map(entire))
+    expect(result(made)).toEqual(result(none.made))
+    expect(made).toMatchObject({ pdf: P3, unmarked: [1] })
+    // (one that ran through with the pixel, with a page too many: the pixel may be what set it so, and the paper is still saved)
+    const long = await run(holding(), [draftOf(), whole(wrong), ...again], { pages: 1 })
+    expect(long.asked.map((q) => q.overrides.has(pixel))).toEqual([false, false, true, false, false, false])
+    expect(long.asked.slice(3).map(entire)).toEqual(none.asked.slice(3).map(entire))
+    expect(result(long.made)).toEqual(result(none.made))
   })
-})
-/** what the engine asked and made at d5673d033 (this file's cases run there, before Q1), each request and result as digests; the
- *  probe's request taken again where its word follower answers the skipped space apart (4, marks.ts punctuationSection), and
- *  every request again where the gated marks became robust and their gates' TeX moved (marks.ts GATED_MARKS, PDF-READER §18.111),
- *  and again where a box's first piece and a pended opening mark moved LAYOUT_TEX (\\axt@pmb, \\axt@pmv, PDF-READER §18.123):
- *  and again where the primitives the marks call took names of ours (marks.ts OWN, PDF-READER §18.134), and
- *  where `\\/` and `\\@@italiccorr` are put in only where they are TeX's still (the same): every result as it was. The
- *  requests and the logs again where the line probes and the end mark went (PDF-READER §18.135) */
-const GOLDEN_AT_BASE: Record<string, unknown> = {
-  'a paper: the probe, every pass, the final pass': {
-    asked: ['2c629af5cd669021', '44e915523d908210', '6404ac14a26ac4ab'],
-    made: {
-      pdf: 'ba5627208b38c012',
-      log: 'c80ab631f0c9c479',
-      options: '5faa12ddb15d137d',
-      base: {
-        pdf: '545493fe6d654c8c',
-        log: '0a642e14b0d5ae81',
-      },
-      guard: null,
-      cm: null,
-      ms: ['compile', 'final', 'probe'],
-    },
-  },
-  'its bibliography shipped': {
-    asked: ['2c629af5cd669021', 'abd9e7297dc5e246', '6404ac14a26ac4ab'],
-    made: {
-      pdf: 'ba5627208b38c012',
-      log: 'c80ab631f0c9c479',
-      options: '5faa12ddb15d137d',
-      base: {
-        pdf: '545493fe6d654c8c',
-        log: '0a642e14b0d5ae81',
-      },
-      guard: null,
-      cm: null,
-      ms: ['compile', 'final', 'probe'],
-    },
-  },
-  'a mark printed: the guard compiles it again, the final pass over the second': {
-    asked: ['2c629af5cd669021', '44e915523d908210', 'a65ac3d3f2a1fe8a', 'c7105fda3f4597ac'],
-    made: {
-      pdf: 'bca44c74041aebf9',
-      log: 'c80ab631f0c9c479',
-      options: '5faa12ddb15d137d',
-      base: {
-        pdf: '545493fe6d654c8c',
-        log: '0a642e14b0d5ae81',
-      },
-      guard: {
-        extra: 1,
-        unmarked: [0],
-        names: true,
-        failed: ['text'],
-      },
-      cm: null,
-      ms: ['compile', 'final', 'guard', 'probe'],
-    },
-  },
-  'under latex: the driver output read': {
-    asked: ['43817c321f7cca13', '232a8e395a997023', 'dba3dc20fb58a91a'],
-    made: {
-      pdf: 'ba5627208b38c012',
-      log: 'c80ab631f0c9c479',
-      options: 'deee039e79c48b70',
-      base: {
-        pdf: '545493fe6d654c8c',
-        log: '05a653048ac5e3ef',
-      },
-      guard: null,
-      cm: null,
-      ms: ['compile', 'final', 'probe'],
-    },
-  },
-  'no final pass asked': {
-    asked: ['2c629af5cd669021', 'fd2c8f6b5bb50ec8'],
-    made: {
-      pdf: 'ba5627208b38c012',
-      log: 'c80ab631f0c9c479',
-      options: '5faa12ddb15d137d',
-      base: null,
-      guard: null,
-      cm: null,
-      ms: ['compile', 'probe'],
-    },
-  },
-}
 
-// ---------------------------------------------------------------- Q2: `reduce`, a marked request that dies asked once more
-/** pdfTeX dying in a pass (2610.30769v1's shipout): TeX ran, no error of TeX's, no host limit, the log cut short of AXT-END */
-const DIED = `${TEX}LAYOUT-PROBE pages so far\n[1] [2`
-const died = (files_: Record<string, string> | null = { 'main.aux': AUX }): Compiled => ({
-  ok: false,
-  pdf: null,
-  log: DIED,
-  ...(files_ ? { files: files(files_) } : {}),
-})
-/** whether a request's main file carries the paragraph ends' TeX (the optional class) */
-const paraEnds = (q: CompileRequest | undefined) => dec(q?.overrides.get('main.tex')).includes('para/end')
-/** a request's files, its main file's paragraph ends left out: what its reduced request must be */
-const reducedOf = (q: CompileRequest) =>
-  sorted(q).map(([p, t]) => [p, p === 'main.tex' ? t!.split(POINTS_TEX).join(POINTS_TEX_REDUCED) : t])
-
-describe('Q2 (reduce): a marked request that died is asked once more without the optional classes, and every one after it', () => {
-  it("off (today's reader): a death is not asked again", async () => {
-    const { asked, made } = await q1(paperOf(), [died(), todayOf(), finalOf()])
+  it.each(['xelatex', 'lualatex', 'latex'])('none under %s', async (compiler) => {
+    const { asked } = await run(holding('fig/a.PNG', compiler), passes)
     expect(asked).toHaveLength(4)
-    expect(asked.every((q, i) => i === 0 || paraEnds(q))).toBe(true)
-    expect(pdfOf(made).cm).toMatchObject({ fallback: 'draft-failed' })
-    expect(pdfOf(made).guard).toBeUndefined()
+    for (const q of asked) expect(blank(q)).toEqual([false, undefined])
   })
 
-  it('pass 1 dies: asked again reduced over the same files, then every pass reduced; B the settled reduced pass, said so', async () => {
-    const { asked, made } = await q1(paperOf(), [died(), draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX })], {
-      reduce: true,
-    })
-    expect(asked).toHaveLength(4)
-    expect(paraEnds(asked[1])).toBe(true)
-    // (the same request, its main file's paragraph ends left out, nothing else)
-    expect(shape(asked[2])).toEqual(shape(asked[1]))
-    expect(sorted(asked[2])).toEqual(reducedOf(asked[1]!))
-    expect(paraEnds(asked[2])).toBe(false)
-    expect(paraEnds(asked[3])).toBe(false)
-    expect(dec(asked[3]!.overrides.get('main.tex')).split('\n')[0]).toBe(NO_DRIVER_GROUP)
-    const m = pdfOf(made)
-    expect(m.pdf).toBe(P2)
-    expect(m.base).toEqual({ pdf: P2, log: lastTexLog(logOf(LINES)) })
-    expect(m.guard).toEqual({ extra: 0, unmarked: [], names: true, failed: [], reduced: true })
-    expect(m.cm).toEqual({ drafts: 1, marked: 1, settled: true })
-  })
-
-  it('a full pass dies: asked again reduced over the files carried to it, the passes after it reduced', async () => {
-    const { asked, made } = await q1(
-      paperOf(),
-      [draftOf({ 'main.aux': AUX }), died(), fullOf({ 'main.aux': AUX2 }), fullOf({ 'main.aux': AUX2 }, P3)],
-      { reduce: true },
-    )
-    expect(asked).toHaveLength(5)
-    expect(sorted(asked[3])).toEqual(reducedOf(asked[2]!))
-    expect(dec(asked[3]!.overrides.get('main.aux'))).toBe(AUX)
-    expect(paraEnds(asked[4])).toBe(false)
-    expect(pdfOf(made)).toMatchObject({ pdf: P3, guard: { reduced: true }, cm: { settled: true } })
-  })
-
-  it("is asked once: a reduced request that dies is the loop's and the guard's as today", async () => {
-    const { asked, made } = await q1(paperOf(), [died(), died(), todayOf(), finalOf()], { reduce: true })
-    // (the death, its reduced request, then today's request, reduced too, and its final pass)
-    expect(asked).toHaveLength(5)
-    expect([2, 3, 4].map((i) => paraEnds(asked[i]))).toEqual([false, false, false])
-    expect(shape(asked[3])).toMatchObject({ rerun: true })
-    expect(pdfOf(made)).toMatchObject({
-      pdf: TODAY,
-      base: { pdf: FINAL },
-      cm: { fallback: 'draft-failed' },
-      guard: { reduced: true },
-    })
-  })
-
-  it("is not asked where TeX said why: a TeX error, a host's limit, TeX that never ran", async () => {
-    const cases: [string, Compiled][] = [
-      ['an error of TeX', { ok: false, pdf: null, log: `${TEX}! Undefined control sequence.\nl.4 \\foo\n` }],
-      ["the host's limit", { ok: false, pdf: null, log: DIED, limit: 'cpu' } as Compiled],
-      ['a timeout', { ok: false, pdf: null, log: DIED, error: 'Compilation timeout' }],
-      ['no TeX', { ok: false, pdf: null, log: 'the jail could not start' }],
-    ]
-    for (const [why, answer] of cases) {
-      const { asked } = await q1(paperOf(), [answer, todayOf(), finalOf()], { reduce: true })
-      expect(asked, why).toHaveLength(4)
-      expect(paraEnds(asked[2]), why).toBe(true)
-    }
-  })
-
-  it("without the loop: today's compile that dies is asked again reduced, and its final pass is the reduced one's", async () => {
-    const { asked, made } = await run(paperOf(), [died(), todayOf(), finalOf()], { reduce: true })
-    expect(asked).toHaveLength(4)
-    expect(shape(asked[2])).toEqual(shape(asked[1]))
-    expect(sorted(asked[2])).toEqual(reducedOf(asked[1]!))
-    expect(paraEnds(asked[3])).toBe(false)
-    expect(pdfOf(made)).toMatchObject({ pdf: TODAY, base: { pdf: FINAL }, guard: { reduced: true } })
-  })
-
-  it("the guard's remedy and the final pass that die are asked again reduced", async () => {
-    // (a mark printed: the guard's remedy, today's request, dies and is asked again reduced)
-    const textOf = async (pdf: Uint8Array) =>
-      dec(pdf) === dec(P2) ? ['We use the method of \\axtmark{0s}', 'Another'] : ['We use the method of', 'Another']
-    const g = await q1(
-      paperOf(),
-      [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX }), died(), todayOf(), finalOf()],
-      {
-        reduce: true,
-        textOf,
-      },
-    )
-    expect(g.asked).toHaveLength(6)
-    expect(sorted(g.asked[4])).toEqual(reducedOf(g.asked[3]!))
-    expect(pdfOf(g.made)).toMatchObject({
-      pdf: TODAY,
-      base: { pdf: FINAL },
-      guard: { extra: 1, failed: ['text'], reduced: true },
-    })
-    // (the final pass after five passes dies: asked again reduced over the same files)
-    const moving = (n: number) => fullOf({ 'main.aux': `\\relax \n\\newlabel{s}{{1}{${n}}}\n` })
-    const f = await q1(
-      paperOf(),
-      [draftOf({ 'main.aux': AUX }), moving(2), moving(3), moving(4), moving(5), died(null), finalOf()],
-      {
-        reduce: true,
-      },
-    )
-    expect(f.asked).toHaveLength(8)
-    expect(sorted(f.asked[7])).toEqual(reducedOf(f.asked[6]!))
-    expect(pdfOf(f.made)).toMatchObject({ base: { pdf: FINAL }, guard: { reduced: true } })
+  it('the hook is one line, which TeX reads whole and which leaves @ as it was', () => {
+    expect(BLANK_BITMAPS).not.toMatch(/[\r\n%]/)
+    expect(BLANK_BITMAPS.split('{')).toHaveLength(BLANK_BITMAPS.split('}').length)
+    expect(BLANK_BITMAPS).toMatch(/^\\makeatletter.*\\makeatother$/)
   })
 })
 
-// ---------------------------------------------------------------- option (i): the bibliography pass's files carried into pass 1
-describe("F15 (`asks`): the loop's pass 1 asks the paper's macros where the document uses them, and only it", () => {
-  const ASKED =
-    '\\documentclass{article}\n\\newcommand\\nada{}\n\\begin{document}\nWords \\nada{} here.\n\\end{document}\n'
-  const asking = () => paperOf({ 'main.tex': ASKED })
+describe('the first pass asks TeX what the macros of the paper set where the document uses them', () => {
+  const asking = () =>
+    paperOf({
+      'main.tex':
+        '\\documentclass{article}\n\\newcommand\\nada{}\n\\begin{document}\nWords \\nada{} here.\n\\end{document}\n',
+    })
   /** a draft's log with the ask of sample 0 listed as TeX lists a box of nothing */
-  const askedLog = logOf(
+  const answered = logOf(
     ['LAYOUT-PROBE 1 ink-at 0', '> \\box74=', '\\hbox(0.0+0.0)x0.0', '', '! OK.', 'LAYOUT-PROBE 1 ink-end 0', ''].join(
       '\n',
     ),
   )
-  const main = (q: CompileRequest | undefined) => dec(q?.overrides.get('main.tex'))
-  it('pass 1 carries the asks (ASK_TEX on its head, each before its use); no later pass does; off, pass 1 as before', async () => {
-    const off = await q1(asking(), [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX })])
-    const on = await q1(asking(), [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX })], { asks: true })
-    expect(main(on.asked[1])).toContain('\\axtask{0}{\\nada{}}')
-    expect(main(off.asked[1])).not.toContain('axtask')
-    expect(main(on.asked[1]).split('\n').length).toBe(main(off.asked[1]).split('\n').length)
-    expect(main(on.asked[2])).not.toContain('axtask')
-    expect(sorted(on.asked[2])).toEqual(sorted(off.asked[2]))
-    expect(pdfOf(on.made).cm).toEqual({ drafts: 1, marked: 1, settled: true })
+  const pointed = /\\axtpma\{p\d+\.\d+a\}\\nada\{\}/
+  const inkless = (m: Marked) => [...(pdfOf(m).options.inkless as Iterable<string>)]
+
+  it('and no later pass; what it answers replaces what the probe did', async () => {
+    const silent = await run(asking(), [draftOf(), fullOf()])
+    expect(main(silent.asked[1])).toContain('\\axtask{0}{\\nada{}}')
+    expect(main(silent.asked[2])).not.toContain('axtask')
+    // (no answer: a point opens the macro in every pass)
+    expect(main(silent.asked[2])).toMatch(pointed)
+    expect(inkless(silent.made)).toEqual([])
+    // (TeX set nothing where it is used: no point)
+    const said = await run(asking(), [draftOf({ 'main.aux': AUX }, answered), fullOf()])
+    expect(main(said.asked[1])).toMatch(pointed)
+    expect(main(said.asked[2])).not.toMatch(pointed)
+    expect(inkless(said.made)).toEqual(['\\nada{}'])
   })
-  it("its answers replace the probe's for every later request: a macro TeX set no ink for where it is used gets no point", async () => {
-    const off = await q1(asking(), [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX })], { asks: true })
-    const on = await q1(asking(), [draftOf({ 'main.aux': AUX }, askedLog), fullOf({ 'main.aux': AUX })], { asks: true })
-    // (the probe gave no answer: a point opens it in pass 1; TeX set nothing where it is used: none in pass 2)
-    expect(main(on.asked[1])).toMatch(/\\axtpma\{p\d+\.\d+a\}\\nada\{\}/)
-    expect(main(off.asked[2])).toMatch(/\\axtpma\{p\d+\.\d+a\}\\nada\{\}/)
-    expect(main(on.asked[2])).not.toMatch(/\\axtpma\{p\d+\.\d+a\}\\nada\{\}/)
-    expect([...(pdfOf(on.made).options.inkless as Iterable<string>)]).toEqual(['\\nada{}'])
-    expect([...(pdfOf(off.made).options.inkless as Iterable<string>)]).toEqual([])
+
+  it('a first pass that does not come to the end with them is asked again without, and nothing it answered is taken', async () => {
+    const dead = { ...draftOf({}, `${TEX}(That makes 100 errors; please try again.)\n`) }
+    const { asked, made } = await run(asking(), [dead, draftOf({ 'main.aux': AUX }, answered), fullOf()])
+    expect(asked.map((q) => main(q).includes('axtask'))).toEqual([false, true, false, false])
+    expect(shape(asked[2])).toEqual(shape(asked[1]))
+    expect(inkless(made)).toEqual([])
+    // (it is one of the five, as the full pass that is made again without the blank pixel is not)
+    const never = [2, 3, 4, 5].map((n) =>
+      fullOf({ 'main.aux': `\\relax \n\\newlabel{s}{{1}{${n}}}\n` }, enc(`%PDF pass ${n}`)),
+    )
+    const five = await run(asking(), [dead, draftOf(), ...never])
+    expect(five.asked).toHaveLength(6)
+    expect(dec(pdfOf(five.made).pdf)).toBe('%PDF pass 4')
   })
-  it('a pass 1 with asks that does not run through is asked again without them, and no answer is taken', async () => {
-    const dead: Compiled = {
-      ok: true,
-      pdf: null,
-      log: `${TEX}(That makes 100 errors; please try again.)\n`,
-      files: files({}),
-      ms: 100,
+
+  // (a class that writes a macro's argument to a file as it stands copies the ask with the piece after it, each control word with a
+  // space after it, as TeX's \write prints one: no later pass defines \axtask, and one that read it back would stop there)
+  it("an ask a class wrote into a file is taken out before the next pass reads it; what is no ask of this pass's stays", async () => {
+    const wrote = (ask: string) => `\\relax \n\\gotmail{Ada Quill ${ask}\\nada {}}\n`
+    const next = async (o: Record<string, string>, p: string) => {
+      const { asked } = await run(asking(), [draftOf(o), fullOf(), fullOf()])
+      return dec(asked[2]!.overrides.get(p))
     }
-    const { asked, made } = await q1(
-      asking(),
-      [dead, draftOf({ 'main.aux': AUX }, askedLog), fullOf({ 'main.aux': AUX })],
-      {
-        asks: true,
-      },
-    )
-    expect(main(asked[1])).toContain('axtask')
-    expect(main(asked[2])).not.toContain('axtask')
-    expect(pdfOf(made).cm).toEqual({ drafts: 2, marked: 1, settled: true })
-    expect([...(pdfOf(made).options.inkless as Iterable<string>)]).toEqual([])
-  })
-  it('without the loop, `asks` is not read: every request as before', async () => {
-    const a = await today(asking(), [todayOf(), finalOf()])
-    const b = await today(asking(), [todayOf(), finalOf()], { asks: true })
-    expect(b.asked.map(requestDigest)).toEqual(a.asked.map(requestDigest))
-  })
-  // (a class that writes a macro's argument to a file as it stands copies the ask with the piece after it, TeX's \\write printing
-  // each control word with a space after it: elsarticle's \\emailauthor, the ask before its \\corref with it in the .aux. The
-  // pass that reads that file back defines no \\axtask; it stops there and sets the ask's index and its sample)
-  const fileOf = (q: CompileRequest | undefined, p: string) => sorted(q).find(([x]) => x === p)?.[1]
-  it("pass 1's files are handed on with each ask's wrapper a class wrote into one taken out: the .aux it reads back", async () => {
-    const wrote = '\\relax \n\\gotmail{Ada Quill \\axtask {0}{\\nada {}}\\nada {}}\n'
-    const clean = '\\relax \n\\gotmail{Ada Quill \\nada {}}\n'
-    const { asked, made } = await q1(
-      asking(),
-      [draftOf({ 'main.aux': wrote }), fullOf({ 'main.aux': clean }), fullOf({ 'main.aux': clean })],
-      { asks: true },
-    )
-    expect(fileOf(asked[2], 'main.aux')).toBe(clean)
-    // (the pass given the file without the wrapper writes it back as it was given: no pass more)
-    expect(pdfOf(made).cm).toEqual({ drafts: 1, marked: 1, settled: true })
-  })
-  it('and a file pass 1 alone writes, never rewritten after (a class that writes its file where it finds none)', async () => {
-    const wrote = '\\mailnote{Ada Quill \\axtask {0}{\\nada {}}\\nada {}}\n'
-    const { asked, made } = await q1(
-      asking(),
-      [draftOf({ 'main.aux': AUX, 'main.mail': wrote }), fullOf({ 'main.aux': AUX })],
-      { asks: true },
-    )
-    // (handed on with the wrapper, the file would carry it to the settled page: no pass rewrites it, so every pass reads it)
-    expect(fileOf(asked[2], 'main.mail')).toBe('\\mailnote{Ada Quill \\nada {}}\n')
-    expect(pdfOf(made).cm).toEqual({ drafts: 1, marked: 1, settled: true })
-  })
-  it("a wrapper its grammar does not read (no ask of this pass's index, another sample) is handed on as it stands", async () => {
-    const other = '\\relax \n\\gotmail{\\axtask {3}{\\nada {}}\\axtask {0}{\\kw {}}}\n'
-    const { asked } = await q1(asking(), [draftOf({ 'main.aux': other }), fullOf({ 'main.aux': other })], {
-      asks: true,
-    })
-    expect(fileOf(asked[2], 'main.aux')).toBe(other)
+    expect(await next({ 'main.aux': wrote('\\axtask {0}{\\nada {}}') }, 'main.aux')).toBe(wrote(''))
+    // (a file the first pass alone writes)
+    expect(await next({ 'main.aux': AUX, 'main.mail': wrote('\\axtask {0}{\\nada {}}') }, 'main.mail')).toBe(wrote(''))
+    for (const other of ['\\axtask {3}{\\nada {}}', '\\axtask {0}{\\kw {}}'])
+      expect(await next({ 'main.aux': wrote(other) }, 'main.aux')).toBe(wrote(other))
   })
 })
 
-describe("the bibliography pass's files, carried into the loop's pass 1 (`carried`)", () => {
-  const BIBSRC =
-    '\\documentclass{article}\n\\begin{document}\nWe use the method of \\cite{a} here.\n\n\\bibliographystyle{plain}\n\\bibliography{refs}\n\\end{document}\n'
-  const BBL =
-    '\\begin{thebibliography}{1}\n\n\\bibitem{a}\nA.~Author.\n\\newblock A title of a paper.\n\\newblock 2020.\n\n\\end{thebibliography}\n'
-  const BIBAUX = '\\relax \n\\citation{a}\n\\bibstyle{plain}\n\\bibdata{refs}\n'
-  it('madeBibliography gives the files its pass wrote beside the .bbl it made', async () => {
-    const paper = openPaper(
-      new Map([
-        ['main.tex', enc(BIBSRC)],
-        ['refs.bib', enc('@article{a}')],
-      ]),
-    )
-    const wrote = files({ 'main.aux': BIBAUX, 'main.bbl': BBL })
-    const c = compiler([{ ok: true, pdf: null, log: logOf(), files: wrote }])
-    const r = await madeBibliography(paper, { compile: c.compile })
-    if (!('paper' in r)) throw new Error(`kept: ${r.kept}`)
-    expect(r.files).toBe(wrote)
-    expect(dec(r.made.bytes)).toBe(BBL)
+describe('where the marked paper is not the paper, it is compiled once more without the marks at the errors', () => {
+  /** a log of a pass that stopped at an error of line `n` of the marked main file, which TeX shows up to `said` */
+  const stoppedAt = (n: number, said: string) =>
+    `${TEX}! Missing number, treated as zero.\n<to be read again> \n                   \\axtmark \nl.${n} ${said}\n                   \nA number should have been here.\n\n! Emergency stop.\n`
+  /** the line of the marked main file that holds `words`, and its text up to them and through them */
+  const marked = async (words: string) => {
+    const { asked } = await run(paperOf(), [draftOf(), fullOf()])
+    const lines = main(asked[1]).split('\n'),
+      k = lines.findIndex((l) => l.includes(words))
+    return { n: k + 1, said: lines[k]!.slice(0, lines[k]!.indexOf(words) + words.length) }
+  }
+
+  it('the unit on the line TeX shows is written as the paper has it, no babel name is marked, and every other unit is', async () => {
+    const { n, said } = await marked('Another')
+    const { asked, made } = await run(paperOf(), [
+      draftOf({ 'main.aux': AUX }, stoppedAt(n, said)),
+      draftOf(),
+      fullOf(),
+    ])
+    expect(main(asked[1])).toContain('\\axtmark{1s}')
+    for (const q of asked.slice(2)) {
+      expect(main(q).split('\n')[n - 1]).toBe(SECOND)
+      expect(main(q)).toContain('\\axtmark{0s}')
+      expect(main(q)).toContain('\\let\\axt@nmall\\relax')
+    }
+    expect(pdfOf(made)).toMatchObject({ pdf: P2, unmarked: [1] })
   })
-  it('with converge: pass 1 is given them beside its own, every later pass those no pass wrote again; without, no request carries them', async () => {
-    const carried = files({ 'main.aux': BIBAUX, 'main.out': 'from the bibliography pass\n' })
-    const { asked, made } = await q1(paperOf(), [draftOf({ 'main.aux': AUX }), fullOf({ 'main.aux': AUX })], {
-      carried,
+
+  it('a line a paper writes to the log, and one that does not read as TeX shows it, name no unit', async () => {
+    const { n, said } = await marked('Another')
+    for (const log of [
+      `${TEX}l.${n} ${said}\n! Emergency stop.\n\n`,
+      `${TEX}! Emergency stop.\n\nl.${n} ${said}\n`,
+      stoppedAt(n, 'other words'),
+    ]) {
+      const { asked, made } = await run(paperOf(), [draftOf({ 'main.aux': AUX }, log), draftOf(), fullOf()])
+      expect(main(asked[2])).toContain('\\axtmark{1s}')
+      expect(pdfOf(made)).not.toHaveProperty('unmarked')
+    }
+  })
+
+  it("the line TeX's own error names, whatever a paper writes to the log after it in the form of a package's error", async () => {
+    const first = await marked('We use'),
+      second = await marked('Another')
+    const log = `${stoppedAt(first.n, first.said).replace('! Emergency stop.\n', '')}Type  H <return>  for immediate help.\nl.${second.n} ${second.said}\n\n! Emergency stop.\n`
+    const { asked, made } = await run(paperOf(), [draftOf({ 'main.aux': AUX }, log), draftOf(), fullOf()])
+    expect(main(asked[2])).toContain('\\axtmark{1s}')
+    expect(main(asked[2])).not.toContain('\\axtmark{0s}')
+    expect(pdfOf(made)).toMatchObject({ unmarked: [0] })
+  })
+
+  it("a line a package's message names in the words of TeX's open conditional is not where the error stopped", async () => {
+    const first = await marked('We use'),
+      second = await marked('Another')
+    const log = `${TEX}! Package ours Error: Some text was ignored after line ${first.n}.\n\nType  H <return>  for immediate help.\nl.${second.n} ${second.said}\n\n! Emergency stop.\n`
+    const { asked, made } = await run(paperOf(), [draftOf({ 'main.aux': AUX }, log), draftOf(), fullOf()])
+    expect(main(asked[2])).toContain('\\axtmark{0s}')
+    expect(main(asked[2])).not.toContain('\\axtmark{1s}')
+    expect(pdfOf(made)).toMatchObject({ unmarked: [1] })
+  })
+
+  it("the same where TeX comes to the end with other pages than arXiv's; an error on a page that is arXiv's is no fault", async () => {
+    const { n, said } = await marked('Another')
+    const error = `! Undefined control sequence.\nl.${n} ${said}\n\n`
+    const one = await run(paperOf(), [draftOf(), fullOf({ 'main.aux': AUX }, P2, logOf(error, 2))], { pages: 2 })
+    expect(one.asked).toHaveLength(3)
+    expect(pdfOf(one.made)).not.toHaveProperty('unmarked')
+    const two = await run(
+      paperOf(),
+      [
+        draftOf(),
+        fullOf({ 'main.aux': AUX }, P2, logOf(error, 3)),
+        draftOf(),
+        fullOf({ 'main.aux': AUX }, P3, logOf('', 2)),
+      ],
+      { pages: 2 },
+    )
+    expect(pdfOf(two.made)).toMatchObject({ pdf: P3, unmarked: [1] })
+  })
+
+  it("several toplevel sources: the first file's pages are arXiv's first, never more", async () => {
+    const paper = () =>
+      paperOf({
+        '00README.json': JSON.stringify({
+          sources: ['main.tex', 'more.tex'].map((filename) => ({ usage: 'toplevel', filename })),
+          process: { compiler: 'pdflatex' },
+        }),
+        'more.tex': SOURCE,
+      })
+    const fewer = await run(paper(), [draftOf(), fullOf()], { pages: 3 })
+    expect(pdfOf(fewer.made).pdf).toBe(P2)
+    const long = [draftOf(), fullOf({ 'main.aux': AUX }, P2, logOf('', 4))]
+    expect((await run(paper(), [...long, ...long], { pages: 3 })).made).toMatchObject({
+      refused: 'compile',
+      own: { ran: true, short: false, long: true },
     })
-    expect(dec(asked[1]!.overrides.get('main.aux'))).toBe(BIBAUX)
-    expect(dec(asked[1]!.overrides.get('main.out'))).toBe('from the bibliography pass\n')
-    // (pass 1 wrote main.aux again; main.out it did not: carried on as it was)
-    expect(dec(asked[2]!.overrides.get('main.aux'))).toBe(AUX)
-    expect(dec(asked[2]!.overrides.get('main.out'))).toBe('from the bibliography pass\n')
-    // (the marked files are the pass's own, never a carried copy's)
-    expect(dec(asked[1]!.overrides.get('main.tex'))).toContain(DRAFT_OPTION)
-    expect(pdfOf(made).cm).toEqual({ drafts: 1, marked: 1, settled: true })
-    const off = await today(paperOf(), [todayOf(), finalOf()], { carried })
-    expect(off.asked.every((q) => !q.overrides.has('main.out'))).toBe(true)
-    // (and held to the host's bound with the rest)
-    const bound = await q1(paperOf(), [draftOf({ 'main.aux': AUX }), todayOf(), finalOf()], {
-      carried,
-      filesBound: { count: 1, bytes: 1e6 },
+  })
+
+  it('refused where that is not the paper either, with what TeX said last and the verdict a host hands it on by', async () => {
+    const stop = draftOf({}, `${TEX}! Undefined control sequence.\nl.7 \\foo\n\n! Emergency stop.\n`)
+    const dead = await run(paperOf(), [stop, stop], { tried: ['2023'] })
+    expect(dead.asked).toHaveLength(3)
+    expect(dead.made).toEqual({
+      refused: 'compile',
+      why: 'on TeX Live 2023 or 2025 the paper (article) does not run through: ! Undefined control sequence. (l.7 \\foo)',
+      own: { ran: false, short: false, tree: '2025' },
+      ms: { probe: expect.any(Number), compile: expect.any(Number) },
     })
-    expect(pdfOf(bound.made).cm).toMatchObject({ fallback: 'files-bound' })
+    const short = [draftOf(), fullOf()]
+    expect((await run(paperOf(), [...short, ...short], { pages: 2 })).made).toMatchObject({
+      why: "on TeX Live 2025 the paper (article) makes 1 pages, arXiv's PDF has 2",
+      own: { ran: true, short: true, tree: '2025' },
+    })
   })
 })

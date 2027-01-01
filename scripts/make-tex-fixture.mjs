@@ -1,6 +1,6 @@
 // The fixtures of one page of our own made as the box's prepare makes a paper's, up to the instrument: the stand-in for arXiv's PDF
 // (the page's source compiled as it is), then the engine's front half over it (layout/paper.mjs markedOfPaper: the mark probe,
-// the marked original, our final pass), each compile in the pinned TeX Live (lab/pdf/spikes/compile-image.mjs) with the date
+// the marked original), each compile in the pinned TeX Live (lab/pdf/spikes/compile-image.mjs) with the date
 // pinned, so that the same source gives the same bytes. Each fixture's folder tests/fixtures/pdf/<name>/ holds its source:
 //   - `highlights` (highlights.tex): words that carry soul's highlights — through the paper's own macros of two colours and
 //     through \hl itself; two of them glued inside one word, in a paragraph and in a caption; one at a word's start, its middle
@@ -9,7 +9,7 @@
 //     (tests/pdf-reader/framed-prepare.test.ts, docs/PDF-READER.md §18.112).
 // It writes, in the fixture's folder:
 //   - `arxiv.pdf`: the stand-in, what the back half locates on (prepareBack's A);
-//   - `final.pdf`: our final pass, what the instrument reads (B);
+//   - `final.pdf`: the marked original, what the instrument reads (B);
 //   - `made.json`: what the front half handed the instrument besides it: the marking's options (`options`) and the marked
 //     compile's log (`log`).
 // The back half (the instrument, locate, the wrap) is run by the tests over these, so that a change there is held without a
@@ -27,7 +27,7 @@ import { promisify } from 'node:util'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { openPaper } from '../src/pdf-reader/engine/pipeline/live.mjs'
 import { markedOfPaper } from '../src/pdf-reader/engine/layout/paper.mjs'
-import { DRIVER_OUTPUT_MARK, textOfPdf } from '../src/pdf-reader/engine/layout/base.mjs'
+import { DRIVER_OUTPUT_MARK } from '../src/pdf-reader/engine/layout/base.mjs'
 import { checkCompileImage, COMPILE_IMAGE, PLATFORM } from '../lab/pdf/spikes/compile-image.mjs'
 
 const run = promisify(execFile)
@@ -46,6 +46,8 @@ const NM = fileURLToPath(new URL('../node_modules/pdfjs-dist/', import.meta.url)
 const DOC = { cMapUrl: `${NM}cmaps/`, cMapPacked: true, standardFontDataUrl: `${NM}standard_fonts/`, verbosity: 0, useSystemFonts: false }
 const filesUnder = (d, rel = '') => readdirSync(join(d, rel), { withFileTypes: true }).flatMap(x => (x.isDirectory() ? filesUnder(d, join(rel, x.name)) : [join(rel, x.name)]))
 
+/** what the box leaves out of the files a compile gives back */
+const OUTPUTS = /\.(?:pdf|dvi|xdv|log)$/
 /** one compile in the pinned image, no network, as the box answers a CompileRequest (lab/marks/today.mjs's compiler, uncached):
  *  `files` the paper's with the request's overrides, in a folder of its own */
 async function compileIn(scratch, files, req) {
@@ -57,19 +59,17 @@ async function compileIn(scratch, files, req) {
   const draftFlag = { pdflatex: '-draftmode', latex: '-draftmode', lualatex: '--draftmode', xelatex: '-no-pdf' }[engine] ?? '-draftmode'
   const cmd = req.draft
     ? ['sh', '-c', `${engine} -interaction=nonstopmode ${draftFlag} ./${main}${req.bibtex ? `; bibtex ./${stem}` : ''}; true`]
-    : req.rerun
-      ? ['latexmk', '-norc', ...(engine === 'latex' ? ['-pdfdvi', '-e', '$dvipdf=q{dvipdfmx %O -o %D %S}'] : [{ xelatex: '-xelatex', lualatex: '-lualatex' }[engine] ?? '-pdf']), ...(req.bibtex === false ? ['-bibtex-'] : []), '-interaction=nonstopmode', '-f', main]
-      : ['sh', '-c', `${engine === 'latex' ? 'latex' : engine} -interaction=nonstopmode ./${main}${engine === 'latex' ? `; dvipdfmx -o ${stem}.pdf ${stem}.dvi` : ''}; true`]
+    : ['sh', '-c', `${engine === 'latex' ? 'latex' : engine} -interaction=nonstopmode ./${main}${engine === 'latex' ? `; dvipdfmx -o ${stem}.pdf ${stem}.dvi` : ''}; true`]
   const said = await run('docker', ['run', '--rm', '--init', '--pull', 'never', ...PLATFORM, '--network', 'none', '--cpus', '2', '--memory', '3g', ...date, '-v', `${build}:/work`, '-w', '/work', COMPILE_IMAGE, 'timeout', '600', ...cmd], { maxBuffer: 1 << 26 }).then(r => `${r.stdout}${r.stderr}`, e => `${e?.stdout ?? ''}${e?.stderr ?? ''}`)
   const pdf = join(build, `${stem}.pdf`), log = join(build, `${stem}.log`)
   const out = {
     ok: req.draft ? true : existsSync(pdf),
     pdf: existsSync(pdf) && !req.draft ? new Uint8Array(readFileSync(pdf)) : null,
-    log: existsSync(log) ? readFileSync(log, 'latin1') + (!req.rerun && !req.draft && engine === 'latex' ? `\n${DRIVER_OUTPUT_MARK}\n${said}` : '') : '',
+    log: existsSync(log) ? readFileSync(log, 'latin1') + (!req.draft && engine === 'latex' ? `\n${DRIVER_OUTPUT_MARK}\n${said}` : '') : '',
   }
   if (req.files) {
     out.files = new Map()
-    for (const p of filesUnder(build)) { const k = p.split(sep).join('/'), b = new Uint8Array(readFileSync(join(build, p))), had = files.get(k); if (!had || Buffer.compare(Buffer.from(had), Buffer.from(b)) !== 0) out.files.set(k, b) }
+    for (const p of filesUnder(build).filter(p => !OUTPUTS.test(p))) { const k = p.split(sep).join('/'), b = new Uint8Array(readFileSync(join(build, p))), had = files.get(k); if (!had || Buffer.compare(Buffer.from(had), Buffer.from(b)) !== 0) out.files.set(k, b) }
   }
   rmSync(build, { recursive: true, force: true })
   return out
@@ -90,7 +90,7 @@ try {
     for (const [p, b] of req.overrides ?? []) files.set(p, b)
     return compileIn(scratch, files, req)
   }
-  const made = await markedOfPaper(paper, { compile, compileBudgetMs: null, engines: ['pdflatex'], pages: async () => arxiv.numPages, sourceDate: EPOCH, textOf: async pdf => textOfPdf(await open(pdf)) })
+  const made = await markedOfPaper(paper, { compile, engines: ['pdflatex'], pages: async () => arxiv.numPages, sourceDate: EPOCH })
   if (made.refused || !(made.base?.pdf instanceof Uint8Array)) throw new Error(`the front half refused: ${made.refused ?? made.base?.why ?? 'no final pass'}`)
   const out = {
     'arxiv.pdf': Buffer.from(stand.pdf),

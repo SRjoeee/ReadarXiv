@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { probeSamples, readMarkProbe, switchedOf } from '@/pdf-reader/engine/layout/marks.mjs'
 import { layoutMarksOfPaper } from '@/pdf-reader/engine/layout/paper.mjs'
 import { type Compiled, type CompileRequest, openPaper } from '@/pdf-reader/engine/pipeline/live.mjs'
-import { docker, runPdflatex } from './helpers/tex'
+import { docker, hostOf } from './helpers/tex'
 
 // The mark probe's code 4 in today's layout maker. The probe asks each of the paper's own macros that read nothing past their
 // arguments (probeSamples' `own`), and a paper that redefines a size command the way a conference style does
@@ -44,11 +44,8 @@ describe('the probe\'s code 4 (before a word: the opening mark alone) in today\'
     expect(i).toBeGreaterThanOrEqual(0)
     const switches = readMarkProbe(log, probeSamples(paper.units, paper.project.complete))
     expect(switches).toMatchObject({ '\\large': '00000040' })
-    const asked: CompileRequest[] = []
-    const answers: Compiled[] = [{ ok: false, pdf: null, log }, { ok: true, pdf: PDF, log: 'AXT-END\nOutput written on main.pdf (3 pages, 1000 bytes).\n' }]
     const made = await layoutMarksOfPaper(paper, {
-      final: false,
-      compile: async (req: CompileRequest) => (asked.push(req), answers[asked.length - 1] as Compiled),
+      compile: async (req: CompileRequest): Promise<Compiled> => (req.files ? { ok: true, pdf: req.draft ? null : PDF, log: 'This is pdfTeX\nAXT-END\nOutput written on main.pdf (3 pages, 1000 bytes).\n', files: new Map() } : { ok: false, pdf: null, log }),
       open: async () => ({ doc: fakeDoc(), close: async () => {} }),
       OPS,
     })
@@ -59,8 +56,6 @@ describe('the probe\'s code 4 (before a word: the opening mark alone) in today\'
   })
 })
 
-/** a compile in the pinned image: pdflatex once, or three times where it is rerun */
-const compiler = (files: Map<string, Uint8Array>) => ({ main, rerun, overrides }: CompileRequest) => runPdflatex(new Map([...files, ...overrides]), rerun ? 3 : 1, main)
 const open = async (bytes: Uint8Array) => {
   const task = getDocument({ data: bytes.slice(), verbosity: 0 })
   const doc = await task.promise
@@ -69,7 +64,7 @@ const open = async (bytes: Uint8Array) => {
 const made = async (pkg: boolean) => {
   const paper = paperOf(pkg)
   const files = new Map([['main.tex', enc(body(pkg))], ...(pkg ? ([['ours.sty', enc(STYLE)]] as [string, Uint8Array][]) : [])])
-  return layoutMarksOfPaper(paper, { final: false, compile: compiler(files), open, OPS })
+  return layoutMarksOfPaper(paper, { compile: hostOf(files).compile, open, OPS })
 }
 
 describe.skipIf(!docker)('the probe\'s code 4 in TeX itself (the pinned image)', () => {

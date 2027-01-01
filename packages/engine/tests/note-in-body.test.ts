@@ -3,7 +3,7 @@
 // reads to the text after it; where a class sets a column's footnotes inside the body it brackets (REVTeX's ltxgrid does), the
 // note's whole unit, its label and its marks, stands between them in the same region. The reading stopped at the note's start
 // with the text after it not found there, the display was LOST, its glyphs and the note's label were read as its paragraph's
-// text, the locate counted more letters than the source writes (`text past its source`) and the whole paragraph stayed the
+// text, the locate found other words than its source's (`not its source's words`) and the whole paragraph stayed the
 // original's. The display's ink is what its region holds from its point to that unit's start, the glyphs on the start's line
 // before it (the note's label) left out, where that unit's marks close right before the text after it. The marked compile's
 // stream as B ships it is written here (each glyph 5 pt wide at 10 pt), in content of our own.

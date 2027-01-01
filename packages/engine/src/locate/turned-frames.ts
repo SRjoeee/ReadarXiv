@@ -33,7 +33,7 @@ import {
 } from './facts.ts'
 import { LABEL_KIND, ON_BASE, readGroupStyle, TEXT_CLASSES } from './geometry.ts'
 import { cutLines, isInk, r2 } from './lines.ts'
-import { field, INKED_CLASSES, type Located, type Member, piecesOf, standsOn, type Work } from './work.ts'
+import { field, type Located, type Member, piecesOf, standsOn, stateSet, type Work } from './work.ts'
 
 /** a point of the page in the frame of direction (ux, uy) */
 export const toFrame = (ux: number, uy: number, x: number, y: number): [number, number] => [
@@ -201,13 +201,10 @@ function frameFacts(
  * A framed member's elements as a level member's are stated (geometry.ts lineGeometry), read in its frame: each piece's ink one
  * box per line of the unit's its glyphs were cut into (`lineOf`), across their advances, on that line's baseline, its rules and
  * images joined to the line their band meets (a box of their own where they meet none): what the typesetter crops, through the
- * turn, from the original's turned ink. One of no ink of a class drawn from its ink (INKED_CLASSES) states which of three it is
- * by the instrument's facts alone: TeX set nothing for it (Instrument `empty`, its points or its probe: a turned glyph is a
- * painted box between them), it stands outside the unit's text (`outside`), or neither (its ink not found: the typesetter
- * leaves the unit the original's). B's level stream between its points is no statement here: a turned unit sets none there
+ * turn, from the original's turned ink; one of no ink by what TeX set for it (work.ts stateSet)
  */
 function frameElements(w: Work, mem: Member, p: number, ux: number, uy: number, lineOf: ReadonlyMap<number, number>) {
-  const { inkA, emptyPiece, outsidePiece } = w.ix
+  const { inkA, outsidePiece } = w.ix
   const unit = mem.unit >= 0 ? w.units[mem.unit] : undefined
   if (!unit) return
   const T = inkA.pages[p - 1]!.turned!
@@ -277,13 +274,7 @@ function frameElements(w: Work, mem: Member, p: number, ux: number, uy: number, 
       mem.asInk ??= new Set()
       mem.asInk.add(id)
     }
-    const key = `${mem.unit}|${id}`
-    const stated = classOf.get(id)?.cls ?? kind
-    if (!ink.length && INKED_CLASSES.has(stated)) {
-      if (emptyPiece.has(key)) el.text = ''
-      else if (outsidePiece.has(key)) el.keep = 1
-    } else if (!ink.length && (stated === 'symbol' || stated === 'space') && outsidePiece.has(key)) el.keep = 1
-    else if (!ink.length && stated === 'symbol' && emptyPiece.has(key)) el.text = ''
+    stateSet(el, classOf.get(id)?.cls ?? kind, mem.sets?.get(id), outsidePiece.has(`${mem.unit}|${id}`))
     mem.elements.push([id, el])
   }
 }

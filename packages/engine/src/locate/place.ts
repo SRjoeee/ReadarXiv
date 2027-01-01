@@ -7,11 +7,12 @@ import type { Piece } from '@readarxiv/format'
 import { HUNK, hunkName } from '../align/align.ts'
 import { isPieceInk } from '../doc.ts'
 import { type PieceClass, ROLE } from '../instrument.ts'
+import { spellOf } from '../own/stream.ts'
 import { SOUL_TEXT } from '../source/latex-front.ts'
 import { symbolText } from '../source/text-symbols.ts'
 import { cutLines, isInk } from './lines.ts'
 import type { Claims, Ink } from './ownership.ts'
-import { eachBetweenPaired, INKED_CLASSES, lettersIn, type Member, ON_ROW, piecesOf, type Work } from './work.ts'
+import { eachBetweenPaired, INKED_CLASSES, type Member, ON_ROW, piecesOf, type Work } from './work.ts'
 
 export const empty = ({ members }: Work, u: number, kind: string, id: string): Member => ({
   ord: members.length,
@@ -44,44 +45,60 @@ export const empty = ({ members }: Work, u: number, kind: string, id: string): M
   lineGlyphs: [],
 })
 
-/** the first element of unit u whose ink TeX's points show it set and its unit's ownership gives none of: of a class drawn
- *  from its ink (INKED_CLASSES; a paper's own macro aside, which the typesetter leaves unproven where it has neither ink nor
- *  text), both its points stated with a glyph of B between them, none of its own; a text macro whose glyphs there are its
- *  unit's text is found as that text (its El.text, the reading between its points). `element not found`, null where none is */
-function notFound(
+/** What TeX set for each of unit u's commands where the page or the instrument says it, by piece id: the B glyphs between its two
+ *  points, where they are the unit's text (a macro's: 1810.04805v2's \bert set as "BERT"); null, ink of its own (a glyph, `turned`
+ *  ones, a box), or ink set before the unit's start, none of the unit's text; '' none, its points on one place (`level`: a unit TeX set
+ *  turned sets nothing between them in B's level stream) or the instrument's `empty`. A command of no such statement has none here.
+ *
+ *  Null for the whole where TeX set ink between a command's points and the ownership gives the unit none of it, glyph or box: of a
+ *  class drawn from its ink (INKED_CLASSES; a paper's own macro aside, which the typesetter leaves unproven where it has neither ink
+ *  nor text), it is not found, which is no statement that TeX set none. Read as none, it would be drawn as nothing while its ink is
+ *  erased with the unit's text or stays under the translation */
+function setFor(
   w: Work,
   u: number,
   list: readonly number[],
   boxes: readonly [number, number][],
-  turned: Iterable<string> = [],
-): string | null {
-  const { ins, roleB, pieceB, placeSpan, emptyPiece, gB, unitB } = w.ix
-  const unit = ins.units[u]!
-  if (!unit.classes?.length) return null
-  // (and the pieces whose turned glyphs it gives them, `turned`, by id: a unit TeX set turned)
-  const found = new Set<number>([...turned].map(Number))
-  for (const b of list) if (roleB[b] === ROLE.element && (pieceB[b] as number) >= 0) found.add(pieceB[b] as number)
-  for (const [p, x] of boxes)
-    if (ins.boxes[p]!.role[x] === ROLE.element && (ins.boxes[p]!.piece[x] as number) >= 0)
-      found.add(ins.boxes[p]!.piece[x] as number)
-  const classes = new Map(unit.classes)
-  for (const [id, piece] of piecesOf(unit.content)) {
-    const c = classes.get(id)
-    if (piece.t !== 'el' || !c || !INKED_CLASSES.has(c.cls) || c.unknown || found.has(Number(id))) continue
-    const span = placeSpan.get(`${u}|${id}`)
-    if (!span || !(span[0] < span[1]) || emptyPiece.has(`${u}|${id}`)) continue
-    let set = false
-    let text = false
-    for (let b = span[0]; b < span[1]; b++) {
-      if (!isInk(gB(b))) continue
-      set = true
-      if (unitB[b] === u && roleB[b] === ROLE.text) text = true
+  turned: Iterable<string>,
+  level: boolean,
+): Map<string, readonly number[] | '' | null> | null {
+  const { ins, m, roleB, pieceB, placeSpan, emptyPiece, outsidePiece, gA, gB, unitB } = w.ix
+  const classes = new Map(ins.units[u]!.classes ?? [])
+  const inked = new Set(turned)
+  for (const b of list) if (roleB[b] === ROLE.element) inked.add(String(pieceB[b]))
+  const boxed = new Set<string>()
+  for (const [p, x] of boxes) if (ins.boxes[p]!.role[x] === ROLE.element) boxed.add(String(ins.boxes[p]!.piece[x]))
+  const out = new Map<string, readonly number[] | '' | null>()
+  for (const [id, piece] of piecesOf(ins.units[u]!.content)) {
+    if (piece.t !== 'el' && piece.t !== 'unit') continue
+    if (inked.has(id)) {
+      out.set(id, null)
+      continue
     }
-    if (!set || ((c.cls === 'macro' || c.cls === 'umacro') && text)) continue
-    return 'element not found'
+    const c = classes.get(id)
+    const drawn = INKED_CLASSES.has(c?.cls ?? (piece.t === 'el' ? piece.kind : ''))
+    const [from, to] = placeSpan.get(`${u}|${id}`) ?? [Number.NaN, Number.NaN]
+    const text: number[] = []
+    let ink = false
+    let word = false
+    for (let b = from; b < to; b++) {
+      const own = unitB[b] === u && roleB[b] === ROLE.text
+      if (own) text.push(b)
+      if (!isInk(gB(b))) continue
+      ink = true
+      word ||= own
+    }
+    word &&= isMacro(c)
+    // (a glyph arXiv's file states no letter of is no word to print: the macro is read by its probe's text)
+    if (word && !text.some((b) => (m.bToA[b] as number) >= 0 && gA(m.bToA[b] as number).nu)) out.set(id, text)
+    else if (boxed.has(id)) out.set(id, null)
+    else if (emptyPiece.has(`${u}|${id}`) || (level && drawn && from === to)) out.set(id, '')
+    else if (ink && !word && drawn && c && !c.unknown && piece.t === 'el') return null
+    else if (outsidePiece.has(`${u}|${id}`)) out.set(id, null)
   }
-  return null
+  return out
 }
+const isMacro = (c: PieceClass | undefined): boolean => c?.cls === 'macro' || c?.cls === 'umacro'
 /** the piece of unit u whose element glyph B's glyph b is, where its class is one the reader draws from the ink A set for it
  *  (INKED_CLASSES: the element's crop or its glyphs' text, El.ink and El.text, read off A); -1 for any other glyph (the unit's
  *  text, its label, an element of no piece, one drawn from its source (a symbol's character) or as nothing (a space, a zero)):
@@ -115,92 +132,78 @@ function inlineGap(w: Work, pv: number, nx: number): boolean {
   }
   return true
 }
-/** the letters unit u's text may hold: those its text pieces write, and those of the pieces whose glyphs its ownership gives
- *  its text, as TeX's facts state them: a text symbol's character; a text macro's, its unit's text glyphs between its two
- *  points on B (the reading El.text takes), else the text the probe showed it sets */
-function writtenOf(w: Work, u: number): string[] {
-  const { ins, placeSpan, unitB, roleB, gB } = w.ix
-  const unit = ins.units[u]!
+/**
+ * Reads `ink`, the letters and digits a unit's text takes on A in their order, as what unit u's source writes (PDF-READER §18.127):
+ * each text piece's words, whole and in order, and at each command the letters TeX set for it. The answer is what each command
+ * without ink of its own prints there, by piece id (Member.sets); or, as a string, why the unit stays the original's.
+ *
+ * TeX's points say where a unit stands, not that our compile set the paper's words there. A class can print a title that begins
+ * with a mark of ours short ("We agree." for "We never agree."), a cell's points can stand round a word of another line, the
+ * numbers a command takes can be read as text (`\put(0,65){(a)}`). The compile still ends, with arXiv's count of pages and often with
+ * no error: only the words tell. Laid, the translation would cover another sentence, print what the page does not, or erase ink that
+ * nothing draws again.
+ *
+ * What the page says of a command (`facts`, setFor) is read first and stands. Of any other, the text the probe saw it set, or the
+ * symbol its source names, is there or not, as the ink tells: "never" of two macros `\no\no` once. Read two ways that print two
+ * lines (US and us, 1.0 and 10), the ink does not tell, and the unit stays the original's
+ */
+function readAsItsSource(
+  w: Work,
+  u: number,
+  ink: string,
+  facts: ReadonlyMap<string, readonly number[] | '' | null>,
+): Map<string, readonly number[] | string> | string {
+  const unit = w.ix.ins.units[u]!
   const classes = new Map(unit.classes ?? [])
-  const out: string[] = []
-  // (appended one by one: a piece's letters are as many as its text holds, past any bound on a call's arguments)
-  const add = (to: string[], ls: readonly string[]) => {
-    for (const l of ls) to.push(l)
+  // (each place of `ink` the pieces read so far may end at, with the line they print on the way there, white space aside and each
+  // command's words between two marks, and what each command of no fact prints in it; null where two ways there print two lines.
+  // The marks, since a translation can set the commands in another order: 1 and 0 are no 10)
+  type Sets = { id: string; text: string; before: Sets } | null
+  type Way = { line: string; sets: Sets } | null
+  let ways = new Map<number, Way>([[0, { line: '', sets: null }]])
+  const read = (choices: readonly string[], id?: string, apart = '\u0002') => {
+    const out = new Map<number, Way>()
+    for (const text of choices) {
+      const said = spellOf(text)
+      const shown = text && apart + text.replace(/\s+/g, '') + apart
+      for (const [x, way] of ways) {
+        if (!ink.startsWith(said, x)) continue
+        const to = x + said.length
+        const line = way && way.line + shown
+        const one = way !== null && (!out.has(to) || out.get(to)?.line === line)
+        out.set(to, one ? { line: line!, sets: id === undefined ? way.sets : { id, text, before: way.sets } } : null)
+      }
+    }
+    ways = out
   }
   const walk = (ps: readonly Piece[]) => {
     for (const p of ps) {
-      if (p.t === 'text') add(out, lettersOf(p.s))
+      if (!ways.size) return
+      if (p.t === 'text') read([p.s], undefined, '')
       else if (p.t === 'span') walk(p.content)
-      else if (p.t === 'el') {
+      else if (facts.has(p.id)) {
+        const set = facts.get(p.id)
+        read([set === null ? OWN_INK : set ? set.map((b) => w.ix.gB(b).u).join('') : ''])
+      } else if (p.t === 'el') {
         const c = classes.get(p.id)
-        add(out, lettersOf(symbolText(p.src) ?? c?.sym?.[0] ?? ''))
-        if (c?.cls !== 'macro' && c?.cls !== 'umacro') continue
-        const span = placeSpan.get(`${u}|${p.id}`)
-        const between: string[] = []
-        if (span)
-          for (let b = span[0]; b < span[1]; b++)
-            if (unitB[b] === u && roleB[b] === ROLE.text) add(between, lettersOf(gB(b).u))
-        add(out, between.length ? between : lettersOf(c.text ?? ''))
+        // (a word TeX was asked for is one use's, no evidence of what this one set: a sign alone, elsarticle's comma, is read)
+        const seen = isMacro(c) ? (c!.text ?? (spellOf(c!.told ?? '') ? undefined : c!.told)) : undefined
+        const text = seen ?? symbolText(p.src) ?? c?.sym?.[0] ?? ''
+        // (a text of no letter, a comma or a dash, is none of `ink`: it is printed)
+        read(spellOf(text) ? [text, ''] : [text], seen !== undefined || c?.cls === 'symbol' ? p.id : undefined)
       }
     }
   }
   walk(unit.content)
+  const way = ways.get(ink.length)
+  if (!way) return way === null ? "its source's words two ways" : "not its source's words"
+  const out = new Map<string, readonly number[] | string>()
+  for (const [id, set] of facts) if (set !== null) out.set(id, set)
+  for (let l = way.sets; l; l = l.before) out.set(l.id, l.text)
   return out
 }
-/** a text's letters as lettersIn counts them, each one character, in a case: what two spellings of one word share */
-const lettersOf = (t: string): string[] =>
-  (t.normalize('NFKD').match(/[\p{Lu}\p{Ll}\p{Lt}\p{Lo}]/gu) ?? []).map((c) => c.toLowerCase())
-
-/**
- * Whether the letters unit u's text misses are ink TeX set apart from its level text (docs/PDF-READER.md §18.127): its own text
- * glyphs on B (`list`, its text's and its loose elements', as the letters rule counts them) and the glyphs in its range that no
- * unit owns (level ones between its first glyph and its last; turned ones shown there, by the level glyphs before them), taken
- * together in stream order, spell exactly the letters its source writes (`written`), and those no unit owns hold one at least.
- * TeX printed them for the unit (a word set turned inside a paragraph, `\rotatebox{90}{…}`: no level line holds it, and the
- * ownership reads a unit with level text by its level glyphs alone, own.ts TURNED), and nobody's ownership hides them: laid,
- * the unit's translation would stand beside that ink, the text drawn twice. Anything less exact (another word there, a letter
- * the class does not print, a ligature's reading) is no such statement, and the unit is laid as before
- */
-function setApart(w: Work, u: number, list: readonly number[], written: readonly string[]): boolean {
-  const { ins, B, m, unitB, roleB, pieceB, gB } = w.ix
-  if (!list.length) return false
-  let lo = Number.POSITIVE_INFINITY,
-    hi = -1
-  for (const b of list) {
-    if (b < lo) lo = b
-    if (b > hi) hi = b
-  }
-  // (each glyph by its place in the stream: a level one at its index, a turned one just before the level glyph after it)
-  const seq: [at: number, turned: number, u: string, own: boolean][] = []
-  const mine = new Set(list)
-  for (let b = lo; b <= hi; b++) {
-    if (mine.has(b)) {
-      const role = roleB[b] as number
-      if (role === ROLE.label || (role === ROLE.element && (pieceB[b] as number) >= 0)) continue
-      seq.push([b, 1, gB(b).u ?? '', true])
-    } else if ((unitB[b] as number) < 0) seq.push([b, 1, gB(b).u ?? '', false])
-  }
-  B.pages.forEach((pg, p) => {
-    const T = pg.turned,
-      O = ins.turned?.[p]
-    if (!T?.length || !O) return
-    const o = m.offB[p] as number
-    if (o > hi || (m.offB[p + 1] as number) <= lo) return
-    T.forEach((t, j) => {
-      const at = o + t.at
-      if (at > lo && at <= hi && (O.unit[j] as number) < 0) seq.push([at, 0, t.u, false])
-    })
-  })
-  seq.sort((x, y) => x[0] - y[0] || x[1] - y[1])
-  let apart = 0
-  const spelled: string[] = []
-  for (const [, , ch, own] of seq) {
-    const ls = lettersOf(ch)
-    if (!own) apart += ls.length
-    for (const l of ls) spelled.push(l)
-  }
-  return apart > 0 && spelled.length === written.length && spelled.every((c, k) => c === written[k])
-}
+/** in a line readAsItsSource reads, ink that is an element's own: no letter, one sign wherever it stands */
+const OWN_INK = '\u0001'
 
 /** one placement of unit u from its B glyphs `list` and boxes `boxes` */
 export function place(
@@ -439,33 +442,15 @@ export function place(
       },
     )
   }
-  // (an element TeX set ink for between its two points that its unit's ownership gives none of, glyph or box: its ink is not
-  // found, which is no statement that TeX set none (that needs both its points stated and
-  // nothing between them, or TeX's probe said it sets none). Read as none, it is drawn as nothing while its ink is erased with
-  // the unit's text or stays under the translation. A text macro whose glyphs there are the unit's text is found as that text.
-  // The unit stays the original's)
-  if (!bad) bad = notFound(w, u, list, boxes, turnedElsB.keys())
+  // (a unit whose text TeX set turned has none of it in B's level stream)
+  const facts = bad ? null : setFor(w, u, list, boxes, turnedElsB.keys(), !turnedB.length)
+  if (!facts) bad ??= 'element not found'
   if (bad || (!aIdx.length && !turnedA.length)) {
     for (const [a] of unpaired) claims.hold(a)
     mem.cause = bad ?? 'no ink'
     return mem
   }
   for (const [a, r] of unpaired) roleAt.set(a, r)
-  mem.located = true
-  if (!aIdx.length) {
-    // (and its elements' boxes, a rule or an image TeX set with a placeholder of its: travelling with it as its glyphs)
-    const elBoxes = new Map<string, [number, number][]>(),
-      elBoxesB = new Map<string, [number, number][]>()
-    for (const [ap, ai, p, x] of boxPartners) {
-      const k = ins.boxes[p]!.piece[x] as number
-      if (ins.boxes[p]!.role[x] !== ROLE.element || k < 0) continue
-      ;(elBoxes.get(String(k)) ?? elBoxes.set(String(k), []).get(String(k))!).push([ap, ai])
-      ;(elBoxesB.get(String(k)) ?? elBoxesB.set(String(k), []).get(String(k))!).push([p, x])
-    }
-    claims.take(mem, { turned: turnedA, turnedEls: turnedElsA, turnedLabel: turnedLabelA, elBoxes, elBoxesB })
-    mem.place = turnedSame ? 'same' : 'shifted'
-    return mem
-  }
   // (an element's glyph of no piece is no glyph of the unit's text: the instrument's u<id>.p glyphs no placeholder's points stand
   // round, which no El states. They stay A's ink where they stand (HELD), and so does a label they cut from the unit's text,
   // the glyphs of no unit TeX set between them: 2610.37818v1 p14, sub-caption (a), which has no unit, given to (b)'s, "(a)" its
@@ -482,34 +467,43 @@ export function place(
         roleAt.delete(a)
       }
   }
-  // (its text no more letters than its source writes: TeX sets a text's letters as written, and the ownership gives a unit's
-  // text the glyphs of its text pieces, its text symbols and its text macros alone. Glyphs past them are another piece's
-  // ink read as the text, which its text group would erase and no translation draws again: 2608.25210v2 p7's Algorithm 1,
-  // its formulas' and keywords' glyphs claimed as its text (200 letters where its text pieces write 6), erased with its 21
-  // lines and one drawn. The unit stays the original's. A count, no threshold: fewer is TeX's (a ligature's one glyph
-  // for its letters, a word the class does not print), more is never. The reason states the ownership's verdict first where it
-  // gave one: a placeholder it could not delimit ('marks', its ink then left in the text's range) or glyphs that spell no source
-  // of the unit ('spell') came first, and this count is what they made. Never the bare verdict: a cause of 'marks' alone says
-  // TeX set no point of the unit and it owns no glyph of B (bundle.ts asks no row of it), which this unit's glyphs are not)
+  // (its text says its source's words, readAsItsSource, or it stays the original's, its glyphs free to be read as they stand on the
+  // page. A glyph's letter is its partner's on B: the two are one glyph (align.ts), and B's is named by TeX's own fonts, where a tool
+  // that rewrote arXiv's file may have left a ligature's code another letter ("modiûed" for a printed "modified"). The turned glyphs
+  // of its text come after its level ones, which are blank where TeX set its text turned (own/own.ts readTurned). The reason states
+  // the ownership's verdict first where it gave one, never the bare 'marks': that says the unit owns no glyph of B, and bundle.ts asks
+  // no row of it)
+  const inOrder = sortedRoles.filter(([a]) => roleAt.has(a))
   if (name === undefined) {
-    let claimed = 0
-    for (const [a, [role, k]] of roleAt)
-      if (role !== ROLE.label && !(role === ROLE.element && k >= 0)) claimed += lettersIn(gA(a).u)
-    const written = writtenOf(w, u)
-    if (claimed > written.length) {
+    let said = ''
+    for (const [a, [role, k]] of inOrder) {
+      if (role === ROLE.label || (role === ROLE.element && k >= 0)) continue
+      const b = m.aToB[a] as number
+      said += spellOf((b >= 0 ? gB(b) : gA(a)).u)
+    }
+    for (const [p, j] of turnedB) said += spellOf(B.pages[p]!.turned![j]!.u)
+    const sets = readAsItsSource(w, u, said, facts!)
+    if (typeof sets === 'string') {
       for (const [a] of unpaired) claims.hold(a)
-      mem.located = false
-      mem.cause = unit.why ? `${unit.why}: text past its source` : 'text past its source'
+      mem.cause = unit.why ? `${unit.why}: ${sets}` : sets
       return mem
     }
-    // (and fewer, where what it misses is ink TeX set apart for it that no unit owns, setApart: drawn again beside the
-    // translation; the unit stays the original's)
-    if (claimed < written.length && setApart(w, u, list, written)) {
-      for (const [a] of unpaired) claims.hold(a)
-      mem.located = false
-      mem.cause = unit.why ? `${unit.why}: text set apart` : 'text set apart'
-      return mem
+    mem.sets = sets
+  }
+  mem.located = true
+  if (!aIdx.length) {
+    // (and its elements' boxes, a rule or an image TeX set with a placeholder of its: travelling with it as its glyphs)
+    const elBoxes = new Map<string, [number, number][]>(),
+      elBoxesB = new Map<string, [number, number][]>()
+    for (const [ap, ai, p, x] of boxPartners) {
+      const k = ins.boxes[p]!.piece[x] as number
+      if (ins.boxes[p]!.role[x] !== ROLE.element || k < 0) continue
+      ;(elBoxes.get(String(k)) ?? elBoxes.set(String(k), []).get(String(k))!).push([ap, ai])
+      ;(elBoxesB.get(String(k)) ?? elBoxesB.set(String(k), []).get(String(k))!).push([p, x])
     }
+    claims.take(mem, { turned: turnedA, turnedEls: turnedElsA, turnedLabel: turnedLabelA, elBoxes, elBoxesB })
+    mem.place = turnedSame ? 'same' : 'shifted'
+    return mem
   }
   // (its ink, each glyph in its role (text, label, an element by piece) and each box's partner, taken whole)
   const ink = {
@@ -524,7 +518,7 @@ export function place(
     turnedEls: new Map<string, [number, number][]>(),
     turnedLabel: [] as [number, number][],
   } satisfies Ink
-  for (const [a, [role, k]] of [...roleAt].sort((x, y) => x[0] - y[0])) {
+  for (const [a, [role, k]] of inOrder) {
     if (role === ROLE.label) ink.label.push(a)
     else if (role === ROLE.element && k >= 0) {
       const id = String(k)

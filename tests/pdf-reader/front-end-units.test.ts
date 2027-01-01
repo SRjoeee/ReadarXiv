@@ -388,6 +388,20 @@ describe('arguments as the role table reads them (arg-roles.mjs): a group no com
     // (in an argument the walk reads it as before: a comment, which a paper avoids there by writing `\\%`)
     expect(texts(project(doc('See \\footnote{\\url{a\\%b}} the rest.')))).toContain('See the rest.')
   })
+  it('a web address\'s `%` is a character in a list of references written in the body: read as a comment, it took the brace that ends the address, and the entries after it with it', () => {
+    const list = (first: string) => `\\begin{thebibliography}{9}\n\\bibitem{a} A. Author. A first title. ${first}\n\\bibitem{b} B. Writer. A second title.\n\\end{thebibliography}`
+    const first = '\\url{https://a.org/x%20y}'
+    const p = project(doc(`See \\cite{a,b}.\n\n${list(first)}\n\nWords after the list.`, '\\usepackage{hyperref}'))
+    const read = texts(p).join(' | ')
+    for (const t of ['A first title.', 'A second title.', 'Words after the list.']) expect(read, t).toContain(t)
+    expect(patched(p)).toContain(first)
+    // (the list is read by itself: what stands open round it hides none of its addresses, and what one of its entries leaves open
+    // hides none after it)
+    expect(urlPercents(`{\\small ${list(first)}}`, 'main.tex')).not.toContain('%')
+    expect(urlPercents(`${list('[1 {')}\n${first}`, 'main.tex')).not.toContain('%')
+    // (a comment in it stays one)
+    expect(urlPercents(list('Words. % \\url{a%b}'), 'main.tex')).toBe(list('Words. % \\url{a%b}'))
+  })
   it('a web address\'s `%` is a character in a .bbl\'s entries alone: \\url, \\nolinkurl, \\path and \\href\'s first argument at an entry\'s top level (2610.21770v1\'s %3F, 2608.18626v1\'s %26)', () => {
     const bbl = (entries: string, head = '') => `\\begin{thebibliography}{9}\n\\providecommand{\\url}[1]{\\texttt{#1}}\n${head}${entries}\n\\end{thebibliography}\n`
     const tex = '\\documentclass{article}\n\\usepackage{hyperref}\n\\begin{document}\nSee \\cite{a,b,c}.\n\\bibliographystyle{plain}\n\\bibliography{refs}\n\\end{document}\n'

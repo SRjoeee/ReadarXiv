@@ -5122,7 +5122,8 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'147'`: `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'149'`: a web address's `%` is a character in a bibliography written in the body too, §18.135; 148 in a bibliography entry a `\natexlab` and a field command whose definition
+names no argument are commands, never text, and a character by its code (`\char'100`) takes its number, §18.118; 147 `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set
 as a paragraph of its own keeps its rows, §18.135; 146 the entries of the main job's list are units beside another bibliography
 job's, §19.13, and a page whose form holds a source unit's text beside other ink is wrapped, its figures' text units, the figure
 units after it numbered on with them, §19.12; 145 a figure two pages paint, one form, is no page's figure units, and the
@@ -5607,6 +5608,17 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 149: a marked compile that is not the paper is made once more (2026-12-31, `fix/compile-once-more`, on `fix/words-as-written`), no
+  field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays (the bytes of the
+  marks are 147's: `marks/marked-bytes.test.ts`). Units (§18.135): a web address's `%` is a character in a bibliography
+  written in the body too, as 73 has it for the text round it, so in a paper with one the entries after it are units and the units
+  after them numbered on with them. Which units carry marks: where the first compile is the paper, all, as before; else all but those
+  on the lines TeX's errors name.
+- 148: what a bibliography's command prints is TeX's to say (2026-12-31, `fix/what-tex-prints`), no field added; TRANSLATE_VERSION
+  stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays. Units (§18.118): a `\natexlab{a}`, and a
+  `\bibinfo{title}{…}` whose definition in force names none of its arguments, are one placeholder each and no text of the entry,
+  so what is sent for it changes; a `\char'100`, `\char"40` or ``\char`\@`` takes its number with it, as `\char64` did. No unit is
+  added or numbered otherwise. The mark probe asks as before.
 - 147: the marks that broke papers (2026-12-30, `fix/marks-never-break`, on rebuild/v2 at 717b67bbe), no field added;
   TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays by the coordinator's ruling. The
   marks digest moves: every marked request is another (§18.135). Units: the keys and values of `\setkeys` and `\tikzstyle` are
@@ -5748,8 +5760,7 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   `\footnotetext` or `\thanks` a footnote unit. Parts (§18.98, §18.114, §18.126): a page whose figure's fills passed the
   cover test's step bound read whole, its units placed; a named group's face stated where its glyphs are set in the font of
   the text around it and not in the face its name sets (ulem's `\emph`, upright); a group's lines under or through its text
-  stated, drawn under its translation. The layout guard's unmarked original carries the paper's own `.bbl` (§19.13), a
-  judgment of the compile, no unit. Over the lab's source lists (800 papers) the units of 26 move (198,145 to 198,334: para
+  stated, drawn under its translation. Over the lab's source lists (800 papers) the units of 26 move (198,145 to 198,334: para
   +270 -130, cell +86 -47, reference +32 -30, footnote +7, abstract +1), the marked TeX of 25; and the marking's probe asks of
   TeX one or two more size commands (`\large`) before punctuation in 16 more, which the table now reads as taking no argument.
   Over the 792 cached papers the chain moves 62 heads: 38 by the stated groups alone, 21 by the units and pages above, 3 by
@@ -10707,7 +10718,7 @@ defines otherwise, or one the body defines later, is read where the document doe
 outside `keyword` and `\unskip, ` in it; threeparttable's `\tnote`, a superscript inside its table alone; a VLDB paper's
 `\vldbauthors`, filled by `\maketitle`. The marking gives an inkless answer no mark, so the use's answer is asked where the
 paper already compiles its own document before the marks are read: the marked compile's first pass (`compile/paper.ts`
-markedOfPaper with `asks`, an option `compiledOf` sets with `converge`; today's reader asks nothing), no pass added, for every
+markedOfPaper), no pass added, for every
 paper. Pass 1 is a draft of the marked files and never the settled pass, so no ask reaches B; the bibliography's pass is
 today's request.
 
@@ -10721,7 +10732,7 @@ today's request.
   `\fi`, which copied into a branch TeX skips would end its conditional early, 2610.21312v1), nor a sample whose source spans
   lines (its copy in the ask would move every line after it, and `\inputlineno` with them, which the marks write to the
   `.aux`: 2501.14787v1 paid a pass more), nor right after a piece that may read it as its argument (`marks.ts` looksAhead: `\urldef\tempurl`, 2402.10294v1); a later use is asked then.
-- **What pass 1 hands on** (`compile/paper.ts` convergeThenMark, `unasked`; `marks.ts` withoutAsks): an ask writes nothing
+- **What pass 1 hands on** (`compile/paper.ts` passesOf, `unasked`; `marks.ts` withoutAsks): an ask writes nothing
   itself, but a class that writes a macro's argument to a file as it stands copies the ask with the piece after it
   (elsarticle's `\emailauthor`, an author's name and its `\corref` to the `.aux`: `\axtask {0}{\corref {cor1}}\corref {cor1}`,
   2610.38269v1 and 2608.05881v1, the corpus's only two). The pass that read it back defines no `\axtask`: it stopped there and
@@ -10771,13 +10782,13 @@ today's request.
   found) and the serials of the marks' own paragraph hooks (`\axt@pe`, `\axt@pq`, `\axt@agn`); its group writes no file
   (`\@fileswfalse`); every group the sample left open is closed after it, math by `$`; and it ends with a paragraph of its own
   in a box, whose end starts TeX's error count again (a paragraph's asks never add up to the hundred errors that stop TeX).
-- **Read** (`marks.ts` useAnswersOf, mergeUses; `compile/paper.ts` convergeThenMark): after pass 1, an answered use's answer,
+- **Read** (`marks.ts` useAnswersOf, mergeUses; `compile/paper.ts` passesOf): after pass 1, an answered use's answer,
   inkless or not, replaces the probe's for that source, and the marked files are made again where one moved, before any later
-  request (the passes, the guard's remedies, the fallback, the final pass); the probe's stands where the use gave none. A pass
+  request; the probe's stands where the use gave none. A pass
   1 with asks that does not run through is asked again without them. The stored plan holds the `inkless` the marking read.
   No element is stated `silent` by them (§18.79).
 - **Text where nothing bounds the ink** (`marks.ts` readAskTexts; `MarkedOptions.told`, `Plan.told`, `PieceClass.told`;
-  `locate/geometry.ts`; the coordinator's ruling on the third cause, 2026-11-16, option 1): an inked paper's macro whose ink
+  `locate/place.ts`; the coordinator's ruling on the third cause, 2026-11-16, option 1): an inked paper's macro whose ink
   no point bounds — a paper's macro has no closing point; one glued to the word before it has no opening point either; one set
   after its unit's end point stands outside the unit's span — was not found, its unit left the original's (elsarticle's `\sep`:
   2610.38269v1's `networks\sep`, 2610.20848v1's last one before `\src`). Where the ask's listing states every glyph as itself
@@ -12562,7 +12573,7 @@ expansion took off (all in this section's last item), and the rest are the holes
   title after `\appendix`, which the class throws away, the first of two `\title`s, longtable's `\endhead` of a table of one
   page, a `\footnote` in a float's caption): nothing is on the page to draw, but the unit is cut and asked. REVTeX 4.2 sets a
   note in the bibliography (3: the entry is its own unit). cas-common copies its abstract verbatim after a look-ahead that takes
-  our first mark, and the layout guard writes that unit as the paper's own (1, `compile/guard.ts` `cutCopyUnits`). (A class
+  the first token we write there (1). (A class
   that stores a heading's argument by `\protected@edef` before setting it took the marks in it off, and one that changed its
   case renamed them: the next item.)
 - **A gated mark is robust in every expansion and kept out of every write** (`marks/marks.ts` GATED_MARKS, `gateTex`,
@@ -12592,16 +12603,15 @@ expansion took off (all in this section's last item), and the rest are the holes
   closing mark there expands to nothing; a first form that sent every name through `\lowercase` (a step that does not expand)
   left that space to be set, the line after such a display a space to the right (one paper of the lab's 245, 299 text items
   on 15 pages; a red test now holds the case). What a file holds of our marks is as before, byte for byte: a caption's own
-  `\axtmark` and `\axtend` in its list entry's text (`compile/guard.ts` `inText`), a babel name's marks
+  `\axtmark` and `\axtend` in its list entry's text, a babel name's marks
   (`NAME_MARK_FILE`), an author's call (`\axtcall`), and the gated marks a package writes unexpanded into a list entry's text
   (thmtools' list of theorems, a caption's colour); `\index` reads its own argument verbatim (`\@sanitize`). A package that
-  writes a text it stored by `\protected@edef` with a `\write` of its own, not LaTeX's, would write a gated mark now; the
-  layout guard reads every written file for marks out of a list entry's text (`marksOutOfPlace`) as before.
+  writes a text it stored by `\protected@edef` with a `\write` of its own, not LaTeX's, would write a gated mark now; one that
+  breaks the pass that reads it back is a compile that is not the paper, as any other (§18.135).
   Over the lab's 245 papers (every paper compiled again, the chain against the line's): every text item of every marked
   compile where it was (452 PDFs, 2,691,469 items, none moved); every file a pass wrote the line's, byte for byte, but REVTeX
   4.2's notes file of one paper, which the class writes by a `\write` of its own and which now holds its note's placeholders'
-  marks beside the note's own (that paper ships its `.bbl`); the guard's file check finds nothing it did not; 223 papers byte for
-  byte; 17 units of 4 papers located and drawn (the numbered headings of three REVTeX 4.0 papers, one thmtools proof title),
+  marks beside the note's own (that paper ships its `.bbl`); 223 papers byte for byte; 17 units of 4 papers located and drawn (the numbered headings of three REVTeX 4.0 papers, one thmtools proof title),
   their ink twins gone; 18 papers' case-changed titles and headings state their alignment and skips, as amsart's do; the
   reader's lay: no new throw, one unit lost: a siamart title, whose class re-reads the title up to its `\thanks` and moves
   everything after the author's `\thanks{…}`, our closing mark of the note's call among it, into the note, where the mark is
@@ -13275,6 +13285,23 @@ value's group taken and dropped (the closing piece holds it); `\showarticletitle
 standard command whose definition neither the paper nor the head gives, or whose body sets no single argument, keeps its fixed
 slot (`BIB_TEXT`), as before.
 
+**What it prints is TeX's to say (PIPELINE 148).** A definition whose body names none of the call's arguments sets no text of the
+entry's as far as the source tells: AASTeX 7 without its `longbib` option makes `\bibinfo` `\unskip\unskip\unskip`, and its
+2608.10088v1 prints no title of its 86 entries. Read by the fixed slot, the title was text: sent to the translator, and looked for
+on a page that has none. Such a call is one placeholder. So is every `\natexlab{a}` of an entry, whoever defines it: the letter
+holds nothing to translate, and natbib makes the command empty where citations are numbers, after which the style's
+`\providecommand\natexlab[1]{#1}` defines nothing. Neither the class nor its option is read: the call is asked in the mark
+probe's ink section with the paper's other macros (`inkSamples`), inkless where TeX sets nothing, else ink of its own. A definition
+that sets the title (`{#2}`, REVTeX's and ACM's) keeps the pair and its translation; where the option prints the title, it stays
+the original's ink. A class the paper does not ship is not read: its `\bibinfo` keeps the fixed slot.
+
+**What the probe does not reach is left so.** TeX stops for good at a hundred errors since a paragraph last ended, and a table's
+head asked outside its table (`\tablehead{\colhead{…} & …}`) errs at every tab in each of a question's boxes: every later question
+of that paper has no answer, a `\natexlab`'s and a field's among them (five of 281 papers counted stop, four at such a head). Three ways round it were made and taken
+back, each for an answer that was right and changed, or a new one that was wrong: such a question not asked, asked last, an empty
+paragraph after each box (it runs the paper's paragraph hooks, and what is asked further on is asked further from the text it stands
+in). What each letter of a page comes from is TeX's to say where it sets it, not the probe's.
+
 **A refusal states the ownership's verdict.** `locate/place.ts` read the instrument's `why` (the ownership's verdict: `marks`, a
 placeholder it could not delimit; `spell`, glyphs that spell no source of the unit; `across`) only for a unit with no glyph; a
 unit with glyphs that its letters rule refused was stated `text past its source` over it. Of the census's 146 such units
@@ -13433,7 +13460,7 @@ at the call (`Ctx.meanings`, the walk's reading in TeX's order): one that takes 
 of the kernel does (the piece after it keeps its marks); one that takes a parameter, or a `\def`'s parameter text, may read what
 follows it (LOOKS_AHEAD: the marks after it are taken off, the safe side). One the reader does not hold there (defined inside
 another definition's body, in a group or a branch it cannot settle, by a form it does not read, or not yet in force) is read as
-the name of the kernel is, reading nothing; the compile guard stands behind it, as it does for the name itself
+the name of the kernel is, reading nothing; the second compile stands behind it (§18.135), as it does for the name itself
 (`OwnReading`: `none`, `args`, `unread`).
 
 **What it protects.** A glyph TeX set is never erased without being drawn: the element is stated empty only on TeX's answer of
@@ -13544,11 +13571,11 @@ has made them its own as often as not). It is now the kernel's own statement:
   none), the name is the paper's macro throughout (`ownLetters`): a coloured italic index `\i` stays a placeholder.
   The reader does not follow which definition is in force where (one in a group, a branch, after the call); a package of the
   tree that redefines a kernel symbol is not seen. The readers of a placeholder (the ownership, the marking's `READS_NOTHING`
-  and probe, the instrument's drawing, the letters rule, `source/text-symbols.ts` `TEXT_SYMBOLS`) read it by its source alone,
+  and probe, the instrument's drawing, the words rule, `source/text-symbols.ts` `TEXT_SYMBOLS`) read it by its source alone,
   the paper's definitions unknown to them: their table is the old one, unchanged, and holds no kernel name. Put in it, a paper's
   own `\i` was no longer asked of TeX, and the layer would have drawn ı where TeX set the paper's coloured i (one paper of the
   245, its probe moved: the first source measure); so a kernel name the source reader leaves a placeholder (the paper's own, or
-  a sign before a unit's first word) is read as before by every other reader. The letters rule reads that table (`locate/place.ts`
+  a sign before a unit's first word) is read as before by every other reader. The words rule reads that table (`locate/place.ts`
   read a copy of it, `source/tables.ts`, which now holds the generated table).
 
 **The source reader's review debts**, each its reviewer's probe as its test, each on the safe side (what cannot be read whole
@@ -13730,30 +13757,69 @@ which is erased with it. Nothing recorded it, so the translation stood without i
   file, untouched); the typesetter's output for a member whose part states neither is byte for byte as before (`rules` absent,
   the stated face read only where `SpanAt.face` is).
 
-### 18.127 A unit whose missing letters TeX set apart stays the original's (the lead's ruling of 2026-12-08)
+### 18.127 A unit is laid only where its ink says its source's words (the coordinator's ruling of 2026-12-31)
 
-A paragraph with a word TeX set turned inside it (`\rotatebox{90}{behind}` in a sentence): no level line holds the word, and
-the ownership reads a unit with level text by its level glyphs alone (`own.ts` TURNED: "a unit with level text is read as
-before: the turned glyphs in its range are none of its"). Its spell check said so (`unhidden: 'spell'`, its level glyphs do
-not spell its source), but locate's letters rule refuses only MORE letters than the source writes ("fewer is TeX's"), so the
-unit was placed: its level text erased, its translation laid, and the turned word left standing where TeX set it, over the
-translated line. The word was drawn twice.
+TeX's points say where a unit stands on B. They do not say that our compile set the paper's words there. Nor does a compile that
+ends, with arXiv's count of pages and no error in its log:
 
-- **The rule** (`locate/place.ts` `setApart`, beside the letters rule; the ruling's general form, no case for turned text): a
-  level unit whose text holds fewer letters than its source writes, where its own text glyphs on B and the glyphs in its range
-  that no unit owns (level ones between its first glyph and its last; turned ones shown there, placed in the stream by the level
-  glyphs before them, `DocTurned.at`), taken together in stream order, spell EXACTLY the letters its source writes (letters as
-  the letters rule counts them, each in one case), and those no unit owns hold one letter at least, is not laid: `located`
-  false, `cause` `text set apart` (after the ownership's verdict where it gave one: `spell: text set apart`). TeX printed those
-  letters for the unit and nobody's ownership hides them; laid, the translation would stand beside them. It stays the
-  original's ("missing acceptable, wrong never").
-- **Not refused** (laid as before): a unit whose letters are all its own; one whose missing letters nothing in its range spells
-  (a word the class does not print, a ligature's reading); one whose range holds unowned glyphs that spell other letters (a
-  figure's turned axis title inside a paragraph's range); anything less than exact.
-- **What a reader sees**: the paragraph in English, as arXiv set it, its turned word with it. Laying such a unit with its turned
-  word kept as the original's ink in the translated line, or laid turned with its translation, are not built (the ruling's B2,
-  B3).
-- **Versions.** PIPELINE moves (a unit's state in a part); TRANSLATE and LAYOUT stay; no unit's content or id moves.
+- a class that prints a title short where it begins with a command, as our mark is: "We agree." for "We never agree.", with the
+  same sentence standing on arXiv's page already;
+- a table's cell whose points stood round half of its letters and two letters of a sentence on the page before
+  (1603.02754v3 p7 and p8);
+- the numbers a drawing's command takes read as text, `\put(0,65){(a)}` (2608.17448v1 p5 and p6).
+
+Laid, the unit's translation covers another sentence, draws what the page does not print, or erases ink no translation draws again.
+
+- **The rule** (`locate/place.ts` `readAsItsSource`): the letters and digits a unit's text takes on A, in A's order, are those its
+  text pieces write, whole and in order; between them stand a command's own letters, as the next bullet reads them. Letters are
+  compared as `own/stream.ts` `spellOf` reads them: a ligature is its letters; case, accents, hyphens, spaces and punctuation say
+  nothing. A unit TeX set turned is read the same, its turned glyphs its text (§18.113). Any other unit is not laid: `located`
+  false, `cause` `not its source's words`, after the ownership's verdict where it gave one (`marks: not its source's words`). No
+  threshold, and no case of its own for a class, a package or a kind of unit. A babel name's occurrences (`InstrumentUnit.name`)
+  are read by their name, not here.
+- **What a command set there is read once** (`Member.sets`), and its element prints what was read (`work.ts` `stateSet`). So the
+  words taken off the page are the words the translation prints in the line, no more and no fewer. Read twice, once to hold the
+  unit to its words and once to state its elements, two macros of one word could be given it twice or not at all: "never" of
+  `\no\no`, one of them of no ink, was printed by neither.
+  - Where the page or the instrument says what TeX set for a command, that is it (`setFor`): ink of its own, or ink before the
+    unit's start (its label, `El.keep`), none of the text; a macro's glyphs between its two points, where they are the unit's
+    text; nothing, its points on one place or the instrument's `empty`.
+  - Of any other command, the text the probe saw it set (PieceClass.text) or the symbol its source names is there or not, as the
+    ink says. A macro whose word is not there prints nothing there: the word stands elsewhere on the page (turned beside the
+    line, `\rotatebox{90}{never}` in a paper's macro) or nowhere. Printed from the text the probe saw, it would stand on the page
+    twice, or once where arXiv's has none. A command nothing states, its ink not found, leaves its unit the original's as before.
+  - What TeX set for a macro where it was asked (PieceClass.told) is one use's: a macro can define itself anew where it is first
+    used, 1.0 there and 10 on this line. A word or a number of it states nothing, as if TeX had not been asked. A sign alone
+    (elsarticle's `\sep`, ",") is printed: no letter of the line is held to it.
+  - Where the ink can be read two ways that print two lines (macros of "US" and "us", or of "1.0" and "10", one of the two there),
+    it does not say which, and the unit stays the original's: `cause` `its source's words two ways`. Each command's words are
+    compared as its own, since a translation can set the commands in another order: 1 and 0 are no 10. None of the 7,409 units
+    the lab kept whole records of is read two ways.
+- **A glyph's letter is read off our compile**, from its partner on B, and off A only where it has none. The alignment pairs a
+  glyph with the same glyph; its letter on A is what that file says, and a tool that rewrote the PDF can leave a ligature's code
+  another character: 2509.02320v2 prints "modified" and its file reads "modiûed". Read off A, 32 of its 52 units were refused.
+- **Nothing of the page is lost.** A unit not laid is in no group, so its ink stays, and its glyphs are free for the units made on
+  A (`ink.ts`), which read them as they stand.
+- **What it holds back that was laid before.** A unit that takes in a sign beside it, a page's number or a citation's: the
+  translation would erase it. A unit whose source holds words the page does not print (a field a bibliography style drops, the
+  `1=1` of a condition read as text). And units that look right by their text: a name's letter an accent command sets that no
+  probe and no point states (15 entries of 2509.01788v1's bibliography), or a glyph neither file gives a letter (2006.10256v1's
+  "Stéfan").
+- **Measured** (2026-12-31, 349 papers of the lab, 97,517 units located before): 186 units of 38 papers, 0.191 %, are located no
+  more: 154 counted on 86 papers located again, 32 foretold from the stored text of the others. 122 are bibliography entries, 42
+  paragraphs; 18 look right by their text. In five papers a reader saw the fault: the two above, and 2312.01917v2 p21,
+  2303.08774v6 p33 and 2608.14763v1 p1, where ink was erased and not drawn again. None is left. Of the units looked at drawn, three
+  a reader had in translation stay the original's.
+- **What it replaces**: two rules that counted. `text past its source` refused a unit with more letters than its source writes,
+  and passed one with fewer, which is how a wrong word got through. `text set apart` refused one whose missing letters stood in
+  its range, owned by nobody (a word turned by `\rotatebox{90}{…}`, drawn once in the translation and once over it). Both are this
+  rule's cases.
+- **Not here.** Why a unit was given other ink, which is the source reader's and the ownership's to put right.
+- **Versions.** PIPELINE, TRANSLATE and LAYOUT stay: no unit's content, cut or id moves, and no paper compiles again. The build
+  moves, so each stored prepare is made again at its paper's next open.
+
+Tests: `packages/engine/tests/words-as-written.test.ts`; `tests/pdf-reader/left-in-place.test.ts`, from the instrument to the drawn
+lines.
 
 ### 18.128 A group's fill and frame are drawn round its translation (the lead's ruling of 2026-12-08)
 
@@ -14434,12 +14500,16 @@ taken out where it stood; no compile is tried again for them, and none has a rul
   back the step a table package had just set there (arydshln's), so such a table did not compile. The group the preamble is built
   in ends the wrap by itself.
 - **A generic hook on the paper's `\maketitle`.** LaTeX refuses one where the command is `\relax` as the document begins (a class
-  that has set its title by then) or cannot be read again, with an error in every compile, and the guard then asked whose it was.
+  that has set its title by then) or cannot be read again, with an error in every compile.
   The command is wrapped once instead, as a caption's maker is (`marks/marks.ts`, the `front` points), and `\protected`: a
   template that stores `\maketitle` in an `\edef` before it runs it finds a command that does not expand there, as the paper's was.
 - **Braces round an optional argument that holds a `]`.** They kept a translation written back into the TeX from ending the
   argument. No translation is written back since the reader draws on arXiv's page, and the braces hid the argument from macros that
   look into it (`\twocolumn[…]`). The interface went with them: `patch` writes the paper's own text and the marks, no more.
+
+- **A mark inside an address of a bibliography written in the body.** The `%` of `\url{…%20…}` was read as a comment there, so the
+  address did not end where TeX ends it, and a mark went into it. The list is now read for its addresses as the text round it is
+  (`source/latex-front.ts` `bodyPercents`).
 
 **When a compile is the paper.**
 
@@ -14449,9 +14519,53 @@ taken out where it stood; no compile is tried again for them, and none has a rul
   where the body begins with one, `\end{document}` says it as it is read, outside every group: standalone reads another paper, its
   `\end{document}` with it, inside one. The command is compared as the body begins and not at `\end{document}`: docmute puts another
   in its place while it reads a paper in. A pass whose log has no such line did not run through (`ranThrough`), with the emergency
-  stops, the hundredth errors and the full memories, and the guard's remedies are the ones of a pass that stopped at an error.
-- *Is the PDF handed on of the paper's length?* Its pages are counted as read (`front.ts`): another count than arXiv's is refused,
-  the final pass's PDF too, which no check of a log saw; a package of several documents may have ours shorter.
+  stops, the hundredth errors and the full memories.
+- *Has it arXiv's pages?* The log names them where TeX or its driver writes them (`pagesOfLog`), and the PDF handed on is counted as
+  read (`front.ts`), which holds where no log says; a package of several documents may have ours shorter.
+
+These two questions are the whole test (`compile/paper.ts` `markedOfPaper`). An error in the log is no fault by itself: a paper
+arXiv compiles with errors has its own, and one of ours that moves no page leaves every place where it was. A unit whose ink came
+out otherwise all the same is not laid (§18.127), whatever made it so.
+
+**Where the marked compile is not the paper, it is made once more, and no more than once.** Some mark of ours stands where TeX reads
+no text: in a length, a name, a key. Which one is TeX's to say, by the line each error names (`compile/guard.ts` `errorLines`). The
+units written on those lines, in the marked file whose line reads as TeX shows it, are written as the paper has them, and with them
+every babel name; the paper is then compiled as the first time, but with no ask and with its own bitmaps (§19.7), from no file of the
+first. The words of such a unit are read off arXiv's page, as any text no unit of the source owns (`inkorphan`). A line counts in
+what TeX says of an error alone, for a paper may
+write `l.999` to its log: from the error's `!` to the first empty line. Where TeX names none there, the error may be LaTeX's or a
+package's, whose message has empty lines of its own: its line is read after the one that ends the message (`Type  H <return>  for
+immediate help.`; LaTeX3's `For immediate help type H <return>.`), up to the next error. Where that is not the paper either, it is
+refused, and `handoverOf` says which other TeX Live tree may take it.
+
+Two other ways to name the unit were tried on the six papers that need the second compile (2026-12-31). The mark's name in the
+context above an error saved none the line did not, and lost one, whose name TeX had cut. The unit nearest to an error that stands in none saved
+none, and unmarked units with no part in it.
+
+Until then a layout guard asked about each way a mark had been seen to go wrong, each with a remedy of its own: braces counted before
+the compile, marks looked for in the files TeX wrote and in the page's text, errors compared with those of the paper's own source,
+which was compiled for it, a compile without the points that are optional. Over the lab's 814 papers each was counted by what it
+saved (2026-12-31). The 57 papers where any of them had acted, or whose compile had not been stable, were compiled again with the
+test above and the one compile more in their place: every one keeps its layer, with 246 compiles for 324.
+
+**A failure of the host's is never the paper's.** Every answer of the host's compiler, the bibliography's pass and the probe among
+them, is judged in one place before anything is read of it (`paper.ts` `judged`): a limit it met, a signal that ended it, a compile
+that threw or ran no TeX, a pass that did not give back what TeX wrote (the files asked, or the PDF its log names). Read as answers,
+a probe cut short by the clock had stood for a whole one, a draft killed after TeX's first line had spent the second compile, and
+one that gave no files had stood for one that wrote none, whose references were then never settled.
+
+The prepare ends there, by throwing a `HostFailure` to the host, no refusal and no `handover`. Its `fault` says which failure it was,
+with the limit's name or the signal's, and its `cause` is what the host itself threw, so that the host answers it by what it is and
+reads no sentence of ours. More files than the host takes back is the limit `files`, whether one compile wrote them (the host says so,
+`Compiled.limit`) or the passes carry them together (`filesBound`): the paper would meet it again. A file the host lost on the way is
+`no-files`, which another try may not meet. Of the PDF only TeX tells, since no host says whether its copy of it failed: its log's last
+word on the job's own output is that it wrote the PDF (`guard.ts` `wrotePdf`), neither a line that names another PDF, which a package or
+the paper can print, nor one before "no output PDF file produced".
+
+**A bibliography with no database is none.** BibTeX writes a `.bbl` with no entry where it cannot open the `.bib` it is given, and
+arXiv's page then has the `??` of a paper with none. BibTeX says so itself in its `.blg` ("I couldn't open database file"), and such
+a `.bbl` is not handed on. The host gives the `.blg` back with the pass's other files. A `.bib` the package lacks is not the same
+thing: TeX's own tree holds some.
 
 What the first question cannot tell, each held by a test or by the count of 2026-12-30 over the lab's 821 papers:
 
@@ -14481,8 +14595,8 @@ have no signature for `\tikzstyle{name}=[options]`; both read the keys as the pa
 the table. A definition of the paper's own under either name goes before the table, as for every command.
 
 Tests: `tests/pdf-reader/document-end.test.ts`, `delivered-whole.test.ts`, `paragraphs-inside.test.ts`, `marks-robust.test.ts` (with TeX),
-`layout-guard.test.ts`, `call-arguments.test.ts`, `packages/engine/tests/front.test.ts`, `own-paragraphs.test.ts`,
-`packages/typeset/tests/unit/blocks.test.ts`.
+`layout-guard.test.ts`, `call-arguments.test.ts`, `packages/engine/tests/marked-loop.test.ts`, `host-failure.test.ts`, `front.test.ts`,
+`own-paragraphs.test.ts`, `packages/typeset/tests/unit/blocks.test.ts`.
 
 ## 19. The engine's contract
 
@@ -14508,7 +14622,7 @@ holds what may be imported into it (`scripts/check-boundary.mjs`, run by `pnpm l
 src/pdf-reader/engine/
   pipeline.mjs translate.mjs rules.mjs layer.mjs view.mjs      the five entries: re-exports only
   source/       latex-front, tar, paper-meta, node-files                          a paper's source: the server
-  pipeline/     live, anchors, versions, record.ts, tex-errors, and the compile path's cache, scripts, typeset/   the server
+  pipeline/     live, anchors, versions, record.ts, and the compile path's cache, scripts, typeset/   the server
   layout/       file, json, marks, make, paper, ink, carry, match, stream, own, wrap, delta, cell-rules, remove   the layout file, the wrap and the delta (file, json and cell-rules also the readers'; remove the content walk the wrap reads)
   translate/    mt, groups, kept, mixed, version                                    the wires and the units a target keeps: both
   rules/        layout (the rule set and its reader), font-roles, font-coverage, script, arg-roles, latexml-args   both
@@ -14652,132 +14766,17 @@ own), each part carrying its pages' cell rules (`rules`).
 - **The marked original for a host that reads it itself.** `markedOfPaper` (layout/paper.mjs, in the pipeline entry) is
   `layoutMarksOfPaper` without its reading: the mark probe and the marked compile, and the marked PDF, its last pass's log and
   readMarked's options, which a host passes as `marked: { doc, log, options }` so that the pass reads the marked original a
-  page at a time beside arXiv's; its refusals are the same (`{ refused, why }`: 'probe', 'compile', 'texlive', 'engine',
-  'marks', below), and `layoutMarksOfPaper` is it followed by one `readMarked`, its marks the same bytes.
-- **The marked original must be the paper: the layout guard** (`layout/guard.mjs`, applied by `markedOfPaper`; R1 of
-  2026-10-19). Our marks are TeX inserted into the paper's own source, and a construct the front end reads wrongly made three
-  of the 50-paper sweep's marked originals another document than arXiv's, so that each paper lost its whole layout through a
-  fault of ours (343 rows): 2610.21377's pgffor loop headers written back with their body's brace doubled, 2610.21201's
-  etoc depth tag whose end mark TeX wrote into the contents inside a `\csname` (ten errors, 36 pages to arXiv's 34),
-  2610.21288's `\appendixname` wrapped by the babel names' marks under revtex4-2 and the appendix package (the job aborted).
-  The guard reads our marks by their names wherever TeX writes our source back — an error's line of input and the levels of
-  context above it, a file a pass writes and reads back, a class's verbatim copy —, every reader by one list
-  (`packages/engine/src/marks/marks.ts` `MARK_CS`): every control sequence of ours the marked source carries with a unit's
-  name, `\axtmark`, `\axtend`, `\axtpma`, `\axtpmm`, `\axtpm`, a head macro's `\axthpk`, a trailing macro's
-  `\axttg`, `\axthmark`, `\axtcolour`, an author's call `\axtcall` and backref's list `\axtbrname`;
-  `packages/engine/tests/mirrors.test.ts` holds it to the marked original's TeX, every macro of ours that TeX defines either in
-  it or naming no unit (the babel names' marks, read apart; the first pass's asks, which no pass the guard reads carries), and
-  `packages/engine/tests/guard-marks.test.ts` every reader to every name. A name the list lacks is a mark the guard does not
-  see: a paper's own error beside it keys apart from the unmarked original's and is read as ours, and one written by name into
-  a file, or a copy cut inside one, goes unseen. An error is compared with the unmarked original's with every mark of ours
-  taken out, the babel names' among them, and what is written right before one as part of it: a start mark's `\leavevmode`, a
-  front unit's mark's `\protect` (and the one TeX writes before a name's mark it writes through a file), only right before a
-  mark, a paper's own anywhere else kept (`marks.ts` `withoutOurMarks`; the marking's writers read the same two leads, and
-  `packages/engine/tests/mirrors.test.ts` holds that the marked original, our marks taken out so, is the paper's own source). Each check holds for
-  any paper:
-  - *Before the compile, in the mark probe* (PIPELINE 43): where a unit of the main file stands in its preamble, the probe sets
-    the preamble as the marked original writes it (`live.mjs` `markedPreamble`: the layout marks, every
-    class, no babel name wrapped, a unit whose writing unbalances its braces as the paper's own; `probeFiles` `preamble`), so that TeX reads our marks in the preamble where the marked compile
-    will, a compile before it. The probe's TeX that defines the marks is the marked original's own (`live.ts` `marksTex`, handed
-    over by `markedPreamble`): a preamble can hold a unit of any kind, a macro's definition that holds text among them, and an
-    author's call `\axtcall` with it, which CALL_TEX defines where the marked compile loads it; without it in the probe, a class
-    that expands `\author`'s argument in the preamble met an undefined control sequence the marked compile never meets. An error TeX raises on a line of that preamble names the units of the marks of ours it stands
-    among (`guard.mjs` `preambleUnits`, `marksAtError`): on the line as the log shows it, those of the brace group TeX closed just
-    before the error's place (a command that read its argument whole), else of the group open at it — never another unit's on
-    the same line, a title set on the author's line, and none where the place is in no group (the marked compile's guard judges
-    what is left) —, and the units so named are left unmarked before the marked compile
-    (the record's `failed: ['preamble']`, `extra` 0). A class's command that reads its argument as data raises its errors there:
-    2610.37668v1's myarxiv `\author` takes a name's initials, the first token of each word, through a `\csname`, and our start
-    mark was that token (nine errors, 36 pages to arXiv's 35, two compiles more; now none, the babel names kept). Then, or where
-    that probe stopped before its body wrote a row (TeX stopped in the preamble), the probe is asked again over the paper's own
-    preamble, whose answers no error of ours came before; one that stopped in its body, in a sample of its own, stopped where
-    the paper's own preamble's stops (2610.21377v1: the same errors and rows; 2610.21884v1's too, at a sample of xy-pic's syntax,
-    until PIPELINE 45 kept its diagrams as the paper has them, below), and stands. A paper whose preamble
-    holds no unit has the probe it had, byte for byte. Over 72 papers, 34 hold a unit in the preamble: on each, the probe's
-    answers over the marked preamble are the paper's own preamble's (switches, macros that set no ink, their texts, the names,
-    `\lineskip`, the boxes begun apart), at the same time (37.9 s against 37.8 s locally over the 34), and only 2610.37668v1's
-    names a unit.
-  - *Before the compile*: each unit's writing in the marked file against its source, by its brace balance outside comments,
-    `\verb` and verbatim environments (the innermost unit that changes it); such a unit is written as the paper's own bytes
-    (latex-front.mjs `patch` `asSource`: no mark, no span), and a file whose balance our other edits move (a style's literal
-    babel name wrapped) has the name marks off. Over the corpus's 124 papers and the sweep's 50 it moves one paper's three
-    units (2610.21377), at a median of 2.2 ms a paper (33 ms at most, 2610.19159's 1,813 units; 177 sources).
-  - *After it*: it ran through (`ranThrough`); its page count is arXiv's where the host gives it (`pages`: a number or a
-    function asked once; with several toplevel sources, at most arXiv's); no auxiliary file it wrote (the files a host
-    returns, else its main aux, which holds every list entry LaTeX writes through `\@writefile`) holds a mark of ours where
-    no text is set: anywhere but a list entry's text (`\contentsline`'s second argument) and nameref's title (`\newlabel`'s
-    third group), where LaTeX writes a caption's or a heading's text by design, unless TeX shows what it did with the mark
-    (PIPELINE 43, `guard.mjs` `copiesOutOfPlace`): where the compile is otherwise the paper's (it ran through to arXiv's pages,
-    its pages' text read through the host's `textOf` with no mark printed — a host that reads none, or failed to, shows nothing,
-    and the marks stay out of place —, no TeX error) and TeX wrote the PDF itself (`tellsTwice`: pdfTeX's and LuaTeX's log names every
-    destination set twice, XeTeX's driver and the DVI driver latexmk runs tell no log the host returns), each such mark was set
-    once where the paper's TeX sets its unit's text — enotez prints each endnote from its `\enotez@note{…}{text}` line at
-    `\printendnotes` (2609.36054v2: 16 notes, unmarked and English before, one compile of 34 s more) —, or never — jmlr's
-    `\jmlr@author{…}{…}` discards both arguments (2610.21201v1) —, and its unit is located there. One TeX set twice — a unit's own
-    start or end mark the log names: elsarticle's and cas-common's `\emailauthor{…}{name}` set an author's name again in the
-    e-mail footnote (2610.21084v1, 2610.20848v1) — is out of place still, its unit unmarked and the marked original compiled
-    again (round 8 B2, rebuild/block-residue): the reading would drop every destination the log names (`marks.mjs` `readMarked`
-    `dropped`) and lay the unit as an unmarked one anyway, and a class may take the argument it stored apart as data, our marks
-    among its words. cas-common's `\parsename` splits the name at its spaces and makes each given name's initial of its head,
-    `\tl_head:n`: the first word's head was our `\leavevmode`, so that 2610.21084v1's footnotes read "(. Chung)", "(.M. Solomon)",
-    "(. Verma)" where arXiv's read "(M. Chung)", "(J.M. Solomon)", "(D. Verma)", and the ink unit made of them, holding the
-    initials arXiv's page sets and ours did not, was refused (a content difference). Unmarked, the three names are the paper's
-    to the class: our final pass's text is arXiv's but for arXiv's stamp, at one compile more. In the same compile the guard
-    reads a class's verbatim copy of our source (`guard.mjs` `cutCopyUnits`): a line of a file the compile wrote that holds a
-    mark as our source writes it (no space after its control word: `\write` writes one) is a copy of our line, and where its
-    head is our line cut inside our TeX the copy lost the start of it, the unit out of place, unmarked. cas-common's abstract
-    is one: `\RenewDocumentEnvironment{abstract}{o}{…\verbatimwrite{\jobname.abs}}{\endverbatimwrite}`, read back by
-    `\file_input:n`; the look-ahead for its optional argument reads the body's first token before moreverb's `\verbatimwrite`
-    makes every character other, and the copy loses it where it is a control word (TeX Live 2025, tried: a letter is kept,
-    `\relax` lost). Ours was the name of a line probe the marking wrote first until PIPELINE 147, so that the copy read "{4}\leavevmode\axtmark{4s}…", our page set a "4"
-    before the abstract and the unit was refused for that content of ours, left English. Unmarked, the paragraph is the
-    paper's own to the class (its first character a letter, kept), and its lines an ink unit's. A copy of whole lines stands:
-    comment.sty's, acmart's acks (2608.25210v2, 2610.22065v1), whose marks TeX reads back where it sets the text; so does one
-    that begins inside the paper's own text, which arXiv's copy cuts alike. Over the 88 papers' marked compiles, marks stand
-    in a copy of ours in these three papers alone; of the classes and packages they load, cas-common writes body text
-    verbatim to a file after a look-ahead, acmart (through comment.sty) and memoir (its own `\verbatim@out`, which no paper
-    of the 88 uses) without one, and elsarticle keeps its abstract in a box. 2610.20848v1, elsarticle's, copies the name whole: its text arXiv's before and after, its one
-    author unmarked. Over the 88 papers' marked compiles, the log names a unit's own mark set twice in five: these two, through the aux; acmart's (2402.10294v1,
-    2608.25210v2: the authors set again in the ACM Reference Format at `\maketitle`, their text arXiv's; 2610.22065v1's title, a
-    heading's mark) hold none in a file and are as before. A unit set twice is never at the copy's place, nor does it take its
-    alignment from the copy: a unit whose paragraphs TeX set in two alignments tells none (`marks.mjs` `readAlign`), as a piece
-    set in two colours tells no colour (`readColours`). The same rule mends two papers whose class sets the title and the authors again (acmart's "ACM Reference Format"),
-    whose flags were the second setting's: 2608.25210v2's centred title and authors, read flush left (the title now no flag, the
-    middle author centred), and 2610.22065v1's centred title, read justified (now centred); no line of either moves. A mark read
-    back where no text is set (a `\csname`, a number, a key) raises an error, and every unit stays out of place as before
-    (2610.21201's etoc depth tags); its TeX errors are no more than the unmarked
-    original's (the paper's own files, graphicx's draft and END_TEX alone), which is compiled only where the marked one has
-    any. A paper whose marked original passes costs no compile more and its marked original and layout are as before: the
-    gate pack's 32 outputs byte for byte, the sample's bundle but its pipeline token.
-  - *Remedies*, at most two compiles more in all, the unmarked original's among them, none past the host's compile budget
-    (`compileBudgetMs`: its wall less 1.2 times the longest compile so far): TeX that never ran (no engine banner) or a host's
-    limit is refused at once (`engine` where the host names the engine unknown, else `compile`: a host's own failure, its cap
-    on a compile's result); errors alone: the unmarked original compiled, its count the paper's own
-    (the marked original stands), else the units the other errors stand in left unmarked (tex-errors.mjs `unitsAtErrors`, less
-    the errors the unmarked original has at the same text), or, where their lines
-    stand in no unit, the units whose marks TeX's context shows it reading at them (`guard.mjs` `contextUnits`, below), the
-    names kept; a mark out of
-    place: the units it names and those its errors stand in unmarked (passing, the latter marked again, kept with no more
-    errors), failing, the names' marks off too; any other failure: the units its errors stand in and
-    the unit at the line TeX ignored all text after ("Incomplete \iffalse; all text was ignored after line N") unmarked with
-    the names' marks off, then, passing, the units marked again (the smaller remedy, kept where it passes with no more
-    errors), or, failing, the
-    unmarked original compiled to tell whose fault it is. An attempt that passes is the marked original; where none does, the
-    best that ran through to arXiv's page count or more stands for the page pass and the carry to judge, as before — but with
-    the base page asked (`final`), none of more pages than arXiv's, there or where no compile is left: the page pass refuses a
-    base page of another page count whatever the carry (§19.7), so the unmarked original is compiled instead of the final
-    pass and tells whose fault it is, each why naming the page counts (2610.20581 before its Latin-1 rule: 34 pages to arXiv's
-    33, refused `marks` in the same four compiles, where it had spent its final pass and been refused `boxes`); none that
-    ran through is refused with why: TeX's (`compile`; `texlive` where the paper's `texlive_version` is not the box's TeX
-    Live year, as 2610.20595's 2023 under the box's 2025; `engine`) where the unmarked original fails too, else ours
-    (`marks`), and `compile` where no compile was left to tell. A why holds no control character and WHY_MAX code units at
-    most (`whyText`). A throw of the guard's own is no refusal: the brace check is skipped, or the marked original taken as
-    before the guard (with the base page asked, not one of more pages than arXiv's: `compile`, the page counts named). `guard` records what the guard did (`extra`, `unmarked`,
-    `names`, `failed`, `judged`). `engines`, where a host names the compilers it runs, refuses a paper of another before any
-    compile ('engine').
+  page at a time beside arXiv's; its refusals are the same (`{ refused, why }`: 'probe', 'compile', 'engine', below; a
+  failure of the host's is thrown, §18.135), and `layoutMarksOfPaper` is it followed by one `readMarked`, its marks the same bytes,
+  whose own refusal is 'marks'.
+- **The marked original must be the paper** (`markedOfPaper`; the test, and the one compile more where it fails, are §18.135's).
+  Our marks are TeX inserted into the paper's own source, so a construct the front end reads wrongly can make the marked original
+  another document than arXiv's: 2610.21377's pgffor loop headers written back with their body's brace doubled, 2610.21201's etoc
+  depth tag whose end mark TeX wrote into the contents inside a `\csname`, 2610.21288's `\appendixname` wrapped by the babel names'
+  marks under revtex4-2 and the appendix package.
   - *The front end's own mistakes* (pgffor's `\foreach … in {…}`, etoc's `\etocdepthtag.toc{…}`, a length argument such as
     `\vspace{0.5mm}`, the `\appendixname` wrap, a class's fallback read as a command's definition) are the front end's to fix
-    at their source; the guard is what keeps the next unknown one from costing a whole paper. A fallback, a definition TeX
+    at their source; the second compile is what keeps the next unknown one from costing a whole paper. A fallback, a definition TeX
     makes only where its command is undefined (`\providecommand`'s kind, or one in the branch TeX then takes of
     `\@ifundefined{x}`, `\ifcsundef{x}`, `\ifundef{\x}`, `\ifx\x\undefined`, `\expandafter\ifx\csname x\endcsname\relax`,
     `\ifdefined\x\else` or `\ifcsname x\endcsname\else`, each the other branch after `\unless`, nothing conditional between),
@@ -14790,26 +14789,23 @@ own), each part carrying its pages' cell rules (`rules`).
     one unit changes (that paper's unit 176: one placeholder, not a group holding one; no text piece and no kind).
   - *A drawing read as text: named* (PIPELINE 45, 2026-11-01; 2610.21884v1). The front end reads an environment it does not know
     as text, and a table cell holding xy-pic's `\begin{xy}…\end{xy}` was four cell units of xy-pic's own syntax
-    (`\ar@{-}(0,0)*++!D{…}`), our marks inside it: 46 TeX errors, none of them the paper's, and two compiles of the guard's (the
-    unmarked original's, then the attempt) to find those cells the paper's own. Whether an environment's body is set as text or
+    (`\ar@{-}(0,0)*++!D{…}`), our marks inside it: 46 TeX errors, none of them the paper's, and two compiles more
+    to find those cells the paper's own. Whether an environment's body is set as text or
     read token by token by its own parser shows in no source but by the environment's name, so the drawings are named, as
     TikZ's, PSTricks', pgfplots', circuitikz's, forest's and LaTeX's own picture were (`latex-front.mjs` `SKIP_ENVS`), and
     xy-pic's `xy` is one of them: kept as the paper has it, no unit, no mark. This is a name, not a rule TeX judges: one would be
     a probe of each environment the front end does not know, its body marked and not in its context, about a day's work for
     the one paper of the 215 local sources that begins an `xy` (no other environment of the kind is walked as text in them, nor
-    xy-pic's plain `\xy … \endxy` written in any). 2610.21884v1's marked original now stands at once: five compiles (14 TeX
-    passes) are three (6), its local TeX from 9.1 s to 3.8 s (the box's guard compiles were 7.0 s and 8.1 s); its mark probe
-    raises no error (11 at a sample of xy-pic's syntax before); its 259 other units are located and laid as before, line for
-    line, and its base page is pixel for pixel the one the guard's attempt made. The other 214 sources' units are the same hash for hash,
+    xy-pic's plain `\xy … \endxy` written in any). 2610.21884v1's marked original now stands at once;
+    its 259 other units are located and laid as before, line for line. The other 214 sources' units are the same hash for hash,
     and its own after the four cells the same but for their pairs' numbers (`cache.mjs` `seedFrom` renumbers them).
   - *Nothing of ours where TeX reads an argument of the paper's* (PIPELINE 51, 2026-11-01). TeX reads a command's undelimited
     argument as the next token or group wherever it stands, so a mark (or the line probe of before PIPELINE 147) written between two of
     a command's arguments is that argument, and the group after it is set as text. 2610.37818v1 was refused whole: its
     `\IfFileExists{…}{\input{…}}{\figph{…}}`'s `\input` ended the walk's paragraph inside the second argument, the third began a
     unit at its brace, and TeX took the probe for the branch it drops and set the placeholder the paper never sets, with the
-    probe's number, under Figure 6: the figure a box taller and on the next page, 27 pages to arXiv's 26. No TeX error and no
-    mark out of place, so the guard had nothing to blame; it tried the name marks off (27 pages again), then the unmarked
-    original (26), and refused `marks`: four compiles, 171 s of the box's CPU. An argument after one whose walk ended the
+    probe's number, under Figure 6: the figure a box taller and on the next page, 27 pages to arXiv's 26, and no TeX error to say
+    where. An argument after one whose walk ended the
     paragraph is now walked as a body is (`latex-front.mjs` `walkArgs`). A scan of the 231 local sources' marked originals for
     our probe between a group's close and a group found three more papers of the same fault: 2608.23393v1's five
     `\IfFileExists{…}{…\input{…}}{[run experiments]}`, whose branch text was set on its base page, its lines moved on 8 of 20
@@ -14822,8 +14818,7 @@ own), each part carrying its pages' cell rules (`rules`).
     over, was written back `\bfseriesYouqing`, one undefined name, four errors and its authors' names gone from the base page;
     a control word the source's own word follows directly in a unit's pieces is now written with a space after it (`patch`),
     which TeX skips as it skipped the comment. 2610.37818v1's marked original now stands at once, its text page for page its
-    own source's, its final pass's page ends arXiv's on every page, in three compiles (the probe, the marked original, the
-    final pass); 2610.40394v1's has no error and costs no guard compile. The other 227 sources' units, marked originals and
+    own source's, its page ends arXiv's on every page; 2610.40394v1's has no error. The other 227 sources' units, marked originals and
     probe files are byte for byte as before. The same scan's other hits are a group a theorem or `center` begins its body
     with, which takes no argument.
   - *A comment's line end written back as TeX reads it* (PIPELINE 53, 2026-11-02). TeX ends a line at its comment and begins
@@ -14858,42 +14853,18 @@ own), each part carrying its pages' cell rules (`rules`).
     and dumps (89) identical, every compile its cached one. Their 47 formulas that hold a comment are all displays, whose
     commented braces and dollars no scan counted before either (`packages/engine/tests/front/math-comment.test.ts` holds the
     cases).
-  - *What the guard's retries bought* (staging, PIPELINE 46 to 48, 82 prepares of 60 papers): it compiled more than the
-    marked original on three, 160 s of the box's CPU, and saved none, for on none did it find a unit to blame, and its last
-    remedy, the name marks off, changed nothing where it ran: 2610.37818v1 above (the name marks off, the unmarked original, refused: 114 s);
-    2610.40394v1 (the unmarked original, 9.8 s; at `next` locally the name marks off too, and its marked original kept with
-    its seven errors as the best it had); 2610.40576v1 (the unmarked original and the name marks off, 17 to 19 s a prepare,
-    its 18 errors kept). All three were the front end's faults, now mended at their source (PIPELINE 51 and 52). The only
-    compile there certain to end refused is the unmarked original after a page count the name marks off did not mend, and it
-    is what names whose fault it is and gives a host its verdict for another TeX Live tree (`handoverOf`): it is kept.
-  - *A unit blamed by what TeX was reading* (2026-11-02). TeX reads a command's argument whole and raises an error where it
-    uses it, so the line of input it names can stand in no unit while the levels of context above it show the unit it was
-    reading: 2610.40394v1's author block, its error on the block's closing brace, `<argument> ...vmode \axtmark {1s}\bfseriesYouqing`
-    above it. Where an error's line of input stands in no unit (`errorUnits`), `contextUnits` reads its context's levels, the
-    innermost first, and blames the unit of the mark of ours nearest before the error's place in the first level that shows one
-    (else the first after it; a mark whose argument the log cut at the line's end keeps its unit's number), never for the paper's
-    own error (`ownErrors`), never where a name mark of ours shows (the names' remedy is the names off), and never from the line
-    of input itself, which `errorUnits` reads. Then the guard's attempt leaves those units unmarked with the names kept, in
-    place of the names off. Over the 6,432 compile logs in the lab's caches, 1,082 of them marked compiles with errors of any
-    engine, it names a unit on two papers' logs and nowhere else: 2610.40394v1's unit 1 (its author block, four of its seven
-    errors) and a lab engine's run of 2608.18626v1 (its unit 91, whose end mark called a macro that engine never defined).
-    Both are the units the errors stand in. On the engine before PIPELINE 51, 2610.40394v1's attempt now leaves unit 1 unmarked
-    and keeps the names: its errors 7 to 3 (the rows' colours, PIPELINE 51's), its authors' names back on the base page, in the
-    same two guard compiles that before changed nothing. No paper the guard saved before is lost: where the lines of input name
-    a unit, nothing changes, and on no log does a paper's errors' context name a unit where the names off had mended it.
   - *An environment that begins a table is that table* (PIPELINE 52, 2026-11-02). 2610.40576v1's `casetable` begins a
     `tabularx` and its header row in its definition and ends it in its end code; read as a container, its body was one
     paragraph across its rows, our marks between a row's `\\` and the next row's `\specialrule`: 18 "Misplaced \noalign" and
-    "Misplaced \omit", three of its 19 pages set otherwise than its own source sets them, and two guard compiles a prepare that
-    changed nothing. A paper's environment whose begin code begins a table of the tabular family it does not end (either
+    "Misplaced \omit", three of its 19 pages set otherwise than its own source sets them. A paper's environment whose begin code begins a table of the tabular family it does not end (either
     spelling: `\begin{tabularx}{…}` or `\tabularx{…}`) and whose end code ends it is read as that table (`latex-front.mjs`
     `tableWrapsOf`): its own arguments as its definition takes them, its body's cells units of their own in its grid, never
     fitted (the table is in the definition). And a macro of the paper's with parameters whose body ends a row after the one
     cell it sets (`rowEndsAfterOf`: casetable's `\cseg{…}{…}`, a rule, a `\multicolumn` of its text and `\\[4pt]`; one whose body
     sets cells of its own, `&` between them, is read as before) is a row of its own, its arguments read as TeX reads them,
     its text a cell inside its group, the row ended after the call, in the walk and in `tableGrid`; before, its text ran on into
-    the next row's first cell. 2610.40576v1's marked original now has no error, its text page for page its own source's, and
-    costs no guard compile (three compiles, five before). Of 231 local sources four change, 56 units: 2610.40576v1's
+    the next row's first cell. 2610.40576v1's marked original now has no error, its text page for page its own source's.
+    Of 231 local sources four change, 56 units: 2610.40576v1's
     casetable, 36 cells where a paragraph was, and three papers' title rows, a macro that ends its row
     (2608.13505v1's `\SubTableTitle`, 2608.30782v1's `\resultgroup`, 2610.39467v1's `\categorysectionrow`), whose titles had
     run on into the next row's first cell ("Multi-step / flexible-step methods StableSR"); their marked compiles and base
@@ -14901,42 +14872,32 @@ own), each part carrying its pages' cell rules (`rules`).
     before.
   - *Left as they are: a name read as data, and a fault of pdfTeX's own.* 2610.37668v1's myarxiv `\author` takes each word's
     first token as an initial (`\tl_head:n`) and defines a command by that name, so a mark at a name's start is a "Missing
-    \endcsname" whatever the mark is: the probe over the marked preamble finds those units a compile ahead (above), they stay
-    unmarked (the original's in the layer, as an unmarked unit is), and the probe is asked again over the paper's own preamble
-    (2.1 s on the box). 2610.30769v1's `\citep` that TeX breaks over a page break ("[Lorenz" ends page 1) leaves pdfTeX a link
+    \endcsname" whatever the mark is: the errors name the author block's line, and the second compile leaves it unmarked (the
+    original's in the layer, as an unmarked unit is). 2610.30769v1's `\citep` that TeX breaks over a page break ("[Lorenz" ends page 1) leaves pdfTeX a link
     ended at another nesting level than it began (`\pdfendlink ended up in different nesting level than \pdfstartlink`, its own
     compile warns so too), and with our marks every pass that reads a full
-    `.out` (hyperref's bookmarks) dies of a segmentation fault, so latexmk runs its five passes (the paper's own source three, of
-    0.65 s each), the marked compile fails natively (staging, 2026-10-31: five passes, no PDF), and the guard compiles once
-    more; the final pass ran there, and the paper has its layout (locally, under Rosetta, the final pass dies too). Taking
+    `.out` (hyperref's bookmarks) could die of a segmentation fault. Taking
     either of our two marks around that citation away ends it, and taking both away brings it back: the fault follows the memory
-    pdfTeX lays its nodes in, not what a mark means, so no change to our marks removes it, and the guard is the net it is there for.
-  - *The web host* passes `compileBudgetMs` with CM alone today, and neither `pages` nor `engines`: its budget's answer past
-    the budget (a `budget` limit) ends the guard as any limit, and the page check is the page pass's alone until it passes
-    arXiv's page count.
-  - *TeX's verdict, for a host with a second TeX Live tree* (the TL2023 plan, 2026-10-19): a refusal after the unmarked
-    original was compiled names its verdict, `own: { ran, short, long?, limit, tree }` (it ran through; it did with fewer pages
-    than arXiv's, where `pages` is given; `long`, present only where true, with more, where the base page is asked (`final`):
-    then the guard refuses it as TeX's, so the verdict says TeX failed exactly where the guard does; the host's limit it met;
-    the TeX Live year of its banner, null where TeX never ran or the compile threw). `handoverOf(own, { declared, served,
-    last })` (the pipeline entry) is the host's rule over it: another served tree, once (the declared year where it is one),
-    where TeX failed on the paper's own source (it did not run through, or ran through with another page count than arXiv's)
-    and no host's limit stopped it; never on no verdict, ours (it made the pages here), a limit, no year, or the last tree.
-    TeX on a frozen tree is deterministic and no limit enters, so the tree that makes a paper's layout is a function of the
-    source and the served trees. `tried`, the years the host compiled the paper on before, enters TeX's why alone ("declares
-    TeX Live 2023; its own source does not run through on TeX Live 2023 or 2025"), and the refusal is `texlive` only where the
-    paper declares a year none of the trees tried is. The verdict stays in the result and the page pass's `stats.layout`; a
-    part's record is `{ refused, why }` as before, and with no `tried` every why is as before.
+    pdfTeX lays its nodes in, not what a mark means, so no change to our marks removes it for good; its marked compile ran through
+    at the first asking on 2026-12-31.
+  - *TeX's verdict, for a host with a second TeX Live tree* (the TL2023 plan, 2026-10-19): a refusal of the second compile names
+    its verdict, `own: { ran, short, long?, tree }` (it ran through; it did with fewer pages than arXiv's; `long`, present only
+    where true, with more; the TeX Live year of its banner). `handoverOf(own, { declared, served, last })` (the pipeline entry) is
+    the host's rule over it: another served tree, once (the declared year where it is one), where the verdict is not arXiv's paper;
+    never on no verdict, no year, or the last tree. The verdict is the marked paper's, not its own source's, which nothing
+    compiles: whose fault a failure was decided nothing but a compile more, since another tree may take the paper either way.
+    TeX on a frozen tree is deterministic and no failure of the host's enters, so the tree that makes a paper's layout is a
+    function of the source and the served trees. `tried`, the years the host compiled the paper on before, enters the why alone
+    ("on TeX Live 2023 or 2025 the paper (article) does not run through: …"). The verdict stays in the result; a part's record is
+    `{ refused, why }`.
   - *The same rule in the prepare* (`prepare(take, host)`, DESIGN §16; 2203.02155v1, 2026-12-11: its own source makes 69
     pages on TeX Live 2025 where arXiv's PDF has 68, and 68 on 2023). The stored half hands the marked compile the host's
-    `tree.tried` and returns the verdict on its refusal (`compiledOf`'s `own`; none where the refusal met a host's limit, none
-    on the final pass's refusal, which is ours or the host's); the prepare reads it and ends `{ ok: false, why, detail,
-    handover }`, `handover` being `handoverOf` over the served trees not in `tried`, the verdict itself not handed out. A host
+    `tree.tried` and returns the verdict on its refusal (`compiledOf`'s `own`); the prepare reads it and ends `{ ok: false, why,
+    detail, handover }`, `handover` being `handoverOf` over the served trees not in `tried`, the verdict itself not handed out. A host
     hands the paper over by running the prepare again on that tree with `tree.tried` naming the trees TeX refused it on: a
     paper decided on one of them (`treeOf`, unchanged) is then compiled on the host's tree instead of answered `wrongTree`,
     its refusal there names every tree ("on TeX Live 2025 or 2023"), and it carries no `handover`, no served tree being left.
-    Never for ours (`marks`), a limit, a refusal before the unmarked original was compiled, `no-source`, `too-large`, or
-    a host serving one tree.
+    Never for a failure of the host's, a refusal before the marked compile, `no-source`, `too-large`, or a host serving one tree.
 - **A paper arXiv compiles with `latex`** (its 00README's compiler, `latex+dvips_ps2pdf` read as it, or the one guessed for a
   package of EPS figures alone; R1 item 5 of 2026-10-19). arXiv runs latex, pdfTeX in DVI mode, and makes the DVI a PDF by
   dvips and ps2pdf; the marked original is that compile, its DVI made a PDF by dvipdfmx (`CompileRequest`'s `engine:
@@ -14964,7 +14925,7 @@ own), each part carrying its pages' cell rules (`rules`).
   - *Against arXiv's PDF*: our DVI drawn by dvips and ps2pdf is arXiv's PDF to 0.03 pt (2610.21765, its words' median); by
     dvipdfmx, every page and word in place to 0.09 pt (the median; 0.42 pt at the 99th percentile), the fonts' boxes aside.
     Its marked original then makes a layout: 2610.21765 every part kept, 1,574 of 1,600 lines carried, 167 of 175 units
-    located, 606 of 611 placeholders (the guard leaving one unit unmarked, a `\vspace` length the front end cut as one);
+    located, 606 of 611 placeholders (one unit left unmarked, a `\vspace` length the front end cut as one);
     2608.22687 every part kept, 2,376 of 2,453, 239 of 269. The paper's hyperref is its dvips driver's, whose links dvipdfmx
     does not read: such a marked original has no links, and the link-anchor tier places none.
     Text a paper places by PostScript (pstricks' `\rput`) dvipdfmx sets elsewhere than dvips does (64 pt off, measured in
@@ -15050,11 +15011,8 @@ own), each part carrying its pages' cell rules (`rules`).
   work.
 - **Why a part has no layout** (BUNDLE 6, R1 item 4). A part with none carries the reason in place of its layout,
   `layout: { refused, why }` (`format.mjs` LAYOUT_REFUSED, `why` at most WHY_MAX = 300 code units): TeX's — `compile` (the
-  paper's own source does not make arXiv's pages here, a host's limit; and every cause nobody judged: the page pass's "the
-  marked original has M pages, arXiv's PDF N" where the host gives the guard no page count, no compile left to tell whose
-  fault it is, a compile that threw or ran no TeX), `texlive` (as compile, the paper declaring another TeX Live year than the
-  box's), `engine` (a compiler the host does not run, as `engines` or its answer names it) —, ours — `marks` (the marked original is not the paper and the guard could not mend it, or the mark probe, the
-  marks' reading, the maker or a part's own reader failed) —, and `carry` (no unit of our compile in place on arXiv's pages,
+  marked original does not make arXiv's pages here), `engine` (a compiler the host does not run, as `engines` names it) —, ours —
+  `marks` (the mark probe, the marks' reading, the maker or a part's own reader failed) —, and `carry` (no unit of our compile in place on arXiv's pages,
   every page it is on not arXiv's page: the paper's alone, `0 of the N units on a page that is arXiv's page`). The page pass maps every
   refusal to one (`layoutRecordOf`: the paper's, the page count's, the maker's throw or carry, a verdict's, a part's bound's). A reader reads such a part as one
   with no layout: `readPart` gives `layout: null`, as a reader that only tests it takes it, and the record as `noLayout`
@@ -15280,40 +15238,81 @@ it, with the marks the layout was read from. arXiv's PDF stays the left's (its a
 the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12), our page is wrapped by optional content
 (REMOVAL 8, §19.9), and no position is carried from one PDF to another.
 
-- **The final pass** (`layout/paper.mjs` `markedOfPaper`, `final` on by default). Once the guard accepts a marked compile
-  (asked for the files it wrote, `files: true`), one more request: the accepted files with `DRAFT_OPTION`'s line (graphicx's
-  draft option) made `NO_DRIVER_GROUP`'s, one line for one, so that no line moves, over the aux, bibliography, lists and index
-  that compile wrote; `rerun: false`, `bibtex: false`; the paper's own engine (pdflatex, xelatex, lualatex; `latex` then
-  dvipdfmx). It is asked only where the compile budget holds a compile as long as the longest so far and a fifth. `base` is
-  `{ pdf, log, check: { marks } }` once `layout/base.mjs` `finalCheck` finds its `axt-` destinations the draft's (each by name,
-  page and place within `MARK_TOL`, 0.01 pt) and its page count, boxes and rotations the draft's; else `{ refused: 'final',
-  why }`. The marks are read from the draft as before.
-- **The rebuilt prepare's compile loop** (`packages/engine/src/compile/paper.ts` `convergeThenMark`, `markedOfPaper`
-  `converge`, which `compiled.ts` `compiledOf` sets: design-performance Q1, 2026-11-15). The marked files are compiled one
-  pass at a time, pass 1 a draft (no PDF) with the bibliography step after it where the paper ships none, every later pass
-  the final pass's files above in full, each given the files the passes before it wrote (the bibliography's own pass's into
-  pass 1: `madeBibliography` `files`, `carried`); the first pass that writes back what it was given is the marks' PDF, the
-  log and the base page at once, its driver's checks under `latex` made of it, and no final pass follows. Each pass reads
-  what today's pass of the same number reads, and the settled one what today's final pass reads. Proven natively against
-  today's (`lab/pdf/spikes/q1-check.mjs`, TeX Live 2026, 2026-11-15) over the 89 and the holdout's 36, as `compiledOf` asks
-  it (the bibliography's files carried, `reduce` on): the 116 papers both sides made identical (B by SHA-256, every reading of
-  the log and our statements in it, the plan, the guard's record, the instrument, the bundle), none different, the 9 others
-  refused alike; TeX's passes 564 to 442 (median 5 to 4; the bibliography's files save a pass more on 9 of the 56 papers
-  whose bibliography TeX makes), its CPU 1,430.5 to 1,123.1 s (0.79; median 9.33 to 6.79 s a paper). **Its tail, stated**:
-  of n passes to the fixed point today spends n draft passes and one full pass, the loop one draft and n - 1 full ones, so
-  a paper of three passes whose full pass costs over about twice a draft pass costs more TeX. Seven of the 116 do:
-  2608.16117v1 +17.7 s (its full pass 9.19 times a draft pass), 2610.30769v1 +11.1 (6.62), 2610.21084v1 +8.2 (2.36),
-  2610.21770v1 +3.7 (4.42), 2608.05876v1 +1.7 (3.55), 2610.30034v1 +0.8 (2.07), 2610.19282v1 +0.5 (2.52); the net is
-  307.4 s saved of 1,430.5. (The loop alone, before the bibliography's files were carried, the first run: six, the same
-  but 2610.19282v1, net 291.5 s of 1,584.8 under a heavier load.) Which pass settles is not known before it runs, and a
-  predictor from the paper's files would be a tuned number: none is used. Unsettled at five passes, the final pass is
-  made over the fifth's files; where pass 1 does not run through, a pass returns no files or files past the host's bound,
-  pass 1 asks several jobs of biblatex's or names a missing .bib, or a full pass does not run through, today's compile is
-  asked, judged by the guard as today's, then its final pass. A marked request that dies (it did not run through, TeX ran,
-  no host's limit stopped it and its log states no error of TeX's: 2610.30769v1's pdfTeX at a shipout) is asked once more
-  without the optional class of points (`marks.ts` `POINT_CLASSES`: the paragraph ends), every marked request after it so
-  (`markedOfPaper` `reduce`, design-performance Q2); the plan, the instrument's `made`, the guard's record and the head say
-  `reduced`, and the paragraph ends and the alignment those points state are read off the page.
+- **The passes** (`packages/engine/src/compile/paper.ts` `passesOf`; the performance design's Q1, 2026-11-15). The marked files
+  are compiled one pass at a time. The first is a draft (no PDF, graphicx's `DRAFT_OPTION` on its first line), with the bibliography step after it where
+  the paper ships none; every later one sets the whole page, that line made `NO_DRIVER_GROUP`'s, one line for one, so that no line
+  moves. Each is given the files the passes before it wrote (the bibliography's own pass's into the first: `madeBibliography`
+  `files`, `carried`). The first pass that writes back what it was given is the marks' PDF, their log and the base page at once:
+  `base` is `{ pdf, log }`, with `check: { marks }`, how many marks it holds, where `layoutMarksOfPaper` read it; under `latex` it is `{ refused:
+  'final', why }` where dvipdfmx could not draw a special of the page. A paper whose files never settle is taken at its fifth pass,
+  as latexmk takes it: its pages must still be arXiv's, and each unit's words its source's. A pass that did not run through, or one that
+  asks another bibliography than BibTeX's one, is no reason to compile the paper another way (§18.135).
+- **A full pass under pdfTeX writes a blank pixel for each bitmap** (`packages/engine/src/compile/live.ts` `BLANK_BITMAPS`,
+  which `blankOf` puts on the pass's first line, in a paper's first compile, 2026-12-31). pdfTeX copies a plain PNG's data as it
+  stands (its log says `PNG copy`), but decodes and compresses again, in every full pass, one that is interlaced or holds an
+  alpha, a gamma, a colour space or a background colour, and nothing reads the samples: B is read for where TeX set each glyph,
+  rule and image (the bullet below), and the pictures a reader sees are arXiv's PDF's.
+  - **The hook.** `pdftex.def` reads a picture's size with `\pdfximage` (`\Gread@png`), keeps `\pdfrefximage<n>` in a
+    macro named by the file and its options, and trims, clips, scales, boxes and turns that macro. TeX writes only what a
+    `\pdfrefximage` set. So the rest of the full pass's first line lets the driver read the paper's own file, then makes
+    the macro set `axt-blank.png`, one grey pixel of one bit, at the width and height the driver read. Each page's stream
+    is then the same bytes but for the images' names (`/Im3`), as one more is numbered for each picture. A JPEG goes the
+    same way where the driver reads one as it reads a PNG, as TeX Live's does; a `pdftex.def` of the paper's own that has
+    a rule for JPEGs keeps it.
+  - **No file of the paper's changes.** The first form of this (a07e96634, never released) put a blank PNG of the same
+    size and density in the place of each of the paper's own. A paper reads its files in other ways than by including
+    them: one that branches on `\pdffilesize`, `\pdfmdfivesum` or `\pdffiledump` of a picture was set in other words or on
+    another page, and then refused; one whose first density chunk is damaged and whose second is sound took another size;
+    and each picture took one of the files a request may carry. Changed where the picture is written, all of them are set as
+    before, and what the hook does not know is written as before: a macro that is not the driver's own, a PDF under a
+    bitmap's name, `\pgfimage`'s picture and a `\pdfximage` of the paper's.
+  - **The files it holds open.** TeX holds open the file of every picture it has read and not written: here every picture of the
+    paper's, to the end of the pass (`\immediate` closes the pixel's own). So does a draft pass, whose pictures are frames; one
+    that sets the paper's own pictures (graphicx's `final` option, a picture's `draft=false`) closes them page by page. The
+    website's `NOFILE` is 4,096 to a compile, raised from 512 so that no paper comes to it: the most bitmaps in one of the 814
+    is 559, 496 of them PNGs. At the bound most openings end TeX, and the pass is made again (below), but not all:
+    `\pdfmdfivesum file` of a picture gave the empty string, with no error and every page set, in a paper of 1,010 pictures
+    under 1,024 files, whose sentence after it then had no place. No rule of the engine's looks for that; the bound out of reach
+    is what answers it.
+  - **The way back.** A full pass that does not run through with the pixel is made again, whatever ended it (`passesOf`): no
+    file it wrote is taken, no line of its log is read, and the request is asked again over the same input without the hook and
+    the pixel, which that compile then leaves out to its end. So the paper is judged, and its one compile more (§18.135) asked
+    for and unmarked, by passes that ran through or that wrote the paper's own pictures. What the passes before it wrote stays,
+    those that ran through with the pixel too, and is not promised to be what they write without it: a paper that writes its own
+    main file's digest to its aux writes another there, and may take a pass more to settle. The pass is not one of the five
+    either: a paper whose files never settle is taken at its fifth pass, and would be at its fourth. The asks go the same way in
+    the draft that carries them, in the same place in the code, but that pass is one of the five, as it was before the pixel. To
+    run through is to come to the document's end and leave a PDF: TeX reads its fonts' files after its last page, and may want
+    for one there. A compile the host ended (time, memory, a signal) is no pass of either kind, and is thrown as ever. The
+    paper's one compile more writes its own bitmaps from its first full pass, as it holds no ask and marks no babel name: a
+    paper the pixel set on another number of pages is saved there.
+  - **Why that compile is not the only way back**, as it was until 2027-01-01. A pass that dies among the pictures has not come
+    to what follows them, and names lines that did not stop it. A template that begins a page before a section by its title,
+    whose mark is an error after 1,040 pictures, was a page short in the second compile and refused; an unknown float option
+    before the pictures, which TeX passes, took the marks off the caption on its line.
+  - **Every caller's B holds it**, for `markedOfPaper` has no option for it. The lab's bases of today's engine
+    (`lab/pdf/spikes/layer-fixtures.mjs`, `figure-final.mjs`), which are drawn as pages, show the pixels where they are made again.
+  - **pdfTeX alone**, 766 of the 814 papers: under XeTeX, LuaTeX and `latex` every request is as it was, and so it is for
+    a paper that holds no bitmap.
+  - **Measured** in the pinned images, the requests without the hook beside these, on 55 papers that hold bitmaps (all 40 of a
+    sample of 111, and 15 of 814 with the most; 2027-01-01): none refused on either side and none compiled twice; every one of
+    20,242 units and 21,584 located objects the same, and of B's 1,623 pages each one's text, frame, image boxes and content
+    stream (the images' names aside); of the 227 requests, the full passes under pdfTeX alone differ, 91, and by the hook and
+    the pixel alone. Each of the 91 that hold it ran through, so no paper of them went the way back. TeX's time 730 to 406 s
+    (median 33 % less a paper), its full passes' 542 to 218; B's bytes 413 to 108 MB. No unit, no located object and no id moves
+    on them, so `PIPELINE_VERSION` stays (§18.3). Six papers of our own, 1,010 to 1,040 readings of a picture each (the four
+    that went the way back at 1,024 files and the two that lost a sentence there), run straight through at 4,096: every object
+    of the bundle and every located record to the byte what they are without the pixel. The ways a picture can stand, a paper
+    that reads its pictures' files, 600 pictures on a page, the way back at 64 files and a driver of the paper's own are held by
+    `tests/pdf-reader/blank-bitmaps-tex.test.ts`.
+  - **What could still be set otherwise**, known and left. A paper that reads TeX's own record of the last picture after it
+    includes one (`\pdflastximage`, `\pdflastximagepages`, `\pdflastximagecolordepth`) finds the pixel's: 0 of the 814 papers'
+    readable files do. One that prints or branches on an object's number (`\pdflastobj`) finds another number: one paper reads
+    it, for the object it has just made. A paper that holds a file named `axt-blank.png` of its own loses it in a full pass:
+    none does (`axt-` is ours). A paper that reads its own main file (its length, its digest, its text) reads another one than
+    arXiv's TeX did, as it did before the pixel, for the marks are in it; the pixel's part of the first line is 587 bytes more.
+    Where any of these ends TeX or changes the number of pages the paper is set again without the pixel; where it changes
+    neither, nothing tells.
 - **B is kept without its images' pixels** (`packages/engine/src/sparse.ts` holesOf, pack, unpack; the coordinator's ruling
   of 2026-11-13). The instrument keeps B, the marked compile's PDF, so that a later prepare need not run TeX again, and
   every reading of B is PDF.js's worker guarded so that no image's pixels are decoded: an image XObject gives the operator list
@@ -15375,19 +15374,17 @@ the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12)
   run in after their dash: "Abstract — This", the abstract a line longer and 2608.19431's first two pages re-broken, 0.694 of
   its lines in place). The marking writes no line probe since PIPELINE 147 (§18.135); the unit's start mark stands at its first
   word, past those spaces.
-- **No mark printed as text** (the guard's `text` evidence): a host's `textOf` reads each marked compile's text; a page that
-  holds a mark of ours as TeX prints one (`markTextOf`: a mark macro's name and its braced name, `\axt@pma{p176.4a}`, in a
-  monospace face or OT1 roman's quote and dashes; an address with `axt@` in it is none) leaves the units its marks name
-  unmarked and the paper is compiled again within GUARD_EXTRA, as a mark out of place in an aux is (2610.19860:
-  `\axt@pma{p176.4a}` inside a `\url`). The page pass reads our page's own where the host's text gives none, and takes a hit
-  arXiv's same page also holds for the paper's own text (`markTextBeyond`). Before either, the marking sets no mark inside a
+- **No mark printed as text.** The page pass reads our page for a mark of ours as TeX prints one (`markTextOf`: a mark macro's
+  name and its braced name, `\axt@pma{p176.4a}`, in a monospace face or OT1 roman's quote and dashes; an address with `axt@` in it
+  is none; 2610.19860's stood inside a `\url`), and takes a hit arXiv's same page also holds for the paper's own text
+  (`markTextBeyond`). Before it, the marking sets no mark inside a
   group opened by a command that reads that argument verbatim (`marks.mjs` `VERBATIM_ARG`: `\url`, `\nolinkurl`, `\path`,
   `\burl`, `\href`'s first argument), whatever definition the front end read for it.
 - **The paper's own bytes.** The layout compile and its pass loop's passes write a source of a declared Latin-1 family
   encoding that is not UTF-8 as its own bytes, under its own `\usepackage[…]{inputenc}` (`live.mjs` `originalFiles`
   `transcode`, off with `layout`): written as UTF-8, as only a translation could have it (the compiled translation switched
   the option to `utf8`), 2610.20581's `latin1` source set each é as Ã© and each no-break space in math as a `\^` error, 74 errors and a
-  page more than arXiv's, a fault no remedy of the guard's could mend. `originalFiles` without `layout` transcodes as before (the layout marks gate's v0).
+  page more than arXiv's, and no unit left unmarked mends that. `originalFiles` without `layout` transcodes as before (the layout marks gate's v0).
 - **A unit's text is what TeX sets** (PIPELINE 27; S1 to S4 of 2026-10-24, `source/latex-front.mjs`). Wrong words sent to the
   translator are worse than a unit left English. *A paper macro that sets words of its own* (`\newcommand{\nb}[1]{Notebook~#1}`)
   is its expansion: the call is one text piece, its source the call (as an accent's letter is), or one placeholder where the
@@ -15445,9 +15442,8 @@ the fallback. The layout file's coordinates are therefore our page's (LAYOUT 12)
   argument that follows their text, as their classes read it by looking past it (`\@ifnextchar[`): the Elsevier classes' and
   ceurart's `\author[1]{Name}[orcid=…]`. Read short, the bracket was a unit of its own, sent to the translator, and its start
   mark stood between the call and the option: the class no longer saw the option, set it as text, and 2610.21084v1's marked
-  original (cas-sc) ran to 50 pages against arXiv's 49, the paper refused whole (the release sweep of 2026-10-25). The guard's
-  fallbacks cannot mend such a cause: no mark of the names' is at fault and no error names a unit, so the units it unmarks are
-  others; a mis-cut is mended where the units are cut. Over 157 local sources two papers change (2610.21084v1, and 2608.12096's
+  original (cas-sc) ran to 50 pages against arXiv's 49, the paper refused whole (the release sweep of 2026-10-25). A second
+  compile cannot mend such a cause, which no error names; a mis-cut is mended where the units are cut. Over 157 local sources two papers change (2610.21084v1, and 2608.12096's
   ceurart `[email=…]`), every other unit's hash kept
 - **What a command reads past its arguments, as TeX reads it** (PIPELINE 33, `source/latex-front.mjs`). *A web address's `%`
   in a `.bbl`'s entries* (`urlPercents`): url.sty's `\url` and `\path`, hyperref's `\nolinkurl` and `\href`'s first argument
@@ -17092,8 +17088,8 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
 - **Which pages** (PIPELINE 134, the coordinator's rulings of 2026-11-29 on a paper whose "source" wraps its own PDF): none of a
   page on which TeX set text of its own. That is a fact of the marked compile's marks (`align.ts` `textPagesOfB`): a page of B is
   TeX's where a glyph of it is a source unit's (the marks' owners: a paragraph, a caption, a note, wherever TeX shipped it), or
-  stands in a body or a float TeX shipped (`bs<n>`..`be<n>`, POINT_CLASSES' `body`: a column's box or the text block
-  `\@outputpage` ships; `fs<n>`..`fe<n>`, `float`: a double float and a column's top and bottom floats are added outside the
+  stands in a body or a float TeX shipped (`marks.ts` POINTS_TEX: `bs<n>`..`be<n>`, a column's box or the text block
+  `\@outputpage` ships; `fs<n>`..`fe<n>`: a double float and a column's top and bottom floats are added outside the
   column's box) and is no included graphic's (shown in a form XObject between a graphic's marks `g<n>a` and `g<n>b`); its head
   and foot, a running head and a page number, are no unit's, body's or float's, nor is a page shipped out over it. Carried to A
   glyph by glyph (`textPagesOf`): an A page is TeX's where one of its glyphs, level or turned, pairs with a glyph of B that is
@@ -17684,16 +17680,11 @@ lines) follows it, the original's with it off, translated with it on (the author
   2026-10-28). A paper that names `\bibliography{…}` over `.bib` files its package holds, loads no biblatex and ships no job's
   `.bbl` (102 of the local sources) had no entry unit: the units were cut before any compile, and the `.bbl` was first written
   inside the marked compile, unmarked. The host now asks, before it tells the paper's units, one pass of the unmarked original
-  (`guard.mjs` `unmarkedFiles`: the paper's own files) as a draft with the bibliography step (`bibtex`, as the pass loop's
-  first pass asks it: BibTeX on the job's aux), its files returned; the `<job>.bbl` it wrote, a `thebibliography` with a `\bibitem`, is the
+  as a draft with the bibliography step (`bibtex`, as the marked compile's first pass asks it: BibTeX on the job's aux), its files
+  returned; the `<job>.bbl` it wrote, a `thebibliography` with a `\bibitem`, is the
   job's `.bbl` the paper is opened again with (`live.mjs openPaper`), and from then on it is a shipped one (`meta.bbl`): written
   back marked, no BibTeX in the marked compile. Every request after that pass asks no bibliography step, and the host's package
-  lacks the made `.bbl`, so it reaches TeX only in the files a request carries: the marked files carry it marked, and the
-  layout guard's unmarked original (`compile/guard.ts` `unmarkedFiles`, §19.6) carries it as made, beside the main file (a
-  shipped one there is the host's own bytes). The unmarked original had carried the main file alone: a paper whose `.bbl` we made
-  and whose marks failed was judged against its own source compiled with no reference list, short of arXiv's pages, and refused
-  as its own source's fault (2611.26863v1: 31 pages, arXiv's 35), or, its marks' errors alone, taken with them unmended ("the
-  paper's own source does not make arXiv's pages here"). No pass is made, and the paper stays as it was, where it ships its `.bbl`, names no
+  lacks the made `.bbl`, so it reaches TeX only in the files a request carries, marked. No pass is made, and the paper stays as it was, where it ships its `.bbl`, names no
   `\bibliography`, loads biblatex, or lacks a `.bib` it names (latexmk -norc runs no BibTeX then, nor does the marked compile; a
   `.bib` the pass wrote itself is no lack, on the disk latexmk decides by: REVTeX 4.x's `<job>Notes.bib`, its notes as entries,
   named in `\bibdata` before the paper's own, read as missing until PIPELINE 32, so that every REVTeX paper that ships no `.bbl`
@@ -17719,28 +17710,26 @@ lines) follows it, the original's with it off, translated with it on (the author
   aux names a style and a `.bib` (REVTeX's `<job>Notes.bib` of `@CONTROL` lines alone is none). latexmk runs BibTeX on every aux
   with a `\bibdata`, and so did a paper with a second job until 145: 2612.40707v1's second list (multibib) made 26 pages of
   arXiv's 23, which print its citations `[? ]`, and the paper was refused. `bibStepOf` (`compile/paper.ts`) reads the rule off what
-  the first pass wrote. Where it asks less than latexmk, the main job's `.bbl` of that pass, or none, is in every later request, the
-  guard's attempts and the unmarked original's among them, and none asks BibTeX. The first pass's own BibTeX cannot be spared: the
+  the first pass wrote. Where it asks less than latexmk, the main job's `.bbl` of that pass, or none, is in every later request,
+  and none asks BibTeX. The first pass's own BibTeX cannot be spared: the
   host runs it within the pass's request, before the engine has seen an aux; what arXiv does not make is dropped after it.
-  Several jobs of biblatex's stay latexmk's, which runs each. biblatex is told by the entry it cites BibTeX
+  biblatex is told by the entry it cites BibTeX
   in the main job's aux, `\citation{biblatex-control}`, or by the `<job>.bcf` it writes biber: names the package holds fixed,
   where a style, a suffix (`\blxauxsuffix`) and a `.bib` are the paper's to name; of 4,371 first passes kept here the entry
   and `<job>-blx.bib` say the same of each (2026-12-29).
 
   **Once** holds for those papers alone: one whose other aux names a `\bibdata` too, its main aux a style and a `.bib` (the main
-  job's `.bbl` of pass 1 is the paper's), and one for which arXiv makes none. Elsewhere the requests are as they were, and four
-  roads still lead back to latexmk's rule, by design:
+  job's `.bbl` of pass 1 is the paper's), and one for which arXiv makes none. Elsewhere ours differ from arXiv's in three
+  ways, by design:
   - the main job's `\bibdata` alone, or none anywhere: the loop asks BibTeX again where a later pass cites otherwise than the
     one before (`bibInput`), which arXiv does not;
-  - a first pass that did not run through, or one that gave no files back (`draft-failed`, `no-files`): nothing is known of the
-    step, and the `rerun` request is latexmk's whole;
-  - a `.bib` the main job names and the project lacks (`bib-missing`): latexmk then runs no BibTeX. Not where the main job's own
-    BibTeX is kept beside another's: the loop goes on with pass 1's `.bbl`, while the bibliography made ahead
-    (`madeBibliography`) is given up there all the same, its entries then no units;
-  - biblatex's several jobs (`aux-jobs`).
+  - a `.bib` the main job names and the project lacks (`bib-missing`): the bibliography made ahead (`madeBibliography`) is given
+    up, its entries then no units; the marked compile runs BibTeX and takes its word (§18.135);
+  - biblatex's several jobs (`aux-jobs`), each of which arXiv runs: BibTeX is run on the main one alone, and such a paper that
+    ships no `.bbl` may fall short of arXiv's pages (none of the lab's 814 is one, 2026-12-31).
 
   The step is read once for the bibliography made ahead, off the unmarked draft, and, where that made none, once more off the
-  marked one; every request after it, the guard's attempts and the unmarked original among them, follows the second reading.
+  marked one; every request after it follows the second reading.
 - **A `\bibliography` inside a group is read where TeX reads it** (`source/latex-front.mjs` `bibliographiesIn`). The walk reads
   every group next to a command the role table does not know as that command's arguments, kept whole as one placeholder (some
   prose stays untranslated, nothing breaks), and never met a `\bibliography` inside one: 2608.06007v1's
