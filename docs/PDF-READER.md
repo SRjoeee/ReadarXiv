@@ -14728,6 +14728,28 @@ Over 38 papers one moves, by that paragraph and its three notes. The cases: `pac
 **Known limit.** A note whose text TeX set in part outside its unit's range (an author's, its address after it on the line) is not
 told so: the paragraph seems to go on with that line, and keeps the mark, as before.
 
+### 18.139 A paper's macro at a unit's head is read once, and the space after it is the unit's (the coordinator's ruling of 2027-01-01)
+
+A paragraph may open with a macro of the paper's own, `\ours`. Its ink stands before the unit's start mark, between its opening
+point (`\axthpk`) and that mark, and the walk back from the start gives it that ink (`own/own.ts`, MR 5). The same point was then
+read again among the placeholders: an opening alone, it runs to its next point, the start, and the text after the piece is not
+before it, so the reading found nothing and the unit was told it had lost a piece (`unhidden: 'marks'`). A point the walk has read
+is not read again (`headRead`).
+
+The flag by itself costs little, and most such units are laid. But a unit that carries it is passed over where the words of others
+inside its range are taken out of its text. A paragraph that crosses the column over the notes AASTeX sets at the column's foot,
+inside the column's body, then held the authors' note among its words, was not its source's words (§18.127), and stayed the
+original's whole. That takes both, the macro and the note, and is why one paragraph of a paper was left.
+
+**The space after it.** `\ours\ keeps`: the space `\ ` stands before the start mark too. What TeX sets before a unit's start is
+outside the unit, and is drawn as nothing (`outsidePieces`, §18.83): so the macro's ink, which moves with the text, was set
+against the next word, "Ternkeeps". The pieces outside end now before the first one that owns a glyph. A head piece with no ink
+of its own found, a list's sign with the space after it, stays outside as before.
+
+No mark and no unit's text moves by either, so no version is raised. Of 778 papers, 7 paragraphs and captions of 6 open with such
+a macro and the space `\ `. The cases: `tests/pdf-reader/head-macro-once-tex.test.ts`, with TeX, and `layout-own.test.ts` and
+`instrument-classes.test.ts`.
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server

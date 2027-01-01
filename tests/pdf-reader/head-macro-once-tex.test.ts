@@ -24,7 +24,7 @@ const PAPER = String.raw`\documentclass[twocolumn]{aastex701}
 \section{First}
 ${said(9, 'filling')}
 
-\ours{} keeps to its column in this short paragraph of ours.
+\ours\ keeps to its column in this short paragraph of ours.
 
 \ours{} leads a long paragraph of ours. ${said(13, 'crossing')} Here the long paragraph ends.
 
@@ -37,21 +37,22 @@ describe.skipIf(!docker)("a paper's macro at a paragraph's head, its point read 
   beforeAll(async () => {
     made = await prepareWhole({ 'main.tex': PAPER })
   }, 300_000)
-  /** the text a reader gets on page 1 of the paragraph that holds `words`, white space out, and its lines' left ends */
+  /** the text a reader gets on page 1 of the paragraph that holds `words`, and its lines' left ends */
   const laid = (words: string) => {
     const unit = placedHolding(made, words).find(([page]) => page === 1)?.[1]
     const lines = laidBack(made, 1).members.flatMap((m) => (m.ord === unit?.ord && m.state === 'laid' ? m.lines : []))
     return {
-      text: lines.flatMap((l) => l[3].map((i) => i.s)).join('').replace(/\s/g, ''),
+      text: lines.map((l) => l[3].map((i) => i.s).join('').trim()).join(' '),
       lefts: [...new Set(lines.map((l) => Math.round(l[1] / 100)))],
     }
   }
 
   it('is laid across the column, the note between its two parts none of its text', () => {
     const { text, lefts } = laid('Here the long paragraph ends')
-    expect(text).toMatch(/^Ternleadsalongparagraph.*Herethelongparagraphends\.$/)
+    expect(text).toMatch(/^Tern leads a long paragraph of ours\. .* Here the long paragraph ends\.$/)
     expect(text).not.toMatch(/Corresponding|example/)
     expect(lefts).toHaveLength(2)
   })
-  it('sets its word once in a paragraph of one column', () => expect(laid('keeps to its column').text).toBe('Ternkeepstoitscolumninthisshortparagraphofours.'))
+  it('sets its word once in a paragraph of one column, and the space `\\ ` after it', () =>
+    expect(laid('keeps to its column').text).toBe('Tern keeps to its column in this short paragraph of ours.'))
 })
