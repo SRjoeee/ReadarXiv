@@ -10276,52 +10276,78 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   (2510.25626v2's `\production`). The eighth, 2510.25626v2's `\funct` = `\mymacro{{\color{…} #1}}`, is missing by the
   test's reading of the space after `\color`'s argument as a space, which TeX does not set (`\color` ends in
   `\ignorespaces`, in color.sty and in xcolor.sty).
-- **A heading or a caption the reader keeps one placeholder is read off the page instead** (`packages/engine` `locate/unread.ts`;
-  the coordinator's ruling of 2027-01-01). The statements above refuse a call on purpose wherever the unit could not tell all its
-  macro sets: carried through the source, the body's own stop, word, rule or space would be put in another place or lost. That
-  reason does not hold for an ink unit (§19.10). It is cut of the glyphs arXiv's page prints, in the page's order, whatever macro
-  set them: what the body sets beside its argument is in the unit as the page has it, and nothing of the body is read. What the
-  page cannot tell is which ink is a text and where it ends: of 960 units made of every such line, about 646 were a table's
-  names, variables and numbers, or code. So one is made only where TeX or the source says both, never by a wording, a distance or
-  a size:
-  - **A caption**: from the point TeX sets before its label (`ka<n>`; two at one place are one caption) to the first end TeX
-    states after it, its paragraph's (`qe`), its float's (`fe<n>`) or a code region's start (a listing's caption, whose
-    paragraph has no end of its own). None where the next caption begins before any. These are the captions whose whole text is a
-    call the reader keeps (`\caption{\new{…}}`, `\new` = `\textcolor{black}{#1}\xspace`) or whose maker is the paper's own
-    (`\mycaptionof` = `\captionof{#1}{#2}`).
-  - **A heading**: a paragraph whose first piece that prints is a macro's call of one argument, plain words. `place.ts` holds its
-    ink before the paragraph's as the original's; the ink must be that argument character for character, at most one mark that
-    ends a sentence after it, and that mark or the paragraph's label ("3.1", which stays the original's ink, as every label
-    does) must be there. Neither, and the call is a word of the sentence (`\ac{PD}`); a command of no argument
-    (`\ours is a …`) never is a heading, nor is an argument that holds a citation, a note, a formula or a command.
-  - **All of it or none**: every glyph, every box painted among them and every link over a part of them has its place in the one
-    unit the ink units' maker cuts of them, and no two glyphs set one over the other are in two of its pieces. Anything else
-    leaves the whole the original's. 2509.01799v2's six captions with `\bar{v}` are so left: the page's bar is a glyph of the
-    text face, its letter a formula's, and a translation would set them apart; and 2509.02920v1's Figure 3, whose words soul
-    highlights, the highlight boxes of no unit's. A link over a number holds the letter set against it too ("5" of "Fig. 5a"):
-    the maker makes no group that parts a word, and the link of `\ref{…}a` had none.
-  - **Its words are its own**: the ink units' rule that a unit of the same letters as another takes that one's words (§19.10) is
-    not asked of it. Letters alone are compared, so 2609.35143v1's "Curated guidance." took a unit's "Curated guidance": its full
-    stop was not sent, and stood after the translation as the original's own ".", where every other heading's is translated.
-  The paragraph after such a heading is laid from where the translated heading ends, as after any run-in head, and at one size
-  with it: its first glyph is the one past them (`bFirst`), by which the flows find the unit TeX set right before it. Not read: a
-  table's header (TeX states no cell the reader does not know), and a caption set by no caption command (2608.18836v2's `\figcap`).
-  Known limits: a macro that adds a stop to a word of the sentence (`\honor{Dr} Smith`) is taken for a heading; the papers measured
-  hold none. And a list's mark (`\item`'s "1.", "–", "•", "(a)") is a label by its form, as a heading's number is, for the source
-  reader does not say which units begin an item: `\item \tool{Foo} is a …`, where the reader keeps the call one placeholder, makes
-  Foo a unit. No sentence is parted by it: the item's words were a unit beginning with that placeholder before, Foo the original's
-  ink, and the same words are sent now. 2608.01465v1's three (`\item \unbar{upper-line}:`) are heads of their items.
-  Measured on the 146 papers of the development set with a candidate, both engines over the same compiles: 152 units in 12 papers,
-  102 headings of eight macros and 50 captions, each read against its page, none cut short, joined to another text or no text;
-  the 72,069 members there were keep their text, glyphs, place and flows. On 349 papers the rules had not seen, 61 units in 16: 29
-  headings of five macros in 5 papers and 32 captions, 7 of them parts of a figure named by a formula alone, which the engine sends
-  from the source too; none cut short or joined, and the 139,152 members as they were. What the paragraph laid after its heading costs, over
-  the 1,700 places of the 8 papers with such headings, by the widths of three stand-ins: a Chinese one, 1 paragraph no longer
-  grown with its page (12.25 to 11.96 pt, its original's size); an alphabet at 0.42 em a letter, 27 so and 27 set larger; none
-  under its original's size. At 0.62 em, a translation much longer than its original, 10 are 0.25 to 0.9 pt smaller than before
-  and under the original's size, the heading shrunk to its line and its paragraph tied to it, as with every run-in head. No ink
-  meets another's at any of them. Laid from the original's start instead, the Chinese left more than 2 em empty after 58 of the 102 headings,
-  9.5 em at most.
+- **A heading or a caption the reader keeps one placeholder is read off the page instead** (`packages/engine`
+  `locate/unread.ts`; the coordinator's ruling of 2027-01-01). The statements above refuse a call on purpose wherever the
+  unit could not tell all its macro sets: carried through the source, the body's own stop, word, rule or space would be put
+  in another place or lost. That reason does not hold for an ink unit (§19.10). It is cut of the glyphs arXiv's page prints,
+  in the page's order, whatever macro set them: what the body sets beside its argument is in the unit as the page has it, and
+  nothing of the body is read. What the page cannot tell is which ink is a text and where it ends: of 960 units made of every
+  such line, about 646 were a table's names, variables and numbers, or code. So one is made only where TeX or the source says
+  both, never by a wording, a distance or a size:
+  - **A caption**: from the point TeX sets before its label (`ka<n>`; two at one place are one caption) to where TeX says it
+    ends, which two things say. A paragraph begins at the label's place (`q<n>`) and the next point TeX set is a paragraph's
+    end (`qe<n>`): the end is that paragraph's own. Or no paragraph begins there, for a caption that fits its line is one box
+    and no paragraph, and the next point is its float's end (`fe<n>`) or a code region's start (a listing's): all between the
+    two is the caption where it is one line, and nothing is made of more. Neither, and there is none: the nearest end after
+    the label, which the rule first read, was a table's as well as its caption's, and "Table 1: Results" took the table's
+    names and numbers with it (the review's finding). These are the captions whose whole text is a call the reader keeps
+    (`\caption{\new{…}}`, `\new` = `\textcolor{black}{#1}\xspace`) or whose maker is the paper's own (`\mycaptionof` =
+    `\captionof{#1}{#2}`). Held against the 772 captions the source reader does give in 40 papers, whose text is known: the
+    two judge 736, 721 of them to the glyph, 14 the label alone (the first known limit below) and one on into a second unit
+    of the source's in the same paragraph; none takes a word of a table.
+  - **A heading**: a paragraph whose first piece that prints is a macro's call of one argument, plain words. `place.ts` holds
+    its ink before the paragraph's as the original's; the ink must be that argument character for character, at most one mark
+    that ends a sentence after it, and that mark or the paragraph's label ("3.1", which stays the original's ink, as every
+    label does) must be there. Neither, and the call is a word of the sentence (`\ac{PD}`); a command of no argument (`\ours
+    is a …`) never is a heading, nor is an argument that holds a citation, a note, a formula or a command.
+  - **All of it or none**: every glyph, every box painted among them (after the first one's ink and before the last one's)
+    and every link over a part of them, to its own target, has its place in the one unit the ink units' maker cuts of them,
+    and no two glyphs of a line set one over the other are in two of its pieces. Anything else leaves the whole the
+    original's. A rule painted before the whole or after it, a frame's edge, is the page's, as beside every unit.
+    2509.01799v2's six captions with `\bar{v}` are so left: the page's bar is a glyph of the text face, its letter a
+    formula's, and a translation would set them apart; and 2509.02920v1's Figure 3, whose words soul highlights, the
+    highlight boxes of no unit's. A link over a number holds the letter set against it too ("5" of "Fig. 5a"): the maker
+    makes no group that parts a word, and the link of `\ref{…}a` had none.
+  - **It changes nothing of the others.** The paragraph after a heading begins past it, and that is written only once the
+    heading is a unit. A glyph a block kept as written holds is no free ink. The page's columns and an abstract's title are
+    read by the members the source and the page gave (`readBy`), a whole none of them. Setting every caption aside from the
+    column count, old or new, was tried first, for a figure's small captions are poor evidence of a page's columns: over 812
+    papers it changed the column of members on 90 pages of 57, 62 to TeX's own count and 27 away from it. And a caption made
+    so is of the kind `caption`, so body text on its row stands past it, as past the source's, and after a caption only a
+    caption stands in its flow: one in a box of one line has no paragraph's end to say so.
+  - **Its words are its own**: the ink units' rule that a unit of the same letters as another takes that one's words (§19.10)
+    is not asked of it. Letters alone are compared, so 2609.35143v1's "Curated guidance." took a unit's "Curated guidance":
+    its full stop was not sent, and stood after the translation as the original's own ".", where every other heading's is
+    translated.
+  The paragraph after such a heading is laid from where the translated heading ends, as after any run-in head, and at one
+  size with it: its first glyph is the one past them (`bFirst`), by which the flows find the unit TeX set right before it.
+  Not read: a table's header (TeX states no cell the reader does not know), and a caption set by no caption command
+  (2608.18836v2's `\figcap`).
+  Known limits. A caption whose label TeX sets as a paragraph of its own (IEEEtran's "TABLE II", its title another paragraph)
+  is the label alone: the label is translated, the title stays the original's, as it did; none of the 82 captions below is
+  one. One line is what a caption in a box must be, and no proof that all on it is the caption: text a float sets beside it
+  on that line, no point of TeX's between, would be taken with it. A caption's paragraph that ends in a box or a glue has no
+  stated end, and is not made. Body text and a caption right of it on one baseline, with no end of a paragraph between, are
+  one flow, the caption laid from where the translation before it ends, as with a caption of the source's: met nowhere in 812
+  papers, where the one member before a caption in its flow is the caption's own label (2608.01280v1's "Algorithm 1:"). TeX
+  states what would tell the two apart, the float's start (`fs<n>`), which stands between that text and the caption and never
+  between a caption and its label. A macro that adds a stop to a word of the sentence (`\honor{Dr} Smith`) is taken for a
+  heading; the papers measured hold none. And a list's mark (`\item`'s "1.", "–", "•", "(a)") is a label by its form, as a
+  heading's number is, for the source reader does not say which units begin an item: `\item \tool{Foo} is a …`, where the
+  reader keeps the call one placeholder, makes Foo a unit. No sentence is parted by it: the item's words were a unit
+  beginning with that placeholder before, Foo the original's ink, and the same words are sent now. 2608.01465v1's three
+  (`\item \unbar{upper-line}:`) are heads of their items.
+  Measured on the 146 papers of the development set with a candidate, both engines over the same compiles: 152 units in 12
+  papers, 102 headings of eight macros and 50 captions, each read against its page, none cut short, joined to another text or
+  no text; the 72,069 members there were keep their text, glyphs, place and flows. On 349 papers the rules had not seen, 61
+  units in 16: 29 headings of five macros in 5 papers and 32 captions, 7 of them parts of a figure named by a formula alone,
+  which the engine sends from the source too; none cut short or joined, and the 139,152 members as they were. What the
+  paragraph laid after its heading costs, over the 1,700 places of the 8 papers with such headings, by the widths of three
+  stand-ins: a Chinese one, 1 paragraph no longer grown with its page (12.25 to 11.96 pt, its original's size); an alphabet
+  at 0.42 em a letter, 27 so and 27 set larger; none under its original's size. At 0.62 em, a translation much longer than
+  its original, 10 are 0.25 to 0.9 pt smaller than before and under the original's size, the heading shrunk to its line and
+  its paragraph tied to it, as with every run-in head. No ink meets another's at any of them. Laid from the original's start
+  instead, the Chinese left more than 2 em empty after 58 of the 102 headings, 9.5 em at most.
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the
