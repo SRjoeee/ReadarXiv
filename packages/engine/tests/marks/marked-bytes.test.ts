@@ -52,8 +52,8 @@ const markedDigests = (paper: ReturnType<typeof openPaper>) =>
  *  the points', LAYOUT_TEX's and the marked sources' where the point of a front matter environment's start went (§19.13), and
  *  again where a caption's text states where it begins and where it ends (§18.73). The DVI forms' as they were */
 const AT_BASE = {
-  tex: { points: 'cb2260c41a2682a2', layout: '5ecab78108bb804e', dvi: '651ee0348d79c9fc' },
-  sources: { pdflatex: ['main.tex 2b45f16a6272cfab'], latex: ['main.tex b1f86038253981e4'] },
+  tex: { points: 'ea5a64bbb4e0be0e', layout: '875e2038bb123132', dvi: '651ee0348d79c9fc' },
+  sources: { pdflatex: ['main.tex 22f41fa644b94c16'], latex: ['main.tex 1fb953b961004651'] },
 }
 
 describe('no byte of the marked TeX moves', () => {
@@ -64,5 +64,25 @@ describe('no byte of the marked TeX moves', () => {
     expect({ pdflatex: markedDigests(papers.pdflatex()), latex: markedDigests(papers.latex()) }).toEqual(
       AT_BASE.sources,
     )
+  })
+})
+
+describe('a branch TeX skips', () => {
+  // (TeX counts the conditionals of a branch it skips by what each token means: LaTeX's \@let@token is what it looked ahead at
+  // last, an \if, an \else or a \fi of the paper's own preamble too. The native cases, lab/pdf/spikes/layout-marks-cases.mjs)
+  it('holds no word the points look ahead with', () => {
+    const words = POINTS_TEX.match(/\\(?:[A-Za-z@]+|.)/gs) ?? []
+    const looked = new Set(words.filter((_, i) => words[i - 1] === '\\futurelet'))
+    expect([...looked]).toEqual(['\\@let@token'])
+    const skipped: string[] = []
+    let depth = 0
+    words.forEach((w, i) => {
+      if (/^\\if/.test(w) && words[i - 1] !== '\\newif') depth++
+      else if (w === '\\fi') depth--
+      // (what an \ifx compares is read, never skipped, where its own branch is not)
+      else if (looked.has(w) && depth - Number(words[i - 1] === '\\ifx') > 0)
+        skipped.push(words.slice(i - 2, i + 2).join(''))
+    })
+    expect({ depth, skipped }).toEqual({ depth: 0, skipped: [] })
   })
 })

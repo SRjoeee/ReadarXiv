@@ -7632,7 +7632,10 @@ states, for each, what TeX knows (layout/marks.mjs POINTS_TEX); one move of the 
   (`\caption{\label{f} Text`, 244 of the 5,676 captions written in the sources of 465 papers) takes out the space after it
   where a space stands before it, which a point between the two hid (2509.01408v1: a space more, a line broken elsewhere);
   `\xspace` last in it looks at the token after it, and looks past the end's macro at the one it would have met (made a token
-  it adds no space before, a caption of a class that measures `\hbox{#1: #2}` lost the space the original has); and a maker
+  it adds no space before, a caption of a class that measures `\hbox{#1: #2}` lost the space the original has), its words kept
+  out of the hook's conditional: where the package is not loaded TeX skips that branch, counting the conditionals in it by what
+  each token means, and `\@let@token` means what the preamble looked ahead at last, an `\else` after amsthm's `\newtheorem`
+  (two errors more in the marked compile), a `\fi` (three) or an `\if` (no PDF at all); and a maker
   that leaves its separator out of a caption with no text asks that of the text's tokens, caption.sty by `\caption@if@empty`,
   amsart by what stands after the first: an empty text is handed on with no point in it. Whether it is empty is asked of its
   spelling (`\detokenize`), and no token of the author's stands in a conditional, which would run it: a group first in the
