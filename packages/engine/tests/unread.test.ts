@@ -376,4 +376,27 @@ describe('a caption no source unit is', () => {
       [],
     )
   })
+  it('keeps a link over a number with the letter set against it, and no link that parts a word otherwise', () => {
+    const say = (words: string) => ({
+      lines: [[`Figure 1: ${words}`]] as Case['lines'],
+      points: [
+        ['fs1', 0],
+        ['ka1', 0],
+        ['fe1', 1],
+      ] as Case['points'],
+      ends: [1],
+    })
+    /** the made caption's words, a link over its glyphs `at` to `to` (the last one aside) */
+    const linked = (words: string, at: number, to: number) =>
+      run({
+        ...say(words),
+        annotations: [{ rect: [72 + 6 * at, 685, 72 + 6 * to, 697], url: 'https://example.org/ours' }],
+      }).made.map((m) => m.said)
+    expect(linked('As in Fig. 5a and on.', 21, 22)).toEqual(['Figure 1: As in Fig. <5a> and on.'])
+    expect(linked('As in Fig. S12 and on.', 22, 24)).toEqual(['Figure 1: As in Fig. <S12> and on.'])
+    expect(linked('As in Fig. 5 and on.', 21, 22)).toEqual(['Figure 1: As in Fig. <5> and on.'])
+    // (a class's margin stamp over a word's first letter)
+    expect(linked('As in Fig. 5a and on.', 24, 25)).toEqual([])
+    expect(linked('The 5th of ours.', 14, 15)).toEqual([])
+  })
 })

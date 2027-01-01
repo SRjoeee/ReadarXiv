@@ -8,6 +8,7 @@ import { claimInk, type InkGlyph, type InkLink, type InkPage, inkUnitsOf, type T
 import { regionMask } from '../ink.ts'
 import type { InstrumentUnit } from '../instrument.ts'
 import { type LedgerPage, ledgerOf, type TodayOwn, type TodayPiece, type TodayUnit } from './ledger.ts'
+import { WORD_GAP } from './trails.ts'
 
 /** the glyphs of one such whole that print something, by their index on their page (1-based): its words', and the number before
  *  them, its label */
@@ -21,11 +22,10 @@ export interface Unread {
 const ONE_PLAIN = /^\\[A-Za-z@]+\s*\{([^\\{}]+)\}$/u
 const printed = (s: string) => s.normalize('NFKC').replace(/\s+/g, '').replace(/[‘’]/g, "'")
 
-/** the heading the ink before a unit's text is, an element's of no piece after the unit's label (`held`: each glyph's page, index,
- *  character and whether it is the label's), or null: the unit a paragraph whose first piece that prints is a macro's call of one
- *  argument, plain words, and the ink that argument character for character, and at most one mark that
- *  ends a sentence more. That mark or the label tells a heading from a word of the sentence (`\ac{PD}`). Known limit: a macro
- *  that adds a stop to a word of the sentence (`\honor{Dr} Smith`) */
+/** the heading the ink before a unit's text is (`held`: each glyph's page, index, character and whether it is the label's), or
+ *  null: the unit a paragraph whose first piece that prints is a macro's call of one argument, plain words, and the ink that
+ *  argument character for character, and at most one mark that ends a sentence more. That mark or the label tells a heading from
+ *  a word of the sentence (`\ac{PD}`). Known limit: a macro that adds a stop to a word of it (`\honor{Dr} Smith`) */
 export function headingOf(
   unit: InstrumentUnit,
   held: readonly { page: number; g: number; u: string; label: boolean }[],
@@ -62,6 +62,20 @@ export function captionsOf(pages: readonly InkPage[], free: (page: number, g: nu
       return text.length && text.every((g) => free(i + 1, g)) ? [{ page: i + 1, text, label: [] }] : []
     })
   })
+}
+
+/** a page's links, each with the letter set against a number it holds ("5" of "Fig. 5a", a figure's part), so that its group parts
+ *  no word, which the ink units' maker makes none of */
+const withLetters = (links: readonly InkLink[], G: readonly InkGlyph[]): InkLink[] => {
+  const against = (g: number, h: number) => {
+    const [a, b] = [G[Math.min(g, h)], G[Math.max(g, h)]]
+    if (!a || !b || !/\p{N}/u.test(G[g]!.u) || !/^\p{L}$/u.test(G[h]!.u)) return false
+    return b.x0 > a.x0 && b.x0 - a.x1 <= WORD_GAP * Math.max(a.size, b.size)
+  }
+  return links.map(({ src, pts }) => ({
+    src,
+    pts: new Set([...pts].flatMap((g) => [g, ...[g - 1, g + 1].filter((h) => against(g, h))])),
+  }))
 }
 
 /** the unit `u` cut of a whole's words `c` holds all its ink and parts none of it: each glyph once; no two glyphs, one set over the
@@ -114,21 +128,20 @@ export function unreadUnits(
     (pg.glyphs ?? []).map((x, g) => (words[i]!.has(g) || !/\S/u.test(x.u ?? '') ? null : 'u')),
   )
   const cut = ledgerOf(pages as readonly LedgerPage[], { glyphs }).lines.map((l) => ({ ...l, cls: 'orphan' as const }))
+  const links = o.links?.map((l, i) => l && withLetters(l, pages[i]!.glyphs ?? [])) ?? null
   for (const c of found) {
     const i = c.page - 1
     const pg = pages[i]! as InkPage & { boxAt: ArrayLike<number> }
-    const mine = new Set(c.text)
-    const lines = cut.filter((l) => l.page === c.page && l.gs.some((g) => mine.has(g)))
-    const [u] = inkUnitsOf(pages, { lines }, { units: o.units, from: o.from + out.length, links: o.links })
+    const all = new Set([...c.label, ...c.text])
+    const lines = cut.filter((l) => l.page === c.page && l.gs.some((g) => all.has(g)))
+    const [u] = inkUnitsOf(pages, { lines }, { units: o.units, from: o.from + out.length, links })
     if (!u || o.kept(u.pieces)) continue
-    if (!holdsWhole(u, c, pg.glyphs!, o.annotations?.[i] ?? [], o.links?.[i] ?? [])) continue
+    if (!holdsWhole(u, c, pg.glyphs!, o.annotations?.[i] ?? [], links?.[i] ?? [])) continue
     const label = c.label.map((g): [number, number] => [c.page, g])
     u.glyphs.text.push(...label)
     u.glyphs.label = [...(u.glyphs.label ?? []), ...label]
-    const claimed = { glyphs: [...own.glyphs], boxes: [...own.boxes] }
-    claimed.glyphs[i] = [...own.glyphs[i]!]
-    claimed.boxes[i] = [...own.boxes[i]!]
-    for (const g of [...c.label, ...c.text]) claimed.glyphs[i]![g] = null
+    const freed = own.glyphs[i]!.map((o, g) => (all.has(g) ? null : o))
+    const claimed = { glyphs: own.glyphs.with(i, freed), boxes: own.boxes.with(i, [...own.boxes[i]!]) }
     claimInk(claimed, [u], pages)
     const among = claimed.boxes[i]!.slice(pg.boxAt[c.text[0]!], pg.boxAt[c.text.at(-1)!])
     if (among.some((w) => w !== `u${u.id}` && w !== `u${u.id}.p`)) continue
