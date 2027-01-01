@@ -10337,17 +10337,20 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   reader keeps the call one placeholder, makes Foo a unit. No sentence is parted by it: the item's words were a unit
   beginning with that placeholder before, Foo the original's ink, and the same words are sent now. 2608.01465v1's three
   (`\item \unbar{upper-line}:`) are heads of their items.
-  Measured on the 146 papers of the development set with a candidate, both engines over the same compiles: 152 units in 12
-  papers, 102 headings of eight macros and 50 captions, each read against its page, none cut short, joined to another text or
-  no text; the 72,069 members there were keep their text, glyphs, place and flows. On 349 papers the rules had not seen, 61
-  units in 16: 29 headings of five macros in 5 papers and 32 captions, 7 of them parts of a figure named by a formula alone,
-  which the engine sends from the source too; none cut short or joined, and the 139,152 members as they were. What the
-  paragraph laid after its heading costs, over the 1,700 places of the 8 papers with such headings, by the widths of three
-  stand-ins: a Chinese one, 1 paragraph no longer grown with its page (12.25 to 11.96 pt, its original's size); an alphabet
-  at 0.42 em a letter, 27 so and 27 set larger; none under its original's size. At 0.62 em, a translation much longer than
-  its original, 10 are 0.25 to 0.9 pt smaller than before and under the original's size, the heading shrunk to its line and
-  its paragraph tied to it, as with every run-in head. No ink meets another's at any of them. Laid from the original's start
-  instead, the Chinese left more than 2 em empty after 58 of the 102 headings, 9.5 em at most.
+  Measured on 495 papers, both engines over the same compiles: the 146 of the development set with a candidate, and 349 the
+  rules had not seen when they were first frozen (the review's findings changed them after). 213 units in 28 papers: 131
+  headings of 12 macros in 13 papers and 82 captions in 16, each read against its page, none cut short, joined to another
+  text or no text; 7 of the captions are parts of a figure named by a formula alone, which the engine sends from the source
+  too. The 211,207 members there were keep their text, glyphs, place, lines, columns and kind, and every unit sent before is
+  sent as it was; 131 paragraphs are laid after their headings, and 33 links to figures and tables of 8 papers gain a target,
+  no target or float's box moving. What the paragraph laid after its heading costs, over the about 6,960 places of the 28
+  papers, by the widths of three stand-ins: a Chinese one, 1 place no longer grown with its page (12.25 to 11.96 pt, its
+  original's size); an alphabet at 0.42 em a letter, 28 so and 45 set larger; none under its original's size. At 0.62 em, a
+  translation much longer than its original, 12 are 0.25 to 0.9 pt smaller than before and under the original's size, the
+  heading shrunk to its line and its paragraph tied to it, as with every run-in head. No ink meets another's at any of them
+  that did not before. Laid from the original's start instead, the Chinese left more than 2 em empty after 58 of the
+  development set's 102 headings, 9.5 em at most. All of it is read after TeX, in locate: the stored instrument's key does
+  not move with it, nor does `PIPELINE_VERSION` (§18.131).
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the
