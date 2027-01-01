@@ -72,10 +72,9 @@ export function captionsOf(pages: readonly InkPage[], free: (page: number, g: nu
         para = (at === from && para) || starts.some((q) => q.glyph === at && q.box === box)
         from = at
       } else if (from >= 0 && at > from) {
-        const text: number[] = []
-        for (let g = from; g < at; g++) if (/\S/u.test(G[g]!.u ?? '')) text.push(g)
-        const mine = (g: number) => free(i + 1, g) && !code.some((r) => g >= r.from && g < r.to)
-        if (is === (para ? 'end' : 'out') && text.length && text.every(mine))
+        const told = is === (para ? 'end' : 'out')
+        const text = told ? [...G.keys()].slice(from, at).filter((g) => /\S/u.test(G[g]!.u ?? '')) : []
+        if (text.length && text.every((g) => free(i + 1, g) && !code.some((r) => g >= r.from && g < r.to)))
           out.push({ page: i + 1, text, label: [], kind: 'caption', ...(para ? {} : { row: true as const }) })
         from = -1
       }

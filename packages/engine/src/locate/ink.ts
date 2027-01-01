@@ -441,9 +441,10 @@ export function inkOf(o: InkInput): {
   )
 
   // (the headings and the captions no source unit is, of the ink no unit above has: cut, claimed and made as ink units, stated last)
-  const keptAt = new Set(kept.flatMap((u) => u.glyphs.text.map(([p, g]) => `${p}|${g}`)))
+  const global = (p: number, g: number) => (m.offA[p - 1] as number) + g
+  const keptAt = new Set(kept.flatMap((u) => u.glyphs.text.map(([p, g]) => global(p, g))))
   const free = (p: number, g: number) =>
-    own.glyphs[p - 1]![g] === null && ledgerOwn[p - 1]![g] === null && !keptAt.has(`${p}|${g}`)
+    own.glyphs[p - 1]![g] === null && ledgerOwn[p - 1]![g] === null && !keptAt.has(global(p, g))
   const unread = unreadUnits(pages, own, [...(o.headings ?? []), ...captionsOf(pages, free)], {
     from: base + ink.length,
     links,
@@ -452,7 +453,6 @@ export function inkOf(o: InkInput): {
 
   // ---- the units, in the instrument's shape (InstrumentUnit)
   const made: Made[] = []
-  const global = (p: number, g: number) => (m.offA[p - 1] as number) + g
   for (const u of [...ink, ...unread]) {
     const e = u.echo
     const echoed = e === null ? null : e < base ? ins.units[e]! : made[e - base]!.unit

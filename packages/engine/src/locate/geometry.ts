@@ -793,14 +793,8 @@ function standsAsDrawn(
 export function frameMeasures(w: Work): void {
   const { inkA, gA, framesA } = w.ix
   const { members, units } = w
-  columnsAndMeasures(
-    members,
-    field(w, 'readBy'),
-    inkA,
-    gA,
-    (mem) => (mem.unit >= 0 ? units[mem.unit]?.cell?.table : undefined),
-    framesA,
-  )
+  const tableOf = (mem: Member) => (mem.unit >= 0 ? units[mem.unit]?.cell?.table : undefined)
+  columnsAndMeasures(members, field(w, 'readBy'), inkA, gA, tableOf, framesA)
 }
 
 export function rooms(w: Work): void {

@@ -409,24 +409,58 @@ describe('a caption no source unit is', () => {
     expect(para.made).toEqual([made('Figure 1. Caption')])
     expect(para.L.flows).toEqual([[0], [1], [2]])
     expect(para.sources[1]!.join).toBeUndefined()
-    // (the text before it on the row, its paragraph's end between the two)
-    const after = run({
-      lines: [[{ text: said, x: 72, y: 655 }, 1, T], [{ text: 'Figure 1. Caption', x: 200, y: 655 }]],
-      units: [unitOf('para', [text(said)])],
-      points: [
-        ['fs2', 1],
-        ['ka1', 1],
-        ['fe2', 2],
-      ],
-      ends: [0, 1],
-    })
-    expect(after.made).toEqual([made('Figure 1. Caption')])
-    expect(after.L.flows).toEqual([[0], [1], [2]])
+    // (the text before it on the row, its paragraph's end between the two or stated nowhere)
+    for (const ends of [[0, 1], [0]]) {
+      const after = run({
+        lines: [[{ text: said, x: 72, y: 655 }, 1, T], [{ text: 'Figure 1. Caption', x: 200, y: 655 }]],
+        units: [unitOf('para', [text(said)])],
+        points: [
+          ['fs2', 1],
+          ['ka1', 1],
+          ['fe2', 2],
+        ],
+        ends,
+      })
+      expect(after.made).toEqual([made('Figure 1. Caption')])
+      expect(after.L.flows).toEqual([[0], [1], [2]])
+    }
     const titled = run(beside('abstract', true))
     expect(titled.L.members.slice(2).map((m) => [m.kind, m.name])).toEqual([
       ['name', 'abstract'],
       ['caption', undefined],
     ])
+  })
+  it('stands apart from the caption of the float beside it, whether the text over the two tells the page’s columns or not', () => {
+    // (a page of two columns, its text over them in two boxes side by side, of two lines or of three, and a figure in each column)
+    const said = ['Figure 1: Training on success A', 'Figure 2: Training on success B']
+    for (const rows of [2, 3]) {
+      const over = [72, 290].flatMap((x) =>
+        Array.from({ length: rows }, (_, k) => ({ text: `Short text ${x} ${k}`, x, y: 712 - 12 * k })),
+      )
+      const n = over.length - 1
+      const { made: two, L } = run({
+        first: { line: over[0]!, unit: unitOf('para', [text(over[0]!.text)]) },
+        lines: [
+          ...over.slice(1).map((l, k): Case['lines'][number] => [l, k + 1, T]),
+          [{ text: 'X', x: 160, y: 672, form: true }],
+          [{ text: said[0]!, x: 72, y: 655 }],
+          [{ text: 'X', x: 380, y: 672, form: true }],
+          [{ text: said[1]!, x: 276, y: 655 }],
+        ],
+        units: over.slice(1).map((l) => unitOf('para', [text(l.text)])),
+        points: [
+          ['fs1', n],
+          ['ka1', n + 1],
+          ['fe1', n + 2],
+          ['fs3', n + 2],
+          ['ka2', n + 3],
+          ['fe3', n + 4],
+        ],
+        ends: over.map((_, k) => k),
+      })
+      expect(two).toEqual(said.map((t) => made(t)))
+      expect(L.flows).toEqual(L.members.map((m) => [m.ord]))
+    }
   })
   it('says nothing of its page’s columns: three short ones on either side of a page of one column', () => {
     const wide = 'Body words of ours over the whole of the one column of it.'
@@ -459,6 +493,16 @@ describe('a caption no source unit is', () => {
     })
     expect(labelled.made).toEqual([plain('Algorithm 1:')])
     expect(labelled.L.flows).toEqual([[0], [2, 1]])
+    const before = run({
+      first: {
+        line: { text: 'Figure 1. Caption', x: 72, y: 660 },
+        unit: unitOf('caption', [text('Figure 1. Caption')]),
+      },
+      lines: [[{ text: 'Additional details.', x: 180, y: 660 }, 1, T]],
+      units: [unitOf('para', [text('Additional details.')])],
+      ends: [1],
+    })
+    expect(before.L.flows).toEqual([[0, 1]])
   })
   it('leaves a block kept as written its ink: a listing’s name after its label', () => {
     refused({

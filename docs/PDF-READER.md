@@ -10313,8 +10313,12 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
     read by the members the source and the page gave (`readBy`), a whole none of them. Setting every caption aside from the
     column count, old or new, was tried first, for a figure's small captions are poor evidence of a page's columns: over 812
     papers it changed the column of members on 90 pages of 57, 62 to TeX's own count and 27 away from it. And a caption made
-    so is of the kind `caption`, so body text on its row stands past it, as past the source's, and after a caption only a
-    caption stands in its flow: one in a box of one line has no paragraph's end to say so.
+    so is of the kind `caption`, so body text on its row stands past it, as past the source's, and it stands in no flow with
+    another member, as a cell and a figure's text do: it is whole, and read to its own end. (Two figures side by side on a
+    page whose columns the text did not tell had their captions laid as one line, the right one under the left figure.) The
+    captions the source gives keep their flows as they were. One reading still takes the whole's lines with the others': on a
+    page TeX states no frame of, and of too few lines to tell its measure, a line's room is the extent of all the page's
+    members, so an old line there may be given more width than it had.
   - **Its words are its own**: the ink units' rule that a unit of the same letters as another takes that one's words (§19.10)
     is not asked of it. Letters alone are compared, so 2609.35143v1's "Curated guidance." took a unit's "Curated guidance":
     its full stop was not sent, and stood after the translation as the original's own ".", where every other heading's is
@@ -10327,16 +10331,16 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   is the label alone: the label is translated, the title stays the original's, as it did; none of the 82 captions below is
   one. One line is what a caption in a box must be, and no proof that all on it is the caption: text a float sets beside it
   on that line, no point of TeX's between, would be taken with it. A caption's paragraph that ends in a box or a glue has no
-  stated end, and is not made. Body text and a caption right of it on one baseline, with no end of a paragraph between, are
-  one flow, the caption laid from where the translation before it ends, as with a caption of the source's: met nowhere in 812
-  papers, where the one member before a caption in its flow is the caption's own label (2608.01280v1's "Algorithm 1:"). TeX
-  states what would tell the two apart, the float's start (`fs<n>`), which stands between that text and the caption and never
-  between a caption and its label. A macro that adds a stop to a word of the sentence (`\honor{Dr} Smith`) is taken for a
-  heading; the papers measured hold none. And a list's mark (`\item`'s "1.", "–", "•", "(a)") is a label by its form, as a
-  heading's number is, for the source reader does not say which units begin an item: `\item \tool{Foo} is a …`, where the
-  reader keeps the call one placeholder, makes Foo a unit. No sentence is parted by it: the item's words were a unit
-  beginning with that placeholder before, Foo the original's ink, and the same words are sent now. 2608.01465v1's three
-  (`\item \unbar{upper-line}:`) are heads of their items.
+  stated end, and is not made. A caption's maker of the paper's own that ends no paragraph after the caption, its table set
+  in the same paragraph, is taken with the table: TeX states no end of the caption there, the table's words and numbers are
+  sent as its text, and the numbers leave their columns. Neither the 82 captions below nor the 736 judged above hold one; a
+  point TeX would set at the caption's end is what would tell it, a change of the marks and of every stored compile, left
+  until a paper needs it. A macro that adds a stop to a word of the sentence (`\honor{Dr} Smith`) is taken for a heading; the
+  papers measured hold none. And a list's mark (`\item`'s "1.", "–", "•", "(a)") is a label by its form, as a heading's
+  number is, for the source reader does not say which units begin an item: `\item \tool{Foo} is a …`, where the reader keeps
+  the call one placeholder, makes Foo a unit. No sentence is parted by it: the item's words were a unit beginning with that
+  placeholder before, Foo the original's ink, and the same words are sent now. 2608.01465v1's three (`\item
+  \unbar{upper-line}:`) are heads of their items.
   Measured on 495 papers, both engines over the same compiles: the 146 of the development set with a candidate, and 349 the
   rules had not seen when they were first frozen (the review's findings changed them after). 213 units in 28 papers: 131
   headings of 12 macros in 13 papers and 82 captions in 16, each read against its page, none cut short, joined to another

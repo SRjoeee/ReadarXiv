@@ -385,7 +385,7 @@ export function frameTurned(w: Work, held: readonly Held[]): Located['frames'] {
     const own = mem.turned.map(([ap, aj]) => turnedStyleGlyph(inkA.pages[ap - 1]!.turned![aj]!))
     const txt = own.filter((g) => /\S/.test(g.u))
     const source = unit && unit.name === undefined ? sourceText(unit.content) : null
-    const caps = fakedCaps(txt, source, mem.unit >= w.ix.ins.units.length)
+    const caps = fakedCaps(txt, source, mem.kind.startsWith('ink'))
     const read = unitSize(caps.small.size ? txt.filter((g) => !caps.small.has(g)) : txt)
     const size = read ?? mostOf(txt.map((g) => r2(g.size))) ?? 10
     const { upper: _upper, ...read0 } = styleOf(own, size, source)
