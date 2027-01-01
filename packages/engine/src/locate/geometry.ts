@@ -87,6 +87,22 @@ export function lineGeometry(w: Work, owned: Claims): void {
       const b = inkA.pages[ap - 1]!.boxes
       return { page: ap, x0: b[4 * ai]!, y0: b[4 * ai + 1]!, x1: b[4 * ai + 2]!, y1: b[4 * ai + 3]! }
     })
+  /** a line's extent with its boxes on its page, one ink with its glyphs: the extent of both, the crop the reader draws */
+  const over = <T extends { page: number; x0: number; x1: number; bottom: number; top: number }>(
+    L0: T | undefined,
+    boxes: readonly RowBox[],
+  ): T | undefined => {
+    if (!L0) return undefined
+    const L = { ...L0 }
+    for (const b of boxes)
+      if (b.page === L.page) {
+        L.x0 = Math.min(L.x0, b.x0)
+        L.x1 = Math.max(L.x1, b.x1)
+        L.bottom = Math.min(L.bottom, b.y0)
+        L.top = Math.max(L.top, b.y1)
+      }
+    return L
+  }
   // (each B glyph's region by B's brackets, own/stream.ts regionsOf's: a float's depth, a column's body or not; read once a page)
   const regionsB = new Map<number, Int32Array>()
   const regionB = (b: number): number => {
@@ -665,10 +681,17 @@ export function lineGeometry(w: Work, owned: Claims): void {
       stateSet(el, classOf.get(id)?.cls ?? p.kind, set, outsidePiece.has(key))
       mem.elements.push([id, el])
     }
-    // its trail (phase 2, trails.ts): an element of no piece, its ink a crop's, its text its glyphs'
-    const tr = mem.els.get(TRAIL)
-    if (tr?.length) {
-      const L = cutLines(tr, atA)[0]
+    // its trail (phase 2, trails.ts): an element of no piece, its ink a crop's, its text its glyphs'; its boxes one ink with
+    // them, and a trail of boxes alone on its member's last glyph's baseline
+    const tr = mem.els.get(TRAIL) ?? []
+    const trBoxes = boxesOf_(mem.elBoxes.get(TRAIL) ?? [])
+    if (tr.length || trBoxes.length) {
+      const b0 = trBoxes[0]
+      const L = over(
+        cutLines(tr, atA)[0] ??
+          (b0 && { ...b0, bottom: b0.y0, top: b0.y1, base: r2(gA(m.bToA[mem.bLast] as number).y) }),
+        trBoxes,
+      )
       if (L)
         mem.elements.push([
           TRAIL,
@@ -685,16 +708,7 @@ export function lineGeometry(w: Work, owned: Claims): void {
     if (mem.label.length) {
       const L0 = cutLines(mem.label, atA)[0]
       const lg = mem.label.map(gA)
-      // (its boxes on its line, one ink with its glyphs: the extent of both, the crop the reader draws)
-      const L = L0 && { ...L0 }
-      if (L)
-        for (const b of boxesOf_(mem.labelBoxes ?? []))
-          if (b.page === L.page) {
-            L.x0 = Math.min(L.x0, b.x0)
-            L.x1 = Math.max(L.x1, b.x1)
-            L.bottom = Math.min(L.bottom, b.y0)
-            L.top = Math.max(L.top, b.y1)
-          }
+      const L = over(L0, boxesOf_(mem.labelBoxes ?? []))
       if (L) {
         // (the line of its own it stands on, by an element's rule: a footnote's mark raised over the row it shares with the note
         // before stands on that row, its first line)
@@ -1222,28 +1236,14 @@ function elementsOfGroups(
 export function groupBoxes(w: Work, claims: Claims): void {
   const { gA, pageA, inkA, paintedA, paintsA, m } = w.ix
   const { members, units } = w
-  // (each A page's boxes some member holds, by page: read once, when a member first has a box to state; a page's set kept once
-  // asked for, so that a box claimed below on a page no member held one on is held for the next member's groups)
-  let held: Map<number, Set<number>> | null = null
-  const heldOf = (p: number): Set<number> => {
-    if (!held) {
-      held = new Map()
-      const add = (l: readonly (readonly [number, number])[] | undefined) => {
-        for (const [ap, ai] of l ?? []) (held!.get(ap) ?? held!.set(ap, new Set()).get(ap)!).add(ai)
-      }
-      for (const x of members) {
-        add(x.textBoxes)
-        add(x.labelBoxes)
-        for (const l of x.elBoxes.values()) add(l)
-      }
-    }
-    return held.get(p) ?? held.set(p, new Set()).get(p)!
-  }
   for (const mem of members) {
     const unit = mem.unit >= 0 ? units[mem.unit]! : null
     if (!mem.located || !unit || unit.cell || mem.figure || unit.figure || mem.turned.length || !mem.text.length)
       continue
     if (!(unit.spans ?? []).length && !hasSpan(unit.content)) continue
+    // (a box some member holds is the ownership's to say, and each box read below is claimed with the member's text as it is
+    // read: held for the readings after it, this member's and the next one's)
+    const take = (p: number, b: number) => claims.take(mem, { textBoxes: [[p, b]] })
     const order = [...mem.text].sort((x, y) => x - y)
     const glyphs = order.map((a) => {
       const g = gA(a),
@@ -1306,12 +1306,11 @@ export function groupBoxes(w: Work, claims: Claims): void {
     const pageOf = (p: number) => {
       const page = inkA.pages[p - 1]
       if (!page) return null
-      return { page, held: paintedA.get(p) ?? [], paints: paintsA.get(p), taken: (b: number) => heldOf(p).has(b) }
+      return { page, held: paintedA.get(p) ?? [], paints: paintsA.get(p), taken: (b: number) => claims.boxTaken(p, b) }
     }
     const soulIds = new Set((unit.spans ?? []).filter(([, c]) => SOUL_TEXT.has(c.cmd ?? '')).map(([id]) => id))
     const boxes = groupBoxesOf(letters, both, edges, pageOf, els, elPaint, soulIds)
-    const taken = boxes.flatMap(([, , p, bs]) => bs.map((b): [number, number] => [p, b]))
-    for (const [p, b] of taken) heldOf(p).add(b)
+    for (const [, , p, bs] of boxes) for (const b of bs) take(p, b)
     // (soul's groups whose box that reading did not state: their ground, painted a syllable and a space at a time (group-boxes.ts
     // groupGroundsOf), stated with the group where it is the group's beyond doubt, and claimed with the unit's text wherever a
     // reader sees it)
@@ -1326,11 +1325,7 @@ export function groupBoxes(w: Work, claims: Claims): void {
           new Map([...els].filter(([id]) => souls.has(id))),
         )
       : []
-    for (const [, , claimed] of grounds)
-      for (const [p, b] of claimed) {
-        taken.push([p, b])
-        heldOf(p).add(b)
-      }
+    for (const [, , claimed] of grounds) for (const [p, b] of claimed) take(p, b)
     // (a box round a soul group of one piece, `\colorbox{…}{\hl{x}}`, `\fbox{\hl{x}}`: that piece holds the box's whole text as the
     // box's own fill does, so the reading above counted it among the box's fills and stated no box. The groups it stated none
     // for are read again now that the piece is its group's, taken; soul's groups stay among them as the grounds inside a box,
@@ -1341,26 +1336,17 @@ export function groupBoxes(w: Work, claims: Claims): void {
         const [id, , p, bs] = again
         if (soulIds.has(id)) continue
         boxes.push(again)
-        for (const b of bs) {
-          taken.push([p, b])
-          heldOf(p).add(b)
-        }
+        for (const b of bs) take(p, b)
       }
     }
     // (a soul group's ground inside a box the reading stated, which that group's reading did not claim: the box's content,
     // erased with it)
-    for (const [, , p, , inside] of boxes)
-      for (const b of inside)
-        if (!heldOf(p).has(b)) {
-          taken.push([p, b])
-          heldOf(p).add(b)
-        }
+    for (const [, , p, , inside] of boxes) for (const b of inside) take(p, b)
     const spanBoxes = [
       ...boxes.map(([id, box]): [string, GroupBox] => [id, box]),
       ...grounds.flatMap(([id, box]): [string, GroupBox][] => (box ? [[id, box]] : [])),
     ]
     if (spanBoxes.length) mem.spanBoxes = spanBoxes
-    if (taken.length) claims.take(mem, { textBoxes: taken })
   }
 }
 
