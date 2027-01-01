@@ -18154,7 +18154,10 @@ lines) follows it, the original's with it off, translated with it on (the author
   the TeX gate (`lab/pdf/spikes/layout-marks-cases.mjs`, `ONLY=front`) holds that no line comes back at an environment's
   opening. Read again with the point unseen, the 465 stored compiles give every unit and every page's part as before; the
   block's stretch takes the heading in (spconf's in eight papers, Interspeech's in two), and each is the abstract's title as
-  before. A subtitle before the names is the title's. Where the title is drawn inside a pgf picture (a framed
+  before. A marked PDF made before that day still holds the point, and today's reader takes it for an ordinary point, so a
+  reading that runs to the next point can end at it. No code is kept for that, on one premise: a host keys a stored compile
+  by the digest of the compile's code (ARCHITECTURE §5), the digest moved with the marks, so each paper is compiled again
+  and no marked PDF of before is read by the code of after. A subtitle before the names is the title's. Where the title is drawn inside a pgf picture (a framed
   title box: 2604.14228v3's and alta's tcolorbox), the block is the rest of that picture, the frame TeX states its end, every unit
   inside keeping its kind and its run-in label (alta's "Abstract.", "Keywords:"). Its ink (the glyphs no unit owns in it, no
   figure's) is cut into ink units as before and each all of whose glyphs are the block's is of the names (`inknames`), a note's,
