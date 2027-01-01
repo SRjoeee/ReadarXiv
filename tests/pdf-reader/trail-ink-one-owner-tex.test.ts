@@ -97,7 +97,10 @@ of the page so that the block under the names is a paragraph of text.
  *  than the stem on each side and a point into it; `gap` two blocks 76 pt apart and then a rule over the white between them,
  *  off the line; `wide` the same page, the rule painted before the second block; `half` 6 pt, a ground 14 pt wide and a word
  *  longer than it, glued; `tier` 2 pt and a low block with a second block over it, 5 pt of white between the two; `far`
- *  2 pt, a block and then a rule 30 pt under it, within it across */
+ *  2 pt, a block and then a rule 30 pt under it, within it across, and 40 pt of white under its line; `late` 6 pt, a ground
+ *  14 pt wide, two letters of a word, a second ground 8 pt wide and the rest of the word, longer than both; `\inst{3}` a
+ *  ground under the letters ID and a raised letter, as wide as the three, and a word glued after them; `early` 6 pt, a
+ *  ground 14 pt wide and a second one 8 pt wide after it, both painted before a word longer than the two */
 const MARKS_CLASS = String.raw`\NeedsTeXFormat{LaTeX2e}
 \ProvidesClass{marks}[2027/01/01 a class of our own]
 \LoadClass{article}
@@ -117,8 +120,11 @@ const MARKS_CLASS = String.raw`\NeedsTeXFormat{LaTeX2e}
 \def\marks@wide#1{#1\kern2pt{\marks@g\rule{8pt}{8pt}}\kern27pt\marks@r\kern35pt{\marks@g\rule{8pt}{8pt}}}
 \def\marks@half#1{#1\kern6pt\rlap{\color{yellow}\rule[-2pt]{14pt}{13pt}}examiner}
 \def\marks@tier#1{#1\kern2pt\rlap{{\marks@g\rule{8pt}{4pt}}}{\color{blue!70!black}\rule[9pt]{8pt}{2pt}}}
-\def\marks@far#1{#1\kern2pt{\marks@g\rule{8pt}{8pt}}\llap{\smash{\color{blue!70!black}\rule[-30pt]{6pt}{0.65pt}}\kern1pt}}
-\def\inst#1{\ifcase#1\or\rlap{\color{yellow}\rule{18pt}{9pt}}ID\or\rlap{\marks@g\rule{18pt}{9pt}}{\color{white}ID}\fi}
+\def\marks@far#1{#1\kern2pt{\marks@g\rule{8pt}{8pt}}\llap{\smash{\color{blue!70!black}\rule[-30pt]{6pt}{0.65pt}}\kern1pt}\vadjust{\vskip40pt}}
+\def\marks@late#1{#1\kern6pt\rlap{\color{yellow}\rule[-2pt]{14pt}{13pt}}su\rlap{\color{yellow}\rule[-2pt]{8pt}{13pt}}rveyor}
+\def\marks@early#1{#1\kern6pt\rlap{{\color{yellow}\rule[-2pt]{14pt}{13pt}}{\color{orange}\rule[-2pt]{8pt}{13pt}}}explorer}
+\def\inst#1{\ifcase#1\or\rlap{\color{yellow}\rule{18pt}{9pt}}ID\or\rlap{\marks@g\rule{18pt}{9pt}}{\color{white}ID}\or
+  \setbox0\hbox{ID\textsuperscript{t}}\rlap{\color{yellow}\rule{\wd0}{11pt}}\unhcopy0 time\fi}
 \renewcommand{\author}[2][none]{%
   \g@addto@macro\marks@list{\noindent{\large\bfseries\csname marks@#1\endcsname{#2}}\par\vskip10pt}}
 \renewcommand{\maketitle}{{\LARGE\bfseries\noindent\@title\par}\medskip\marks@list\vspace{40pt}}
@@ -139,6 +145,9 @@ const MARKS_PAPER = String.raw`\documentclass{marks}
 \author[half]{Ulric Wetherby}
 \author[tier]{Winifred Zeller}
 \author[far]{Verity Yarrow}
+\author[late]{Barnaby Locke}
+\author{Xanthe Quill\inst{3}}
+\author[early]{Cordelia Finch}
 \begin{document}
 \maketitle
 Our own words of a first paragraph stand here, written for this case and for nothing else, long enough to fill two lines
@@ -600,23 +609,52 @@ describe.skipIf(!docker)('a mark is whole: a box over a box, the letters on a gr
     expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
   })
 
-  it('a ground under the first letters alone of the class’s word: the ground is the name’s, the word another member’s, whole', () => {
-    const { part, name, mine, last, word } = lineOf(made, 11)
-    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual([[`${name.ord}.1.e`, 1]])
+  it.each([
+    ['painted whole before the word', 11, 'examiner', 1],
+    ['its second part painted between two letters of the word', 14, 'surveyor', 2],
+    ['both its parts painted before the word', 16, 'explorer', 2],
+  ])('a ground under the first letters alone of the class’s word, %s, stays with its word: no member’s, the word another member’s, whole', (_, i, text, n) => {
+    const { part, name, mine, last, word } = lineOf(made, i)
+    // (the letter the text goes on with lies on it: the text's ground, every part of it, left where TeX painted it)
+    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual(Array.from({ length: n }, () => [null, 0]))
     // (the word is glued, its first letter on the ground and its last one past it)
     const letters = made.pages[0]!.glyphs.filter((g) => Math.abs(g.y - last.y) < 1 && g.x0 > mine[0]!.box[0] - 0.5)
-    expect(letters.map((g) => g.u).join('')).toBe('examiner')
-    expect(letters[0]!.x1 < mine[0]!.box[2] && letters.at(-1)!.x0 > mine[0]!.box[2]).toBe(true)
+    expect(letters.map((g) => g.u).join('')).toBe(text)
+    expect(letters[0]!.x1 < mine[0]!.box[2] && letters.at(-1)!.x0 > mine.at(-1)!.box[2]).toBe(true)
     // (no letter of it is the name's: one member's text, every letter, and one unit says it whole)
     const its = new Set(word.map((g) => g.group))
     expect([word.length, its.size]).toEqual([8, 1])
     expect([...its][0]).toMatch(/^\d+\.1\.t$/)
     expect(Number([...its][0]!.split('.')[0])).not.toBe(name.ord)
-    const texts = made.units.flatMap((u) => u.content.flatMap((p) => (p.t === 'text' && /[a-z]*miner/.test(p.s) ? [p.s.trim()] : [])))
-    expect(texts).toEqual(['examiner'])
+    const texts = made.units.flatMap((u) => u.content.flatMap((p) => (p.t === 'text' && p.s.includes(text.slice(3)) ? [p.s.trim()] : [])))
+    expect(texts).toEqual([text])
     const page = laid(made, part, 1)
     expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
-    expect(cropsOver(page, mine[0]!.box)).toEqual([drawn(page, name.ord, mine).crop])
+    // (no crop draws the ground: it is painted once, where it stood, under the word said again)
+    for (const b of mine) expect(cropsOver(page, b.box)).toEqual([])
+  })
+
+  it('letters on a ground the paper writes after the name, a raised one among them and a word glued after: that piece’s, all of it, drawn once', () => {
+    const { part, name, mine, capitals, word, member, last } = lineOf(made, 15)
+    const piece = made.units.find((u) => u.id === name.text)!.content.flatMap((p) => (p.t === 'el' ? [p.id] : []))
+    expect(piece.length).toBe(1)
+    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual([[`${name.ord}.1.e`, 1]])
+    // (what TeX glued to the name is the name's as the glyph rule says, the ground it stands on with it: the two letters, the
+    // raised one on the ground too, and the word after it, no gap before it; no unit is made of any of it)
+    expect(`${capitals.map((g) => g.u).join('')} ${word.map((g) => g.u).join('')}`).toBe('ID time')
+    const [x0, , x1] = mine[0]!.box
+    const raised = made.pages[0]!.glyphs.flatMap((g, j) =>
+      g.u === 't' && g.y - last.y > 1 && g.y - last.y < last.size && g.x0 > x0 && g.x1 < x1 + 0.5 ? [made.groups[0]!.glyphs[j] ?? null] : [],
+    )
+    expect(raised.length).toBe(1)
+    expect([...new Set([...capitals, ...word].map((g) => g.group).concat(raised))]).toEqual([`${name.ord}.1.e`])
+    expect([[...member.elBoxes.keys()], [...member.els].map(([id, l]) => [id, l.length])]).toEqual([piece, [[piece[0], 7]]])
+    expect(made.units.filter((u) => u.kind !== 'author' && u.content.some((p) => p.t === 'text' && /\b(ID|time)\b/.test(p.s)))).toEqual([])
+    const page = laid(made, part, 1)
+    const d = drawn(page, name.ord, mine)
+    expect({ state: d.state, piece: (d.crop as { piece?: string } | undefined)?.piece }).toEqual({ state: 'laid', piece: piece[0] })
+    expect(cropsOver(page, mine[0]!.box)).toEqual([d.crop])
+    expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
   })
 
   it('a block over a block, 5 pt of white between the two, less than a line: both are the name’s, drawn once in one crop', () => {

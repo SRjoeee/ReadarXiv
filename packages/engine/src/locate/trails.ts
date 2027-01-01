@@ -120,15 +120,12 @@ export function claimTrails(w: Work, claims: Claims): void {
         }
     let prev = boxEnd > last.x1 ? { ...last, x1: boxEnd } : last
     const trail: number[] = []
-    // (the boxes TeX painted in it, A's [page, index] and B's [page index, box index] of each, and where the leftmost begins)
-    const boxes: [ap: number, ai: number, p: number, x: number][] = []
-    let left = Number.POSITIVE_INFINITY
+    // (the boxes TeX painted in it, A's [page, index] and B's [page index, box index] of each, and the trail's length at each)
+    const boxes: [ap: number, ai: number, p: number, x: number, n: number][] = []
     let apart = false
     let glued = 0
-    // (the marks the trail opens with, one after the other: its scripts, and every glyph before a box TeX painted in it; and
-    // the marks kept before the word that stands on a box, while one is read)
+    // (the marks the trail opens with, one after the other: its scripts, and every glyph before a box TeX painted in it)
     let scripts = 0
-    let word = -1
     const run = runEndOf(mem)
     let call = run ? run.at : -1
     // (the list's end: every free ink glyph before it on the member's last line, else the glue rule)
@@ -150,11 +147,14 @@ export function claimTrails(w: Work, claims: Claims): void {
     // ORCID icon a class draws after the name, no glyph), up to the box of the next author's call or of any unit's mark or
     // bracket after its end point, which the next author's ink is.
     // A box is a mark as a script is, and is never cut: what stands before it stays with it whatever follows (a comma between
-    // two icons), and a letter after it is the text going on unless its word lies on a box taken, every glyph of it, the
-    // mark's own letters (the ID of a badge on its ground), kept as a script is; a word with one glyph past its ground is
-    // the text's whole. `meets`: ink and a box taken overlap, each edge `t` further across and `u` further up and down (a
-    // box: a word's gap, WORD_GAP of the name's size, and that size); given its far edges first, ink lies on one: it passes no
-    // edge of it by a word's gap)
+    // two icons), and a glyph on it is kept as a script is (a badge's number). Whose a letter is, no box says: the glyph rule
+    // below alone (glued to the name or a script of its line, the member's; past a gap, or past a box that stands between
+    // the two, the text going on, where the walk ends). The letter the walk ends at says whose a box is: one it lies on is
+    // the ground TeX painted under that text (a word's colour), given back with every box taken after it and the trail cut
+    // to where it stood, so that a ground and its letters travel together (a badge's ID glued to the name) or stay together.
+    // `meets`: the first box taken that ink overlaps, each edge `t` further across and `u` further up and down (a box: a
+    // word's gap, WORD_GAP of the name's size, and that size), -1 where none; given its far edges first, ink lies on that
+    // box: it passes no edge of it by a word's gap)
     const pB = (pageB[mem.bLast] as number) - 1
     const oB = m.offB[pB] as number
     const pg = B.pages[pB]!
@@ -167,7 +167,7 @@ export function claimTrails(w: Work, claims: Claims): void {
     let xb = (pg.boxAt[mem.bLast - oB] as number | undefined) ?? to
     const bx = inkA.pages[(pageA[end] as number) - 1]!.boxes
     const meets = (x0: number, y0: number, x1: number, y1: number, t: number, u = t) =>
-      boxes.some(
+      boxes.findIndex(
         ([, i]) =>
           x0 < (bx[4 * i + 2] as number) + t &&
           y0 < (bx[4 * i + 3] as number) + u &&
@@ -181,12 +181,10 @@ export function claimTrails(w: Work, claims: Claims): void {
         if (!(isPath(kind) || isImage(kind)) || ap !== pageA[end] || (ins.boxes[pB]?.unit[xb] ?? -1) >= 0) continue
         const ai = m.boxIndex[pB]![xb] as number
         const [x0, y0, x1, y1] = [0, 1, 2, 3].map((q) => bx[4 * ai + q] as number) as [number, number, number, number]
-        const met = meets(x0, y0, x1, y1, WORD_GAP * last.size, last.size)
+        const met = meets(x0, y0, x1, y1, WORD_GAP * last.size, last.size) >= 0
         if (x0 < last.x0 || ((y0 >= last.top || y1 <= last.bottom) && !met)) continue
-        boxes.push([ap, ai, pB, xb])
-        left = Math.min(left, x0)
-        ;[scripts, word] = [trail.length, -1]
-        apart = true
+        boxes.push([ap, ai, pB, xb, trail.length])
+        scripts = trail.length
       }
       if (!(b < NB && pageB[b] === pageB[mem.bLast] && (unitB[b] as number) < 0)) break
       if (call >= 0) {
@@ -213,21 +211,20 @@ export function claimTrails(w: Work, claims: Claims): void {
       // right after it, and every one after that before any other glyph: a run of marks, whole past a thin space inside it)
       const script = scriptOn(text, g) !== 0
       const on = meets(g.ix1, g.top, g.ix0, g.bottom, WORD_GAP * g.size)
-      if (on && (wide || word < 0)) word = scripts
-      if ((script && scripts === trail.length) || on) scripts = trail.length + 1
+      if (on < 0 && boxes.at(-1)?.[4] === trail.length) apart = true
+      if ((script && scripts === trail.length) || on >= 0) scripts = trail.length + 1
       if (wide || apart) {
         if (!AUTHOR_KINDS.has(mem.kind)) break
         if (!apart) glued = trail.length
-        if (!script && !on && lettersIn(g.u) > 0) {
+        if (!script && lettersIn(g.u) > 0) {
           // (CHANGED: cut back to the glued part, or to the run of scripts, whichever is longer: marks TeX set as a script are
-          // no text of the sentence that goes on after them, whatever follows: REVTeX's "Bob Ray,¹,²,³ and Cy Day⁴"; to before
-          // the word it goes on, where that word began on a box)
-          trail.length = Math.max(glued, wide || word < 0 ? scripts : word)
+          // no text of the sentence that goes on after them, whatever follows: REVTeX's "Bob Ray,¹,²,³ and Cy Day⁴"; on a
+          // box taken, to before that box, its ground, which goes back with the boxes after it)
+          trail.length = on < 0 ? Math.max(glued, scripts) : boxes.splice(on)[0]![4]
           break
         }
         apart = true
       }
-      if (!on) word = -1
       trail.push(a)
       prev = g
     }
@@ -279,7 +276,7 @@ export function claimTrails(w: Work, claims: Claims): void {
     // where the kept ink begins, its leftmost box or its first glyph. Read once, here: the run's first piece is laid where the
     // translation sets it, glued there as a piece is)
     const g0 = trail.length ? gA(trail[0] as number) : undefined
-    const gap = Math.min(left, g0?.x0 ?? left) - boxEnd
+    const gap = Math.min(g0?.x0 ?? Number.POSITIVE_INFINITY, ...boxes.map(([, i]) => bx[4 * i] as number)) - boxEnd
     const wide = gap > WORD_GAP * Math.max(g0?.size ?? 0, last.size)
     if (wide && !pieces.length && call < 0) trailSep.set(mem.ord, r2(gap))
   }
