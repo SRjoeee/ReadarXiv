@@ -1151,14 +1151,15 @@ only how it meets the rest of the extension.
   the paper opened, a stored instrument taken or not, the bibliography, the marked compile with every argument it is given,
   and what is stored of it (`plan.ts` `storedInstrumentOf`); `prepareFront` hands it the units as a function and states the
   instrument after it. The two halves' orchestration is `prepare.ts`'s, so a change of it keys nothing anew.
-  **The marked compile is made pass by pass** (`compile/paper.ts` `passesOf`). The
-  first pass is a draft (no PDF), every later one sets the whole page (graphicx's draft line made the drivers' hooks), each given
-  what the passes before it wrote, the bibliography's own pass's files into the first; the first pass that writes back the files
-  it was given is the marks' PDF, the log and B at once. Which pass settles is not known before it runs, and no predictor is
-  used: a paper of three passes whose full pass costs over about twice a draft pass costs more than drafts to the fixed point and
-  one full pass would. A compile is the paper where TeX came to its end with arXiv's pages; where it is not, it is made once more
-  without the marks on the lines TeX's errors name, and refused if that is not the paper either (PDF-READER §18.135). No other
-  request is made: no compile of the paper's own source, no latexmk, no fallback. The stored instrument is five objects:
+  **The marked compile is made pass by pass** (`compile/paper.ts` `passesOf`). The first pass is a draft (no PDF), every
+  later one sets the whole page (graphicx's draft line made the drivers' hooks, under pdfTeX with a blank pixel for each
+  bitmap: PDF-READER §19.7), each given what the passes before it wrote, the bibliography's own pass's files into the first;
+  the first pass that writes back the files it was given is the marks' PDF, the log and B at once. Which pass settles is not
+  known before it runs, and no predictor is used: a paper of three passes whose full pass costs over about twice a draft
+  pass costs more than drafts to the fixed point and one full pass would. A compile is the paper where TeX came to its end
+  with arXiv's pages; where it is not, it is made once more without the marks on the lines TeX's errors name, and refused
+  if that is not the paper either (PDF-READER §18.135). No other request is made: no compile of the paper's own source, no
+  latexmk, no fallback. The stored instrument is five objects:
   `b.pdf`, `log`, `probe.log` (the mark probe's raw log its answers were read from, so that a later reading of them needs
   no TeX), `plan`, `definitions` (`plan.ts` `INSTRUMENT_OBJECTS`), handed out by `prepare` and read back with the rest.
   **One front half, today's** (2026-11-09). A rebuilt front half (a typed source reader under TeX's definitions, a marks
