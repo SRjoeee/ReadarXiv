@@ -321,6 +321,41 @@ describe('an abstract takes no argument unless the paper defines it with one (a 
   })
 })
 
+describe('a note before a unit\'s first word is passed over: the start mark stands before that word (an abstract that began with a footnote in braces had none)', () => {
+  const dec = (b: Uint8Array | undefined) => new TextDecoder('latin1').decode(b)
+  const marked = (body: string) => dec(originalFiles(openPaper(new Map([['main.tex', new TextEncoder().encode(`\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`)]]))).get('main.tex'))
+  const NOTE = /\\footnote(?:text)?\{\\leavevmode\\axtmark\{(\d+)s\}A note of our own\.\\axtend\{\1e\}\}/
+
+  it('a footnote in braces first: the paragraph\'s start mark after the group, before its first word', () => {
+    const text = marked('{\\footnote{A note of our own.}} Words of the paragraph go on.')
+    expect(text).toMatch(NOTE)
+    expect(text).toMatch(/\{\\footnote\{[^\n]*\}\} \\leavevmode\\axtmark\{(\d+)s\}Words of the paragraph go on\.\\axtend\{\1e\}/)
+  })
+
+  it('a note in a group the paper opens by \\begingroup, its mark put out: the start mark after \\endgroup, before the first word', () => {
+    const text = marked('\\begingroup\\renewcommand{\\thefootnote}{}%\n\\footnotetext{A note of our own.}%\n\\endgroup\nWords of the paragraph go on.')
+    expect(text).toMatch(NOTE)
+    expect(text).toMatch(/\\endgroup\n\\leavevmode\\axtmark\{(\d+)s\}Words of the paragraph go on\.\\axtend\{\1e\}/)
+  })
+
+  it('the first word in the group the note stands in: the mark before that word, inside the group', () => {
+    expect(marked('\\textit{\\footnote{A note of our own.}Words in the note\'s group} and after.')).toMatch(/\\textit\{\\footnote\{[^\n]*\}\\leavevmode\\axtmark\{(\d+)s\}Words in the note's group\} and after\.\\axtend\{\1e\}/)
+  })
+
+  it('a word in the note\'s own argument is the note\'s first, never passed over: its mark stays before it, and a note alone in its paragraph makes no unit round it', () => {
+    // (the two shapes above: the note's start mark inside its argument, none before the note command)
+    for (const body of ['{\\footnote{A note of our own.}} Words of the paragraph go on.', '\\begingroup\\footnotetext{A note of our own.}\\endgroup\nWords of the paragraph go on.']) {
+      const text = marked(body)
+      expect(text, body).toMatch(NOTE)
+      expect(text.slice(text.indexOf('\\begin{document}'), text.search(/\\footnote/)), body).not.toMatch(/\\axtmark/)
+    }
+    const alone = marked('{\\footnote{A note of our own.}}\n\nWords of the next paragraph.')
+    expect(alone).toMatch(NOTE)
+    expect(alone).toMatch(/\{\\footnote\{[^\n]*\}\}\n\n\\leavevmode\\axtmark\{(\d+)s\}Words of the next paragraph\.\\axtend\{\1e\}/)
+    expect(alone.match(/\\axtmark\{\d+s\}/g)).toHaveLength(2)
+  })
+})
+
 describe('the paper\'s own macros (2608.06007: its run-in headings \\nosection{…} stayed in English)', () => {
   const doc = (defs: string, body: string) => project(`\\documentclass{article}${defs}\\begin{document}\n${body}\n\\end{document}`)
 

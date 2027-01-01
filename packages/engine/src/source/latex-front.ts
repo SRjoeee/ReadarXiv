@@ -10528,7 +10528,10 @@ function readProject(
  * first ink) that comes first; before the macro when the word is glued to one (\\name's: between the two the
  * mark would cost the kern, and a macro that looks ahead, as \\xspace does, would see the mark). Any other command at
  * the head of the paragraph is passed over — \\noindent, \\vspace, a run-in heading macro — since \\leavevmode ahead of
- * it would start the paragraph early and indent or move it. A text piece is cut after its leading space, which is
+ * it would start the paragraph early and indent or move it; and so is a note that stands before the first word, in a group
+ * or after such a command (`{\\footnote{…}}` first in an abstract; `\\begingroup … \\footnotetext{…}\\endgroup`
+ * first in a paragraph): a unit of its own with its own marks, whose words are never this unit's first (with no start
+ * mark the unit's ink was not its source's words, the paragraph English). A text piece is cut after its leading space, which is
  * ASCII, so the cut never falls inside a UTF-8 sequence of source text read as latin1. A group that closes before the
  * first word holding the unit's first letter as a command alone (LETTER_GROUP: `{\\L}ukasz Kaiser`, a row of
  * 1706.03762v7's \\author, which had no start mark): the mark goes before the group, so that the letter is the unit's
@@ -10667,6 +10670,8 @@ function headStartOf(pieces: readonly SourcePiece<WalkFile>[]): [number, number]
       startCut = -1
       break
     }
+    // (a note before the first word: passed over as a command is)
+    if (p.t === 'nested') continue
     if (p.t !== 'ph') break
   }
   return [startAt, startCut]
