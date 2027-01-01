@@ -2383,9 +2383,9 @@ const own = (tex: string | TemplateStringsArray, ...given: string[]): string =>
   (typeof tex === 'string' ? tex : String.raw(tex, ...given)).replace(OWN_NAME, '\\axt@@$1')
 /** the points, LAYOUT_TEX's last part: `\\axt@point{name}` in each engine, beside each destination and where TeX says of what it
  *  sets: a column's body or a text block shipped whole (`bs<n>`, `be<n>`), a float's box (`fs<n>`, `fe<n>`, and `fn<n>` beside one
- *  whose type has no counter), a caption's label (`ka<n>`), a pgf picture's own box (`zs`, `ze`: inside it, so that nothing outside
- *  moves), a front matter environment after the author block (`fm<n>`), a biblatex entry's start and a printed bibliography's end
- *  (`bi<n>`, `bz<n>`), a paragraph's start inside its indentation box (`q<n>`) and its end with TeX's alignment of it
+ *  whose type has no counter), a caption's label, its text and its text's end (`ka<n>`, `ks<n>`, `kz<n>`), a pgf picture's own box
+ *  (`zs`, `ze`: inside it, so that nothing outside moves), a front matter environment after the author block (`fm<n>`), a biblatex
+ *  entry's start and a printed bibliography's end (`bi<n>`, `bz<n>`), a paragraph's start inside its indentation box (`q<n>`) and its end with TeX's alignment of it
  *  (`qe<n><code>`), a display's ink and the text inside it (`dps`, `dpe`, `dts`, `dte`, `dms`, `dme`) */
 const POINTS = [
   '\\ifdefined\\XeTeXrevision\\def\\axt@point#1{\\special{pdf:code /axt-#1 ri}}\\else\\ifdefined\\pdfextension\\def\\axt@point#1{\\special{pdf:direct:/axt-#1 ri}}\\else\\ifdefined\\pdfliteral\\def\\axt@point#1{\\ifnum\\pdfoutput>0 \\special{pdf:direct:/axt-#1 ri}\\fi}\\else\\def\\axt@point#1{}\\fi\\fi\\fi',
@@ -2413,8 +2413,8 @@ const POINTS = [
   // bodies, a note (PDF-READER §18.34))
   '\\def\\axt@fnpt{\\ifdefined\\@captype\\ifcsname c@\\@captype\\endcsname\\else\\axt@point{fn\\axt@bn}\\fi\\fi}',
   '\\AtBeginDocument{\\ifdefined\\@endfloatbox\\let\\axt@efb\\@endfloatbox\\def\\@endfloatbox{\\axt@efb\\ifvoid\\@currbox\\else\\axt@bump\\begingroup\\boxmaxdepth\\dp\\@currbox\\global\\setbox\\@currbox\\vbox to\\ht\\@currbox{\\axt@point{fs\\axt@bn}\\axt@fnpt\\unvbox\\@currbox\\axt@point{fe\\axt@bn}}\\endgroup\\fi}\\fi}',
-  // (a caption's label where TeX sets it, `ka<k>` before it: every caption maker is handed its label, \\fnum@<type>, as an
-  // argument of its own — LaTeX's \\@caption, caption.sty's and every class's to \\@makecaption (#1), longtable's to
+  // (a caption's label where TeX sets it, `ka<k>` before it, and its text, `ks<k>` before it and `kz<k>` at its end: every
+  // caption maker is handed its label, \\fnum@<type>, as an argument of its own — LaTeX's \\@caption, caption.sty's and every class's to \\@makecaption (#1), longtable's to
   // \\LT@makecaption (#2), float.sty's to its styles' \\floatc@plain and \\floatc@ruled (#1), algorithm2e's to
   // \\algocf@captiontext (#1), caption.sty's every path, a sub-caption's (subcaption sets \\@makecaption to its own inside a
   // subfigure) and a rotated one's too, to \\caption@@make (#1) —, so each of them, once the document begins, hands its original
@@ -2423,16 +2423,27 @@ const POINTS = [
   // cas-common: \\@makecaption its figure's or its table's own at the environment's start, 2610.21084v1), has it wrapped again
   // as each float begins (\\@xfloat, every float's way in, its arguments passed on untouched), in the float's own group: an
   // assignment, no node, nothing where the maker is a wrapper already. A wrapper assigns and expands nothing before the original runs (longtable's sets its \\multispan first), the
-  // label's own tokens and parameters as they were (algorithm2e's \\fnum@algocf reads one). Two makers of one caption
-  // (caption.sty's \\@makecaption hands its label on to \\caption@@make) set two points side by side, nothing between them. Typeset only (\\protect
-  // \\@typeset@protect: nothing in a moving argument or a file); in vertical mode it waits for the paragraph the label begins
+  // label's own tokens and parameters as they were (algorithm2e's \\fnum@algocf reads one). The text is the argument after the
+  // label. An empty one is handed on as it is, for a maker leaves its separator out by a test of its tokens: caption.sty's own
+  // (\\caption@if@empty, in a group of its own, where it is), else whether anything stands after the first, LaTeX's \\ignorespaces
+  // (amsart's \\@cdr). longtable's wrapper, which must expand to its maker's \\multispan, asks nothing, and where caption.sty is,
+  // the maker inside it marks the text. Two makers of one caption
+  // (caption.sty's \\@makecaption hands its label on to \\caption@@make) set two points side by side, nothing between them. Typeset
+  // only (\\protect \\@typeset@protect: nothing in a moving argument or a file); in vertical mode it waits for the paragraph the label begins
   // (LaTeX's para/begin, once), so that no node is put on a vertical list; never while the gate is off (a list of figures, the
   // output routine). A measured copy's point goes with its box: the label TeX ships carries one. The label is what TeX set from
-  // the point to the caption's start mark, whatever line it stands on (own/own.ts, PDF-READER §18.34))
-  '\\gdef\\axt@kn{0}\\newif\\ifaxt@kwait\\def\\axt@kpt{\\xdef\\axt@kn{\\the\\numexpr\\axt@kn+1\\relax}\\axt@point{ka\\axt@kn}}\\def\\axt@klate{\\ifaxt@kwait\\global\\axt@kwaitfalse\\ifaxt@off\\else\\ifhmode\\axt@kpt\\fi\\fi\\fi}',
-  '\\protected\\def\\axt@ka{\\ifaxt@off\\else\\ifhmode\\axt@kpt\\else\\ifvmode\\ifdefined\\AddToHookNext\\ifaxt@kwait\\else\\global\\axt@kwaittrue\\AddToHookNext{para/begin}{\\axt@klate}\\fi\\fi\\fi\\fi\\fi}\\def\\axt@kf{\\ifx\\protect\\@typeset@protect\\axt@ka\\fi}',
-  '\\long\\def\\axt@kmcw#1#2{\\axt@kmc{\\axt@kf#1}{#2}}\\long\\def\\axt@kmfw#1#2{\\axt@kmf{\\axt@kf#1}{#2}}\\def\\axt@kmfr{\\ifdefined\\@makecaption\\ifx\\@makecaption\\axt@kmcw\\else\\ifx\\@makecaption\\axt@kmfw\\else\\let\\axt@kmf\\@makecaption\\let\\@makecaption\\axt@kmfw\\fi\\fi\\fi}',
-  '\\ifdefined\\AddToHook\\AddToHook{begindocument/end}{\\ifdefined\\@makecaption\\let\\axt@kmc\\@makecaption\\let\\@makecaption\\axt@kmcw\\fi\\ifdefined\\@xfloat\\let\\axt@kxf\\@xfloat\\def\\@xfloat{\\axt@kmfr\\axt@kxf}\\fi\\ifdefined\\LT@makecaption\\let\\axt@klt\\LT@makecaption\\long\\def\\LT@makecaption#1#2#3{\\axt@klt#1{\\axt@kf#2}{#3}}\\fi\\ifdefined\\floatc@plain\\let\\axt@kfp\\floatc@plain\\long\\def\\floatc@plain#1#2{\\axt@kfp{\\axt@kf#1}{#2}}\\fi\\ifdefined\\floatc@ruled\\let\\axt@kfr\\floatc@ruled\\long\\def\\floatc@ruled#1#2{\\axt@kfr{\\axt@kf#1}{#2}}\\fi\\ifdefined\\algocf@captiontext\\let\\axt@kac\\algocf@captiontext\\long\\def\\algocf@captiontext#1#2{\\axt@kac{\\axt@kf#1}{#2}}\\fi\\ifdefined\\caption@@make\\let\\axt@kcc\\caption@@make\\long\\def\\caption@@make#1#2{\\axt@kcc{\\axt@kf#1}{#2}}\\fi}\\fi',
+  // the point to the caption's start mark, whatever line it stands on (own/own.ts, PDF-READER §18.34).
+  // Each point stands before the space it meets (\\axt@tail, below), which what is first in the text looks at: \\label{…} takes the
+  // space after it out where one is before it. The end stands as a paragraph's does (`qe`): after the text's last content, before
+  // its last glue, kerns and penalties, and before each space more the same way (`… .} }` ends in two); none where a glue that
+  // fills is left (\\\\'s \\hfil, leaders). And \\xspace, which looks at the token after it (`BERT\\xspace` last in the text), looks
+  // past the end's macro at the one it would have met)
+  '\\gdef\\axt@kn{0}\\global\\let\\axt@kw\\@empty\\def\\axt@kpt#1{\\xdef\\axt@kn{\\the\\numexpr\\axt@kn+1\\relax}\\axt@point{k#1\\axt@kn}}\\def\\axt@klate{\\let\\axt@kx\\axt@kw\\global\\let\\axt@kw\\@empty\\ifaxt@off\\else\\ifhmode\\axt@kx\\fi\\fi}',
+  '\\protected\\def\\axt@k#1{\\ifaxt@off\\else\\ifhmode\\axt@tail{\\axt@kpt#1}\\else\\ifvmode\\ifdefined\\AddToHookNext\\ifx\\axt@kw\\@empty\\AddToHookNext{para/begin}{\\axt@klate}\\fi\\g@addto@macro\\axt@kw{\\axt@kpt#1}\\fi\\fi\\fi\\fi}\\def\\axt@kf#1{\\ifx\\protect\\@typeset@protect\\axt@k#1\\fi}',
+  '\\protected\\def\\axt@ke{\\ifx\\protect\\@typeset@protect\\ifaxt@off\\else\\ifhmode\\axt@kz\\fi\\fi\\fi}\\def\\axt@kz{\\axt@tail{\\if0\\axt@pet\\ifnum\\lastnodetype=11 \\ifnum\\gluestretchorder\\lastskip=\\z@\\begingroup\\axt@kz\\endgroup\\fi\\fi\\else\\axt@kpt z\\fi}}',
+  '\\long\\def\\axt@kg#1#2#3\\@nil{\\ifx\\relax#2\\relax\\else\\let\\caption@ifempty\\@gobbletwo\\fi}\\long\\def\\axt@kq#1{\\begingroup\\ifdefined\\caption@if@empty\\caption@if@empty{#1}\\else\\axt@kg#1\\relax\\relax\\@nil\\fi\\expandafter\\endgroup\\ifx\\caption@ifempty\\@gobbletwo\\expandafter\\@firstoftwo\\else\\expandafter\\@secondoftwo\\fi}\\long\\def\\axt@km#1#2#3{\\axt@kq{#3}{#1{\\axt@kf a#2}{\\axt@kf s#3\\axt@ke}}{#1{\\axt@kf a#2}{#3}}}',
+  '\\def\\axt@kmcw{\\axt@km\\axt@kmc}\\def\\axt@kmfw{\\axt@km\\axt@kmf}\\def\\axt@kmfr{\\ifdefined\\@makecaption\\ifx\\@makecaption\\axt@kmcw\\else\\ifx\\@makecaption\\axt@kmfw\\else\\let\\axt@kmf\\@makecaption\\let\\@makecaption\\axt@kmfw\\fi\\fi\\fi}',
+  '\\ifdefined\\AddToHook\\AddToHook{begindocument/end}{\\ifdefined\\@makecaption\\let\\axt@kmc\\@makecaption\\let\\@makecaption\\axt@kmcw\\fi\\ifdefined\\@xfloat\\let\\axt@kxf\\@xfloat\\def\\@xfloat{\\axt@kmfr\\axt@kxf}\\fi\\ifdefined\\LT@makecaption\\let\\axt@klt\\LT@makecaption\\ifdefined\\caption@@make\\long\\def\\LT@makecaption#1#2#3{\\axt@klt#1{\\axt@kf a#2}{#3}}\\else\\long\\def\\LT@makecaption#1#2#3{\\axt@klt#1{\\axt@kf a#2}{\\axt@kf s#3\\axt@ke}}\\fi\\fi\\ifdefined\\floatc@plain\\let\\axt@kfp\\floatc@plain\\def\\floatc@plain{\\axt@km\\axt@kfp}\\fi\\ifdefined\\floatc@ruled\\let\\axt@kfr\\floatc@ruled\\def\\floatc@ruled{\\axt@km\\axt@kfr}\\fi\\ifdefined\\algocf@captiontext\\let\\axt@kac\\algocf@captiontext\\def\\algocf@captiontext{\\axt@km\\axt@kac}\\fi\\ifdefined\\caption@@make\\let\\axt@kcc\\caption@@make\\def\\caption@@make{\\axt@km\\axt@kcc}\\fi\\ifdefined\\@xspace\\let\\axt@xs\\@xspace\\def\\@xspace{\\ifx\\@let@token\\axt@ke\\expandafter\\axt@xk\\else\\expandafter\\axt@xs\\fi}\\def\\axt@xk#1{#1\\futurelet\\@let@token\\@xspace}\\fi}\\fi',
   '\\AtBeginDocument{\\ifdefined\\pgfsys@beginpicture\\let\\axt@pgfbp\\pgfsys@beginpicture\\def\\pgfsys@beginpicture{\\axt@pgfbp\\axt@point{zs}}\\let\\axt@pgfep\\pgfsys@endpicture\\def\\pgfsys@endpicture{\\axt@point{ze}\\axt@pgfep}\\fi}',
   // (where TeX begins a front matter environment after the author block, `fm<n>`: the abstract, the keywords, IEEEtran's index
   // terms, the role table's environments of the front matter that are no author's (source/arg-roles.ts FRONT_ROLES
@@ -2477,7 +2488,7 @@ const POINTS = [
   // make a line of its own: 2602.23285v2; and a leaders' glue, which \hskip cannot put back). A whatsit, an adjustment and a
   // discretionary state an end as any node does: else a paragraph that ends in a footnote under hyperref's colour links or in
   // an element's point states no end, and the unit's paragraph after it runs on from it (2111.09276v1 p5, docs/PDF-READER.md
-  // §18.66; lab/pdf/spikes/para-end-cases.mjs, with microtype, moves no glyph). A list that ends in a box (an \hbox, a \vbox)
+  // §18.66; lab/pdf/spikes/para-end-cases.mjs, with microtype, moves no glyph). A paragraph that ends in a box (an \hbox, a \vbox)
   // states none still, for a debt and not a rule: with points after boxes as well as after whatsits, pdfTeX 1.40.28 segfaults on
   // 2610.30769v1 (a link of the paper's own that ends in another nesting level than it starts, which its own compile warns of;
   // the crash follows the node list's memory, no one point causes it), and a paper the reader serves is not refused. Its cost: an
@@ -2486,12 +2497,14 @@ const POINTS = [
   // affiliations 486 to 488). The exclusion goes when the marked compile is robust to such a paper. Every paragraph TeX
   // ends, a unit's or none's, but while the gate is off (a contents list, the output routine, where points made 2610.30769v1's
   // hyperref links unstable and pdfTeX crash), as no mark is: an ink unit's alignment where no unit's end mark tells it
-  // (locate/ink-units.ts alignOf))
+  // (locate/ink-units.ts alignOf). \axt@tail does it for a caption's end too, which a box ends as well: what the list ends in,
+  // \axt@pet, is `1`, a box `b`, a glue or nothing `0`)
   '\\def\\axt@pos#1{\\ifnum\\gluestretchorder#1>\\z@ 1\\else\\ifdim\\gluestretch#1>\\z@ 1\\else0\\fi\\fi}',
   '\\def\\axt@pecode{\\edef\\axt@pel{\\axt@pos\\leftskip}\\edef\\axt@per{\\axt@pos\\rightskip}\\edef\\axt@pef{\\axt@pos\\parfillskip}\\edef\\axt@pec{\\ifnum\\axt@pel\\axt@per=11 \\ifnum\\axt@pef=0 c\\else\\ifnum\\gluestretchorder\\parfillskip<\\gluestretchorder\\leftskip\\ifnum\\gluestretchorder\\parfillskip<\\gluestretchorder\\rightskip c\\else j\\fi\\else j\\fi\\fi\\else\\ifnum\\axt@pel=1 r\\else\\ifnum\\axt@per=1 l\\else j\\fi\\fi\\fi}}',
   '\\def\\axt@pepop{\\let\\axt@penext\\relax\\ifnum\\lastnodetype=12 \\edef\\axt@peg{\\kern\\the\\lastkern\\relax\\axt@peg}\\unkern\\let\\axt@penext\\axt@pepop\\else\\ifnum\\lastnodetype=13 \\edef\\axt@peg{\\penalty\\the\\lastpenalty\\relax\\axt@peg}\\unpenalty\\let\\axt@penext\\axt@pepop\\fi\\fi\\axt@penext}',
-  '\\def\\axt@peat{\\ifnum\\lastnodetype=1 0\\else\\ifnum\\lastnodetype=2 0\\else\\ifnum\\lastnodetype=11 0\\else\\ifnum\\lastnodetype=-1 0\\else1\\fi\\fi\\fi\\fi}',
-  '\\gdef\\axt@pe{0}\\ifdefined\\AddToHook\\ifdefined\\IndentBox\\AddToHook{para/end}{\\ifaxt@off\\else\\ifnum\\lastnodetype=-1 \\else\\xdef\\axt@pe{\\the\\numexpr\\axt@pe+1\\relax}\\axt@pecode\\edef\\axt@pen{qe\\axt@pe\\axt@pec}\\let\\axt@peg\\@empty\\ifnum\\lastnodetype=11 \\edef\\axt@peg{\\hskip\\the\\lastskip\\relax}\\unskip\\fi\\axt@pepop\\edef\\axt@pet{\\axt@peat}\\if1\\axt@pet\\axt@point{\\axt@pen}\\fi\\axt@peg\\fi\\fi}\\fi\\fi',
+  '\\def\\axt@peat{\\ifnum\\lastnodetype=1 b\\else\\ifnum\\lastnodetype=2 b\\else\\ifnum\\lastnodetype=11 0\\else\\ifnum\\lastnodetype=-1 0\\else1\\fi\\fi\\fi\\fi}',
+  '\\def\\axt@tail#1{\\let\\axt@peg\\@empty\\ifnum\\lastnodetype=11 \\edef\\axt@peg{\\hskip\\the\\lastskip\\relax}\\unskip\\fi\\axt@pepop\\edef\\axt@pet{\\axt@peat}#1\\axt@peg}',
+  '\\gdef\\axt@pe{0}\\ifdefined\\AddToHook\\ifdefined\\IndentBox\\AddToHook{para/end}{\\ifaxt@off\\else\\ifnum\\lastnodetype=-1 \\else\\xdef\\axt@pe{\\the\\numexpr\\axt@pe+1\\relax}\\axt@pecode\\edef\\axt@pen{qe\\axt@pe\\axt@pec}\\axt@tail{\\if1\\axt@pet\\axt@point{\\axt@pen}\\fi}\\fi\\fi}\\fi\\fi',
   // (each display TeX sets, wherever it stands and whatever opened it, an environment's or \\[ … \\]'s: its ink between `dps<n>`
   // and `dpe<n>` (ink.ts REGION_POINT, the region `display`), n the display's number in the pass, so that every reader
   // keeps that ink as the paper's whatever its face and wherever it stands (2608.08481v1 p7: displays (7) and (8) in REVTeX's

@@ -423,7 +423,7 @@ interface Pitch {
  * - `headings`: written by 1 placeUnits (place.ts); read by 4 unitsMadeOnA.
  * - `jointPiece`: written by 4 unitsMadeOnA; read by 6 lineGeometry.
  * - `displays`, `floatLines`: written by 4 unitsMadeOnA; read by close.
- * - `readBy`: written by 4 unitsMadeOnA; read by 4b abstractTitles and 8 frameMeasures.
+ * - `readBy`: written by 4 unitsMadeOnA; read by 8 frameMeasures.
  * - `trailSep`, `runShared`: written by 2 claimTrails; read by 6 lineGeometry.
  * - `pitch`: written by 3 keepArtefacts; read by 4 unitsMadeOnA.
  * - `flows`, `ties`: written by 13 flowsAndTies; read by 14 rowAligns and close (`flows`), close (`ties`).

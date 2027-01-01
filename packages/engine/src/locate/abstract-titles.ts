@@ -9,17 +9,18 @@ import { unitId } from '@readarxiv/format'
 import { textOf } from './facts.ts'
 import { SHARED_SEP } from './flows.ts'
 import { ON_BASE } from './geometry.ts'
-import { field, type Member, type Work } from './work.ts'
+import type { Member, Work } from './work.ts'
 
 /** the whole text of an abstract's title, its white space aside: the word, and the stop or the colon a class sets after it */
 const TITLE = /^abstract[.:]?$/i
 
 export function abstractTitles(w: Work): void {
   const { gA, pageA, ins } = w.ix
-  // (each member's ink on the page it begins on: across, its first and last baselines, and where its first line starts)
+  // (each member's ink on the page it begins on: across, its first and last baselines, and where its first line starts; none of a
+  // caption unread.ts makes: a figure's between the two hides no title)
   const boxOf = (mem: Member) => {
     const gs = mem.text.filter((a) => !gA(a).blank)
-    if (!mem.located || !gs.length) return []
+    if (!mem.located || !gs.length || (mem.kind === 'caption' && mem.unit >= ins.units.length)) return []
     const page = Math.min(...gs.map((a) => pageA[a]!))
     const on = gs.filter((a) => pageA[a] === page).map(gA)
     const first = Math.max(...on.map((g) => g.y))
@@ -27,7 +28,7 @@ export function abstractTitles(w: Work): void {
     const [x0, x1] = [Math.min(...on.map((g) => g.x0)), Math.max(...on.map((g) => g.x1))]
     return [{ mem, page, first, last: Math.min(...on.map((g) => g.y)), x0, x1, from, size: on[0]!.size }]
   }
-  const boxes = field(w, 'readBy').flatMap(boxOf)
+  const boxes = w.members.flatMap(boxOf)
   for (const body of boxes) {
     if (body.mem.kind !== 'abstract') continue
     // (the text right before it: on its first line, no further than two pieces of one line stand (flows.ts), the nearest; else the

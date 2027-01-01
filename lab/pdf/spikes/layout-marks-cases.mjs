@@ -99,6 +99,16 @@ const STAY = {
   'a tie before \\ref': doc('\\usepackage{amsmath}', `\\begin{figure}[t]\\centering\\rule{2cm}{1cm}\\caption{A figure.}\\label{f}\\end{figure}\n${prose(24, i => (i % 3 === 0 ? ' Fig.~\\ref{f}' : i % 3 === 1 ? ' see~\\eqref{e}' : ' and Section~\\ref{s}'))}\n\\section{More}\\label{s}\n\\begin{equation}a=b\\label{e}\\end{equation}`),
   '\\xspace after a paper\'s macro': doc('\\usepackage{xspace}\\newcommand\\bert{BERT\\xspace}', `${prose(30, i => [' \\bert words', ' \\bert.', ' \\bert, then', ' with \\bert'][i % 4])}`),
   'a macro reading an optional argument by \\@ifnextchar[ after it': doc('\\makeatletter\\newcommand\\opt{\\@ifnextchar[\\opt@x{\\opt@x[none]}}\\def\\opt@x[#1]{opt(#1)}\\makeatother', `${prose(24, i => (i % 2 ? ' \\opt[a] then' : ' \\opt and'))}`),
+  // a caption's text, its start and its end stated by TeX (marks.ts POINTS `ks`, `kz`), the caption a macro of the paper's own sets, in
+  // which no piece has a mark: what a node at either end could move, on one line, which the class centres, and on several. `\label`
+  // first in the text looks at the space before it; `\xspace` last in it at the token after it (a group's end in a box a class measures
+  // its caption in, the third); a box, two spaces, a formula, a line break that stays. And a caption with no text, whose separator
+  // caption.sty and AMS's classes leave out, each by a test of its own
+  ...Object.fromEntries(Object.entries({
+    'LaTeX\'s': [''], 'caption.sty\'s, hung': ['\\usepackage[format=hang,labelsep=period]{caption}\\usepackage{subcaption}'], 'AMS\'s': ['', '\\documentclass{amsart}'],
+    'a class\'s': ['\\makeatletter\\def\\@makecaption#1#2{\\setbox\\@tempboxa\\hbox{#1: #2}\\ifdim\\wd\\@tempboxa>\\hsize #1: #2\\par\\else\\hbox to\\hsize{\\hfil\\box\\@tempboxa\\hfil}\\fi}\\makeatother'],
+  }).map(([whose, [pre, cls]]) => [`a caption's text to its ends, ${whose}`, { engines: ENGINES3, src: doc(`\\usepackage{xspace}${pre}\\newcommand\\bert{BERT\\xspace}\\newcommand\\panel[1]{\\begin{figure}[h]\\centering\\rule{2cm}{1cm}\\caption{#1}\\end{figure}}`,
+    `${['\\bert', 'on \\mbox{a box}', '{on two spaces } ', 'on $x_1$', 'on a break \\\\'].flatMap(end => ['One line of it ', `\\label{a} ${prose(3, () => '')} `].map(t => `\\panel{${t}${end}}`)).join('\n')}\n\\panel{\\label{b} One line}\n\\panel{}\n${prose(6, () => ' $x$')}`, cls) }])),
   'an inline formula opening a paragraph': doc('', Array.from({ length: 6 }, (_, i) => `$x_${i}$ is ${prose(8, j => (j % 3 ? '' : ` $y_${j}$`))}`).join('\n\n')),
   // two displays in a row: TeX drops the empty paragraph between them, which a mark would keep (2608.20051)
   'two displays in a row': { engines: ENGINES3, src: doc('\\usepackage{amsmath}', `${prose(6, () => '')} define\n\\[ a = b \\]\n\\[ c = d \\]\n\\begin{equation} e = f \\end{equation}\n$$ g = h $$\n${prose(6, () => '')}`) },

@@ -5,18 +5,17 @@
 // is read. Nothing of one is made where that is not said, or where any of its ink has no place in the unit: it stays the
 // original's whole, and every other unit as it was.
 import type { InkGlyph, InkLink, InkPage, TodayInkUnit } from './ink-units.ts'
-import { claimInk, INK_KIND, inkUnitsOf, wide } from './ink-units.ts'
+import { claimInk, inkUnitsOf, wide } from './ink-units.ts'
 import type { InstrumentUnit } from '../instrument.ts'
 import { type LedgerPage, ledgerOf, type TodayOwn, type TodayPiece } from './ledger.ts'
 
-/** the glyphs of one such whole that print something, by their index on their page (1-based): its words', and the number before
- *  them, its label; the kind of the unit it is made; whether TeX set it on one line (`row`) */
+/** the glyphs of one such whole that print something, by their index on their page (1-based): its words', and the label before
+ *  them; the kind of the unit it is made */
 export interface Unread {
   page: number
   text: number[]
   label: number[]
   kind: string
-  row?: true
 }
 
 /** a call of one argument that holds no command and no group */
@@ -41,43 +40,31 @@ export function headingOf(
   if (unit.kind !== 'para' || !said || !more.startsWith(said)) return null
   if (!label.every((x) => x.label) || ink.some((x) => x.page !== ink[0]!.page)) return null
   if (more === said ? !label.length : !/^\p{Sentence_Terminal}$/u.test(more.slice(said.length))) return null
-  return { page: ink[0]!.page, text: text.map((x) => x.g), label: label.map((x) => x.g), kind: INK_KIND.orphan }
+  return { page: ink[0]!.page, text: text.map((x) => x.g), label: label.map((x) => x.g), kind: 'heading' }
 }
 
-/** the captions none of whose ink is another's (`free`), each from the point TeX set before its label (`ka<n>`, one or more at a
- *  place) to where TeX says it ends. Two things say so: a paragraph begins at the label's place, and the next point of TeX's is a
- *  paragraph's end, its own; or none does, a caption that fits its line being one box of no paragraph, and the next is its float's
- *  end or a code region's start: then it is one line (`row`). None where neither holds: what follows is not told from it */
+/** the captions none of whose ink is another's (`free`), as TeX states them by three points (marks/marks.ts POINTS): one before the
+ *  label (`ka<n>`), one before the text (`ks<n>`) and one at its end (`kz<n>`). None where TeX set no end (a text that ends in
+ *  a line break, `\\`): what follows is not told from it. A maker that hands its caption on to another sets two points at a place */
 export function captionsOf(pages: readonly InkPage[], free: (page: number, g: number) => boolean): Unread[] {
   return pages.flatMap((pg, i) => {
     const G = pg.glyphs ?? []
-    const named = (name: RegExp) => (pg.points ?? []).filter((x) => name.test(x.name))
-    const labels = named(/^ka\d+$/)
-    if (!labels.length) return []
-    const code = (pg.regions ?? []).filter((r) => r.kind === 'code')
-    const starts = pg.paras ?? []
-    const mark = (is: string) => (x: { glyph: number; box?: number }) => ({ at: x.glyph, box: x.box, is })
-    // (in the page's order; at one place what ends before what begins, the sort a stable one)
-    const marks = [
-      ...(pg.paraEnds ?? []).map(mark('end')),
-      ...[...named(/^fe\d+$/), ...code.map((r) => ({ glyph: r.from }))].map(mark('out')),
-      ...labels.map(mark('label')),
-      ...starts.map(mark('start')),
-    ].sort((a, b) => a.at - b.at)
+    const inked = (from: number, to: number) => {
+      const out: number[] = []
+      for (let g = from; g < to; g++) if (/\S/u.test(G[g]!.u ?? '')) out.push(g)
+      return out
+    }
     const out: Unread[] = []
+    let label = -1
     let from = -1
-    let para = false
-    for (const { at, is, box } of marks) {
-      if (is === 'label') {
-        para = (at === from && para) || starts.some((q) => q.glyph === at && q.box === box)
-        from = at
-      } else if (from >= 0 && at > from) {
-        const told = is === (para ? 'end' : 'out')
-        const text = told ? [...G.keys()].slice(from, at).filter((g) => /\S/u.test(G[g]!.u ?? '')) : []
-        if (text.length && text.every((g) => free(i + 1, g) && !code.some((r) => g >= r.from && g < r.to)))
-          out.push({ page: i + 1, text, label: [], kind: 'caption', ...(para ? {} : { row: true as const }) })
-        from = -1
-      }
+    for (const { name, glyph } of pg.points ?? []) {
+      const is = /^k([asz])\d+$/.exec(name)?.[1]
+      if (is === 'a') label = glyph
+      if (is === 'a' || is === 's') from = glyph
+      if (is !== 'z' || label < 0) continue
+      const c = { page: i + 1, text: inked(from, glyph), label: inked(label, from), kind: 'caption' }
+      if (c.text.length && [...c.label, ...c.text].every((g) => free(i + 1, g))) out.push(c)
+      label = -1
     }
     return out
   })
@@ -103,7 +90,7 @@ const withLetters = (links: readonly PageLink[], G: readonly InkGlyph[]): InkLin
 
 /** the unit `u` cut of a whole's words `c`, on `lines`, holds all its ink and parts none of it: each glyph once; no two glyphs of a
  *  line, one set over the other (a mark over its letter), in two of its pieces, which a translation sets apart; each link over a
- *  part of it a group of its own target */
+ *  part of its words a group of its own target */
 function holdsWhole(
   u: TodayInkUnit,
   c: Unread,
@@ -117,10 +104,11 @@ function holdsWhole(
   const over = (a: InkGlyph, b: InkGlyph) => wide(Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), a, b)
   const parts = (g: number, h: number) => piece.get(g) !== piece.get(h) && over(G[g]!, G[h]!)
   if (lines.some(({ gs }) => gs.some((g) => gs.some((h) => parts(g, h))))) return false
-  return links.every(
-    ({ src, pts }) =>
-      !c.text.some((g) => pts.has(g)) || c.text.every((g) => pts.has(g)) || u.pieces.some((p) => p.src === src),
-  )
+  // (a link inside one kept run, a URL's or a raised citation's, goes where that run goes)
+  return links.every(({ src, pts }) => {
+    const held = new Set(c.text.filter((g) => pts.has(g)).map((g) => piece.get(g)))
+    return (held.size <= 1 && !held.has(-1)) || c.text.every((g) => pts.has(g)) || u.pieces.some((p) => p.src === src)
+  })
 }
 
 /** the wholes `found` as ink units, their ids from `from` on, each cut by the ledger and the ink units' maker from its own words
@@ -151,9 +139,17 @@ export function unreadUnits(
     const i = c.page - 1
     const pg = pages[i]! as InkPage & { boxAt: ArrayLike<number> }
     const all = new Set([...c.label, ...c.text])
-    const lines = cut.filter((l) => l.page === c.page && l.gs.some((g) => all.has(g)))
+    // (each line its own part of the ledger's, which reads two wholes TeX set level as one; the first from the label on, which a
+    // short second line may stand under alone)
+    const lines = cut.flatMap((l) => {
+      const gs = l.page === c.page ? l.gs.filter((g) => all.has(g)) : []
+      const over = (gs[0] === c.text[0] ? [...c.label, ...gs] : gs).map((g) => pg.glyphs![g]!)
+      return gs.length
+        ? [{ ...l, gs, x0: Math.min(...over.map((x) => x.x0)), x1: Math.max(...over.map((x) => x.x1)) }]
+        : []
+    })
     const [u] = inkUnitsOf(pages, { lines }, { from: o.from + out.length, links })
-    if (!u || o.kept(u.pieces) || (c.row && lines.length > 1)) continue
+    if (!u || o.kept(u.pieces)) continue
     if (!holdsWhole(u, c, lines, pg.glyphs!, o.links?.[i] ?? [])) continue
     u.kind = c.kind
     const label = c.label.map((g): [number, number] => [c.page, g])

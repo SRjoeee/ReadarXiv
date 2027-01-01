@@ -57,8 +57,8 @@ interface Case {
   /** each line, the unit that owns it (-1 none) and its role */
   lines: [line: string | LineSpec, unit?: number, role?: number][]
   units?: InstrumentUnit[]
-  /** TeX's points, each before the line of its index */
-  points?: [name: string, line: number][]
+  /** TeX's points, each before the line of its index, or before a character of it */
+  points?: [name: string, line: number, at?: number][]
   /** TeX's ends of a paragraph, its starts and its code regions, by line */
   ends?: number[]
   starts?: number[]
@@ -78,7 +78,10 @@ function run(c: Case) {
       ? { boxes: c.boxes.map(([b, ...r]) => [b + g(0), ...r] as NonNullable<PageSpec['boxes']>[number]) }
       : {}),
   }
-  const points: [string, number][] = [['bs1', 0], ...(c.points ?? []).map(([n, l]) => [n, g(l)] as [string, number])]
+  const points: [string, number][] = [
+    ['bs1', 0],
+    ...(c.points ?? []).map(([n, l, at = 0]) => [n, g(l) + at] as [string, number]),
+  ]
   const B = docOf([{ ...spec, points: [...points, ['be1', at.at(-1)!]] }])
   const A = docOf([spec])
   const mark = (name: string) => (l: number, k: number) => ({ name: `${name}${k + 1}`, glyph: g(l), box: 0 })
@@ -126,20 +129,26 @@ function run(c: Case) {
     })),
   }
 }
-const plain = (said: string, kind = 'inkorphan') => ({ kind, said, ink: said.replace(/ /g, '') })
+const plain = (said: string, kind = 'heading') => ({ kind, said, ink: said.replace(/ /g, '') })
 /** all that is stated of the page's members, their groups and their flows, the units' ids aside */
 const stated = ({ L }: ReturnType<typeof run>) => ({
   members: L.members.map((m) => ({ ...m, id: '' })),
   groups: L.groups,
   flows: L.flows,
 })
+/** TeX's points of the caption `n` whose label begins the line `from`, `label` its characters, and whose text ends before the line `to` */
+const captioned = (n: number, from: number, label: string, to: number): NonNullable<Case['points']> => [
+  [`ka${n}`, from],
+  [`ks${n}`, from, label.length + 1],
+  [`kz${n}`, to],
+]
 /** nothing is made of the case, and its page is stated as where TeX names no caption on it (`ka<n>`) and the macro takes a second
  *  argument, which is none of a heading's */
 const refused = (c: Case) => {
   const r = run(c)
   const none = run({
     ...c,
-    points: c.points?.filter(([n]) => !n.startsWith('ka')),
+    points: c.points?.filter(([n]) => !/^k[asz]/.test(n)),
     units: c.units?.map((u) => ({
       ...u,
       content: u.content.map((p) => (p.t === 'el' && p.src.endsWith('}') ? { ...p, src: `${p.src}{}` } : p)),
@@ -283,111 +292,111 @@ describe('a caption no source unit is', () => {
   const caption: Case = {
     lines: [['Figure 1: Our own words'], ['that go on below it.'], ['More body words here', 1, T]],
     units: [unitOf('para', [text('More body words here')])],
-    points: [
-      ['fs2', 0],
-      ['ka1', 0],
-      ['ka2', 0],
-      ['fe2', 2],
-    ],
+    points: [['fs2', 0], ...captioned(1, 0, 'Figure 1:', 2), ['fe2', 2]],
     starts: [0],
     ends: [2, 3],
   }
-  const made = (said: string) => plain(said, 'caption')
-  const whole = made('Figure 1: Our own words that go on below it.')
+  const made = (label: string, said: string) => ({ ...plain(said, 'caption'), label: label.replace(/ /g, '') })
+  const whole = made('Figure 1:', 'Our own words that go on below it.')
   /** a caption TeX set on one line in a box of its own: no paragraph begins or ends in its float */
   const boxed: Case = {
     lines: [['Table 1: Our own words'], ['More body words here', 1, T]],
     units: caption.units!,
-    points: [
-      ['fs2', 0],
-      ['ka1', 0],
-      ['fe2', 1],
-    ],
+    points: [['fs2', 0], ...captioned(1, 0, 'Table 1:', 1), ['fe2', 1]],
     ends: [2],
   }
 
-  it('is one unit from TeX’s caption point, named twice at one place, to its paragraph’s end', () => {
+  it('is one unit, its label the original’s, sent to no translator, its text up to where TeX says it ends', () => {
     expect(run(caption).made).toEqual([whole])
+    expect(run(boxed).made).toEqual([made('Table 1:', 'Our own words')])
+    // (a maker that hands its caption on to another: each point twice, at one place)
+    const twice = caption.points!.flatMap(
+      ([n, ...at]): NonNullable<Case['points']> =>
+        n.startsWith('k')
+          ? [
+              [n, ...at],
+              [`${n}1`, ...at],
+            ]
+          : [[n, ...at]],
+    )
+    expect(run({ ...caption, points: twice }).made).toEqual([whole])
+    // (a second line that stands under the label alone)
+    const short: Case['lines'] = [['Figure 1: Our own words of'], ['ours.'], caption.lines[2]!]
+    expect(run({ ...caption, lines: short }).made).toEqual([made('Figure 1:', 'Our own words of ours.')])
   })
-  it('ends with its own paragraph, the words its float holds after that the float’s', () => {
-    const lines: Case['lines'] = [...caption.lines.slice(0, 2), ['A note of ours under it'], caption.lines[2]!]
-    const points: Case['points'] = [...caption.points!.slice(0, 3), ['fe2', 3]]
-    expect(run({ ...caption, lines, points, ends: [2, 3] }).made).toEqual([whole])
-  })
-  it('stands beside another on its line: each its own unit, or neither', () => {
-    const beside = (x: number): Case => ({
-      ...caption,
-      lines: [
-        [{ text: '(a) Our first part', y: 688 }],
-        [{ text: '(b) Our second part', x, y: 688 }],
-        caption.lines[2]!,
-      ],
-      points: [
-        ['fs2', 0],
-        ['ka1', 0],
-        ['ka2', 1],
-        ['fe2', 2],
-      ],
-      starts: [0, 1],
-      ends: [1, 2],
-    })
-    expect(run(beside(330)).made).toEqual([made('(a) Our first part'), made('(b) Our second part')])
-    refused(beside(190))
-  })
-  it('is one line in a box of its own, up to its float’s end or to a listing’s code', () => {
-    expect(run(boxed).made).toEqual([made('Table 1: Our own words')])
+  it('ends where its text does, whatever its float or its own paragraph holds after that: a note, a table, a listing’s code', () => {
+    const after: Case['lines'] = [
+      ...caption.lines.slice(0, 2),
+      [{ text: 'Method', x: 72, y: 664 }],
+      [{ text: 'Accuracy', x: 120, y: 664 }],
+      ['Source: our study.'],
+      caption.lines[2]!,
+    ]
+    const points: Case['points'] = [...caption.points!.slice(0, 4), ['fe2', 5]]
+    // (its paragraph's end before them, after them, or stated nowhere)
+    for (const ends of [[2, 6], [5, 6], [6]])
+      expect(run({ ...caption, lines: after, points, ends }).made.filter((m) => m.kind === 'caption')).toEqual([whole])
     const listing: Case = {
       ...boxed,
       lines: [['Listing 1: Our own words'], ['run the main thing'], ['More body words here', 1, T]],
-      points: boxed.points!.slice(0, 2),
+      points: [['fs2', 0], ...captioned(1, 0, 'Listing 1:', 1), ['fe2', 2]],
       code: [1, 2],
       ends: [],
     }
-    expect(run(listing).made).toEqual([made('Listing 1: Our own words')])
+    expect(run(listing).made.filter((m) => m.kind === 'caption')).toEqual([made('Listing 1:', 'Our own words')])
   })
-  it('is none where no point of TeX’s says where it ends: rows after it in its float, its paragraph’s end unstated', () => {
-    const rows: Case['lines'] = [['Table 1: Our own words'], ['Model of ours good'], ['More body words here', 1, T]]
-    const points = caption.points!
-    // (the body's paragraph and the rows', the rows' alone, neither: the caption, set in a box of its own, is in none of them)
-    for (const starts of [[-1, 1], [1], []]) refused({ ...caption, lines: rows, starts, ends: [2] })
-    refused({ ...caption, lines: rows, starts: [], ends: [] })
-    refused({ ...caption, ends: [3] })
-    refused({ ...caption, ends: [] })
-    refused({ ...caption, points: points.slice(0, 3), ends: [] })
-    const table: Case = {
-      lines: [
-        ['Table 1: Results'],
-        [{ text: 'Method', x: 72, y: 676 }],
-        [{ text: 'Accuracy', x: 120, y: 676 }],
-        [{ text: 'System', x: 72, y: 664 }],
-        [{ text: '98.4', x: 120, y: 664 }],
-      ],
+  it('is none where TeX states no end of it, or no text: what follows is not told from it', () => {
+    const { points } = caption
+    refused({ ...caption, points: points!.filter(([n]) => !n.startsWith('kz')) })
+    refused({ ...caption, points: points!.filter(([n]) => !/^k[sz]/.test(n)) })
+    refused({
+      ...caption,
+      lines: [['Figure 1:'], ...caption.lines.slice(1)],
       points: [
         ['fs2', 0],
         ['ka1', 0],
-        ['fe2', 5],
+        ['ks1', 1],
+        ['kz1', 1],
+        ['fe2', 2],
       ],
-      ends: [0],
-    }
-    refused(table)
-  })
-  it('is none where another begins before its end', () => {
+    })
+    // (of two, the one whose end TeX states)
     const two: Case = {
       ...caption,
       lines: [['(a) Our first part'], ['(b) Our second part'], ['More body words here', 1, T]],
-      points: [
-        ['fs2', 0],
-        ['ka1', 0],
-        ['ka2', 1],
-        ['fe2', 2],
-      ],
+      points: [['fs2', 0], ...captioned(1, 0, '(a)', 1).slice(0, 2), ...captioned(2, 1, '(b)', 2), ['fe2', 2]],
       starts: [0, 1],
       ends: [2],
     }
-    expect(run(two).made).toEqual([made('(b) Our second part')])
+    expect(run(two).made).toEqual([made('(b)', 'Our second part')])
+  })
+  it('stands beside another on its line, near it or far: each its own unit', () => {
+    for (const x of [330, 190]) {
+      const beside: Case = {
+        ...caption,
+        lines: [
+          [{ text: '(a) Our first part', y: 688 }],
+          [{ text: '(b) Our second part', x, y: 688 }],
+          caption.lines[2]!,
+        ],
+        points: [['fs2', 0], ...captioned(1, 0, '(a)', 1), ...captioned(2, 1, '(b)', 2), ['fe2', 2]],
+      }
+      for (const [starts, ends] of [
+        [
+          [0, 1],
+          [1, 2],
+        ],
+        [[], []],
+      ])
+        expect(run({ ...beside, starts: starts!, ends: ends! }).made).toEqual([
+          made('(a)', 'Our first part'),
+          made('(b)', 'Our second part'),
+        ])
+    }
   })
   it('stands apart from the text beside it, and is no title of it: that text, and the title over it, stay as they were', () => {
     const said = 'A paragraph of ours'
+    const own = made('Figure 1.', 'Caption')
     const beside = (kind: string, title: boolean): Case => {
       const t = Number(title)
       return {
@@ -397,16 +406,12 @@ describe('a caption no source unit is', () => {
           [{ text: said, x: 265, y: 655 }, 1, T],
         ],
         units: [unitOf(kind, [text(said)])],
-        points: [
-          ['fs2', t],
-          ['ka1', t],
-          ['fe2', t + 1],
-        ],
+        points: [['fs2', t], ...captioned(1, t, 'Figure 1.', t + 1), ['fe2', t + 1]],
         ends: [t, t + 2],
       }
     }
     const para = run(beside('para', false))
-    expect(para.made).toEqual([made('Figure 1. Caption')])
+    expect(para.made).toEqual([own])
     expect(para.L.flows).toEqual([[0], [1], [2]])
     expect(para.sources[1]!.join).toBeUndefined()
     // (the text before it on the row, its paragraph's end between the two or stated nowhere)
@@ -414,14 +419,10 @@ describe('a caption no source unit is', () => {
       const after = run({
         lines: [[{ text: said, x: 72, y: 655 }, 1, T], [{ text: 'Figure 1. Caption', x: 200, y: 655 }]],
         units: [unitOf('para', [text(said)])],
-        points: [
-          ['fs2', 1],
-          ['ka1', 1],
-          ['fe2', 2],
-        ],
+        points: [['fs2', 1], ...captioned(1, 1, 'Figure 1.', 2), ['fe2', 2]],
         ends,
       })
-      expect(after.made).toEqual([made('Figure 1. Caption')])
+      expect(after.made).toEqual([own])
       expect(after.L.flows).toEqual([[0], [1], [2]])
     }
     const titled = run(beside('abstract', true))
@@ -430,9 +431,26 @@ describe('a caption no source unit is', () => {
       ['caption', undefined],
     ])
   })
+  it('hides no abstract’s title: one between the two, a figure’s over the abstract, is none of the texts it is looked for among', () => {
+    const said = 'A paragraph of ours'
+    const { L } = run({
+      lines: [
+        [{ text: 'Abstract', x: 72, y: 678 }],
+        [{ text: 'Figure 1. Caption', x: 72, y: 667 }],
+        [{ text: said, x: 72, y: 655 }, 1, T],
+      ],
+      units: [unitOf('abstract', [text(said)])],
+      points: [['fs2', 1], ...captioned(1, 1, 'Figure 1.', 2), ['fe2', 2]],
+      ends: [1, 3],
+    })
+    expect(L.members.slice(2).map((m) => [m.kind, m.name])).toEqual([
+      ['name', 'abstract'],
+      ['caption', undefined],
+    ])
+  })
   it('stands apart from the caption of the float beside it, whether the text over the two tells the page’s columns or not', () => {
     // (a page of two columns, its text over them in two boxes side by side, of two lines or of three, and a figure in each column)
-    const said = ['Figure 1: Training on success A', 'Figure 2: Training on success B']
+    const said = ['Training on success A', 'Training on success B']
     for (const rows of [2, 3]) {
       const over = [72, 290].flatMap((x) =>
         Array.from({ length: rows }, (_, k) => ({ text: `Short text ${x} ${k}`, x, y: 712 - 12 * k })),
@@ -443,22 +461,22 @@ describe('a caption no source unit is', () => {
         lines: [
           ...over.slice(1).map((l, k): Case['lines'][number] => [l, k + 1, T]),
           [{ text: 'X', x: 160, y: 672, form: true }],
-          [{ text: said[0]!, x: 72, y: 655 }],
+          [{ text: `Figure 1: ${said[0]!}`, x: 72, y: 655 }],
           [{ text: 'X', x: 380, y: 672, form: true }],
-          [{ text: said[1]!, x: 276, y: 655 }],
+          [{ text: `Figure 2: ${said[1]!}`, x: 276, y: 655 }],
         ],
         units: over.slice(1).map((l) => unitOf('para', [text(l.text)])),
         points: [
           ['fs1', n],
-          ['ka1', n + 1],
+          ...captioned(1, n + 1, 'Figure 1:', n + 2),
           ['fe1', n + 2],
           ['fs3', n + 2],
-          ['ka2', n + 3],
+          ...captioned(2, n + 3, 'Figure 2:', n + 4),
           ['fe3', n + 4],
         ],
         ends: over.map((_, k) => k),
       })
-      expect(two).toEqual(said.map((t) => made(t)))
+      expect(two).toEqual(said.map((t, k) => made(`Figure ${k + 1}:`, t)))
       expect(L.flows).toEqual(L.members.map((m) => [m.ord]))
     }
   })
@@ -470,7 +488,7 @@ describe('a caption no source unit is', () => {
     const { made: six, sources } = run({
       first: { line: { text: wide }, unit: unitOf('para', [text(wide)]) },
       lines: short,
-      points: [['fs2', 0], ...short.map((_, k): [string, number] => [`ka${k + 1}`, k]), ['fe2', short.length]],
+      points: [['fs2', 0], ...short.flatMap((_, k) => captioned(k + 1, k, '(a)', k + 1)), ['fe2', short.length]],
       starts: short.map((_, k) => k),
       ends: short.map((_, k) => k + 1),
     })
@@ -491,7 +509,7 @@ describe('a caption no source unit is', () => {
       units: [unitOf('caption', [text('Our own words')])],
       ends: [0, 2],
     })
-    expect(labelled.made).toEqual([plain('Algorithm 1:')])
+    expect(labelled.made).toEqual([plain('Algorithm 1:', 'inkorphan')])
     expect(labelled.L.flows).toEqual([[0], [2, 1]])
     const before = run({
       first: {
@@ -510,41 +528,47 @@ describe('a caption no source unit is', () => {
         [{ text: 'Figure 1:', x: 72, y: 660 }],
         [{ text: 'trainer.run_experiment', x: 138, y: 660, font: 'ABCDEF+CMTT10' }],
       ],
-      points: [['ka1', 0]],
+      points: [
+        ['ka1', 0],
+        ['ks1', 1],
+        ['kz1', 2],
+      ],
       starts: [0],
       ends: [0, 2],
     })
   })
-  it('is none where a source unit owns a part of it: its words alone, its label alone, a citation in it', () => {
-    const words = unitOf('caption', [text('Our own words that go on below it.')])
-    const units = [caption.units![0]!, words]
-    const rest: Case['lines'] = [
-      ['that go on below it.', 2, T],
-      ['More body words here', 1, T],
-    ]
-    const lines: Case['lines'] = [
-      [{ text: 'Figure 1:', y: 688 }],
-      [{ text: 'Our own words', x: 132, y: 688 }, 2, T],
-      ...rest,
-    ]
+  it('is none where a source unit owns a part of it: its words alone, its label alone', () => {
     const points: Case['points'] = [
       ['fs2', 0],
       ['ka1', 0],
+      ['ks1', 1],
+      ['kz1', 3],
       ['fe2', 3],
     ]
-    refused({ lines, units, points, starts: [0], ends: [3] })
-    const label = unitOf('caption', [text('Figure')])
-    const named: Case['lines'] = [
-      [{ text: 'Figure', y: 688 }, 2, T],
-      [{ text: '1: Our own words', x: 114, y: 688 }],
-      ['More body words here', 1, T],
-    ]
     refused({
-      lines: named,
-      units: [caption.units![0]!, label],
+      lines: [
+        [{ text: 'Figure 1:', y: 688 }],
+        [{ text: 'Our own words', x: 132, y: 688 }, 2, T],
+        ['that go on below it.', 2, T],
+        ['More body words here', 1, T],
+      ],
+      units: [caption.units![0]!, unitOf('caption', [text('Our own words that go on below it.')])],
+      points,
+      starts: [0],
+      ends: [3],
+    })
+    refused({
+      lines: [
+        [{ text: 'Figure', y: 688 }, 2, T],
+        [{ text: '1: Our own words', x: 114, y: 688 }],
+        ['More body words here', 1, T],
+      ],
+      units: [caption.units![0]!, unitOf('caption', [text('Figure')])],
       points: [
         ['fs2', 0],
         ['ka1', 0],
+        ['ks1', 1, 3],
+        ['kz1', 2],
         ['fe2', 2],
       ],
       starts: [0],
@@ -567,12 +591,8 @@ describe('a caption no source unit is', () => {
       [{ text: 'of our own words', x: 204, y: 688 }],
       ['More body words here', 1, T],
     ]
-    const points: Case['points'] = [
-      ['fs2', 0],
-      ['ka1', 0],
-      ['fe2', 4],
-    ]
-    refused({ ...caption, lines: bar, points, ends: [4] })
+    const points = (to: number): Case['points'] => [['fs2', 0], ...captioned(1, 0, 'Figure 1:', to), ['fe2', to]]
+    refused({ ...caption, lines: bar, points: points(4), ends: [4] })
     // (over the second letter of two, or the middle of both, whatever stands between them in TeX's stream)
     for (const x of [192, 195, 196]) {
       const two: Case['lines'] = [
@@ -582,18 +602,17 @@ describe('a caption no source unit is', () => {
         [{ text: 'of our own words', x: 210, y: 688 }],
         bar[4]!,
       ]
-      refused({ ...caption, lines: two, points, ends: [4] })
+      refused({ ...caption, lines: two, points: points(4), ends: [4] })
     }
     // (the letter alone, a formula in the caption's own words)
-    expect(
-      run({ ...caption, lines: bar.filter((_, k) => k !== 1), points: [...points.slice(0, 2), ['fe2', 3]], ends: [3] })
-        .made,
-    ).toEqual([{ ...made('Figure 1: The speed [$v$] of our own words'), ink: 'Figure1:Thespeedvofourownwords' }])
+    expect(run({ ...caption, lines: bar.filter((_, k) => k !== 1), points: points(3), ends: [3] }).made).toEqual([
+      { ...made('Figure 1:', 'The speed [$v$] of our own words'), ink: 'Thespeedvofourownwords' },
+    ])
   })
   it('keeps a link in it as a group of its words, and is none where a link of it has no place in them', () => {
     const over = { rect: [72 + 6 * 10, 685, 72 + 6 * 13, 697] }
     const linked = run({ ...caption, annotations: [{ ...over, url: 'https://example.org/ours' }] })
-    expect(linked.made).toEqual([{ ...whole, said: 'Figure 1: <Our> own words that go on below it.' }])
+    expect(linked.made).toEqual([{ ...whole, said: '<Our> own words that go on below it.' }])
     // (one over the whole of it is the whole unit's)
     expect(
       run({ ...caption, annotations: [{ rect: [60, 660, 400, 700], url: 'https://example.org/ours' }] }).made,
@@ -601,14 +620,50 @@ describe('a caption no source unit is', () => {
     // (an explicit destination names no target a group can state)
     refused({ ...caption, annotations: [{ ...over, dest: explicit }] })
   })
+  it('sends a link’s whole with the run it is kept in: an address the page prints, a raised citation', () => {
+    const url = 'https://example.org/ours'
+    const printed: Case = {
+      ...caption,
+      lines: [
+        [{ text: 'Figure 1: Ours is at', y: 688 }],
+        [{ text: url, x: 72 + 6 * 21, y: 688, font: 'ABCDEF+CMTT10' }],
+        [{ text: 'for a reader', x: 72 + 6 * (22 + url.length), y: 688 }],
+        caption.lines[2]!,
+      ],
+      points: [['fs2', 0], ...captioned(1, 0, 'Figure 1:', 3), ['fe2', 3]],
+      ends: [3, 4],
+      annotations: [{ rect: [72 + 6 * 21, 685, 72 + 6 * (21 + url.length), 697], url }],
+    }
+    const raised: Case = {
+      ...caption,
+      lines: [
+        [{ text: 'Figure 1: The readers say', y: 688 }],
+        [{ text: '12', x: 72 + 6 * 25, y: 692, size: 7 }],
+        [{ text: 'of it that it goes on', x: 72 + 6 * 27, y: 688 }],
+        caption.lines[2]!,
+      ],
+      points: [['fs2', 0], ...captioned(1, 0, 'Figure 1:', 3), ['fe2', 3]],
+      ends: [3, 4],
+      annotations: [{ rect: [72 + 6 * 25, 690, 72 + 6 * 25 + 8.4, 699], dest: explicit }],
+    }
+    for (const [c, kept, shown] of [
+      [printed, `\\url{${url}}`, url],
+      [raised, '$^{12}$', '12'],
+    ] as const) {
+      const { L, sources, made: one } = run(c)
+      expect(one.map((m) => [m.kind, m.label])).toEqual([['caption', 'Figure1:']])
+      expect(one[0]!.said).toContain(`[${kept}]`)
+      // (the link is the run's, by its piece: the typesetter lays it where the translation has the run, link-piece.test.ts)
+      const mem = L.members[sources.length]!
+      const piece = L.units[mem.unit]!.content.find((p) => p.t === 'el')
+      const [link] = L.links.get(1)!
+      expect(link).toMatchObject({ text: shown, owner: [mem.ord, piece?.t === 'el' && piece.id] })
+    }
+  })
   it('keeps each link its own: none where two stand side by side in a word, whatever the second’s target', () => {
     const two = (b: Record<string, unknown>): Case => ({
       lines: [[{ text: 'Figure 1: As in Fig. 5a and on.', x: 72, y: 660 }]],
-      points: [
-        ['fs2', 0],
-        ['ka1', 0],
-        ['fe2', 1],
-      ],
+      points: [['fs2', 0], ...captioned(1, 0, 'Figure 1:', 1), ['fe2', 1]],
       annotations: [
         { rect: [198, 656, 204, 668], url: 'https://example.org/' },
         { rect: [204, 656, 210, 668], ...b },
@@ -617,7 +672,7 @@ describe('a caption no source unit is', () => {
     refused(two({ dest: explicit }))
     refused(two({ url: 'https://example.org/ours' }))
     expect(run(two({ url: 'https://example.org/' })).made).toEqual([
-      { ...made('Figure 1: As in Fig. <5a> and on.'), ink: 'Figure1:AsinFig.5aandon.' },
+      { ...made('Figure 1:', 'As in Fig. <5a> and on.'), ink: 'AsinFig.5aandon.' },
     ])
   })
   it('keeps a link over a number with the letter set against it, and no link that parts a word otherwise', () => {
@@ -629,18 +684,14 @@ describe('a caption no source unit is', () => {
           [{ text: `Figure 1: ${words}`, x: 72, y: 688 }],
           ...(next ? [[{ text: next, x: 72 + 6 * (11 + words.length), y: 688 }] as Case['lines'][number]] : []),
         ],
-        points: [
-          ['fs1', 0],
-          ['ka1', 0],
-          ['fe1', next ? 2 : 1],
-        ],
+        points: [['fs1', 0], ...captioned(1, 0, 'Figure 1:', next ? 2 : 1), ['fe1', next ? 2 : 1]],
         annotations: [{ rect: [72 + 6 * at, 685, 72 + 6 * to, 697], url: 'https://example.org/ours' }],
       }).made.map((m) => m.said)
-    expect(linked('As in Fig. 5a and on.', 21, 22)).toEqual(['Figure 1: As in Fig. <5a> and on.'])
-    expect(linked('As in Fig. S12 and on.', 22, 24)).toEqual(['Figure 1: As in Fig. <S12> and on.'])
-    expect(linked('As in Fig. 5 and on.', 21, 22)).toEqual(['Figure 1: As in Fig. <5> and on.'])
-    expect(linked('As in Fig. 5. And on.', 21, 22)).toEqual(['Figure 1: As in Fig. <5>. And on.'])
-    expect(linked('As in Fig. 5', 21, 22, 'a and b')).toEqual(['Figure 1: As in Fig. <5> a and b'])
+    expect(linked('As in Fig. 5a and on.', 21, 22)).toEqual(['As in Fig. <5a> and on.'])
+    expect(linked('As in Fig. S12 and on.', 22, 24)).toEqual(['As in Fig. <S12> and on.'])
+    expect(linked('As in Fig. 5 and on.', 21, 22)).toEqual(['As in Fig. <5> and on.'])
+    expect(linked('As in Fig. 5. And on.', 21, 22)).toEqual(['As in Fig. <5>. And on.'])
+    expect(linked('As in Fig. 5', 21, 22, 'a and b')).toEqual(['As in Fig. <5> a and b'])
     // (a class's margin stamp over a word's first letter)
     expect(linked('As in Fig. 5a and on.', 24, 25)).toEqual([])
     expect(linked('As in Fig. 5a and on.', 28, 29)).toEqual([])
