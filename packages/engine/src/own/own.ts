@@ -726,10 +726,8 @@ export function ownOf(
       if (headOpen(X.name, id)) {
         const bx = boxesFrom(X.box)
         if (bx === null) continue labels
-        if (lead.glyphs.length || bx.length) {
-          claim({ glyphs: lead.glyphs.reverse(), boxes: bx }, `u${id}.p`, 'p')
-          headRead.add(X.name)
-        }
+        if (lead.glyphs.length || bx.length) headRead.add(X.name)
+        claim({ glyphs: lead.glyphs.reverse(), boxes: bx }, `u${id}.p`, 'p')
         lead.glyphs = []
         upBox = X.box
         continue
