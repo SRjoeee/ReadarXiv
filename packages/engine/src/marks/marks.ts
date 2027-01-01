@@ -312,8 +312,8 @@ export const commandOf = (p: PieceLike | null | undefined): string | null =>
       : null) ?? null
 /**
  * The mark probe's samples: each command of the asked classes the paper writes, once, by the first piece of it TeX can
- * set in a box (no comment or parameter sign, no \verb): a placeholder's own source (a citation of the keys the paper
- * cites), or a call with a note of its own words; and each of the paper's macros that read nothing past their arguments
+ * set in a box (no parameter sign, no \verb, no comment but one that ends inside a note's call: commentsEnd): a placeholder's own
+ * source (a citation of the keys the paper cites), or a call with a note of its own words; and each of the paper's macros that read nothing past their arguments
  * (`complete`: source/latex-front.ts completeMacros), by its first call that holds them (completeCall), at most COMPLETE_PROBE_MAX:
  * what follows such a call may still be looked at by what its body sets (a citation under cite's superscripts, a footnote
  * under fnpct, a kern after its last letter), and only TeX's answer says a closing mark there moves nothing. The asked
@@ -324,7 +324,6 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
   const seen = new Map<string, CommandSample>(),
     own = new Map<string, CommandSample>(),
     closed = completeMap(complete)
-  const fit = (src: string) => !/[%#]|\\(?:verb|lstinline)(?![A-Za-z@])/.test(src) && src.length <= PROBE_SRC_MAX
   for (const u of sampleOrder(units))
     for (const [k, p] of u.pieces.entries()) {
       const cmd = commandOf(p),
@@ -334,13 +333,14 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
       if (ASKED.has(cls)) {
         if (seen.has(cmd) || seen.size >= PROBE_MAX) continue
         const src = p.t === 'nested' ? `${p.pre}A note.${p.post}` : p.src!
-        if (fit(src)) seen.set(cmd, { command: cmd, src, call: cls === 'footnote' })
+        if (probeFit(src) || (cls === 'footnote' && commentsEnd(src)))
+          seen.set(cmd, { command: cmd, src, call: cls === 'footnote' })
       } else if (
         cls === 'macro' &&
         !own.has(cmd) &&
         own.size < COMPLETE_PROBE_MAX &&
         completeCall(p, closed) &&
-        fit(p.src!) &&
+        probeFit(p.src) &&
         p.src!.length <= COMPLETE_SRC_MAX
       ) {
         // (the placeholder its call is glued to, where one stands right after it: `\\share{}\\%`, asked as its `call` follower)
@@ -350,7 +350,7 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
             next?.t === 'ph' &&
             typeof next.src === 'string' &&
             !opensIf(next) &&
-            fit(next.src.replace(/(?<!\\)((?:\\\\)*)\\[%#]/g, '$1')) &&
+            probeFit(next.src.replace(/(?<!\\)((?:\\\\)*)\\[%#]/g, '$1')) &&
             next.src.length <= COMPLETE_SRC_MAX
               ? next.src
               : null
@@ -364,7 +364,7 @@ export function probeSamples(units: readonly Unit[], complete: CompleteGiven | n
   for (const u of units)
     for (const k of betweenOf(u, !!isFront(u as Parameters<typeof isFront>[0]))) {
       const p = u.pieces[k]!
-      if (p.t !== 'ph' || classOf(p) !== 'macro' || opensIf(p) || !fit(p.src!) || p.src!.length > COMPLETE_SRC_MAX)
+      if (p.t !== 'ph' || classOf(p) !== 'macro' || opensIf(p) || !probeFit(p.src) || p.src!.length > COMPLETE_SRC_MAX)
         continue
       const key = frontKey(p.src!)
       if (!fronts.has(key) && fronts.size < FRONT_PROBE_MAX)
@@ -391,10 +391,19 @@ function betweenOf(u: Unit, isFront: boolean): number[] {
 }
 /** a source the probe sets in a box at most, in code units (probeFit) */
 export const PROBE_SRC_MAX = 400
-/** a source the probe sets in a box: no comment or parameter sign, no \verb, at most PROBE_SRC_MAX code units (probeSamples'
- *  `fit`) */
+/** a source the probe sets in a box: no comment or parameter sign, no \verb, at most PROBE_SRC_MAX code units */
 const probeFit = (src: string | undefined): boolean =>
   typeof src === 'string' && !/[%#]|\\(?:verb|lstinline)(?![A-Za-z@])/.test(src) && src.length <= PROBE_SRC_MAX
+/** a note's call the probe sets in a box as the paper writes it, its comments in it (probeSamples): each ends inside the call, at
+ *  its line's end, before a line that is not blank, and what TeX reads beside them the probe can set, its braces balanced. The
+ *  source is asked byte for byte, never with its comments taken out, which would join a control word before one to the next
+ *  line's letters. A `%` that ends no line of the call may be a character, and the call is not asked about. Notes alone: LaTeX
+ *  sets a penalty before a note's number, where the word before it ends for TeX with or without a mark of ours. A citation glued
+ *  to a word sets none, and its mark would let TeX break that word */
+const commentsEnd = (src: string): boolean => {
+  const read = src.replace(/(?<!\\)%.*\r?\n(?=[ \t]*\S)/g, '')
+  return src.length <= PROBE_SRC_MAX && probeFit(read) && balanced(read)
+}
 /**
  * The look-ahead pairs' samples (`ahead`): each placeholder of the paper's own macros (classOf 'macro', not a text symbol)
  * followed, right after it or past white space alone, by a placeholder of AHEAD_FOLLOWS, paired with that placeholder, each
@@ -3213,6 +3222,9 @@ const PREFIX_END =
  *  is, by the probe and its own rows. The ink-free ones (source/tex-kernel.ts) never come here: INVISIBLE has no class for them */
 const READS_NOTHING = (p: PieceLike | null | undefined): boolean => p?.t === 'ph' && symbolText(p.src) !== null
 
+/** a call of mathtools' \noeqref with its argument (layoutMarking's `ahead`) */
+const NOEQREF = /^\\noeqref\s*\{/
+
 /** a group's opening by a command that reads that argument verbatim, as characters, whatever definition the front end
  *  read for it: url.sty's \url and \path, hyperref's \url and \nolinkurl, breakurl's \burl, hyperref's \href's first
  *  argument (its options before it; its second, the link's text, is text). A mark inside is printed as its own name:
@@ -3504,11 +3516,14 @@ export function layoutMarking(
       // reads none of what follows it: the mark the answer allows on the placeholder is given there too)
       const pairSaid = inside(k) ? aheadSaid(u.pieces, k, lead) : null
       const unmarkedLead = !!pairSaid && !opened.has(after) && (!!passed?.has(pairSaid.at) || none.has(pairSaid.m.src))
-      const ahead =
-        !!pairSaid &&
-        pairSaid.m === after &&
-        (opened.has(after) || unmarkedLead) &&
-        (pairSaid.code === '0' || pairSaid.code === '1')
+      // (no pair asked: a display after mathtools' \\noeqref, where the source reader found no definition of it in the paper and TeX
+      // answered that this call sets no ink: \\label's shape, a write between \\@bsphack and \\@esphack, which reads nothing past
+      // its argument)
+      const ahead = pairSaid
+        ? pairSaid.m === after &&
+          (opened.has(after) || unmarkedLead) &&
+          (pairSaid.code === '0' || pairSaid.code === '1')
+        : displayPiece(p) && after?.t === 'ph' && NOEQREF.test(after.src) && none.has(after.src) && !ownReading(after)
       // (`reads`: the piece before this one may read what follows it, so that nothing of ours may stand between them)
       const reads =
         LOOKS_AHEAD(after) && !READS_NOTHING(after) && !free(after, p) && !opensAfter(after!, spaced) && !ahead
@@ -3956,7 +3971,7 @@ export function followsOf(
       k = m ? Number(m[3]) : -1,
       u = units[i]
     if (!u || nameOf(i, k) !== name.slice(0, -1)) return null
-    const display = classOf(u.pieces[k]) === 'display',
+    const display = displayPiece(u.pieces[k]),
       group: string[] = []
     let after = '',
       q = k + 1
@@ -3973,7 +3988,7 @@ export function followsOf(
       if (
         !display ||
         q >= u.pieces.length ||
-        classOf(u.pieces[q]) !== 'display' ||
+        !displayPiece(u.pieces[q]) ||
         /\S/.test(after) ||
         names.has(`${nameOf(i, q)}a`)
       )
