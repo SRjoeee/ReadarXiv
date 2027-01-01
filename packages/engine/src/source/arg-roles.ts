@@ -308,8 +308,7 @@ const CURATED: Readonly<Record<string, string>> = {
   ...DELIMITED,
 }
 /** environments as the front end reads them, where LaTeXML's form is missing or says less: a table's position and
- *  columns (its cells are walked), a box's width, a list's options (enumitem's keys), a theorem's title, an abstract's
- *  none */
+ *  columns (its cells are walked), a box's width, a list's options (enumitem's keys), a theorem's title */
 const CURATED_ENVS: Readonly<Record<string, string>> = {
   tabular: '[n{n',
   'tabular*': '{d[n{n',
@@ -339,9 +338,6 @@ const CURATED_ENVS: Readonly<Record<string, string>> = {
   'table*': '[n',
   proof: '[t',
   thebibliography: '{n',
-  // (LaTeX's classes define it with no argument and the tables name no form for it: read as an environment nothing
-  // defines, a body written in braces was its argument and no unit. A paper's own definition is read before this table)
-  abstract: '',
 }
 
 const parse = (spec: string): Param[] => (spec.match(/../g) ?? []).map((p) => ({ shape: p[0]!, role: p[1]! }))
