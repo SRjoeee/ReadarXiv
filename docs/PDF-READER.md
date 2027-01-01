@@ -14925,7 +14925,7 @@ being an instrument no reader sees (DESIGN §16, the prepare's two halves): the 
 every other unit is laid where it was, and arXiv's page keeps its figure. Where the lost figure changes our compile's page
 count, the prepare's own second try leaves the units on the lines of the errors unmarked and compiles again (five compiles
 for three), and the paper is prepared. A width's characters are one more unit a translator is asked for; a file's name is not
-among the bundle's units. No condition is added for them.
+among the bundle's units. No condition is added for them (known limits, below).
 
 **The reach.** The source reader and the marking alone over the 814 papers' sources, at the deletion alone and here: the unit
 lists differ in four papers, each by one unit more, the marked files in those four (36 or 38 bytes, a start mark and an end
@@ -14982,6 +14982,13 @@ byte. No other paper was compiled again.
   line wraps, and the line under it follows on the wrapped line. Drawn with rows in capitals, which are wider than the
   source, the one such page shows it; the same rows put the keywords on two lines inside their room and the example's
   paragraph on eleven, down to the heading after it. With rows no wider than the source all three are as the paper sets them.
+  It is the typesetter's reading of a forced break inside a unit, as it was before this change, and is not changed here: in
+  how many papers it shows is counted in a change of its own.
+- An argument that is all an undefined environment holds reads as words (the other side, above): our marked compile states
+  TeX errors there, the reader's page is what it is without the rule, and the most one of the seven papers made for it cost
+  was two more compiles. None of the 814 papers has one, and no condition is added. The cheapest one that would stop it: read
+  the group as the body only where it holds white space, two words or more. A file's name, a width and a name are one word
+  each; the shortest of the four bodies read now is six words.
 - The default is every other undefined environment's reading still. Over the 814 sources it reads 414 calls of 46
   environments in 149 papers; of their brace groups of five words or more, 34 in 13 papers, four are the bodies read now,
   one is the footnote in braces above, 20 are titles a paper's own box takes as its argument, untranslated, and 9 are column
