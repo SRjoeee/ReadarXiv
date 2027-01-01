@@ -776,7 +776,7 @@ describe('CU: a cell that cannot be drawn stays the original by itself; today ke
     expect(column({ member: (ord) => (ord === 174 ? { state: 'none' } : {}) })).toEqual([true, null, null])
   })
   it("a cell the prepare left unlocated (no member of the part, its dump's unit `unlaid`) stays the original's by itself: covered by CU (M11)", () => {
-    // (2610.40576v1 p17 t240: the prepare states the cell `unlaid`, "unlocated: text past its source"; no Page member, no facts,
+    // (2610.40576v1 p17 t240: the prepare states the cell `unlaid`, "unlocated: not its source's words"; no Page member, no facts,
     // no join of v2's: its state read from the candidate's own statement, joined to today's unit by its id)
     const gone = (o: O & { unlaid?: Record<string, { kind: string; why: string }> }) => {
       const c = ctx(o)
@@ -789,7 +789,7 @@ describe('CU: a cell that cannot be drawn stays the original by itself; today ke
       const x = (p.diffs as (Diff & { coveredSays?: string })[])[0]!
       return [x.worse, x.covered ?? null, x.coveredSays ?? null]
     }
-    expect(gone({ unlaid: { t174: { kind: 'cell', why: 'unlocated: text past its source' } } })).toEqual([false, 'CU', "its cells t173, t174 the original's by themselves (unfit, unlocated), t170 laid; today withheld the group for them"])
+    expect(gone({ unlaid: { t174: { kind: 'cell', why: "unlocated: not its source's words" } } })).toEqual([false, 'CU', "its cells t173, t174 the original's by themselves (unfit, unlocated), t170 laid; today withheld the group for them"])
     // (no statement of it, or one of no failure of its own: not this rule's; the group stays worse)
     expect(gone({})).toEqual([true, null, null])
     expect(gone({ unlaid: { t174: { kind: 'cell', why: 'content difference' } } })).toEqual([true, null, null])

@@ -5,7 +5,7 @@
 // had no opening point, its closing point alone, and the display's opening point alone found as its next mark that closing point,
 // no mark of its unit's next ones: the marking says an unmarked visible piece follows it (followsOf `blocked`), and the stream's
 // reading owns it nothing ('open, an unmarked piece follows'). Both pieces' ink was then read as the unit's text, the locate
-// counted more letters in it than its source writes (place.ts `text past its source`), and the whole paragraph stayed the
+// found other words in it than its source writes (place.ts `not its source's words`), and the whole paragraph stayed the
 // original's, its row answered and never drawn. An inline formula there has had its opening mark set on that empty list since the
 // LOST survey (\axtpmm: its math node follows the mark at once, so no line is made and no space is skipped); a piece of a class
 // whose commands always set ink is the same case. The marked compile's stream as B ships it is written here (each glyph 5 pt wide
@@ -24,7 +24,6 @@ import {
   displayPiece,
   followsOf,
   LAYOUT_TEX,
-  LAYOUT_TEX_REDUCED,
   layoutMarking,
   MARK_CLASSES,
   NAMES_TEX,
@@ -329,7 +328,7 @@ describe('a footnote first in the paragraph TeX resumes after a display: its ope
   // (Devin's finding on #669: a whole `\\footnote{…}` or `\\footnotetext{…}` whose text is one unit is a NESTED piece
   // (latex-front.ts: the note's text a unit of its own, rendered inside its paragraph's), which carrySamples passes over: its
   // \\axtpma on that empty list sets no point, the display's opening point finds no mark of its unit's next ones (followsOf
-  // `blocked`), and the paragraph is `text past its source`, at the base before the carrier as at the line's head)
+  // `blocked`), and the paragraph is `not its source's words`, at the base before the carrier as at the line's head)
   const doc = (body: string) =>
     openPaper(
       new Map([
@@ -439,16 +438,7 @@ describe("the carrier's TeX takes no name the rest of a marked head has", () => 
   // (its scratch box and count were \axt@cc and \axt@uc, a cell's statement in LAYOUT_TEX: every marked cell of a paper with a
   // carrier then failed, "Forbidden control sequence found while scanning use of \axt@tec", 2307.16209v1 refused)
   it('each macro, register and switch CARRY_TEX defines is named nowhere else, but the two marks it wraps', () => {
-    const others = [
-      MARK_DEF,
-      DVI_MARK_DEF,
-      LAYOUT_TEX,
-      LAYOUT_TEX_REDUCED,
-      STATEMENTS_TEX,
-      ASK_TEX,
-      DVI_LAYOUT_TEX,
-      CALL_TEX,
-    ]
+    const others = [MARK_DEF, DVI_MARK_DEF, LAYOUT_TEX, STATEMENTS_TEX, ASK_TEX, DVI_LAYOUT_TEX, CALL_TEX]
     others.push(NAMES_TEX, classNamesTex(['\\begin{IEEEproof}']), refsTex(['key']))
     others.push(regionsTex(['verbatim', 'lstlisting'], ['codebody']))
     const defined = new Set(

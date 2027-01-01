@@ -15,22 +15,18 @@ export { PIPELINE_VERSION } from './versions.mjs'
  *  \\newcommand (as a \\providecommand), its conditionals on an undefined name whole, its \\@ifundefined, its own \\def and \\let
  *  set only where the name is undefined; '' where none */
 export declare function bblProvides(fsys: { list(): string[]; read(path: string): Uint8Array | null }, main: string): string
-/** the mark probe, with the layout marks' TeX; with `preamble` (markedPreamble's), its text in place
- *  of the paper's own preamble and the marked original's TeX that defines the marks in place of the probe's own */
-export declare function probeFiles(paper: Paper, options?: { preamble?: { text: string; marks: string } | null }): Map<string, Uint8Array>
-/** the main file's preamble as the marked original writes it, for the mark probe, with the marked original's TeX that defines
- *  the marks and its first and last lines in the probe's main file; null where no unit of the main file stands in its preamble */
-export declare function markedPreamble(paper: Paper, options?: { complete?: Complete | null }): { text: string; marks: string; first: number; last: number } | null
+/** the mark probe, with the layout marks' TeX */
+export declare function probeFiles(paper: Paper): Map<string, Uint8Array>
 /** the original with unit marks; `spans`, where
- *  given, gets `lines()`: each unit's lines and bytes in the files as written. `layout` null or absent: the bytes as at
+ *  given, gets `lines()`: each unit's lines in the files as written. `layout` null or absent: the bytes as at
  *  3cb5a733; else the units marked by layoutMarking (layout/marks.mjs) with those classes, and LAYOUT_TEX after MARK_DEF;
  *  `switches` (with `layout` only), the paper's own switch (readMarkProbe): marks off where TeX said they change what
- *  follows; `inkless` (with `layout` only), the macros TeX said set no ink (readInkProbe): no mark. The layout guard's
- *  remedies (with `layout` only, layout/guard.mjs): `unmarked`, unit indices each written as the paper's own bytes, with no
- *  mark; `names` false, no babel name marked. `spans` gets `skip` too: the main file's head of ours, in bytes. `transcode`
+ *  follows; `inkless` (with `layout` only), the macros TeX said set no ink (readInkProbe): no mark. What the
+ *  second form leaves out (with `layout` only, layout/paper.mjs): `unmarked`, unit indices each written as the paper's own bytes, with
+ *  no mark; `names` false, no babel name marked. `transcode`
  *  (default: on without `layout`, off with it): a Latin-1 family file that is not UTF-8 written as UTF-8 (on), or as the
  *  paper's own bytes under its own inputenc (off) */
-export declare function originalFiles(paper: Paper, options?: { spans?: { lines?: () => import('./tex-errors.mjs').UnitLines<SourceUnit>[]; skip?: number } | null; layout?: readonly import('../layout/marks.mjs').MarkClass[] | null; switches?: import('../layout/marks.mjs').Switches | null; inkless?: readonly string[] | null; complete?: import('../layout/marks.mjs').Complete | null; apart?: readonly string[] | null; unmarked?: Iterable<number> | null; names?: boolean; transcode?: boolean }): Map<string, Uint8Array>
+export declare function originalFiles(paper: Paper, options?: { spans?: { lines?: () => { file: string; unit: SourceUnit; first: number; last: number }[] } | null; layout?: readonly import('../layout/marks.mjs').MarkClass[] | null; switches?: import('../layout/marks.mjs').Switches | null; inkless?: readonly string[] | null; complete?: import('../layout/marks.mjs').Complete | null; apart?: readonly string[] | null; unmarked?: Iterable<number> | null; names?: boolean; transcode?: boolean }): Map<string, Uint8Array>
 /** the units a translation into `lang` leaves as they are */
 export declare function keptFor(paper: Paper, lang: string): Set<SourceUnit>
 /** whether a compile's last TeX pass stopped short of the document's end (a fatal error), whatever PDF it left: such a
@@ -52,16 +48,18 @@ export declare const notFound: (log: string | null | undefined) => Set<string>
 /** a compile as the TeX page answers it. `passes`, the TeX passes it ran (no tool), where the host counts them. `files`,
  *  asked with the request's `files`, with `ok` only: every regular file (no link) the compile — its pass, the
  *  bibliography step, makeindex — wrote in the project, a rewrite of the same bytes too (never a deletion), by its path
- *  there, the last step's bytes, but its outputs and the tools' own logs (*.pdf *.xdv *.dvi *.log *.blg *.ilg *.glg
- *  *.fls *.synctex.gz *.fdb_latexmk); absent where the host does not return them, or past the host's bound (the web's:
- *  256 files, 8 MiB; CM holds the files it carries back, accumulated across its passes, to the same bound: `filesBound`, and past it treats them as absent). A draft (`draft`) is `ok` where TeX ran to its end of its own (no limit, no signal) and left a
+ *  there, the last step's bytes, but its outputs and the tools' own logs (*.pdf *.xdv *.dvi *.log *.ilg *.glg
+ *  *.fls *.synctex.gz *.fdb_latexmk; BibTeX's, *.blg, among the files). `limit`, the limit of the host's own it met, by its name
+ *  (`files`: more files than the host's bound, the web's 256 and 8 MiB, which the files the passes carry are held to together,
+ *  `filesBound`), and `signal`, the signal that ended it: with either the compile says nothing of the paper, nor does one with
+ *  `ok` and none of the files asked for (layout/paper.d.mts HostFailure). A draft (`draft`) is `ok` where TeX ran to its end of its own (no limit, no signal) and left a
  *  log, with no PDF. `aux` and `bbl` may be decoded lossily: the files' bytes are what a compile is given back */
-export interface Compiled { ok: boolean; pdf?: Uint8Array | null; aux?: string | null; bbl?: string | null; log?: string; ms?: number; error?: string; network?: string[]; passes?: number; files?: Map<string, Uint8Array> }
+export interface Compiled { ok: boolean; pdf?: Uint8Array | null; aux?: string | null; bbl?: string | null; log?: string; ms?: number; error?: string; network?: string[]; passes?: number; files?: Map<string, Uint8Array>; limit?: string; signal?: string }
 /** a compile asked of the TeX page. `draft` (with `rerun` false): one pass that writes no output (pdflatex
  *  -draftmode, xelatex -no-pdf with no driver, lualatex --draftmode). `files`: the files the compile wrote, returned
  *  (Compiled `files`), and, on a one-pass request, makeindex (-o ./<job>.ind ./<job>.idx) after the bibliography step
  *  where the pass wrote ./<job>.idx. The bibliography step (`bibtex: true`) is biber only where THIS pass wrote ./<job>.bcf (a
- *  shipped or carried copy does not count), else BibTeX on ./<job>. A host that knows neither answers without `files`; the files a compile is given
+ *  shipped or carried copy does not count), else BibTeX on ./<job>. The files a compile is given
  *  back come in `overrides`, as every other input does. `engine` is the paper's compiler (paper-meta.mjs): pdflatex,
  *  xelatex, lualatex, or `latex`, arXiv's DVI compiler — pdfTeX in DVI mode, its DVI made a PDF by dvipdfmx (never dvips and
  *  ps2pdf, arXiv's own: the marks are dvipdfmx's specials, latex-front.mjs DVI_MARK_DEF), every pass by latexmk's -pdfdvi

@@ -490,8 +490,9 @@ function readElements(fx: FactsIndex, r: MemberReading): void {
     // (its style where it is filled otherwise than black, or where the typesetter may draw it as text: its text stated; where
     // that text is in TeX's case for its faked small capitals (locate's mem.smallCaps, facts.ts elementCase), their share, and no
     // case change)
-    // (an element stated by the text TeX set where its macro is used has no glyph to read a style off: none)
-    if (fill !== undefined || (el.text !== undefined && !(gs.length === 0 && mem.told?.has(id)))) {
+    // (an element stated by the text TeX was seen to set for its macro has no glyph to read a style off: none)
+    const seen = !gs.length && el.text !== '' && typeof mem.sets?.get(id) === 'string'
+    if (fill !== undefined || (el.text !== undefined && !seen)) {
       const sc = mem.smallCaps?.get(id)
       const { upper, ...read } = styleOf(gs)
       el.style = {
@@ -864,7 +865,7 @@ function readOpens(fx: FactsIndex, r: MemberReading): void {
       return undefined
     }
     // (the member's first placed word on B: an end before it is no point inside its text (PDF-READER §18.69): the glyphs
-    // before it are no word of the unit's source, a stop of the entry before that the unit's marks hold, its label set as text)
+    // before it are no word of the unit's source, a stop of the entry before that the unit's marks hold)
     let wordB = -1
     if (mem.wordAt)
       for (let c = mem.bFirst; c <= mem.bLast && wordB < 0; c++)
@@ -1030,9 +1031,9 @@ function readLabel(fx: FactsIndex, r: MemberReading): void {
 
 /** the class's tail after its text */
 function readTail(fx: FactsIndex, r: MemberReading): void {
-  const { gA } = fx
+  const { gA, inkA, m, pageA } = fx
   const { mem, unit, lineOf } = r
-  // -- the class's tail: its own text after its last letter, digit or element glyph, all on its last line
+  // -- the class's tail: its own text after its last letter, digit or element, all on its last line
   if (unit) {
     // (a display's glyphs among them: a unit that ends with a display has no tail after its text before it)
     // (its end mark aside, END: ink TeX pushed past the text, no part of it, though its member's; and its trail, TRAIL: ink
@@ -1044,9 +1045,17 @@ function readTail(fx: FactsIndex, r: MemberReading): void {
     seq.forEach((a, q) => {
       if (isEl.has(a) || /[\p{L}\p{N}]/u.test(gA(a).u)) last = q
     })
-    const after = seq.slice(last + 1).filter((a) => /\S/.test(gA(a).u))
+    // (an element's ink is its glyphs and its boxes, each box where the page's stream paints it, DocPage.boxAt: a mark before an
+    // element that sets no glyph, a rule or an image closing a proof, is the sentence's own)
+    const boxes = [...mem.elBoxes].flatMap(([id, l]) => (id === END || id === TRAIL ? [] : l))
+    const pastBoxes = (a: number) => {
+      const p = pageA[a]!
+      return boxes.every(([q, j]) => q < p || (q === p && j < inkA.pages[p - 1]!.boxAt[a - m.offA[p - 1]!]!))
+    }
+    const after = seq.slice(last + 1).filter((a) => /\S/.test(gA(a).u) && pastBoxes(a))
     if (last >= 0 && after.length && after.every((a) => lineOf.get(a) === lineOf.get(seq[last] as number))) {
-      const t = tailOf(after.map(gA), sourceEndMarks(unit.content))
+      const inked = new Set([...mem.els, ...mem.elBoxes].flatMap(([id, l]) => (l.length ? [id] : [])))
+      const t = tailOf(after.map(gA), sourceEndMarks(unit.content, inked))
       if (t) mem.tail = t
     }
   }
@@ -1100,28 +1109,21 @@ function readLineFlags(fx: FactsIndex, r: MemberReading): void {
 
 /** the room beside its lines, a cell's band and walls, a figure text's room */
 function readRoom(fx: FactsIndex, r: MemberReading): void {
-  const { inkA, m, owned, boxes, ownedBox, staysOn, blockOf } = fx
+  const { owned, boxes, ownedBox, staysOn, blockOf } = fx
   const { mem, unit } = r
   // -- room beside its lines, a cell's band
   const mine = new Set(mem.textBoxes.map(([p, j]) => `${p}|${j}`))
   for (const l of mem.elBoxes.values()) for (const [p, j] of l) mine.add(`${p}|${j}`)
-  const foreignCache = new Map<number, InkBox[]>()
-  const foreign = (p: number) => {
-    let f = foreignCache.get(p)
-    if (f) return f
-    f = []
-    const o = m.offA[p - 1] as number
-    // (a glyph nothing of which is shown, wholly outside its clip or at an alpha of 0, is no ink beside it: 1706.03762v7 p13's
-    // heading, whose side would stop at a figure's title clipped out of its form)
-    inkA.pages[p - 1]!.glyphs.forEach((g, j) => {
-      const c = owned.member(o + j)
-      if (isInk(g) && !g.unseen && c !== mem.ord && c !== mem.leader)
-        f!.push({ x0: g.x0, x1: g.x1, y0: g.bottom, y1: g.top, y: g.y })
-    })
-    for (const b of boxes(p)) if (!mine.has(`${p}|${b.j}`)) f.push(b)
-    foreignCache.set(p, f)
-    return f
-  }
+  // (a glyph nothing of which is shown, wholly outside its clip or at an alpha of 0, is no ink beside it: 1706.03762v7 p13's
+  // heading, whose side would stop at a figure's title clipped out of its form)
+  const foreign = (l: Line, band: number) =>
+    fx
+      .bandOn(l[0], l[4] - band, l[4] + band)
+      .filter((g) => {
+        const c = owned.member(g.a)
+        return c !== mem.ord && c !== mem.leader && !fx.gA(g.a).unseen
+      })
+      .sort((a, b) => a.a - b.a)
   const side = sideOf(
     mem.lines,
     foreign,

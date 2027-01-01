@@ -1,6 +1,6 @@
 // lab/pdf/spikes/compile-image.mjs
 // The one place the lab's Docker compiles name their image, and the identity every compile cache key carries. A compile kept by
-// what it compiles (layout-make.mjs, layer-fixtures.mjs, layout-paper-check.mjs, layout-marks-gate.mjs) is the same bytes only
+// what it compiles (layout-make.mjs, layer-fixtures.mjs, layout-marks-gate.mjs) is the same bytes only
 // on the same TeX Live: two images give two LaTeX releases, two amsmath, two formats, and the files alone cannot tell them apart.
 //
 //   COMPILE_IMAGE     a full image reference with a digest (name[:tag]@sha256:<64 hex>); default: the `texlive` of the year's

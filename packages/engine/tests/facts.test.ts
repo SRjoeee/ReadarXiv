@@ -848,6 +848,32 @@ describe('locate states the facts on arXiv’s page', () => {
     expect(M.elements.find(([id]) => id === '1')?.[1].ends).toEqual([0, 0])
     expect(M.tail?.map(([t]) => t)).toEqual([')', '.'])
   })
+  it('states no class’s mark for a stop before an element of boxes alone, and the marks after one', () => {
+    const RULE = 0,
+      IMAGE = -3
+    /** the tail of a unit whose element, one box of `kind`, TeX painted before glyph `at` of its line */
+    const tailWith = (el: 'macro' | 'other', line: string, at: number, kind: number, before: string, after = '') => {
+      const B = docOf([{ lines: [line], boxes: [[at, kind, 72 + 6 * at, 700, 77 + 6 * at, 705]] }])
+      const content: Piece[] = [
+        text(before),
+        { t: 'el', id: '1', kind: el, src: '\\oursign' },
+        ...(after ? [text(after)] : []),
+      ]
+      const u: InstrumentUnit = { id: unitId('para', content), kind: 'para', content }
+      const ins = instrument(B, [u], () => [0, ROLE.text, -1])
+      ins.boxes[0]!.unit[0] = 0
+      ins.boxes[0]!.role[0] = ROLE.element
+      ins.boxes[0]!.piece[0] = 1
+      return locate(ins, B, align(B, B)).members[0]!.tail?.map(([t]) => t)
+    }
+    // (`other`: an element no class names, an image's; it is passed over at a unit's end only where it set no ink)
+    for (const kind of [RULE, IMAGE])
+      for (const el of ['macro', 'other'] as const) {
+        expect(tailWith(el, 'our words end.', 14, kind, 'our words end.')).toBeUndefined()
+        expect(tailWith(el, 'our words end.).', 14, kind, 'our words end.')).toEqual([')', '.'])
+        expect(tailWith(el, 'our words end).', 3, kind, 'our', ' words end')).toEqual([')', '.'])
+      }
+  })
   it('cuts a label into its parts and keeps an element outside the unit’s lines in no group', () => {
     const pages: PageSpec[] = [{ lines: ['Figure 1: a caption', { text: '*', x: 400, y: 600 }] }]
     const B = docOf(pages)
@@ -866,6 +892,18 @@ describe('locate states the facts on arXiv’s page', () => {
     const el = M.elements.find(([id]) => id === '1')?.[1]
     expect(el?.keep).toBe(1)
     expect(located.groups[0]!.glyphs.at(-1)).toBeNull()
+  })
+  it('reads the ink beside a line in the page’s stream order, whatever baselines it stands on', () => {
+    // (a line as narrow as the reading's tolerance, 0.01: a glyph on it is both left and right of it, and is read as left only
+    // while it moves the left side in. The first of the two in the stream stands on the higher baseline)
+    const B = docOf([{ lines: [101, 100, 100].map((y) => ({ text: 'X', x: 100, y })) }])
+    B.pages[0]!.glyphs.forEach((gl, j) => {
+      gl.x1 = gl.ix1 = [100.004, 100.01, 100.01][j]!
+    })
+    const u: InstrumentUnit = { id: unitId('para', [text('X')]), kind: 'para', content: [text('X')] }
+    const ins = instrument(B, [u], (_, n) => [n === 2 ? 0 : -1, ROLE.text, -1])
+    ins.tex.frames = [{ block: [72, 540], columns: [[72, 540]], foot: 100 }]
+    expect(locate(ins, B, align(B, B)).members[0]!.room.side).toEqual([100.01, 540])
   })
 })
 
@@ -1457,8 +1495,9 @@ describe('an element’s text across a line TeX ended inside a word', () => {
 
 describe('an element’s text across a line’s end, decided by its source through locate', () => {
   // ("an anti-" ends the first line, "inflammatory" begins the second: the element's glyphs 4..23)
-  const B = docOf([{ lines: ['see an anti-', 'inflammatory here'] }])
-  const read = (el: Piece, around: Piece[] = [text('see '), el, text(' here')]) => {
+  const read = (el: Piece, after = ' here') => {
+    const around = [text('see '), el, text(after)]
+    const B = docOf([{ lines: ['see an anti-', `inflammatory${after}`] }])
     const u: InstrumentUnit = { id: unitId('para', around), kind: 'para', content: around }
     const ins = instrument(B, [u], (_, _n, j) => (j >= 4 && j <= 23 ? [0, ROLE.element, 1] : [0, ROLE.text, -1]))
     return locate(ins, B, align(B, B)).members[0]!.elements.find(([id]) => id === '1')?.[1]
@@ -1469,7 +1508,7 @@ describe('an element’s text across a line’s end, decided by its source throu
   })
   it('keeps the hyphen the unit’s text writes, where the element’s TeX does not state the word', () => {
     const el: Piece = { t: 'el', id: '1', kind: 'macro', src: '\\term{x}' }
-    const said = read(el, [text('see '), el, text(' here, an anti-inflammatory one')])
+    const said = read(el, ' here, an anti-inflammatory one')
     expect(said?.text).toBe('an anti-inflammatory')
     // (stated nowhere: TeX's rules, as before)
     expect(read(el)?.text).toBe('an antiinflammatory')

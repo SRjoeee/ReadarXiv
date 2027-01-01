@@ -64,6 +64,7 @@ export {
   type FrontInput,
   type FrontResult,
   originalFactsOf,
+  type PreparePdfJs,
   type PrepareStage,
   prepareFront,
   type Refusal,
@@ -71,7 +72,7 @@ export {
   treeOf,
 } from './front.ts'
 // (the stored half of the front half, a module of its own: what decides the instrument's stored objects, which a host keys them by)
-export { type CompiledInput, type CompiledResult, compiledOf, type PreparePdfJs } from './compiled.ts'
+export { type CompiledInput, type CompiledResult, compiledOf } from './compiled.ts'
 // (the stored plan's codec, a module of its own: what a host keys the stored instrument by names it without the front half's
 // readers of what is stored. Its reader is storedPlanOf here: `planOf` is the wrap's, wrap.types.ts's, which an explicit
 // export of the same name would shadow)
@@ -101,6 +102,8 @@ export { type AddOn, textGroupOf, type WrapPageA, wrap, wrapPageOf } from './wra
 // reader's paper, the marked compile, the instrument, the PDF's facts), each from its module
 export { analyze } from './source/paper-meta.ts'
 export { bibliographyKept, madeBibliography, markedOfPaper } from './compile/paper.ts'
+// (what a prepare throws where the host failed, for the host to answer by its `fault`)
+export { FILES_LIMIT, HostFailure, type HostFault } from './compile/paper.ts'
 export { bundleUnitsOf } from './instrument/units.ts'
 export {
   type Compiled,

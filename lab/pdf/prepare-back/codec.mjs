@@ -1,6 +1,5 @@
 // lab/pdf/prepare-back/codec.mjs: the host's deflate and bounded inflate as the back half's prepare takes them (its `deflate`
-// and `inflate`), Node's zlib: one definition for the lab's hosts of the prepare that give it these two (prepare-back's runner,
-// run.mjs, and lab/pdf/spikes/q1-check.mjs).
+// and `inflate`), Node's zlib: one definition for the lab's hosts of the prepare that give it these two.
 import { constants as Z, deflateSync, inflateRawSync, inflateSync } from 'node:zlib'
 import { isMemoryError } from '@readarxiv/engine'
 

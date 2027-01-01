@@ -197,7 +197,8 @@ export interface PieceClass {
   /** a text macro's text as TeX sets it (the marking's probe), where its glyphs are the unit's text, no ink of its own */
   text?: string
   /** the text TeX set for it where the document uses it, every glyph stated as itself (the loop's first pass's ask, marks.ts
-   *  readAskTexts): what the reading states of its element where nothing on the page bounds its ink (locate/geometry.ts) */
+   *  readAskTexts), at one use of it: a sign of no letter or digit, what the reading states of its element where nothing on the
+   *  page bounds its ink (locate/place.ts); a word, no evidence of another use's */
   told?: string
   /** TeX sets it as its unit's end mark (F14, PDF-READER §18.78): the unit's last ink, whose own box TeX ends with ink a glue of
    *  infinite stretch pushed (the probe's listing: an author's \qed written in the text), or which the source pushes with a fill
@@ -278,9 +279,8 @@ export interface Instrument {
   }
   /** what PDF.js recovered from inside its worker while B was read (read.ts readPdf), where it did */
   recovered?: Recovered
-  /** what made it: the compiler, the TeX tree, the engine of the front half (part of the prepare's identity); `reduced` where
-   *  its marked compile left the optional classes of points out (DESIGN §16's Q2: front.ts prepareFront, the head's) */
-  made: { compiler: string; tree: string; front: string; reduced?: true }
+  /** what made it: the compiler, the TeX tree, the engine of the front half (part of the prepare's identity) */
+  made: { compiler: string; tree: string; front: string }
 }
 
 /** a page's text frame as TeX set it, in PDF units on its page: the text block and its columns (one: the block itself); and

@@ -5,7 +5,7 @@ import { openPaper } from '../../packages/engine/src/compile/live.ts'
 import { markedOfPaper } from '../../packages/engine/src/compile/paper.ts'
 import { instrumentOf } from '../../packages/engine/src/instrument/instrument.ts'
 import { DOCUMENT_OPTIONS } from './helpers/ocg-pdfs'
-import { docker, runPdflatex, type TexRun } from './helpers/tex'
+import { docker, hostOf, runPdflatex } from './helpers/tex'
 
 // A bibliography entry's key reaches the instrument (docs/PDF-READER.md §20.3): each entry's unit states its `\bibitem`'s key, and
 // the paper's own compile names the entry's destination `cite.<key>` byte for byte, with hyperref alone and with natbib, for keys
@@ -27,23 +27,14 @@ async function destNamesOf(pdf: Uint8Array): Promise<string[]> {
 async function keysAndNames(tex: string) {
   const files = new Map([['main.tex', new TextEncoder().encode(tex)]])
   const paper = openPaper(files)
-  const compiles: TexRun[] = []
-  const compile = async ({ main, rerun, overrides }: { main: string; rerun: boolean; overrides: Map<string, Uint8Array> }) => {
-    const c = await runPdflatex(new Map([...files, ...overrides]), rerun ? 3 : 1, main)
-    compiles.push(c)
-    return c
-  }
-  const made = await markedOfPaper(paper, { compile: compile as never, final: false })
-  if (!('pdf' in made) || !made.pdf) throw new Error(`no marked original: ${JSON.stringify(made).slice(0, 300)}`)
-  const pdf = made.pdf as Uint8Array
-  const last = compiles.find((c) => c.pdf && c.pdf.length === pdf.length && c.pdf.every((b, i) => b === pdf[i]))
-  const m = made as { options?: Record<string, unknown>; probeLog?: string }
+  const made = await markedOfPaper(paper, { compile: hostOf(files).compile })
+  if (!('pdf' in made)) throw new Error(`no marked original: ${made.why}`)
   const { instrument } = await instrumentOf({
     paper: paper as never,
-    finalPdf: pdf,
-    options: m.options ?? {},
-    log: last?.log ?? '',
-    probeLog: m.probeLog ?? null,
+    finalPdf: made.pdf,
+    options: made.options,
+    log: made.log,
+    probeLog: made.probeLog,
     pdfjs: { getDocument, OPS } as never,
     documentOptions: DOCUMENT_OPTIONS,
     made: { compiler: 'pdflatex', tree: '2025', front: 'today' },
@@ -128,23 +119,14 @@ const textOf = (pieces: readonly unknown[]): string =>
 /** each reference unit's text pieces, and the characters of B's glyphs it owns, page by page in stream order */
 async function entriesOwned(files: Map<string, Uint8Array>) {
   const paper = openPaper(files)
-  const compiles: TexRun[] = []
-  const compile = async ({ main, rerun, overrides }: { main: string; rerun: boolean; overrides: Map<string, Uint8Array> }) => {
-    const c = await runPdflatex(new Map([...files, ...overrides]), rerun ? 3 : 1, main)
-    compiles.push(c)
-    return c
-  }
-  const made = await markedOfPaper(paper, { compile: compile as never, final: false })
-  if (!('pdf' in made) || !made.pdf) throw new Error(`no marked original: ${JSON.stringify(made).slice(0, 300)}`)
-  const pdf = made.pdf as Uint8Array
-  const last = compiles.find((c) => c.pdf && c.pdf.length === pdf.length && c.pdf.every((b, i) => b === pdf[i]))
-  const m = made as { options?: Record<string, unknown>; probeLog?: string }
+  const made = await markedOfPaper(paper, { compile: hostOf(files).compile })
+  if (!('pdf' in made)) throw new Error(`no marked original: ${made.why}`)
   const { instrument } = await instrumentOf({
     paper: paper as never,
-    finalPdf: pdf,
-    options: m.options ?? {},
-    log: last?.log ?? '',
-    probeLog: m.probeLog ?? null,
+    finalPdf: made.pdf,
+    options: made.options,
+    log: made.log,
+    probeLog: made.probeLog,
     pdfjs: { getDocument, OPS } as never,
     documentOptions: DOCUMENT_OPTIONS,
     made: { compiler: 'pdflatex', tree: '2025', front: 'today' },

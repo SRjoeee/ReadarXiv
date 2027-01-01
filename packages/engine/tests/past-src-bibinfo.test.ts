@@ -3,7 +3,7 @@
 // argument (`[2][]{#2}`) before its bibliography makes `\bibinfo{author}{Ann Lee}` set "author" (its #2, the optional #1 taken
 // as its default) and then the group "Ann Lee" as text of its own. Read as the two-argument field pair that sets its second
 // argument alone (`sets` 0), the unit's source writes "Ann Lee" where TeX set "authorAnn Lee": the field names were glyphs
-// no piece of the source wrote, the ownership's letters rule refused every entry (`unlocated: text past its source`), and
+// no piece of the source wrote, the locate refused every entry (`unlocated: not its source's words`), and
 // every entry was drawn as the original's. The call is now read by the definition in force, as TeX reads it.
 import { describe, expect, it } from 'vitest'
 import { openPaper } from '../src/compile/live.ts'
