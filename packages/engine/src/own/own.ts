@@ -579,6 +579,8 @@ export function ownOf(
   // form but a word, and what stands before the point is the author's before, its trail (locate). Walked back to the end mark
   // before, ICML's marks after a name would be the next name's label, 2611.03953v2's "12" before "Jiacheng Lu")
   const stated = new Set<number>()
+  /** the head pieces whose ink the walk gave them, by their opening points: read, and not read again below */
+  const headRead = new Set<string>()
   labels: for (const [id, { s }] of textOf) {
     // (a table cell, its start mark `t<id>s`, carries no label: what stands before it on its line is another cell's, a number an
     // unmarked cell's)
@@ -724,7 +726,10 @@ export function ownOf(
       if (headOpen(X.name, id)) {
         const bx = boxesFrom(X.box)
         if (bx === null) continue labels
-        if (lead.glyphs.length || bx.length) claim({ glyphs: lead.glyphs.reverse(), boxes: bx }, `u${id}.p`, 'p')
+        if (lead.glyphs.length || bx.length) {
+          claim({ glyphs: lead.glyphs.reverse(), boxes: bx }, `u${id}.p`, 'p')
+          headRead.add(X.name)
+        }
         lead.glyphs = []
         upBox = X.box
         continue
@@ -938,7 +943,7 @@ export function ownOf(
   const owned = follows ? ownedOf(streamed!, { follows, erasure: true, heads }) : null
   for (const [name, list] of where) {
     const m = OPENING.exec(name)
-    if (!m) continue
+    if (!m || headRead.has(name)) continue
     const id = Number(m[2])
     if (work > OWN_WORK) {
       if (unitOf.has(id)) unit(id).unhidden ??= 'marks'
