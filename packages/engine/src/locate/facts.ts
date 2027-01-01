@@ -628,12 +628,12 @@ function textEndMarks(s: string): { marks: string[]; stopped: boolean } {
   return { marks, stopped: false }
 }
 /** the element kinds that set no ink (instrument.ts elementKindOf's: a tie's `space`, a forced break's `break`, and `other`,
- *  an element no class names): passed over at a unit's end */
+ *  an element no class names): passed over at a unit's end where it set none */
 const INKLESS_KINDS = new Set<string>(['space', 'break', 'other'] satisfies readonly KnownElKind[])
-/** the marks a unit's source writes at its end, after its last letter, digit or element:
+/** the marks a unit's source writes at its end, after its last letter, digit or element (`inked`: the elements that set ink):
  *  null where a symbol element stands among them (its ink is among the page's marks there, as many as its source does not
  *  tell) */
-export function sourceEndMarks(content: readonly Piece[]): string[] | null {
+export function sourceEndMarks(content: readonly Piece[], inked?: ReadonlySet<string>): string[] | null {
   const flat: Piece[] = []
   const walk = (ps: readonly Piece[]) => {
     for (const p of ps) {
@@ -646,7 +646,7 @@ export function sourceEndMarks(content: readonly Piece[]): string[] | null {
   for (let k = flat.length - 1; k >= 0; k--) {
     const p = flat[k] as Piece
     if (p.t === 'el') {
-      if (INKLESS_KINDS.has(p.kind)) continue
+      if (INKLESS_KINDS.has(p.kind) && !inked?.has(p.id)) continue
       // (a symbol, the source's class `symbol`: an escaped character, \\%)
       if (p.kind === 'symbol' || /^\\[^A-Za-z\s]$/.test(p.src.trim())) return null
       break

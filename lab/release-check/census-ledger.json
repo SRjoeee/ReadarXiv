@@ -21,7 +21,7 @@
     "cycles": 7,
     "chains": 1,
     "gplReached": 3,
-    "productCode": 147784,
+    "productCode": 147790,
     "productModules": 789,
     "contentVersions": 9,
     "budgetsUnmeasured": 277,
@@ -596,7 +596,7 @@
     },
     "productCode": {
      "extension": 19058,
-     "pkg:engine": 46069,
+     "pkg:engine": 46075,
      "pkg:format": 1239,
      "pkg:reader": 27965,
      "pkg:text": 869,
@@ -6034,6 +6034,15 @@
    "reason": "perf/no-bitmaps, packages/engine alone, over the 147,764 of fix/compile-once-more: every full pass of a paper's first compile under pdfTeX writes a blank pixel for each bitmap the driver reads (compile/live.ts BLANK_BITMAPS, blankOf), and one that does not run through with it is made again without, no pass counted (compile/paper.ts passesOf); TeX's time on 55 papers that hold bitmaps 730 to 406 s (docs/PDF-READER.md §19.7)",
    "commit": "cd8606471e0390d4340eb5c0250c40591dd7db1c",
    "at": "2026-12-31T19:24:13.647Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 149119,
+   "to": 149125,
+   "reason": "an element's ink read as its glyphs and its boxes where a class's marks after a unit's text are told, on the page and in the source: +6 lines in locate",
+   "commit": "ef9a1e2c2c2e063612b086a46c8b450d20dc361e",
+   "at": "2026-12-31T23:34:35.180Z"
   }
  ]
 }

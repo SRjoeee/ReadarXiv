@@ -9143,7 +9143,11 @@ centred, 250.25 against the column's 248.53), 2610.20451v1 (",1" 8.47, "2" 6.8),
 2610.21765v1, 2610.21770v1; flows joined over the codes (16117 pp1-3, 21084's two rows), joins and rooms with them. A place's
 class's tail (the comma TeX set after "Philadelphia", its source writing none) is read with its trail aside, as an end mark is
 (facts-pass.ts): read with the trail as its last element glyph, as every trail was since §18.16, the place had no tail, its comma
-erased with its text and drawn nowhere ("Philadelphia 19104," on the lay, caught by the lane's own reading). The differential against acceptance-b13: lost 11, the LOST
+erased with its text and drawn nowhere ("Philadelphia 19104," on the lay, caught by the lane's own reading). An element's ink there
+is its glyphs and its boxes, each box where the page's stream paints it (2027-01-01): a paper's own end mark drawn as a rule, a
+frame or an image sets no glyph, and by the glyphs alone the sentence's stop before it was the class's, set again after the mark:
+"our words end. ■.". The marks the source writes there are read to the same element (`sourceEndMarks`), one no class names too where
+it set ink. The differential against acceptance-b13: lost 11, the LOST
 lines r20's; gained 5,838 as r20's; changed 5,256 to 5,258 (1706.03762v7 t187, 2608.16117v1 t129: their trails). Float lines
 778 and orphan letters 388 as recorded.
 

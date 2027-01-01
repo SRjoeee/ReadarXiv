@@ -1031,9 +1031,9 @@ function readLabel(fx: FactsIndex, r: MemberReading): void {
 
 /** the class's tail after its text */
 function readTail(fx: FactsIndex, r: MemberReading): void {
-  const { gA } = fx
+  const { gA, inkA, m, pageA } = fx
   const { mem, unit, lineOf } = r
-  // -- the class's tail: its own text after its last letter, digit or element glyph, all on its last line
+  // -- the class's tail: its own text after its last letter, digit or element, all on its last line
   if (unit) {
     // (a display's glyphs among them: a unit that ends with a display has no tail after its text before it)
     // (its end mark aside, END: ink TeX pushed past the text, no part of it, though its member's; and its trail, TRAIL: ink
@@ -1045,9 +1045,17 @@ function readTail(fx: FactsIndex, r: MemberReading): void {
     seq.forEach((a, q) => {
       if (isEl.has(a) || /[\p{L}\p{N}]/u.test(gA(a).u)) last = q
     })
-    const after = seq.slice(last + 1).filter((a) => /\S/.test(gA(a).u))
+    // (an element's ink is its glyphs and its boxes, each box where the page's stream paints it, DocPage.boxAt: a mark before an
+    // element that sets no glyph, a rule or an image closing a proof, is the sentence's own)
+    const boxes = [...mem.elBoxes].flatMap(([id, l]) => (id === END || id === TRAIL ? [] : l))
+    const pastBoxes = (a: number) => {
+      const p = pageA[a]!
+      return boxes.every(([q, j]) => q < p || (q === p && j < inkA.pages[p - 1]!.boxAt[a - m.offA[p - 1]!]!))
+    }
+    const after = seq.slice(last + 1).filter((a) => /\S/.test(gA(a).u) && pastBoxes(a))
     if (last >= 0 && after.length && after.every((a) => lineOf.get(a) === lineOf.get(seq[last] as number))) {
-      const t = tailOf(after.map(gA), sourceEndMarks(unit.content))
+      const inked = new Set([...mem.els, ...mem.elBoxes].flatMap(([id, l]) => (l.length ? [id] : [])))
+      const t = tailOf(after.map(gA), sourceEndMarks(unit.content, inked))
       if (t) mem.tail = t
     }
   }
