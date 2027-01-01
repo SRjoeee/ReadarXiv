@@ -91,8 +91,13 @@ of the page so that the block under the names is a paragraph of text.
  *  `under` 6 pt and a rule under the class's word; `thin` 4 pt, a thin rule and the word; `bar` a thin upright bar and the
  *  word, both glued, no gap on either side of it; `stack` 2 pt and a block with a second
  *  block over it, a point of white between the two; `cell` the name in a table's cell, a block after it that hangs under the
- *  line, and the table's rule under the cell after it; `mark` 2 pt and a block; `\inst{1}` a ground with the letters ID on it,
- *  `\inst{2}` a ground with white letters on it */
+ *  line, and the table's rule under the cell after it, a column's gap from the block; `mark` 2 pt and a block, and 40 pt of white under its line (room for
+ *  a second line of the name); `\inst{1}` a ground with the letters ID on it,
+ *  `\inst{2}` a ground with white letters on it; `cap` 2 pt, a stem and then a cap over it, the cap off the line, 2 pt wider
+ *  than the stem on each side and a point into it; `gap` two blocks 76 pt apart and then a rule over the white between them,
+ *  off the line; `wide` the same page, the rule painted before the second block; `half` 6 pt, a ground 14 pt wide and a word
+ *  longer than it, glued; `tier` 2 pt and a low block with a second block over it, 5 pt of white between the two; `far`
+ *  2 pt, a block and then a rule 30 pt under it, within it across */
 const MARKS_CLASS = String.raw`\NeedsTeXFormat{LaTeX2e}
 \ProvidesClass{marks}[2027/01/01 a class of our own]
 \LoadClass{article}
@@ -104,8 +109,15 @@ const MARKS_CLASS = String.raw`\NeedsTeXFormat{LaTeX2e}
 \def\marks@thin#1{#1\kern4pt\rule[-1pt]{4pt}{0.5pt}reviewer}
 \def\marks@bar#1{#1\rule[-2pt]{0.4pt}{10pt}reviewer}
 \def\marks@stack#1{#1\kern2pt\rlap{{\marks@g\rule{8pt}{8pt}}}{\color{blue!70!black}\rule[9pt]{8pt}{2pt}}}
-\def\marks@cell#1{\begin{tabular}{@{}l@{}p{60pt}@{}}#1\kern2pt\smash{{\marks@g\rule[-6pt]{8pt}{14pt}}}&\\\cline{2-2}\end{tabular}}
-\def\marks@mark#1{#1\kern2pt{\marks@g\rule[-1pt]{8pt}{8pt}}}
+\def\marks@cell#1{\begin{tabular}{@{}lp{60pt}@{}}#1\kern2pt\smash{{\marks@g\rule[-6pt]{8pt}{14pt}}}&\\\cline{2-2}\end{tabular}}
+\def\marks@mark#1{#1\kern2pt{\marks@g\rule[-1pt]{8pt}{8pt}}\vadjust{\vskip40pt}}
+\def\marks@r{\smash{\color{red}\rule[10pt]{14pt}{1.4pt}}}
+\def\marks@cap#1{#1\kern2pt\rlap{\kern2pt{\marks@g\rule{4pt}{10pt}}}{\color{blue!70!black}\rule[9pt]{8pt}{2pt}}}
+\def\marks@gap#1{#1\kern2pt{\marks@g\rule{8pt}{8pt}}\kern76pt{\marks@g\rule{8pt}{8pt}}\llap{\marks@r\kern43pt}}
+\def\marks@wide#1{#1\kern2pt{\marks@g\rule{8pt}{8pt}}\kern27pt\marks@r\kern35pt{\marks@g\rule{8pt}{8pt}}}
+\def\marks@half#1{#1\kern6pt\rlap{\color{yellow}\rule[-2pt]{14pt}{13pt}}examiner}
+\def\marks@tier#1{#1\kern2pt\rlap{{\marks@g\rule{8pt}{4pt}}}{\color{blue!70!black}\rule[9pt]{8pt}{2pt}}}
+\def\marks@far#1{#1\kern2pt{\marks@g\rule{8pt}{8pt}}\llap{\smash{\color{blue!70!black}\rule[-30pt]{6pt}{0.65pt}}\kern1pt}}
 \def\inst#1{\ifcase#1\or\rlap{\color{yellow}\rule{18pt}{9pt}}ID\or\rlap{\marks@g\rule{18pt}{9pt}}{\color{white}ID}\fi}
 \renewcommand{\author}[2][none]{%
   \g@addto@macro\marks@list{\noindent{\large\bfseries\csname marks@#1\endcsname{#2}}\par\vskip10pt}}
@@ -121,6 +133,12 @@ const MARKS_PAPER = String.raw`\documentclass{marks}
 \author[cell]{Nils Ekberg}
 \author[bar]{Quentin Hale}
 \author[mark]{Ottoline Fairweather}
+\author[cap]{Rosalind Thackeray}
+\author[gap]{Silas Underhill}
+\author[wide]{Tamsin Vance}
+\author[half]{Ulric Wetherby}
+\author[tier]{Winifred Zeller}
+\author[far]{Verity Yarrow}
 \begin{document}
 \maketitle
 Our own words of a first paragraph stand here, written for this case and for nothing else, long enough to fill two lines
@@ -521,7 +539,8 @@ describe.skipIf(!docker)('a mark is whole: a box over a box, the letters on a gr
     const { part, name, mine, last } = lineOf(made, 5)
     expect(mine.length).toBe(2)
     const [block, rule] = mine as [Mark, Mark]
-    // (the rule meets the block up and down, under the name's line, and reaches 60 pt past the block)
+    // (the rule meets the block up and down, under the name's line, and reaches 60 pt past the block; it begins after the
+    // name, a column's gap from the block, as a table sets it: the two do not meet across)
     expect(rule.box[3] < last.y && rule.box[1] > block.box[1] && rule.box[2] - block.box[2] > 50).toBe(true)
     expect([block.group, listings(made, block.index)]).toEqual([`${name.ord}.1.e`, 1])
     expect([rule.group, listings(made, rule.index)]).toEqual([null, 0])
@@ -544,5 +563,93 @@ describe.skipIf(!docker)('a mark is whole: a box over a box, the letters on a gr
     expect(Math.abs(d.gap - (mine[0]!.box[0] - last.x1)), `laid ${d.gap}`).toBeLessThan(0.5)
     expect(Math.abs(lowerOff(d.crop!, mine, last.y))).toBeLessThan(0.5)
     expect(cropsOver(page, mine[0]!.box)).toEqual([d.crop])
+  })
+
+  it('a cap painted after its stem, off the line and wider than the stem: the two meet, both the name’s, drawn in one crop', () => {
+    const { part, name, mine, last } = lineOf(made, 8)
+    expect(mine.length).toBe(2)
+    const [cap, stem] = mine as [Mark, Mark]
+    // (the cap stands over the line, a point into the stem, and reaches 2 pt past it on each side: more than a word's gap)
+    expect(cap.box[1] - last.y > 8.5 && cap.box[1] < stem.box[3]).toBe(true)
+    expect(Math.min(stem.box[0] - cap.box[0], cap.box[2] - stem.box[2])).toBeGreaterThan(1.9)
+    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual(mine.map(() => [`${name.ord}.1.e`, 1]))
+    const page = laid(made, part, 1)
+    const d = drawn(page, name.ord, mine)
+    expect({ state: d.state, drawnInACrop: !!d.crop }).toEqual({ state: 'laid', drawnInACrop: true })
+    for (const b of mine) expect(cropsOver(page, b.box)).toEqual([d.crop])
+    expect(Math.abs(lowerOff(d.crop!, mine, last.y))).toBeLessThan(0.5)
+    expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
+  })
+
+  it.each([
+    ['painted after both', 9],
+    ['painted before the second', 10],
+  ])('a rule over the white between two marks of a name, %s, meets neither: the marks are the name’s, the rule stays', (_, i) => {
+    const { part, name, mine } = lineOf(made, i)
+    expect(mine.length).toBe(3)
+    const [a, rule, b] = mine as [Mark, Mark, Mark]
+    // (within the two marks' extent across, 27 pt from each, and off the line)
+    expect(Math.min(rule.box[0] - a.box[2], b.box[0] - rule.box[2])).toBeGreaterThan(20)
+    expect(rule.box[1]).toBeGreaterThan(Math.max(a.box[3], b.box[3]) + 1.5)
+    expect([a, b].map((q) => [q.group, listings(made, q.index)])).toEqual([a, b].map(() => [`${name.ord}.1.e`, 1]))
+    expect([rule.group, listings(made, rule.index)]).toEqual([null, 0])
+    const page = laid(made, part, 1)
+    const d = drawn(page, name.ord, [a, b])
+    expect({ state: d.state, drawnInACrop: !!d.crop }).toEqual({ state: 'laid', drawnInACrop: true })
+    expect(cropsOver(page, rule.box)).toEqual([])
+    expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
+  })
+
+  it('a ground under the first letters alone of the class’s word: the ground is the name’s, the word another member’s, whole', () => {
+    const { part, name, mine, last, word } = lineOf(made, 11)
+    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual([[`${name.ord}.1.e`, 1]])
+    // (the word is glued, its first letter on the ground and its last one past it)
+    const letters = made.pages[0]!.glyphs.filter((g) => Math.abs(g.y - last.y) < 1 && g.x0 > mine[0]!.box[0] - 0.5)
+    expect(letters.map((g) => g.u).join('')).toBe('examiner')
+    expect(letters[0]!.x1 < mine[0]!.box[2] && letters.at(-1)!.x0 > mine[0]!.box[2]).toBe(true)
+    // (no letter of it is the name's: one member's text, every letter, and one unit says it whole)
+    const its = new Set(word.map((g) => g.group))
+    expect([word.length, its.size]).toEqual([8, 1])
+    expect([...its][0]).toMatch(/^\d+\.1\.t$/)
+    expect(Number([...its][0]!.split('.')[0])).not.toBe(name.ord)
+    const texts = made.units.flatMap((u) => u.content.flatMap((p) => (p.t === 'text' && /[a-z]*miner/.test(p.s) ? [p.s.trim()] : [])))
+    expect(texts).toEqual(['examiner'])
+    const page = laid(made, part, 1)
+    expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
+    expect(cropsOver(page, mine[0]!.box)).toEqual([drawn(page, name.ord, mine).crop])
+  })
+
+  it('a block over a block, 5 pt of white between the two, less than a line: both are the name’s, drawn once in one crop', () => {
+    const { part, name, mine, last } = lineOf(made, 12)
+    expect(mine.length).toBe(2)
+    // (the upper one stands off the line, over the lower one across, more than a word's gap from it)
+    const white = Math.max(...mine.map((b) => b.box[1])) - Math.min(...mine.map((b) => b.box[3]))
+    expect(white > 4.5 && white < last.size).toBe(true)
+    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual(mine.map(() => [`${name.ord}.1.e`, 1]))
+    const page = laid(made, part, 1)
+    const d = drawn(page, name.ord, mine)
+    expect({ state: d.state, drawnInACrop: !!d.crop }).toEqual({ state: 'laid', drawnInACrop: true })
+    for (const b of mine) expect(cropsOver(page, b.box)).toEqual([d.crop])
+    expect(Math.abs(lowerOff(d.crop!, mine, last.y))).toBeLessThan(0.5)
+    expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
+  })
+
+  it('a rule painted right after a mark, 30 pt under it and within it across, meets nothing of the name’s and stays', () => {
+    const { part, name, mine, last } = lineOf(made, 13)
+    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual([[`${name.ord}.1.e`, 1]])
+    const pg = made.pages[0]!
+    const [x0, , x1] = mine[0]!.box
+    const under = Array.from(pg.kinds, (_, i) => i).filter((i) => {
+      const [a, b, c, d] = [0, 1, 2, 3].map((k) => pg.boxes[4 * i + k] as number) as Box
+      return ((pg.kinds[i] as number) >= 0 || pg.kinds[i] === -3) && a > x0 && c < x1 && d < last.y - 20 && b > last.y - 40
+    })
+    expect(under.length).toBe(1)
+    expect([made.groups[0]!.boxes[under[0]!] ?? null, listings(made, under[0]!)]).toEqual([null, 0])
+    const page = laid(made, part, 1)
+    const d = drawn(page, name.ord, mine)
+    expect({ state: d.state, drawnInACrop: !!d.crop }).toEqual({ state: 'laid', drawnInACrop: true })
+    // (the crop is the mark's, not the 38 pt down to the rule)
+    expect(d.crop!.src[4] - d.crop!.src[2]).toBeLessThan(10)
+    expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
   })
 })
