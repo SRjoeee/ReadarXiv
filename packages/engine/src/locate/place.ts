@@ -507,20 +507,19 @@ export function place(
     return mem
   }
   // (the glyphs held before its first of its own are its heading, where its macro says they are: a unit of their own, unread.ts,
-  // and its own first glyph, by which the flows find what TeX set before it, the one past them)
-  const first = inOrder[0]?.[0] ?? 0
-  const heading = headingOf(
-    unit,
-    sortedRoles
-      .filter(([a]) => a < first)
-      .map(([a, [role]]) => {
+  // and, once that is made (page-units.ts), its own first glyph, by which the flows find what TeX set before it, the one past them)
+  if (loose.length && unit.kind === 'para') {
+    const first = inOrder[0]?.[0] ?? 0
+    const held = sortedRoles.filter(([a]) => a < first)
+    const heading = headingOf(
+      unit,
+      held.map(([a, [role]]) => {
         const page = pageA[a] as number
         return { page, g: a - (m.offA[page - 1] as number), u: gA(a).u, label: role === ROLE.label }
       }),
-  )
-  if (heading) {
-    w.headings.push(heading)
-    mem.bFirst = list.find((b) => (m.bToA[b] as number) >= first) ?? mem.bFirst
+    )
+    const bFirst = list.find((b) => (m.bToA[b] as number) >= first) ?? mem.bFirst
+    if (heading) w.headings.push({ ...heading, body: mem, bFirst })
   }
   // (its ink, each glyph in its role (text, label, an element by piece) and each box's partner, taken whole)
   const ink = {

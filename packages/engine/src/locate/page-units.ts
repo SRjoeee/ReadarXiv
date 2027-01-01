@@ -143,6 +143,9 @@ export function unitsMadeOnA(w: Work, claims: Claims, o: LocateOptions): void {
         if (b > mem.bLast) mem.bLast = b
       }
     }
+    // (a heading made: its paragraph begins past it)
+    for (const h of headings)
+      if (claims.unit((m.offA[h.page - 1] as number) + h.text[0]!) >= ins.units.length) h.body.bFirst = h.bFirst
     stats.made = st
   }
 }

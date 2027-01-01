@@ -31,8 +31,8 @@ export function abstractTitles(w: Work): void {
   for (const body of boxes) {
     if (body.mem.kind !== 'abstract') continue
     // (the text right before it: on its first line, no further than two pieces of one line stand (flows.ts), the nearest; else the
-    // nearest line over it, across its measure)
-    const others = boxes.filter((b) => b.mem !== body.mem && b.page === body.page)
+    // nearest line over it, across its measure; a caption is no text before it, wherever its float stands)
+    const others = boxes.filter((b) => b.mem !== body.mem && b.page === body.page && b.mem.kind !== 'caption')
     const gap = (b: (typeof boxes)[number]) => body.from - b.x1
     const [beside] = others
       .filter((b) => Math.abs(b.last - body.first) <= ON_BASE && gap(b) >= 0 && gap(b) <= SHARED_SEP * body.size)

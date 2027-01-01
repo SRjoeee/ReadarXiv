@@ -52,6 +52,8 @@ const rawOf = (doc: Doc): PageInk[] =>
   )
 
 interface Case {
+  /** the page's first line and its unit, where they are not the paragraph every case has */
+  first?: { line: LineSpec; unit: InstrumentUnit }
   /** each line, the unit that owns it (-1 none) and its role */
   lines: [line: string | LineSpec, unit?: number, role?: number][]
   units?: InstrumentUnit[]
@@ -66,7 +68,7 @@ interface Case {
 }
 /** one page whose first line is a paragraph's the source reads, then the case's lines; the units made past the source's own */
 function run(c: Case) {
-  const lines = [['Body words of ours', 0, T] as const, ...c.lines]
+  const lines = [[c.first?.line ?? 'Body words of ours', 0, T] as const, ...c.lines]
   const at: number[] = [0]
   for (const [l] of lines) at.push(at.at(-1)! + (typeof l === 'string' ? l : l.text).length)
   const g = (line: number) => at[line + 1]!
@@ -91,13 +93,13 @@ function run(c: Case) {
     owners.unit[j] = lines[x.n]![1] ?? -1
     owners.role[j] = lines[x.n]![2] ?? T
   })
-  const units = [unitOf('para', [text('Body words of ours')]), ...(c.units ?? [])]
+  const units = [c.first?.unit ?? unitOf('para', [text('Body words of ours')]), ...(c.units ?? [])]
   const ins: Instrument = {
     ink: B,
     units,
     glyphs: [owners],
     boxes: [ownersOf(B.pages[0]!.kinds.length)],
-    tex: {},
+    tex: { paragraphEnds: [(B.pages[0]!.marks?.paraEnds ?? []).map((x) => x.glyph)] },
     made: { compiler: 'pdflatex', tree: '2025', front: 'test' },
   }
   const L = locate(ins, A, align(B, A), {
@@ -124,7 +126,28 @@ function run(c: Case) {
     })),
   }
 }
-const plain = (said: string) => ({ kind: 'inkorphan', said, ink: said.replace(/ /g, '') })
+const plain = (said: string, kind = 'inkorphan') => ({ kind, said, ink: said.replace(/ /g, '') })
+/** all that is stated of the page's members, their groups and their flows, the units' ids aside */
+const stated = ({ L }: ReturnType<typeof run>) => ({
+  members: L.members.map((m) => ({ ...m, id: '' })),
+  groups: L.groups,
+  flows: L.flows,
+})
+/** nothing is made of the case, and its page is stated as where TeX names no caption on it (`ka<n>`) and the macro takes a second
+ *  argument, which is none of a heading's */
+const refused = (c: Case) => {
+  const r = run(c)
+  const none = run({
+    ...c,
+    points: c.points?.filter(([n]) => !n.startsWith('ka')),
+    units: c.units?.map((u) => ({
+      ...u,
+      content: u.content.map((p) => (p.t === 'el' && p.src.endsWith('}') ? { ...p, src: `${p.src}{}` } : p)),
+    })),
+  })
+  expect(r.L.members.slice(r.sources.length).filter((m) => !m.kept)).toEqual([])
+  expect(stated(r)).toEqual(stated(none))
+}
 
 describe('the heading a macro of the paper’s sets before its paragraph', () => {
   const RUN = ' The words run on.'
@@ -216,6 +239,27 @@ describe('the heading a macro of the paper’s sets before its paragraph', () =>
     const c = heading('\\runin{Our own heading}', 'Our own heading.')
     expect(run({ ...c, boxes: [[8, 1, 72, 640, 300, 641]] }).made).toEqual([])
   })
+  it('leaves the paragraph as it was where it is made nothing of: the name before it still leads it on their line', () => {
+    const first = {
+      line: { text: 'Proof', x: 36, y: 660 },
+      unit: { ...unitOf('name', [text('Proof')]), name: 'proof' },
+    }
+    const kept: Case = { ...heading('\\runin{ResNet-50}', 'ResNet-50.'), first }
+    const boxed: Case = {
+      ...heading('\\runin{Our own heading}', 'Our own heading.'),
+      first,
+      boxes: [[4, 1, 72, 657, 168, 669]],
+    }
+    for (const c of [kept, boxed]) {
+      refused(c)
+      const { L, sources } = run(c)
+      expect(L.flows).toEqual([[0, 1]])
+      expect(sources.map((m) => [m.leads, m.leader])).toEqual([
+        [1, undefined],
+        [undefined, 0],
+      ])
+    }
+  })
   it('is none where a mark of the class stands in the middle of it, or it stands on two pages', () => {
     const c = heading('\\runin{Our own heading}', ['Our own', 'heading.'])
     const [a, b, rest] = c.lines as [Case['lines'][number], Case['lines'][number], Case['lines'][number]]
@@ -234,6 +278,8 @@ describe('the heading a macro of the paper’s sets before its paragraph', () =>
 })
 
 describe('a caption no source unit is', () => {
+  /** an explicit destination: no name a group of a unit's words could state */
+  const explicit = [{ num: 1, gen: 0 }, { name: 'Fit' }]
   const caption: Case = {
     lines: [['Figure 1: Our own words'], ['that go on below it.'], ['More body words here', 1, T]],
     units: [unitOf('para', [text('More body words here')])],
@@ -243,9 +289,22 @@ describe('a caption no source unit is', () => {
       ['ka2', 0],
       ['fe2', 2],
     ],
+    starts: [0],
     ends: [2, 3],
   }
-  const whole = plain('Figure 1: Our own words that go on below it.')
+  const made = (said: string) => plain(said, 'caption')
+  const whole = made('Figure 1: Our own words that go on below it.')
+  /** a caption TeX set on one line in a box of its own: no paragraph begins or ends in its float */
+  const boxed: Case = {
+    lines: [['Table 1: Our own words'], ['More body words here', 1, T]],
+    units: caption.units!,
+    points: [
+      ['fs2', 0],
+      ['ka1', 0],
+      ['fe2', 1],
+    ],
+    ends: [2],
+  }
 
   it('is one unit from TeX’s caption point, named twice at one place, to its paragraph’s end', () => {
     expect(run(caption).made).toEqual([whole])
@@ -269,21 +328,50 @@ describe('a caption no source unit is', () => {
         ['ka2', 1],
         ['fe2', 2],
       ],
+      starts: [0, 1],
       ends: [1, 2],
     })
-    expect(run(beside(330)).made).toEqual([plain('(a) Our first part'), plain('(b) Our second part')])
-    expect(run(beside(190)).made).toEqual([])
+    expect(run(beside(330)).made).toEqual([made('(a) Our first part'), made('(b) Our second part')])
+    refused(beside(190))
   })
-  it('ends with its float where its own paragraph has no end before that, or none at all', () => {
-    expect(run({ ...caption, ends: [3] }).made).toEqual([whole])
-    expect(run({ ...caption, ends: [] }).made).toEqual([whole])
+  it('is one line in a box of its own, up to its float’s end or to a listing’s code', () => {
+    expect(run(boxed).made).toEqual([made('Table 1: Our own words')])
+    const listing: Case = {
+      ...boxed,
+      lines: [['Listing 1: Our own words'], ['run the main thing'], ['More body words here', 1, T]],
+      points: boxed.points!.slice(0, 2),
+      code: [1, 2],
+      ends: [],
+    }
+    expect(run(listing).made).toEqual([made('Listing 1: Our own words')])
   })
-  it('ends where a listing’s code begins', () => {
-    const lines: Case['lines'] = [['Listing 1: Our own words'], ['run the main thing'], ['More body words here', 1, T]]
-    expect(run({ ...caption, lines, code: [1, 2] }).made).toEqual([plain('Listing 1: Our own words')])
+  it('is none where no point of TeX’s says where it ends: rows after it in its float, its paragraph’s end unstated', () => {
+    const rows: Case['lines'] = [['Table 1: Our own words'], ['Model of ours good'], ['More body words here', 1, T]]
+    const points = caption.points!
+    // (the body's paragraph and the rows', the rows' alone, neither: the caption, set in a box of its own, is in none of them)
+    for (const starts of [[-1, 1], [1], []]) refused({ ...caption, lines: rows, starts, ends: [2] })
+    refused({ ...caption, lines: rows, starts: [], ends: [] })
+    refused({ ...caption, ends: [3] })
+    refused({ ...caption, ends: [] })
+    refused({ ...caption, points: points.slice(0, 3), ends: [] })
+    const table: Case = {
+      lines: [
+        ['Table 1: Results'],
+        [{ text: 'Method', x: 72, y: 676 }],
+        [{ text: 'Accuracy', x: 120, y: 676 }],
+        [{ text: 'System', x: 72, y: 664 }],
+        [{ text: '98.4', x: 120, y: 664 }],
+      ],
+      points: [
+        ['fs2', 0],
+        ['ka1', 0],
+        ['fe2', 5],
+      ],
+      ends: [0],
+    }
+    refused(table)
   })
-  it('is none where TeX ends it nowhere, or begins another before any end', () => {
-    expect(run({ ...caption, points: caption.points!.slice(0, 3), ends: [] }).made).toEqual([])
+  it('is none where another begins before its end', () => {
     const two: Case = {
       ...caption,
       lines: [['(a) Our first part'], ['(b) Our second part'], ['More body words here', 1, T]],
@@ -293,9 +381,65 @@ describe('a caption no source unit is', () => {
         ['ka2', 1],
         ['fe2', 2],
       ],
+      starts: [0, 1],
       ends: [2],
     }
-    expect(run(two).made).toEqual([plain('(b) Our second part')])
+    expect(run(two).made).toEqual([made('(b) Our second part')])
+  })
+  it('stands apart from the text beside it, and is no title of it: that text, and the title over it, stay as they were', () => {
+    const said = 'A paragraph at right'
+    const beside = (kind: string, title: boolean): Case => {
+      const t = Number(title)
+      return {
+        lines: [
+          ...(title ? [[{ text: 'Abstract', x: 250, y: 678 }] as Case['lines'][number]] : []),
+          [{ text: 'Figure 1. Caption', x: 152, y: 655 }],
+          [{ text: said, x: 265, y: 655 }, 1, T],
+        ],
+        units: [unitOf(kind, [text(said)])],
+        points: [
+          ['fs2', t],
+          ['ka1', t],
+          ['fe2', t + 1],
+        ],
+        ends: [t, t + 2],
+      }
+    }
+    const para = run(beside('para', false))
+    expect(para.made).toEqual([made('Figure 1. Caption')])
+    expect(para.L.flows).toEqual([[0], [1], [2]])
+    expect(para.sources[1]!.join).toBeUndefined()
+    const titled = run(beside('abstract', true))
+    expect(titled.L.members.slice(2).map((m) => [m.kind, m.name])).toEqual([
+      ['name', 'abstract'],
+      ['caption', undefined],
+    ])
+  })
+  it('says nothing of its page’s columns: three short ones on either side of a page of one column', () => {
+    const wide = 'Body words of ours over the whole of the one column of it.'
+    const short = [0, 1, 2].flatMap((k): Case['lines'] =>
+      [100, 380].map((x) => [{ text: `(a) Our part ${k}`, x, y: 600 - 30 * k }]),
+    )
+    const { made: six, sources } = run({
+      first: { line: { text: wide }, unit: unitOf('para', [text(wide)]) },
+      lines: short,
+      points: [['fs2', 0], ...short.map((_, k): [string, number] => [`ka${k + 1}`, k]), ['fe2', short.length]],
+      starts: short.map((_, k) => k),
+      ends: short.map((_, k) => k + 1),
+    })
+    expect(six).toHaveLength(6)
+    expect(sources[0]!.lines.map((l) => l[1])).toEqual([0])
+  })
+  it('leaves a block kept as written its ink: a listing’s name after its label', () => {
+    refused({
+      lines: [
+        [{ text: 'Figure 1:', x: 72, y: 660 }],
+        [{ text: 'trainer.run_experiment', x: 138, y: 660, font: 'ABCDEF+CMTT10' }],
+      ],
+      points: [['ka1', 0]],
+      starts: [0],
+      ends: [0, 2],
+    })
   })
   it('is none where a source unit owns a part of it: its words alone, its label alone, a citation in it', () => {
     const words = unitOf('caption', [text('Our own words that go on below it.')])
@@ -314,30 +458,24 @@ describe('a caption no source unit is', () => {
       ['ka1', 0],
       ['fe2', 3],
     ]
-    expect(run({ lines, units, points, ends: [3] }).made).toEqual([])
+    refused({ lines, units, points, starts: [0], ends: [3] })
     const label = unitOf('caption', [text('Figure')])
     const named: Case['lines'] = [
       [{ text: 'Figure', y: 688 }, 2, T],
       [{ text: '1: Our own words', x: 114, y: 688 }],
       ['More body words here', 1, T],
     ]
-    expect(
-      run({
-        lines: named,
-        units: [caption.units![0]!, label],
-        points: [
-          ['fs2', 0],
-          ['ka1', 0],
-          ['fe2', 2],
-        ],
-        ends: [2],
-      }).made,
-    ).toEqual([])
-  })
-  it('is none where the rows of a table follow it before any end: two paragraphs of TeX’s are no one caption', () => {
-    const lines: Case['lines'] = [['Table 1: Our own words'], ['Model of ours good'], ['More body words here', 1, T]]
-    // (the body's paragraph, then the rows': the caption, set in a box of its own, is in neither, and TeX states no end of it)
-    expect(run({ ...caption, lines, starts: [-1, 1], ends: [2] }).made).toEqual([])
+    refused({
+      lines: named,
+      units: [caption.units![0]!, label],
+      points: [
+        ['fs2', 0],
+        ['ka1', 0],
+        ['fe2', 2],
+      ],
+      starts: [0],
+      ends: [2],
+    })
   })
   it('is none in an included picture', () => {
     const shown: Case['lines'] = [
@@ -345,7 +483,7 @@ describe('a caption no source unit is', () => {
       ['that go on below it.'],
       ['More body words here', 1, T],
     ]
-    expect(run({ ...caption, lines: shown }).made.filter((m) => m.kind === 'inkorphan')).toEqual([])
+    expect(run({ ...caption, lines: shown }).made.filter((m) => m.kind === 'caption')).toEqual([])
   })
   it('is none where a letter and the mark over it would part, the one its text’s and the other a formula’s', () => {
     const bar: Case['lines'] = [
@@ -360,14 +498,23 @@ describe('a caption no source unit is', () => {
       ['ka1', 0],
       ['fe2', 4],
     ]
-    expect(run({ ...caption, lines: bar, points, ends: [4] }).made).toEqual([])
+    refused({ ...caption, lines: bar, points, ends: [4] })
+    // (over the second letter of two, or the middle of both, whatever stands between them in TeX's stream)
+    for (const x of [192, 195, 196]) {
+      const two: Case['lines'] = [
+        bar[0]!,
+        [{ text: '\u00af', x, y: 690 }],
+        [{ text: 'uv', x: 192, y: 688, font: 'ABCDEF+CMMI10' }],
+        [{ text: 'of our own words', x: 210, y: 688 }],
+        bar[4]!,
+      ]
+      refused({ ...caption, lines: two, points, ends: [4] })
+    }
     // (the letter alone, a formula in the caption's own words)
     expect(
       run({ ...caption, lines: bar.filter((_, k) => k !== 1), points: [...points.slice(0, 2), ['fe2', 3]], ends: [3] })
         .made,
-    ).toEqual([
-      { kind: 'inkorphan', said: 'Figure 1: The speed [$v$] of our own words', ink: 'Figure1:Thespeedvofourownwords' },
-    ])
+    ).toEqual([{ ...made('Figure 1: The speed [$v$] of our own words'), ink: 'Figure1:Thespeedvofourownwords' }])
   })
   it('keeps a link in it as a group of its words, and is none where a link of it has no place in them', () => {
     const over = { rect: [72 + 6 * 10, 685, 72 + 6 * 13, 697] }
@@ -378,9 +525,26 @@ describe('a caption no source unit is', () => {
       run({ ...caption, annotations: [{ rect: [60, 660, 400, 700], url: 'https://example.org/ours' }] }).made,
     ).toEqual([whole])
     // (an explicit destination names no target a group can state)
-    expect(run({ ...caption, annotations: [{ ...over, dest: [{ num: 1, gen: 0 }, { name: 'Fit' }] }] }).made).toEqual(
-      [],
-    )
+    refused({ ...caption, annotations: [{ ...over, dest: explicit }] })
+  })
+  it('keeps each link its own: none where two stand side by side in a word, whatever the second’s target', () => {
+    const two = (b: Record<string, unknown>): Case => ({
+      lines: [[{ text: 'Figure 1: As in Fig. 5a and on.', x: 72, y: 660 }]],
+      points: [
+        ['fs2', 0],
+        ['ka1', 0],
+        ['fe2', 1],
+      ],
+      annotations: [
+        { rect: [198, 656, 204, 668], url: 'https://example.org/' },
+        { rect: [204, 656, 210, 668], ...b },
+      ],
+    })
+    refused(two({ dest: explicit }))
+    refused(two({ url: 'https://example.org/ours' }))
+    expect(run(two({ url: 'https://example.org/' })).made).toEqual([
+      { ...made('Figure 1: As in Fig. <5a> and on.'), ink: 'Figure1:AsinFig.5aandon.' },
+    ])
   })
   it('keeps a link over a number with the letter set against it, and no link that parts a word otherwise', () => {
     /** the made caption's words, a link over its glyphs `at` to `to` (the last one aside); `next`: a word set after them on their

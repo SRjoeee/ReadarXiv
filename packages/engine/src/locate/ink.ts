@@ -41,7 +41,7 @@ import {
   UNIT_FLAG,
 } from './ink-units.ts'
 import { type Annotation, annotationOf, pointsOf } from './annotations.ts'
-import { captionsOf, type Unread, unreadUnits } from './unread.ts'
+import { captionsOf, type PageLink, type Unread, unreadUnits } from './unread.ts'
 import { type FloatLine, inkLeft, ledgerOf, type TodayPage, type TodayPiece, type TodayUnit } from './ledger.ts'
 
 /** the owner the figure reading's input gives arXiv's ink (PDF-READER §18.27): on a page of A our compile sets, a glyph it never
@@ -136,27 +136,27 @@ export interface InkInput {
 function inkLinksOf(
   annotations: readonly (readonly unknown[] | null)[] | undefined,
   pages: readonly TodayPage[],
-): (InkLink[] | null)[] | null {
+): PageLink[][] | null {
   if (!annotations?.length) return null
   return annotations.map((list, i) => {
     // (the ink makers' page (TodayPage), its glyphs the ink units' own: InkPage's)
     const G = pages[i]?.glyphs as readonly { u: string; x0: number; x1: number; y: number }[] | undefined
-    if (!list?.length || !G) return null
-    const out: InkLink[] = []
+    if (!list?.length || !G) return []
+    const out: PageLink[] = []
     for (const an of list as Annotation[]) {
       const read = annotationOf(an)
-      if (!read) continue
+      const pts = read ? pointsOf(G, read) : []
+      if (!read || !pts.length) continue
       let src: string | null = null
       if ('url' in read.to) src = `\\href{${read.to.url.replace(/[#%_&~$]/g, '\\$&')}}{`
       else {
         const name: unknown = JSON.parse(read.to.dest)
         if (typeof name === 'string') src = `\\hyperlink{${name}}{`
       }
-      if (src === null || !sameTarget(linkTargetOf([{ t: 'open', src }], 0), read.to)) continue
-      const pts = pointsOf(G, read)
-      if (pts.length) out.push({ src, pts: new Set(pts) })
+      if (src !== null && !sameTarget(linkTargetOf([{ t: 'open', src }], 0), read.to)) src = null
+      out.push({ src, pts: new Set(pts) })
     }
-    return out.length ? out : null
+    return out
   })
 }
 /** two targets as the typesetter compares them (lay/links.ts `key`): an address in the WHATWG parser's form, a destination as
@@ -419,7 +419,8 @@ export function inkOf(o: InkInput): {
         { units, floats },
       ).lines.filter((L) => L.cls === 'heads')
   const links = inkLinksOf(o.annotations, pages)
-  const ink = inkUnitsOf(pages, ledger, { units, from: base, unplaced, stored, links, heads })
+  const groups = links?.map((l) => l.filter((x): x is InkLink => x.src !== null)) ?? null
+  const ink = inkUnitsOf(pages, ledger, { units, from: base, unplaced, stored, links: groups, heads })
   const namedAt = new Set<string>()
   for (const u of ink)
     if (u.kind === 'inknames') for (const [p, g] of [...u.glyphs.text, ...u.glyphs.ph]) namedAt.add(`${p - 1}|${g}`)
@@ -438,11 +439,12 @@ export function inkOf(o: InkInput): {
   )
 
   // (the headings and the captions no source unit is, of the ink no unit above has: cut, claimed and made as ink units, stated last)
-  const captions = captionsOf(pages, (p, g) => own.glyphs[p - 1]![g] === null && ledgerOwn[p - 1]![g] === null)
-  const unread = unreadUnits(pages, own, [...(o.headings ?? []), ...captions], {
+  const keptAt = new Set(kept.flatMap((u) => u.glyphs.text.map(([p, g]) => `${p}|${g}`)))
+  const free = (p: number, g: number) =>
+    own.glyphs[p - 1]![g] === null && ledgerOwn[p - 1]![g] === null && !keptAt.has(`${p}|${g}`)
+  const unread = unreadUnits(pages, own, [...(o.headings ?? []), ...captionsOf(pages, free)], {
     from: base + ink.length,
     links,
-    annotations: o.annotations,
     kept: (pieces) => !!keptMarks(contentOf(pieces)).kept,
   })
 

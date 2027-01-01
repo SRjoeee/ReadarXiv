@@ -246,6 +246,8 @@ export function flowsAndTies(w: Work): void {
       sepOf(prev, b) <= SHARED_SEP * (b[10] ?? mem.style.size) &&
       !ownBox(prev) &&
       !ownBox(mem) &&
+      // (a caption on a row with a caption alone: TeX sets it in its float's box)
+      (prev.kind === 'caption') === (mem.kind === 'caption') &&
       (prev.bLast < 0 || mem.bFirst < 0 || !endsBetween(prev.bLast, mem.bFirst))
     const into = shares ? flowOf.get(prev.ord) : undefined
     if (into) {
