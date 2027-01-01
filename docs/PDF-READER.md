@@ -10406,6 +10406,10 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   which units begin an item: `\item \tool{Foo} is a …`, where the reader keeps the call one placeholder, makes Foo a unit. No
   sentence is parted by it: the item's words were a unit beginning with that placeholder before, Foo the original's ink, and
   the same words are sent now. 2608.01465v1's three (`\item \unbar{upper-line}:`) are heads of their items.
+  A number a caption sets as a formula is cut at its point and commas, as in every unit cut of the page's ink (§19.10): the
+  formula's face sets the marks and not the digits, so of `$t = 0, 0.93$` the digits are sent and each mark is a run kept as
+  written, up to 9 such marks in one caption, where a caption of the source's keeps its formula whole. Every glyph is there and
+  in its order; joining such runs is a change of its own.
   Measured twice. Over 495 papers, both engines over the same compiles, while a caption's end was still read off the page:
   the 146 of the development set with a candidate, and 349 the rules had not seen when they were first frozen (the review's
   findings changed them after). 213 units in 28 papers: 131 headings of 12 macros in 13 papers and 82 captions in 16, each
@@ -10430,11 +10434,24 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   The points' words for `\xspace` left the hook's conditional after that (§18.34). 37 of the 161 were compiled again: 16 that
   load the package, 9 whose preamble ends on a `\newtheorem` or a `\fi` without it, two named by a report, and each 13th of the
   other 134. Every one has the bundle it had, byte for byte.
+  Then once over 44 papers never compiled or opened before, the list, the code and the lines to hold written down before the
+  first compile, each paper compiled by the main line (3ad0e18e0) and by this version: 1,103 pages (42 papers by
+  pdfLaTeX, 2 by XeLaTeX), none of 3,394,152 glyphs elsewhere, and the 25,637 members there were with their ids, text, places,
+  glyphs and cuts. 38 papers have the main line's bundle, byte for byte. In the other 6 are 120 units more, each read against
+  its page and right: 86 headings of 6 macros in 5 papers, 86 paragraphs laid after them, and 34 captions in one paper, which
+  reads them from files it names by a macro's argument. Not tried by it: a table's caption, of which none is among them (so
+  that none took its table in says nothing), and another mould of a figure's, the 34 being all of one.
+  Those macros set 115 headings there. 86 are made, 5 were units before, and 24 stay the original's, wholly or in their second
+  line, as they were: 9 hold a `\&` or a formula, 5 have a first word the instrument reads as a label ("A", "1)"), 5 are an
+  element of their paragraph's own, 3 stand before a unit of a theorem, 1 is written with `--`, and of 1 an older unit has the
+  first line alone.
   What the paragraph laid after its heading costs, over the about 6,550 places of the 27 papers, by the widths of three
   stand-ins: a Chinese one, 1 place no longer grown with its page (12.25 to 11.96 pt, its original's size); an alphabet at
   0.42 em a letter, 28 so and 45 set larger; none under its original's size. At 0.62 em, a translation much longer than its
   original, 12 are 0.25 to 0.9 pt smaller than before and under the original's size, the heading shrunk to its line and its
-  paragraph tied to it, as with every run-in head. No ink meets another's at any of them that did not before. Laid from the
+  paragraph tied to it, as with every run-in head. No ink meets another's at any of them that did not before. Over the
+  about 6,000 places of the 6 papers above, 2, 3 and 6 are so, by 0.23 and 0.25, by 0.25 and by 0.25 to 0.6 pt, the Chinese
+  and the alphabet's for the first time, and no ink meets another's. Laid from the
   original's start instead, the Chinese left more than 2 em empty after 58 of the development set's 102 headings, 9.5 em at
   most. All but the points is read after TeX, in locate. The points are the marks', among the files the stored instrument is
   keyed by, so a paper compiled before them is compiled again. `PIPELINE_VERSION` moves to 153 (the marks, which today's
