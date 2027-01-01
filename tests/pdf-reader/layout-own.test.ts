@@ -276,6 +276,15 @@ describe('a paper\'s macro at a unit\'s head, its point \\axthpk\'s (marks.mjs l
 })
 
 describe('the points a reader of its own reads alone: a caption\'s label point, a float of no counter\'s (marks.mjs POINTS_TEX)', () => {
+  it('keeps a caption\'s label whatever its form, from TeX\'s point to its start, and asks the form of a paragraph\'s alone', () => {
+    // (an old AAS class sets "Fig. 1.—" and the caption package its ":" after it, three signs where a label's form takes two)
+    const owned = (kind: string, ...before: Item[]) => {
+      const pages = [page([...before, 'Fig. 1.—: ', { pt: '0s' }, 'Our comparison', { pt: '0e' }])]
+      return groupsOf(ownOf(pages, { units: [{ kind, src: 'Our comparison' }] }), pages)
+    }
+    expect(owned('caption', { pt: 'ka1' })).toEqual({ u0: 'Our comparison', 'u0.l': 'Fig. 1.—: ' })
+    expect(owned('para')).toEqual({ u0: 'Our comparison' })
+  })
   // (2406.06525v1 p6: a cell's superscript, its opening point alone after the cell's end mark, read to the next point; the
   // caption's label point `ka<k>` now stood there first, and the reading lost its ink. `ka<k>` is read by the label's walk
   // (MR 5) alone and `fn<n>` by the ledger alone: every other reading passes over them as over a bracket)

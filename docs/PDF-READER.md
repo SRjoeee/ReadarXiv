@@ -14728,7 +14728,7 @@ Over 38 papers one moves, by that paragraph and its three notes. The cases: `pac
 **Known limit.** A note whose text TeX set in part outside its unit's range (an author's, its address after it on the line) is not
 told so: the paragraph seems to go on with that line, and keeps the mark, as before.
 
-### 18.139 A paper's macro at a unit's head is read once, and the space after it is the unit's (the coordinator's ruling of 2027-01-01)
+### 18.139 A paper's macro at a unit's head is read once, the space after it is the unit's, and a caption's label is TeX's (the coordinator's ruling of 2027-01-01)
 
 A paragraph may open with a macro of the paper's own, `\ours`. Its ink stands before the unit's start mark, between its opening
 point (`\axthpk`) and that mark, and the walk back from the start gives it that ink (`own/own.ts`, MR 5). The same point was then
@@ -14746,7 +14746,13 @@ outside the unit, and is drawn as nothing (`outsidePieces`, §18.83): so the mac
 against the next word, "Ternkeeps". The pieces outside end now before the first one that owns a glyph. A head piece with no ink
 of its own found, a list's sign with the space after it, stays outside as before.
 
-No mark and no unit's text moves by either, so no version is raised. Of 778 papers, 7 paragraphs and captions of 6 open with such
+**A caption's label has no form to pass.** With the flag gone, three captions that open with `\ours` met the check of their
+label's form that the flag had skipped, and lost the label: an old AAS class sets "Fig. 4.—", the caption package a ":" after it,
+and the form takes two signs. That form is asked where the walk guesses at a label. A caption's begins at a point TeX sets where
+it sets the label (`ka<n>`), so it is not asked (`own/own.ts`). Of 465 papers one holds such a label: nine captions, six of them
+without it before, whose name is set in the reader's language now, the number and the signs after it the paper's own.
+
+No mark and no unit's text moves by any of these, so no version is raised. Of 778 papers, 7 paragraphs and captions of 6 open with such
 a macro and the space `\ `. The cases: `tests/pdf-reader/head-macro-once-tex.test.ts`, with TeX, and `layout-own.test.ts` and
 `instrument-classes.test.ts`.
 
