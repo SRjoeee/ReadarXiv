@@ -232,9 +232,21 @@ function same(files: Map<string, Uint8Array>, label: string, tables = false) {
   const ua = a.value.units, ub = b.value.units
   expect(ua.map((u) => now.calledAt(u)), label).toEqual(ub.map((u) => BEFORE.calledAt(u)))
   const ma = now.markUnits(ua), mb = BEFORE.markUnits(ub), fa = now.frontMarks(ua), fb = BEFORE.frontMarks(ub)
-  expect(ua.map((u) => [ma(u), fa(u), now.startOf(u.pieces)]), label).toEqual(ub.map((u) => [mb(u), fb(u), BEFORE.startOf(u.pieces)]))
+  // (and a fourth: a note before a unit's first word is passed over where the unit's start mark is put, as a command is,
+  // PDF-READER §18.140, where the module before ended its search at the note and gave the unit no start mark. Such a unit is
+  // held to that: no start there, and the patched files the module before's once this module's one start mark is taken out)
+  const noteFirst = ua.filter((u) => {
+    const [k] = now.startOf(u.pieces)
+    return k >= 0 && (u.pieces as { t?: string }[]).slice(0, k).some((p) => p.t === 'nested')
+  })
+  expect(ua.map((u) => [ma(u), fa(u), noteFirst.includes(u) ? [-1, 0] : now.startOf(u.pieces)]), label).toEqual(ub.map((u) => [mb(u), fb(u), BEFORE.startOf(u.pieces)]))
   const pa = outcome(() => now.patch(a.value, { mark: ma, spans: [] }))
   const pb = outcome(() => BEFORE.patch(b.value, new Map(), { mark: mb, spans: [] }))
+  if ('value' in pa)
+    for (const u of noteFirst) {
+      const start = (ma(u) as { start?: string } | null)?.start
+      if (start) for (const [f, bytes] of pa.value) pa.value.set(f, latin1Of(now.latin1(bytes).replace(start, () => '')))
+    }
   expect(pa, label).toEqual(pb)
   expect(outcome(() => now.texFilesOf(now.inMemory(files), 'main.tex')), label).toEqual(outcome(() => BEFORE.texFilesOf(BEFORE.inMemory(files), 'main.tex')))
   for (const [f, bytes] of files) {
