@@ -10299,6 +10299,15 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   table's header (TeX states no cell the reader does not know), and a caption set by no caption command (2608.18836v2's `\figcap`).
   Known limit: a macro that adds a stop to a word of the sentence (`\honor{Dr} Smith`) is taken for a heading; the papers measured
   hold none.
+  Measured on the 145 papers of the development set with a candidate, both engines over the same compiles: 152 units in 12 papers,
+  102 headings of eight macros and 50 captions, each read against its page, none cut short, joined to another text or no text;
+  the 71,206 members there were keep their text, glyphs, place and flows. What the paragraph laid after its heading costs, over
+  the 1,700 places of the 8 papers with such headings, by the widths of three stand-ins: a Chinese one, 1 paragraph no longer
+  grown with its page (12.25 to 11.96 pt, its original's size); an alphabet at 0.42 em a letter, 27 so and 27 set larger; none
+  under its original's size. At 0.62 em, a translation much longer than its original, 10 are 0.25 to 0.9 pt smaller than before
+  and under the original's size, the heading shrunk to its line and its paragraph tied to it, as with every run-in head. No ink
+  meets another's at any of them. Laid from the original's start instead, the Chinese left more than 2 em empty after 58 of the 102 headings,
+  9.5 em at most.
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the
