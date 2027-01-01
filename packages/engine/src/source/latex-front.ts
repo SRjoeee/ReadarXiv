@@ -7224,17 +7224,27 @@ const THEOREM_PARAMS = paramsOf('[t')
 /**
  * An environment's arguments after its \\begin{name}: those its definition takes — the paper's own (\\newenvironment's
  * count), a theorem's optional title, else the role table's (arg-roles.ts environmentParams) — and any optional ones
- * after them, which a package may add (enumitem's keys after a list's \\begin); else, an environment nothing defines,
- * every adjacent group. Their end, and `title`, a theorem's: its optional argument, unless that is a list of keys
- * (thmtools' name=…, label=…)
+ * after them, which a package may add (enumitem's keys after a list's \\begin); else every adjacent group. One case of
+ * that is read otherwise. An environment nothing defines (not the paper, not a table) is one nobody has said takes an
+ * argument or takes none: where one brace group is all it holds (white space alone between it and the \\end), the group
+ * is its body, not its argument (\\begin{abstract}{the whole abstract}\\end{abstract}). An environment the paper defines
+ * in a form not read here (xparse's) keeps every adjacent group, as one read by lines does: its one group may be a
+ * file's name. Their end, and `title`, a theorem's: its optional argument, unless that is a list of keys (thmtools'
+ * name=…, label=…)
  */
 function envArgs(s: string, at: number, to: number, env: string, ctx: Ctx): { end: number; title: RoleArg | null } {
+  const ownOrLines = ctx.ownEnvs.has(env) || isLineEnv(env, ctx.lineEnvs)
   const params =
     ctx.envs.get(env) ??
     (ctx.theorems.has(env) ? THEOREM_PARAMS : null) ??
-    (ctx.ownEnvs.has(env) || isLineEnv(env, ctx.lineEnvs) ? null : environmentParams(env, paper?.bindings ?? null))
+    (ownOrLines ? null : environmentParams(env, paper?.bindings ?? null))
   const r = params && readArgs(s, at, params, to)
-  if (!r?.complete) return { end: argsAfter(s, at).end, title: null }
+  if (!r?.complete) {
+    const { args, end } = argsAfter(s, at)
+    const g = args.length === 1 && !params && !ownOrLines ? args[0]! : null
+    const body = g?.kind === 'req' && g.start === skipSpaces(s, at) && end <= to && !/\S/.test(s.slice(end, to))
+    return { end: body ? at : end, title: null }
+  }
   let end = r.end
   for (;;) {
     const k = skipSpaces(s, end)
