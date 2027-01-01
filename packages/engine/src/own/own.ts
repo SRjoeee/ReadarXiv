@@ -1244,7 +1244,8 @@ export function ownOf(
       continue
     }
     const lead = label.get(id)
-    if (lead) {
+    // (a caption's label is TeX's call's, from its label point on, whatever its form: an old AAS class sets "Fig. 1.—")
+    if (lead && units?.[id]?.kind !== 'caption') {
       const chars = lead.map(([p, i]) => pages[p - 1]!.glyphs[i]!.u ?? '').join('')
       // the label is no label: its ink left the original's where it stands apart from the text's, else the unit the original
       // (a head's joint after the babel name that leads the unit, its punctuation alone, is a label: the name's lead draws it,
