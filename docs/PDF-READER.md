@@ -5124,7 +5124,8 @@ The edge cases, decided:
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
 | `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'153'`: a caption states where its text begins and where it ends, and a heading or a
 caption the source reader makes no unit of is one in the rebuilt engine, §18.34, §18.73; 152 one brace group that is all an
-`abstract` nothing defines anew holds is the abstract, not its argument, §18.140; 151 what TeX set after an author's name is one sequence, its glyphs and the
+`abstract` nothing defines anew holds is the abstract, not its argument, §18.140; 151 what TeX set after an author's name is one
+sequence, its glyphs and the
 boxes it painted there, a mark a class draws after a name that name's, §18.108; 150 two shapes the marking left without a
 point have theirs, and a display a paper's shorthand sets is one of a group of displays, §18.136, and a citation whose class defines its command with no argument is
 its whole call, §18.137, and the symbol before a note TeX shipped inside a paragraph is the note's, §18.138; 149 a web
@@ -5615,13 +5616,12 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
-- 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, on
-  rebuild/v2 at 18c759e20), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a
-  reply read otherwise), LAYOUT 53 stays. Units (§18.73): no source unit's cut, number or text moves; in the rebuilt engine a
-  heading a macro of the paper's sets before its paragraph, and a caption the source reader makes no unit of, is a unit stated
-  after every other, 213 in 28 of 495 papers. The marked TeX: the points `ks<n>` and `kz<n>` beside `ka<n>` (§18.34), so the
-  digest of the compile's code moves and every paper is compiled again; today's engine sets the same marks and reads past the
-  two.
+- 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, on rebuild/v2 at
+  18c759e20), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays.
+  Units (§18.73): no source unit's cut, number or text moves; in the rebuilt engine a heading a macro of the paper's sets
+  before its paragraph, and a caption the source reader makes no unit of, is a unit stated after every other, 213 in 28 of
+  495 papers. The marked TeX: the points `ks<n>` and `kz<n>` beside `ka<n>` (§18.34), so the digest of the compile's code
+  moves and every paper is compiled again; today's engine sets the same marks and reads past the two.
 - 152: one brace group that is all an `abstract` nothing defines anew holds is the abstract, not its argument
   (2027-01-02, `fix/no-front-point`, on rebuild/v2 at 148c45a1f), no field added; TRANSLATE_VERSION stays 11 (no unit is
   serialised or a reply read otherwise), LAYOUT 53 stays. Units (§18.140), read over the sources of 814 papers: one paper's
@@ -7653,7 +7653,8 @@ states, for each, what TeX knows (layout/marks.mjs POINTS_TEX); one move of the 
   such captions it moves with them, by 0.01 and 0.04 pt in two documents, and the same where the caption is written in the
   source. And one statement is made more often: of a command that sets no ink, first or last in a caption (`\label`,
   `\small`), that it set none, for the stream's nearest point, of whatever it is the point (`instrument.ts` boundedEmpty,
-  which passes over none), now stands directly beside it. It is true, and no byte of the bundle changes with it.
+  which passes over none), now stands directly beside it. It is true, and no byte of the bundle changes with it: of
+  161 papers compiled both ways 34 state it more often, of 251 members, and none less.
 - **Today's reader keeps an own-line label as before.** Today's layer sets a float's relabel as its first line's start; a
   label on a line of its own would be carried into the text's line and its own line left blank, so it relabels a label only
   on its unit's first line (`layer2.mjs` labelOnFirstLine) and keeps any other as the original's ink, as before the label was
@@ -10416,6 +10417,12 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   apart; the other 5 are the names alone of the known limits; 3 more are made, right on their pages. The headings are the
   same 131. Of the members there were one differs: a cell of 1602.05629v4, kept as written, whose ink had taken in the
   caption after it and is its own now.
+  Once more on the merged version, over rebuild/v2 at 18c759e20 (§18.140): those 141 and 20 more drawn at random from the
+  papers never compiled with the points (151 by pdfLaTeX, 5 by XeLaTeX, 5 by latex). On their 4,067 pages none of 10,427,786
+  glyphs stands elsewhere than in the main line's marked compile (for 154 the one kept from before §18.140, its front matter
+  point unseen; for 7 one made anew). The 144 in which nothing is made have the main line's bundle, byte for byte. In the 17
+  others the same units are made as before the merge, and of the members there were that cell differs, and the place 60
+  paragraphs begin at, each after its heading.
   What the paragraph laid after its heading costs, over the about 6,550 places of the 27 papers, by the widths of three
   stand-ins: a Chinese one, 1 place no longer grown with its page (12.25 to 11.96 pt, its original's size); an alphabet at
   0.42 em a letter, 28 so and 45 set larger; none under its original's size. At 0.62 em, a translation much longer than its
