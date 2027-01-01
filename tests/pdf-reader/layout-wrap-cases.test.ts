@@ -173,6 +173,8 @@ describe('G4 and G5: a toggle on a kept config, the crop source', () => {
 })
 
 describe('sample-1 end to end from its marked compile (T1.2, T2.4)', () => {
+  // (the fixture was compiled while the marks set a point where the abstract's environment begins (`fm1`, on page 1). It is
+  // kept as it is: its `fm1` is read as a point of a name no reader asks for, and the pass is owned and wrapped as before)
   const FINAL = new URL('../fixtures/pdf/ocg/sample-1-final.pdf', import.meta.url)
   const SOURCE = ['main.tex', 'refs.bib', 'main.bbl'].map(f => [f, new Uint8Array(readFileSync(new URL(`../fixtures/pdf/sample-1/${f}`, import.meta.url)))] as const)
   it('owns, spells and wraps its units; the delta over the stand-in proves; all ON is our page; the page pass\'s numbering holds', async () => {
