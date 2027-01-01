@@ -96,7 +96,7 @@ export interface InkRegion {
  *  it; `capped` when the walk stopped at OPS_CAP, `stepsMax`, a state lost past STACK_MAX, `glyphsMax` or BOXES_CAP, `timedOut`
  *  when it stopped past `msMax` (a wait a reader asks: none by default, no clock read); `degraded` when the boxes past `boxesMax`
  *  were merged by the grid's cells (after the others, from `mergedAt`, each MERGED in `paths`); `rotated` when the page's /Rotate
- *  is not 0 (then nothing is read: no `paras`, `paraEnds` or `fronts`) */
+ *  is not 0 (then nothing is read: no `paras` or `paraEnds`) */
 export type PageInk = {
   glyphs: Glyph[]
   boxes: number[]
@@ -104,8 +104,6 @@ export type PageInk = {
   boxAt: number[]
   paras?: InkPoint[]
   paraEnds?: (InkPoint & { point: number; para: number })[]
-  /** where TeX begins a front matter environment no author's (`fm<n>`, FRONT_POINT): the author block's end */
-  fronts?: InkPoint[]
   /** where TeX ends a line at a forced break (`kb<n>`, FORCED_BREAK) */
   breaks?: InkPoint[]
   regions: InkRegion[]
@@ -1246,10 +1244,6 @@ export const PARA_POINT = /^q\d+$/
  *  starts before it, its place among them where they stand at one glyph), read by the ink units' alignment alone
  *  (locate/ink-units.ts alignOf) */
 export const PARA_END = /^qe\d+[cjlr]$/
-/** where TeX begins a front matter environment no author's (marks/marks.ts POINTS_TEX: `fm<n>`, set at the start of the paragraph
- *  that begins it): kept apart (`fronts`), no mark of any unit's, so that no reader of the marks meets it among their points (an
- *  opening alone read to the next point, own/own.ts MR 4); the author block's end (locate/author-block.ts) */
-export const FRONT_POINT = /^fm\d+$/
 /** where TeX ends a line at a forced break (marks.ts STATEMENTS_TEX's BREAKS_TEX: `kb<n>` after \@gnewline's \unskip): kept
  *  apart (`breaks`), no mark of any unit's, so that no reader of the marks meets it among their points; the line TeX ended at a
  *  break the marking gives no mark (locate/facts-pass.ts) */
@@ -1389,7 +1383,6 @@ export function inkReader(
     boxForms: number[] = [],
     paras: InkPoint[] = [],
     paraEnds: (InkPoint & { point: number; para: number })[] = [],
-    fronts: InkPoint[] = [],
     breaks: InkPoint[] = [],
     turnedOut: TurnedGlyph[] = [],
     offLevel = new Map<number, OffLevel>(),
@@ -2588,8 +2581,6 @@ export function inkReader(
           // (a region's points apart too, `regions`: a line's kind, never a mark's; a column body's bracket (bs, be) is read by them as
           // well, where a code paragraph TeX broke over a page or a column ends and goes on)
           else if (point && REGION_POINT.test(point)) regionPoints.push({ name: point, glyph: glyphs.length })
-          else if (point && FRONT_POINT.test(point))
-            fronts.push({ name: point, glyph: glyphs.length, box: boxes.length / 4 })
           else if (point && FORCED_BREAK.test(point))
             breaks.push({ name: point, glyph: glyphs.length, box: boxes.length / 4 })
           else if (point && PARA_END.test(point))
@@ -2644,7 +2635,6 @@ export function inkReader(
       boxAt,
       paras,
       paraEnds,
-      fronts,
       ...(breaks.length ? { breaks } : {}),
       regions: regionsOfPoints(regionPoints, glyphs.length),
       ...(indices ? { paths, ...(forms ? { boxForms } : {}), shows: showAt + 1 } : {}),
