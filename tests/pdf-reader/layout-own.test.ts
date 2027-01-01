@@ -273,6 +273,28 @@ describe('a paper\'s macro at a unit\'s head, its point \\axthpk\'s (marks.mjs l
     expect(groupsOf(r, pages)).toMatchObject({ u3: 'is simple', 'u3.p': 'BERT', u4: 'wins', 'u4.p': 'BERT', 'u4.l': '1.' })
     expect([3, 4].map((id) => r.units.get(id)!.unhidden)).toEqual([null, null])
   })
+  describe('whose ink is all TeX set from its point to the start, the point told of once', () => {
+    const head: SourcePiece = { t: 'ph', src: '\\ours' }, next: SourcePiece = { t: 'ph', src: '\\theirs' }
+    const own = (items: Item[], heads = [head], kinds: number[] = []) => {
+      const one = page(items)
+      one.paths.splice(0, kinds.length, ...kinds)
+      const us: OwnUnit[] = [{ kind: 'para', pieces: [...heads, { t: 'text', s: ' keeps' }] }]
+      const r = ownOf([one], { units: us, follows: followsOf(us as never, new Set(one.points.map((x) => x.name))) })
+      return { ...groupsOf(r, [one]), unhidden: r.units.get(0)!.unhidden }
+    }
+    const rest: Item[] = [{ dx: 3 }, { pt: '0s' }, 'keeps', { pt: '0e' }]
+    const box = { rule: [2, 699, 8, 706] as [number, number, number, number] }
+    it('over the end of a line, one macro and two', () => {
+      expect(own([{ pt: 'p0.0a' }, 'Te', '\n', 'rn', ...rest])).toEqual({ u0: 'keeps', 'u0.p': 'Tern', unhidden: null })
+      expect(own([{ pt: 'p0.0a' }, 'Te', '\n', 'rn', { dx: 3 }, { pt: 'p0.1a' }, 'Cd', ...rest], [head, next])).toEqual({ u0: 'keeps', 'u0.p': 'TernCd', unhidden: null })
+    })
+    it('a drawing alone; but a link\'s box alone is no ink, and the unit is told it lost a piece', () => {
+      expect(own([{ pt: 'p0.0a' }, box, ...rest]).unhidden).toBe(null)
+      expect(own([{ pt: 'p0.0a' }, box, ...rest], [head], [-1]).unhidden).toBe('marks')
+    })
+    it('not where TeX set the point twice', () =>
+      expect(own([{ pt: 'p0.0a' }, 'Tern', '\n', { pt: 'p0.0a' }, 'Tern', ...rest]).unhidden).toBe('marks'))
+  })
 })
 
 describe('the points a reader of its own reads alone: a caption\'s label point, a float of no counter\'s (marks.mjs POINTS_TEX)', () => {

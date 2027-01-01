@@ -14730,11 +14730,13 @@ told so: the paragraph seems to go on with that line, and keeps the mark, as bef
 
 ### 18.139 A paper's macro at a unit's head is read once, the space after it is the unit's, and a caption's label is TeX's (the coordinator's ruling of 2027-01-01)
 
-A paragraph may open with a macro of the paper's own, `\ours`. Its ink stands before the unit's start mark, between its opening
-point (`\axthpk`) and that mark, and the walk back from the start gives it that ink (`own/own.ts`, MR 5). The same point was then
-read again among the placeholders: an opening alone, it runs to its next point, the start, and the text after the piece is not
-before it, so the reading found nothing and the unit was told it had lost a piece (`unhidden: 'marks'`). A point the walk has read
-is not read again (`headRead`).
+A paragraph may open with a macro of the paper's own, `\ours`. Its ink stands before the unit's start mark, between its
+opening point (`\axthpk`) and that mark, which closes it. The reading of a placeholder (`own/stream.ts` ownedOf) knew the
+opening alone: it ran to the next point, the start, and looked before it for the text after the piece, which stands past it.
+So it found nothing, and the unit was told it had lost a piece (`unhidden: 'marks'`), though the walk back from the start
+(`own/own.ts`, MR 5) had given the piece what stands on the start's line. A unit's own start mark ends the reading now: all
+TeX set between the two is the piece's. The walk alone took one line, so a macro set over the end of a line kept its last
+words and lost the first. A point TeX set twice, and one with nothing to its name but a link's area, are told as lost still.
 
 The flag by itself costs little, and most such units are laid. But a unit that carries it is passed over where the words of others
 inside its range are taken out of its text. A paragraph that crosses the column over the notes AASTeX sets at the column's foot,
@@ -14751,6 +14753,10 @@ label's form that the flag had skipped, and lost the label: an old AAS class set
 and the form takes two signs. That form is asked where the walk guesses at a label. A caption's begins at a point TeX sets where
 it sets the label (`ka<n>`), so it is not asked (`own/own.ts`). Of 465 papers one holds such a label: nine captions, six of them
 without it before, whose name is set in the reader's language now, the number and the signs after it the paper's own.
+
+**Known limit.** A picture or a rule a paper puts inside a caption's label, between the name and the number, is of the label's
+group: where the label is set again in the reader's language, it is hidden with the label and drawn by no one. So it is for
+every label, "Fig. 1:" as well, and was before this section.
 
 No mark and no unit's text moves by any of these, so no version is raised. Of 778 papers, 7 paragraphs and captions of 6 open with such
 a macro and the space `\ `. The cases: `tests/pdf-reader/head-macro-once-tex.test.ts`, with TeX, and `layout-own.test.ts` and

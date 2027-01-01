@@ -1,10 +1,10 @@
 // @vitest-environment node
 // A paragraph that opens with a macro of the paper's own, `\ours`: TeX sets the macro's ink before the unit's start mark, its
-// opening point before it, and the walk back from the start gives the piece that ink (own/own.ts). Read again as a placeholder,
-// the same point found no text after its ink up to the start and the unit was told it had lost a piece. The flag alone costs a
-// unit little, but the words of others inside its range are then left in its text: a paragraph that crosses the column over the
-// authors' note, which AASTeX sets at the foot of the column inside its body, read on "… Corresponding author: …" and stayed
-// the original's whole. A paper of our own, TeX in the pinned image, arXiv's PDF its own compile.
+// opening point before it, which the start mark closes (own/stream.ts ownedOf). Read as an opening alone, the piece was to end
+// where the text after it begins, which stands past that mark: no such text was found, and the unit was told it had lost a piece.
+// The flag alone costs a unit little, but the words of others inside its range are then left in its text: a paragraph that
+// crosses the column over the authors' note, which AASTeX sets at the foot of the column inside its body, read on "…
+// Corresponding author: …" and stayed the original's whole. A paper of our own, TeX in the pinned image, arXiv's PDF its own compile.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { docker } from './helpers/tex'
 import { laidBack, placedHolding, type Prepared, prepareWhole } from './helpers/whole-prepare'
@@ -14,6 +14,7 @@ const said = (n: number, what: string) =>
 // (the macro's word ends in no letter the words after it begin with: one that did would pass for the start of them)
 const PAPER = String.raw`\documentclass[twocolumn]{aastex701}
 \newcommand{\ours}{Tern}
+\newcommand{\theirs}{Petrel-Skua-Auk}
 \begin{document}
 \title{A paper of our own words}
 \correspondingauthor{Ann Author}
@@ -25,6 +26,10 @@ const PAPER = String.raw`\documentclass[twocolumn]{aastex701}
 ${said(9, 'filling')}
 
 \ours\ keeps to its column in this short paragraph of ours.
+
+\begin{minipage}{2cm}
+\theirs{} opens a narrow paragraph of ours and goes on for some lines.
+\end{minipage}
 
 \ours{} leads a long paragraph of ours. ${said(13, 'crossing')} Here the long paragraph ends.
 
@@ -52,6 +57,11 @@ describe.skipIf(!docker)("a paper's macro at a paragraph's head, its point read 
     expect(text).toMatch(/^Tern leads a long paragraph of ours\. .* Here the long paragraph ends\.$/)
     expect(text).not.toMatch(/Corresponding|example/)
     expect(lefts).toHaveLength(2)
+  })
+  it('takes the macro\'s ink whole where it is set over the end of a line', () => {
+    expect(laid('opens a narrow paragraph').text.replace(/\s/g, '')).toMatch(/^Petrel-Skua-Aukopensanarrow/)
+    const [, unit] = placedHolding(made, 'opens a narrow paragraph')[0]!
+    expect(unit.els![0]![1].ink).toHaveLength(2)
   })
   it('sets its word once in a paragraph of one column, and the space `\\ ` after it', () =>
     expect(laid('keeps to its column').text).toBe('Tern keeps to its column in this short paragraph of ours.'))
