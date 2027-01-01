@@ -5122,7 +5122,9 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'151'`: what TeX set after an author's name is one sequence, its glyphs and the
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'152'`: an abstract is an environment of no argument unless its paper defines it
+with one, a group of notes alone before a unit's first word is no part of the unit, and a note before that word is passed over
+where the start mark is put, §18.140; 151 what TeX set after an author's name is one sequence, its glyphs and the
 boxes it painted there, a mark a class draws after a name that name's, §18.108; 150 two shapes the marking left without a
 point have theirs, and a display a paper's shorthand sets is one of a group of displays, §18.136, and a citation whose class defines its command with no argument is
 its whole call, §18.137, and the symbol before a note TeX shipped inside a paragraph is the note's, §18.138; 149 a web
@@ -5613,6 +5615,14 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 152: an abstract takes no argument unless its paper defines it with one, a group of notes alone before a unit's first word
+  is no part of the unit, and a note before that word is passed over where the start mark is put (2027-01-02,
+  `fix/no-front-point`, on rebuild/v2 at 148c45a1f), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a
+  reply read otherwise), LAYOUT 53 stays. Units (§18.140), read over the sources of 814 papers: two papers' lists move, the
+  other 812 the same by kind, file, place and text. One, whose abstract is written whole in braces, gains the abstract's unit
+  (391 source units to 392); one, whose abstract opens with a footnote in braces, gains the note's (104 to 105); in both every
+  unit after the new one is numbered one on. The marked TeX: the point `fm<n>` is in no marked file (§19.13: the digest of the
+  compile's code moves and every paper is compiled again), and one more paper has a start mark where it had none.
 - 151: what TeX set after an author's name is one sequence, its glyphs and the boxes it painted there (2027-01-01,
   `fix/icons-follow-names`, on rebuild/v2 at ec93876bf), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised
   or a reply read otherwise), LAYOUT 53 stays. No unit, no unit's text and no marked file moves: what a located member of
@@ -14876,6 +14886,99 @@ No mark and no unit's text moves by any of these, so no version is raised. Of 77
 a macro and the space `\ `. The cases: `tests/pdf-reader/head-macro-once-tex.test.ts`, with TeX, and `layout-own.test.ts` and
 `instrument-classes.test.ts`.
 
+### 18.140 An abstract takes no argument unless its paper defines it with one, a group of notes alone is no unit's, and a note before a unit's first word is passed over (the coordinator's ruling of 2027-01-02)
+
+An environment that nothing defines is read by a default: every group that follows its `\begin` is its argument (`envArgs`,
+`source/latex-front.ts`). `abstract` was such a one to the reader: LaTeX's classes define it with no argument, and neither the
+curated table nor the tables read from the packages named a form for it. So an abstract whose body is written whole in braces,
+`\begin{abstract}` `{Words …}` `\end{abstract}`, was its environment's argument and no unit: its words reached the reader as
+ink no unit owns (`inkorphan`), translated as ink. One of 814 papers is written so, a REVTeX letter with no heading over its
+abstract.
+
+The point `fm<n>` had ended the author block before that ink (§19.13). With the point gone, the block's stretch, which ends at
+the next unit of another kind, ran through the abstract: the names' ink, left as the paper prints it while the names are off.
+So the deletion rests on this section: the abstract is the unit the stretch ends at.
+
+**The form.** `CURATED_ENVS` names it (`source/arg-roles.ts`): `abstract: ''`, no argument, and a group after
+`\begin{abstract}` is the body's. A paper's own definition is read before that table (`envArgs`: the definitions of the paper's
+files), so an abstract defined with an argument keeps it: `\renewenvironment{abstract}[1]`,
+`\RenewDocumentEnvironment{abstract}{m}`, a class the paper ships.
+
+**A group of notes alone.** One other paper of the 814 has a group right after `\begin{abstract}`: `{\footnote{…}}`, and
+then the abstract's words. On the main line the group was the argument and the abstract's first unit began after it. Read as
+the body's, the group began that unit, the note was written inside it, and the note's call stood before the unit's first word.
+TeX set the call before the unit's start point, so it was no element's ink, and the typesetter left the unit the original's
+whole (a call not found is drawn from its source as `*`, which leaves its unit the original's, `lay/read.ts`): a paragraph the
+main line translates. A group that began the unit and held notes alone, white space, a `\label` and groups of the same beside
+them, is therefore no part of a unit (`Builder.close`): its notes are units of their own and the words after it begin theirs,
+as after a note written bare; with no word after it there is no unit. That last is what `flush` holds for a paragraph of a note
+alone, and the two stay two places: flush's holds a wordless paragraph whose note follows a command that is no group
+(`\renewcommand{\thefootnote}{…}` `\footnotetext[1]{…}`) or stands beside one in its group
+(`{\let\thefootnote\relax\footnotetext{…}}`), which no closing group tells from a unit's head (three cases of
+`packages/engine/tests/no-point.test.ts` are red without it). A group that holds words after the note, or a command beside
+it, is the unit's as before.
+
+**A note before the first word.** A unit's start mark stands before its first word, and what stands before that word is passed
+over: a command, a group's opening (`headStartOf`). A nested unit there ended the search, and the unit had no start mark. A
+note is a unit of its own with marks of its own, and its words are never the outer unit's first: it is passed over as a command
+is. What that brings: a note that sets no mark (one paper of the 814 opens a paragraph
+`\begingroup\renewcommand{\thefootnote}{}` `\footnotetext{…}` `\endgroup`) is bounded by the start point and stated as
+setting nothing (`boundedEmpty`), and its paragraph is laid where it stayed the original's whole. It is not what brings the
+abstract above back: that was read off the count of located units at first, and the page drawn from the bundle showed the
+paragraph English still; the group rule is what the page needed. A claim that a paragraph is translated is read off the drawn
+page.
+
+**The reach.** The source reader and the marking alone over the 814 papers' sources, at the deletion alone and here: the unit
+lists differ in two papers (one gains its abstract, one its note), the marked files in those two and in the one of the start
+mark (23 bytes, one mark), and 811 papers are the same in both to the byte. The three compiled for real at the main line and
+here, each with arXiv's page count and every page's ink arXiv's as before: 402 units, 401 of them the same, the abstract a
+source unit where it was an orphan's ink; 116 units, 115 the same, the note a `footnote` where it was ink (`inknotes`), the
+abstract's units the main line's; 235 units, all the same, the note's element stated (its `text` `''` and its style, four
+leaves of two pages' parts) and one paragraph laid. Each was drawn from its bundle beside the main line's, all 74 pages: 71
+are the same picture, and the three that differ are the first abstract's page (translated from its source), the note's page
+(the note translated from its source, the abstract as on the main line) and the paragraph's. No other paper was compiled
+again.
+
+**Known limits.**
+
+- Where nothing of the source owns an abstract's words and no unit stands between the names and them, the block's stretch
+  takes the abstract now that no point ends it: the names' ink, left while the names are off. Two shapes made for the review
+  of the deletion do it, and none of the 814 papers holds either (their sources read for both: an abstract whose body is one
+  macro the paper calls elsewhere too, 0; one set from a stored box, 0). The reader marks no words in a macro a paper may
+  expand twice, and a heading of the class's own literal is ink:
+
+  ```tex
+  \newcommand{\summarybody}{Recent studies explain the effects of a changing climate on regional transport.}
+  \hypersetup{pdfsubject={\summarybody}}
+  \renewenvironment{abstract}{\par\begin{center}\textbf{ABSTRACT}\end{center}\noindent\ignorespaces}{\par}
+  \begin{abstract}
+  \summarybody
+  \end{abstract}
+  ```
+
+  and a box stored before, with no heading:
+
+  ```tex
+  \renewenvironment{abstract}{\par\noindent\ignorespaces}{\par}
+  \sbox{\summarybox}{\parbox{\linewidth}{Recent studies explain the effects of a changing climate on regional transport.}}
+  \begin{abstract}
+  \usebox{\summarybox}
+  \end{abstract}
+  ```
+
+  No rule is added for them: the block ends at the next unit, and to end it at what looks like an abstract would be a guess.
+- A note that sets its mark before a unit's first word and is not alone in a group (`\noindent\footnote{…}Words`,
+  `\textit{\footnote{…}Words}`, `{\small\footnote{…}} Words`): the call stands before the start point and is no element's
+  ink, and the unit stays the original's whole, as the abstract above did before the group rule. None among the 814 papers.
+- The default is every other undefined environment's reading still. Over the 814 sources it reads 414 calls of 46
+  environments in 149 papers; of their brace groups of five words or more, 34 in 13 papers, five are body text taken for an
+  argument where no definition gives one (the two abstracts of this section, and a `keywords` body in braces, a `sloppypar`
+  paragraph in a font's group and a `raggedright` title: three papers left), 20 are titles a paper's own box takes as its
+  argument, untranslated, and 9 are column specifications. Left for a change of their own.
+
+The abstract's unit and the note's number the units after them one on: `PIPELINE_VERSION` 152 (§18.2). The cases:
+`tests/pdf-reader/latex-front.test.ts`.
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server
@@ -18154,8 +18257,12 @@ lines) follows it, the original's with it off, translated with it on (the author
   the TeX gate (`lab/pdf/spikes/layout-marks-cases.mjs`, `ONLY=front`) holds that no line comes back at an environment's
   opening. Read again with the point unseen, the 465 stored compiles give every unit and every page's part as before; the
   block's stretch takes the heading in (spconf's in eight papers, Interspeech's in two), and each is the abstract's title as
-  before. A marked PDF made before that day still holds the point, and today's reader takes it for an ordinary point, so a
-  reading that runs to the next point can end at it. No code is kept for that, on one premise: a host keys a stored compile
+  before. Of 349 more stored compiles read so, 348 give every unit and every part as before (three more such headings taken
+  in) and one does not: an abstract with no unit of its own and no heading over it, which the stretch ran through; it has its
+  unit now (§18.140, with the shapes that stay open: an abstract no source unit owns and no heading stands over, none among
+  814 papers). A marked PDF made before that day still holds the point, and today's reader takes it for an ordinary point, so a
+  reading that runs to the next point can end at it: read so, 13 of those 349 and 8 of the 465 differ from the main
+  line's reading. No code is kept for that, on one premise: a host keys a stored compile
   by the digest of the compile's code (ARCHITECTURE §5), the digest moved with the marks, so each paper is compiled again
   and no marked PDF of before is read by the code of after. A subtitle before the names is the title's. Where the title is drawn inside a pgf picture (a framed
   title box: 2604.14228v3's and alta's tcolorbox), the block is the rest of that picture, the frame TeX states its end, every unit
