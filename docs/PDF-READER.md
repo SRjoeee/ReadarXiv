@@ -12400,38 +12400,66 @@ length, the name and its marks moved and the icon did not; the next name was lai
 
 - What TeX set after an author's name is one sequence, its glyphs and its painted boxes in the order TeX shipped them
   (`trails.ts` claimTrails): before each glyph the walk takes the boxes painted before it (a rule or an image of no unit's on
-  the page of the member's last glyph, meeting that glyph's line or a box of the sequence before it, not before the line's
-  start, up to the next author's call or any unit's mark), then reads the glyph by the trail's rule (§18.59). A box is a mark
-  and is never cut: the glyphs before it stay with it whatever follows (a comma between two icons ends nothing), a glyph
-  after it is read from its right edge, and a letter after it is the text going on.
+  the page of the member's last glyph, not before the line's start, up to the next author's call or any unit's mark), then
+  reads the glyph by the trail's rule (§18.59). A box is the mark's by one rule: it meets the name's line, or it stands
+  across wholly within the boxes taken before it (the dot of an icon's letter over the line, a block over a block with a
+  point of white between the two). The line does not grow over the boxes taken: a table's rule under the line, which a
+  hanging mark reaches, runs on past the mark and stays the table's. A box is a mark and is never cut: the glyphs before it
+  stay with it whatever follows (a comma between two icons ends nothing), and a letter after it is the text going on,
+  unless its ink lies wholly on a box taken, across and up: the mark's own letter (the ID of a badge on its ground), kept
+  with it as a script is.
 - The sequence has one owner and is claimed once: the run's first piece where the source writes pieces after the name, else
   the trail's element, whose ink is its glyphs' line grown over its boxes (`geometry.ts`; a trail of boxes alone stands on
   the baseline of the member's last glyph).
 - The gap before a trail (`El.sep`) is read once, after the walk: from the end of the member's own ink to where the kept
   ink begins, its leftmost box or its first glyph, whichever TeX painted first.
-- A box is listed by one member in one role (`ownership.ts`): `take` refuses whole a claim over a box some list holds, and
-  the end mark's claim (§18.52) is none where it is refused. A mark the trail took was listed a second time as the end mark
-  where it stood at the measure's end, and drawn twice.
+- A box is listed by one member in one role, and the ownership is the one place that says whose (`ownership.ts`): `take`
+  refuses whole a claim over a box some list holds (checked at the head of the one write, after the freeze's check: such a
+  claim after the freeze throws), the end mark's claim (§18.52) is none where it is refused, and `boxTaken` answers every
+  phase that picks boxes after the trails, before it picks: the ink units' rules (phase 4, `ink.ts`; an ink unit's claim is
+  written as stated and never refused, or its words went with its box) and the groups' fills and frames (phase 6b,
+  `geometry.ts` groupBoxes, which claims each box as it reads it and keeps no set of its own). A mark the trail took was
+  listed a second time as the end mark where it stood at the measure's end, and drawn twice; a rule under the word after a
+  name was the name's trail's and that word's both, the PDF's group the word's alone: the reader left the name the
+  original's and laid the word by the shorter name, over it.
 
-Held by `tests/pdf-reader/trail-ink-one-owner-tex.test.ts` (two papers of our own through the prepare and the typesetter:
+Held by `tests/pdf-reader/trail-ink-one-owner-tex.test.ts` (three papers of our own through the prepare and the typesetter:
 every box listed once and drawn in one crop that holds it on four sides, the gap within 0.5 pt of TeX's both ways, a trail of
-boxes alone, two icons round a comma, a word glued after an icon, a mark at the line's end) and the ownership's own tests.
+boxes alone, two icons round a comma, a word glued after an icon, a mark at the line's end; a rule under the next word, a
+thin rule and a glued bar before it, each the name's alone with both members laid again; the letters on a ground, dark and
+white, their piece's; a block over a block; a table's rule under the cell after a name, left; the mark as far under its
+line's baseline as TeX set it, on the last line of a name laid on two and at a smaller scale; every laid member's groups in
+the PDF, and no two members' ink meeting on a line) and the ownership's own tests.
 
-- **Reach**, over 343 papers of the lab's 600 with their stored compiles and the paper of the report: the statement of 53
-  located members of 8 papers moves (48 authors' and 5 of their rows' connectors), 52 boxes newly listed, none listed
-  twice. The reader's default lay (the author block left as the original) lays every member as before; the highlight of 34
-  names grows over their icons. With the names translated, 45 author members and 6 connectors of 7 papers are laid anew: 36
-  icons of 44 paths travel after their names (28 of six papers, 8 of 2612.45973v1), each drawn once, the gap before each
-  TeX's own and the 0.4 pt a crop's source is padded by, as every trail's. 2608.08208v1's eight icons, a run's since
-  §18.108, take the dot of their letter with them.
-- **Not told apart**, each counted over the same papers: a mark a class pushes to the line's end after an author's name
-  (`\hfill`) is the name's trail, kept at TeX's distance from the name and not at the measure's end (no paper); an icon TeX
-  painted between one name's marks and the next name, no point of the marking's between them, is the name's before it (4
-  places of 2 papers, each that name's); an icon a class paints before each name is the name's before it (no paper); a
-  table's rule that meets a name's line may be taken as a mark (no paper); a block of an icon off the line that no block
-  on the line precedes stays (no paper); a ground painted under a word set after it travels without its word (no paper:
-  the 8 places of 2608.08208v1 are an icon's raised letters, taken with it). A link annotation over an icon does not
-  follow it once the name is laid again, as before.
+- **Reach**, over 343 papers of the lab's 600 with their stored compiles and the paper of the report (299 at e3c3be4a7, 45
+  that have no stored compile there at b36d0fb89 with the change over it): the statement of 53 located members of 8 papers
+  moves (48 authors' and 5 of their rows' connectors), 52 boxes newly listed, none listed twice over all members and roles,
+  before or after. The reader's default lay (the author block left as the original) lays every member as before; the
+  highlight of 34 names grows over their icons. With the names translated, 45 author members and 6 connectors of 7 papers
+  are laid anew: 36 icons of 44 paths travel after their names (28 of six papers, 8 of 2612.45973v1), each drawn once.
+  The gap before each is TeX's own and the 0.4 pt a crop's source is padded by, as every trail's, where it is read from
+  the end of the name's last advance (none of the 36 off by 0.5 pt); read ink to ink, the tracking the typesetter sets
+  after the name's last character stands in it too: at most 0.41 pt over TeX's where the stand-in names are the originals,
+  0.5 pt or more on 7 of 36 where they are shorter words, 0.95 pt the largest. 2608.08208v1's eight icons, a run's since
+  §18.108, take the dot of their letter with them. The rule of the line and of the boxes taken, the letters on a box and
+  the one asking of the ownership move no member of these papers against the rule of the grown line they replace (every
+  statement and every lay the same, 8,543 pages): what they settle is in the papers of our own alone.
+- **Known limits**, each counted over the same papers:
+  - A mark a class pushes to the line's end after an author's name (`\hfill`) is the name's trail, kept at TeX's distance
+    from the name and not at the measure's end: it moves left with the name, drawn once, and a long name is laid smaller to
+    hold it on the line (no paper).
+  - An icon TeX painted between one name's marks and the next name, no point of the marking's between them, is the name's
+    before it (4 places of 2 papers, each that name's). An icon a class paints before each name is so the name's before it:
+    where the names are laid on more lines it stays at the end of the line before its name (no paper).
+  - An author table's upright rule that meets a name's line is taken with that name's marks, a row's piece at a time: laid
+    again, the reader sees the one rule broken into steps, each piece after its row's name (no paper; left so by the
+    coordinator's ruling of 2027-01-01).
+  - A ground painted under a word set after a name is the name's with the word on it, as a badge's letters are: both stay
+    as the original set them, drawn after the name, and the word is not said again (no paper: the 8 places of
+    2608.08208v1 are an icon's raised letters, taken with it).
+  - A block of an icon off the line that no block on the line precedes stays (no paper), and a box across within the boxes
+    taken is taken however far over or under the line it stands, before the glyph that ends the sequence (no paper).
+  - A link annotation over an icon does not follow it once the name is laid again, as before.
 
 ### 18.109 A label is what TeX set before the start on the start's line, by the line's extent, in its paragraph (the coordinator's ruling of 2026-11-23)
 
