@@ -4,11 +4,11 @@
 // float's text (docs/PDF-READER.md §18.73). What each is, the source or TeX says: no wording, distance or size is read. Nothing of
 // one is made where any of its ink has no place in the unit: it stays the original's whole.
 import { type Annotation, annotationOf, pointsOf } from './annotations.ts'
-import { claimInk, type InkGlyph, type InkLink, type InkPage, inkUnitsOf, type TodayInkUnit } from './ink-units.ts'
+import type { InkGlyph, InkLink, InkPage, TodayInkUnit } from './ink-units.ts'
+import { claimInk, inkUnitsOf, WORD_GAP } from './ink-units.ts'
 import { regionMask } from '../ink.ts'
 import type { InstrumentUnit } from '../instrument.ts'
 import { type LedgerPage, ledgerOf, type TodayOwn, type TodayPiece, type TodayUnit } from './ledger.ts'
-import { WORD_GAP } from './trails.ts'
 
 /** the glyphs of one such whole that print something, by their index on their page (1-based): its words', and the number before
  *  them, its label */

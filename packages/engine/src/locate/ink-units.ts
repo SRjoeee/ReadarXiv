@@ -285,7 +285,7 @@ export const EDGE = 0.75
  *  starts (2610.20266v1 p21's "REFERENCES", 20 sizes); a line past it, packages/engine/tests/ink-units-list.test.ts */
 export const INDENT = 6
 /** two glyphs one word: closer than this share of their size */
-const WORD_GAP = 0.12
+export const WORD_GAP = 0.12
 /** a unit's label: up to three digits or marks of a label, or up to three marks of no letter or digit (the marks a first line
  *  holds before its first word). "⁷,⁸" is neither: the reader would erase it as the unit's text, and, the translation not
  *  saying it, it would be drawn by nobody */
