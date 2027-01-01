@@ -5122,8 +5122,9 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'152'`: one brace group that is all an `abstract` nothing defines anew holds is
-the abstract, not its argument, §18.140; 151 what TeX set after an author's name is one sequence, its glyphs and the
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'153'`: a caption states where its text begins and where it ends, and a heading or a
+caption the source reader makes no unit of is one in the rebuilt engine, §18.34, §18.73; 152 one brace group that is all an
+`abstract` nothing defines anew holds is the abstract, not its argument, §18.140; 151 what TeX set after an author's name is one sequence, its glyphs and the
 boxes it painted there, a mark a class draws after a name that name's, §18.108; 150 two shapes the marking left without a
 point have theirs, and a display a paper's shorthand sets is one of a group of displays, §18.136, and a citation whose class defines its command with no argument is
 its whole call, §18.137, and the symbol before a note TeX shipped inside a paragraph is the note's, §18.138; 149 a web
@@ -5614,8 +5615,8 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
-- 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, over 152), the
-  constant raised where the branch enters rebuild/v2, no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a
+- 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, on
+  rebuild/v2 at 18c759e20), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a
   reply read otherwise), LAYOUT 53 stays. Units (§18.73): no source unit's cut, number or text moves; in the rebuilt engine a
   heading a macro of the paper's sets before its paragraph, and a caption the source reader makes no unit of, is a unit stated
   after every other, 213 in 28 of 495 papers. The marked TeX: the points `ks<n>` and `kz<n>` beside `ka<n>` (§18.34), so the
@@ -10423,7 +10424,7 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   original's start instead, the Chinese left more than 2 em empty after 58 of the development set's 102 headings, 9.5 em at
   most. All but the points is read after TeX, in locate. The points are the marks', among the files the stored instrument is
   keyed by, so a paper compiled before them is compiled again. `PIPELINE_VERSION` moves to 153 (the marks, which today's
-  engine sets too; §18.10), raised where the branch enters rebuild/v2.
+  engine sets too; §18.10).
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the
