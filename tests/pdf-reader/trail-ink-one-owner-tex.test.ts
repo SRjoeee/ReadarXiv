@@ -100,7 +100,10 @@ of the page so that the block under the names is a paragraph of text.
  *  2 pt, a block and then a rule 30 pt under it, within it across, and 40 pt of white under its line; `late` 6 pt, a ground
  *  14 pt wide, two letters of a word, a second ground 8 pt wide and the rest of the word, longer than both; `\inst{3}` a
  *  ground under the letters ID and a raised letter, as wide as the three, and a word glued after them; `early` 6 pt, a
- *  ground 14 pt wide and a second one 8 pt wide after it, both painted before a word longer than the two */
+ *  ground 14 pt wide and a second one 8 pt wide after it, both painted before a word longer than the two; `after` a
+ *  raised letter, a ground 40 pt wide, a digit on it, a second ground 28 pt wide, a raised digit on both, 4 pt and a
+ *  word that begins on both grounds and is longer than either; `badge` 2 pt, a ground 8 pt wide with a digit on it,
+ *  6 pt and a word */
 const MARKS_CLASS = String.raw`\NeedsTeXFormat{LaTeX2e}
 \ProvidesClass{marks}[2027/01/01 a class of our own]
 \LoadClass{article}
@@ -123,6 +126,8 @@ const MARKS_CLASS = String.raw`\NeedsTeXFormat{LaTeX2e}
 \def\marks@far#1{#1\kern2pt{\marks@g\rule{8pt}{8pt}}\llap{\smash{\color{blue!70!black}\rule[-30pt]{6pt}{0.65pt}}\kern1pt}\vadjust{\vskip40pt}}
 \def\marks@late#1{#1\kern6pt\rlap{\color{yellow}\rule[-2pt]{14pt}{13pt}}su\rlap{\color{yellow}\rule[-2pt]{8pt}{13pt}}rveyor}
 \def\marks@early#1{#1\kern6pt\rlap{{\color{yellow}\rule[-2pt]{14pt}{13pt}}{\color{orange}\rule[-2pt]{8pt}{13pt}}}explorer}
+\def\marks@badge#1{#1\kern2pt\rlap{\color{yellow}\rule[-1pt]{8pt}{10.5pt}}\kern0.6pt7\kern6pt narrator}
+\def\marks@after#1{#1\textsuperscript{t}\rlap{\color{yellow}\rule[-2pt]{40pt}{13pt}}1\rlap{\color{orange}\rule[-2pt]{28pt}{13pt}}\textsuperscript{1}\kern4pt observer}
 \def\inst#1{\ifcase#1\or\rlap{\color{yellow}\rule{18pt}{9pt}}ID\or\rlap{\marks@g\rule{18pt}{9pt}}{\color{white}ID}\or
   \setbox0\hbox{ID\textsuperscript{t}}\rlap{\color{yellow}\rule{\wd0}{11pt}}\unhcopy0 time\fi}
 \renewcommand{\author}[2][none]{%
@@ -148,6 +153,8 @@ const MARKS_PAPER = String.raw`\documentclass{marks}
 \author[late]{Barnaby Locke}
 \author{Xanthe Quill\inst{3}}
 \author[early]{Cordelia Finch}
+\author[after]{Dorothea Pell}
+\author[badge]{Edmund Frost}
 \begin{document}
 \maketitle
 Our own words of a first paragraph stand here, written for this case and for nothing else, long enough to fill two lines
@@ -632,6 +639,50 @@ describe.skipIf(!docker)('a mark is whole: a box over a box, the letters on a gr
     expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
     // (no crop draws the ground: it is painted once, where it stood, under the word said again)
     for (const b of mine) expect(cropsOver(page, b.box)).toEqual([])
+  })
+
+  it('two grounds after a raised mark, a digit on each, under the start of the class’s word: both go back, and the digits with them; the raised mark alone is the name’s', () => {
+    const { part, name, mine, last, word, member } = lineOf(made, 17)
+    // (the letter the text goes on with lies on the first ground: it goes back, the ground taken after it too)
+    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual([[null, 0], [null, 0]])
+    expect(word.map((g) => g.u).join('')).toBe('observer')
+    // (the trail is cut to its length at the first ground: the raised letter before it stays the name's, the digit on each
+    // ground does not, though a digit on a box is kept as a script is while the box is the name's)
+    expect([[...member.elBoxes.keys()], [...member.els].map(([id, l]) => [id, l.length])]).toEqual([[], [['~', 1]]])
+    const [x0, , x1] = mine[0]!.box
+    const near = (u: string, from: number, to: number) =>
+      made.pages[0]!.glyphs.flatMap((g, j) =>
+        g.u === u && g.x0 > from && g.x1 < to && g.y > last.y - 1 && g.y < last.y + last.size ? [made.groups[0]!.glyphs[j] ?? null] : [],
+      )
+    expect(near('t', x0 - 8, x0 + 0.5)).toEqual([`${name.ord}.1.e`])
+    const digits = near('1', x0 - 0.5, x1)
+    expect(digits.length).toBe(2)
+    for (const group of [...digits, ...word.map((g) => g.group)]) expect(group).not.toBe(`${name.ord}.1.e`)
+    const page = laid(made, part, 1)
+    expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
+    // (no crop of the name's shows a ground: the raised digit is the text's own element, cropped where it stood)
+    const names = page.find((x) => x.ord === name.ord)!.lines.flatMap(([, , , its]) => its)
+    for (const b of mine) expect(cropsOver(page, b.box).filter((c) => names.includes(c))).toEqual([])
+  })
+
+  it('a digit on a ground after the name, a word past a gap after it: the ground and its digit are the name’s, drawn in one crop; the word is not', () => {
+    const { part, name, mine, word, member } = lineOf(made, 18)
+    expect(mine.map((b) => [b.group, listings(made, b.index)])).toEqual([[`${name.ord}.1.e`, 1]])
+    // (a glyph of no letter on a box taken is kept as a script is, whatever follows: the badge's number)
+    expect([[...member.elBoxes.keys()], [...member.els].map(([id, l]) => [id, l.length])]).toEqual([['~'], [['~', 1]]])
+    const [x0, , x1] = mine[0]!.box
+    const digit = made.pages[0]!.glyphs.flatMap((g, j) => (g.u === '7' && g.x0 > x0 - 0.5 && g.x1 < x1 + 0.5 ? [made.groups[0]!.glyphs[j] ?? null] : []))
+    expect(digit).toEqual([`${name.ord}.1.e`])
+    expect(word.map((g) => g.u).join('')).toBe('narrator')
+    const its = new Set(word.map((g) => g.group))
+    expect([...its].length).toBe(1)
+    expect([...its][0]).toMatch(/^\d+\.1\.t$/)
+    expect(Number([...its][0]!.split('.')[0])).not.toBe(name.ord)
+    const page = laid(made, part, 1)
+    const d = drawn(page, name.ord, mine)
+    expect({ state: d.state, drawnInACrop: !!d.crop }).toEqual({ state: 'laid', drawnInACrop: true })
+    expect(cropsOver(page, mine[0]!.box)).toEqual([d.crop])
+    expect(unsound(made, page)).toEqual({ twice: [], lacking: [], met: [] })
   })
 
   it('letters on a ground the paper writes after the name, a raised one among them and a word glued after: that piece’s, all of it, drawn once', () => {

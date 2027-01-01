@@ -123,9 +123,9 @@ export function claimTrails(w: Work, claims: Claims): void {
     // (the boxes TeX painted in it, A's [page, index] and B's [page index, box index] of each, and the trail's length at each)
     const boxes: [ap: number, ai: number, p: number, x: number, n: number][] = []
     let apart = false
-    let glued = 0
-    // (the marks the trail opens with, one after the other: its scripts, and every glyph before a box TeX painted in it)
-    let scripts = 0
+    // (what the trail keeps whatever follows: the marks it opens with, one after the other, its scripts and every glyph
+    // before a box TeX painted in it, and what TeX glued to the member before the first gap)
+    let kept = 0
     const run = runEndOf(mem)
     let call = run ? run.at : -1
     // (the list's end: every free ink glyph before it on the member's last line, else the glue rule)
@@ -184,7 +184,7 @@ export function claimTrails(w: Work, claims: Claims): void {
         const met = meets(x0, y0, x1, y1, WORD_GAP * last.size, last.size) >= 0
         if (x0 < last.x0 || ((y0 >= last.top || y1 <= last.bottom) && !met)) continue
         boxes.push([ap, ai, pB, xb, trail.length])
-        scripts = trail.length
+        kept = trail.length
       }
       if (!(b < NB && pageB[b] === pageB[mem.bLast] && (unitB[b] as number) < 0)) break
       if (call >= 0) {
@@ -212,15 +212,15 @@ export function claimTrails(w: Work, claims: Claims): void {
       const script = scriptOn(text, g) !== 0
       const on = meets(g.ix1, g.top, g.ix0, g.bottom, WORD_GAP * g.size)
       if (on < 0 && boxes.at(-1)?.[4] === trail.length) apart = true
-      if ((script && scripts === trail.length) || on >= 0) scripts = trail.length + 1
+      if ((script && kept === trail.length) || on >= 0) kept = trail.length + 1
       if (wide || apart) {
         if (!AUTHOR_KINDS.has(mem.kind)) break
-        if (!apart) glued = trail.length
+        if (!apart) kept = Math.max(kept, trail.length)
         if (!script && lettersIn(g.u) > 0) {
-          // (CHANGED: cut back to the glued part, or to the run of scripts, whichever is longer: marks TeX set as a script are
-          // no text of the sentence that goes on after them, whatever follows: REVTeX's "Bob Ray,¹,²,³ and Cy Day⁴"; on a
-          // box taken, to before that box, its ground, which goes back with the boxes after it)
-          trail.length = on < 0 ? Math.max(glued, scripts) : boxes.splice(on)[0]![4]
+          // (CHANGED: cut back to what is kept, the glued part or the run of scripts, whichever is longer: marks TeX set as a
+          // script are no text of the sentence that goes on after them, whatever follows: REVTeX's "Bob Ray,¹,²,³ and Cy
+          // Day⁴"; on a box taken, to before that box, its ground, which goes back with the boxes after it)
+          trail.length = on < 0 ? kept : boxes.splice(on)[0]![4]
           break
         }
         apart = true
