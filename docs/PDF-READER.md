@@ -5122,8 +5122,12 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'149'`: a web address's `%` is a character in a bibliography written in the body too, §18.135; 148 in a bibliography entry a `\natexlab` and a field command whose definition
-names no argument are commands, never text, and a character by its code (`\char'100`) takes its number, §18.118; 147 `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'150'`: two shapes the marking left without a point have theirs, and a display a
+paper's shorthand sets is one of a group of displays, §18.136, and a citation whose class defines its command with no argument is
+its whole call, §18.137, and the symbol before a note TeX shipped inside a paragraph is the note's, §18.138; 149 a web
+address's `%` is a character in a bibliography written in the body too, §18.135; 148 in a bibliography entry a `\natexlab` and
+a field command whose definition names no argument are commands, never text, and a character by its code (`\char'100`) takes
+its number, §18.118; 147 `\setkeys`'s and `\tikzstyle`'s keys are no unit's text, and an element TeX set
 as a paragraph of its own keeps its rows, §18.135; 146 the entries of the main job's list are units beside another bibliography
 job's, §19.13, and a page whose form holds a source unit's text beside other ink is wrapped, its figures' text units, the figure
 units after it numbered on with them, §19.12; 145 a figure two pages paint, one form, is no page's figure units, and the
@@ -5608,6 +5612,17 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 150: points left out where TeX reads nothing past their place (2026-12-31, `fix/marks-safe-points`, on rebuild/v2 at
+  b36d0fb89, merged over 149 on 2027-01-01), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read
+  otherwise), LAYOUT 53 stays, the one version raised for all of it by the coordinator's ruling (no source unit's cut moves).
+  The marked TeX moves only in a paper that holds one of the shapes (§18.136). Units: of two displays side by side, one of
+  them a paper's own shorthand, the first is a display where it was read as a macro, on the wire too, with the mark that ends
+  it; every text is the same: 5 units of 2 of the 36 papers. With it, by the same ruling (`fix/cite-by-its-form`): a
+  citation's keys are no text of the unit where the paper's class defines the command with no argument (§18.137), so that unit
+  is another on the wire: 43 units of 2 of 778 papers, none cut elsewhere. And the symbol before a note inside a paragraph
+  that crosses the column is the note's (§18.138): no unit and no marked file moves, the layout of one paragraph and its three
+  notes of one of 38 papers does. A line of comment after another is read out with it (`texUncommented`, §18.137): what its
+  callers read moves in 564 papers, no unit and no marked file of them does.
 - 149: a marked compile that is not the paper is made once more (2026-12-31, `fix/compile-once-more`, on `fix/words-as-written`), no
   field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays (the bytes of the
   marks are 147's: `marks/marked-bytes.test.ts`). Units (§18.135): a web address's `%` is a character in a bibliography
@@ -9143,7 +9158,11 @@ centred, 250.25 against the column's 248.53), 2610.20451v1 (",1" 8.47, "2" 6.8),
 2610.21765v1, 2610.21770v1; flows joined over the codes (16117 pp1-3, 21084's two rows), joins and rooms with them. A place's
 class's tail (the comma TeX set after "Philadelphia", its source writing none) is read with its trail aside, as an end mark is
 (facts-pass.ts): read with the trail as its last element glyph, as every trail was since §18.16, the place had no tail, its comma
-erased with its text and drawn nowhere ("Philadelphia 19104," on the lay, caught by the lane's own reading). The differential against acceptance-b13: lost 11, the LOST
+erased with its text and drawn nowhere ("Philadelphia 19104," on the lay, caught by the lane's own reading). An element's ink there
+is its glyphs and its boxes, each box where the page's stream paints it (2027-01-01): a paper's own end mark drawn as a rule, a
+frame or an image sets no glyph, and by the glyphs alone the sentence's stop before it was the class's, set again after the mark:
+"our words end. ■.". The marks the source writes there are read to the same element (`sourceEndMarks`), one no class names too where
+it set ink. The differential against acceptance-b13: lost 11, the LOST
 lines r20's; gained 5,838 as r20's; changed 5,256 to 5,258 (1706.03762v7 t187, 2608.16117v1 t129: their trails). Float lines
 778 and orphan letters 388 as recorded.
 
@@ -13301,8 +13320,8 @@ box from the rule to the next column's head, its crop the page between. And a pa
 column's notes inside its own range: their text is theirs (an earlier unit's text first), but a note's number, set in the paragraph
 TeX began for the note before its start, was the crossing paragraph's text, and that paragraph laid a line of its translation over
 the note. The range's glyphs right before another unit's start shipped whole inside it, on that start's line, are that unit's
-label where they are a label's form and the range sets nothing more on that line after the unit's end (own.ts
-withoutShippedLabels; REVTeX's notes state no paragraph start of their own, so the line, not a point, tells it); a unit set
+label where they are a label's form, or a mark of `\fnsymbol`'s (§18.138), and the range sets nothing more on that line after the
+unit's end (own.ts shippedLabels; REVTeX's notes state no paragraph start of their own, so the line, not a point, tells it); a unit set
 inline after the range's words keeps them the range's (no label's form), as does a line the range goes on with after it.
 
 **Two placeholders TeX joined are one ink.** `(\=A\=T)`: the marking asks TeX, for a paper's macro and the placeholder right
@@ -14692,6 +14711,117 @@ the table. A definition of the paper's own under either name goes before the tab
 Tests: `tests/pdf-reader/document-end.test.ts`, `delivered-whole.test.ts`, `paragraphs-inside.test.ts`, `marks-robust.test.ts` (with TeX),
 `layout-guard.test.ts`, `call-arguments.test.ts`, `packages/engine/tests/marked-loop.test.ts`, `host-failure.test.ts`, `front.test.ts`,
 `own-paragraphs.test.ts`, `packages/typeset/tests/unit/blocks.test.ts`.
+
+### 18.136 Points the marking left out where TeX reads nothing past their place (the coordinator's ruling of 2026-12-31)
+
+A paragraph none of whose pieces may be left unplaced is the original's whole: one formula or note without its point keeps a
+paragraph in English. In three shapes the marking left a point out although TeX reads nothing past the place it goes. Each is
+taken up by what says so, no further: a shape beside it that TeX could read otherwise keeps the marking of before, and is a case
+of `packages/engine/tests/safe-points.test.ts`.
+
+- **mathtools' `\noeqref{…}` before a display.** It is `\label`'s shape, a write between `\@bsphack` and `\@esphack`, and reads
+  nothing after its argument, so the display's opening point goes between them (`marks/marks.ts` layoutMarking, `ahead`). Three
+  things are asked: the call has its argument, TeX's probe answered that this call sets no ink, and the source
+  reader found no `\noeqref` of the paper's own (`ownReading`: a `\let` and a `\def` too). The display alone: a note or a formula
+  of the line's after it keeps the marking of before. Where TeX was asked about the pair itself (`aheadSamples`)
+  its answer stands. No other macro of no ink is taken so: a `\footnotemark` or a macro ending in `\futurelet` sets none
+  either and reads what follows.
+- **A footnote whose every call holds a comment.** The mark probe asks about a command by a call of the paper's, and took no
+  source with a `%`. It takes a note's now whose every comment ends inside the call, at its line's end, before a line that is not
+  blank (`commentsEnd`), and asks it byte for byte: with its comments taken out, a control word before one would run into the
+  next line's letters. A `%` that ends no line may be a character, so such a call is asked about in neither form. A note alone:
+  LaTeX sets a penalty before a note's number, where the word before it ends for TeX with a mark of ours or without. A citation
+  or a reference sets none, and an address reads its `%` as a character of it.
+- **A display a paper's shorthand sets** (`\be … \ee`) beside another display. The marking gives such a display its points as it
+  gives LaTeX's own (`displayPiece`); the reading of a group of displays (`followsOf`) knew LaTeX's names alone, and the group
+  was not read as one.
+
+**Whom it reaches.** Both engines mark through the same code, so today's compiles of a paper that holds one of the first two
+shapes carry the points too. No marks are read by another marking than their own: a prepare reads the marks it has just made, and the
+lab keeps its marks files under a digest of the marked TeX. The last shape moves no point, only how a group of displays is read
+(`followsOf`). Nothing a paper without these shapes is marked by or read by moves, and no interface does.
+
+**What was left out on purpose.** A point after a macro glued to the word before it, a closing point at a paragraph's end and one
+past a group's close after `\\` were tried with these and taken out: over 36 papers they moved nothing, and in paragraphs written
+to break them they moved line breaks, ligatures and the ends of items, in each engine. Whether a point may stand there is not
+said by the source. The same paragraphs, set in columns of 39 to 81 pt by each engine under TeX Live 2023 and 2025, held the
+shapes to the bounds above: a point before `\cite` glued to a word let TeX break the word (pdfTeX, XeTeX). A
+start mark past two groups, `{\sup{1}}{\it Department …}`, is left out as well (the coordinator's ruling of 2026-12-31): between an
+italic letter and an italic word it took a ligature apart (XeTeX, LuaTeX), and the shape could be told from that only by a list of
+the faces' names. Such a paragraph stays the original's.
+
+**A prefix and its command parted by white space** (`Figure \protect \ref{…}`; the coordinator's ruling of 2027-01-01). TeX skips
+white space after a control word, so the two are one command, and its opening point could stand before the prefix as it does
+where they touch. It may stand there only where TeX sets white space before the prefix: against a word, a point lets TeX break
+the word. Which white space TeX sets was read off the source twice, and each reading had its counterexample:
+`characterization\ignorespaces \protect`, then `characterization\@ \protect` between `\makeatletter` and `\makeatother`,
+where `\@` is a control word. Each cost an article of two columns a line, then a page, and the whole preparation was refused
+(`cannot-typeset`). The source does not state the category codes in force, and a paper lost whole weighs more than what the
+reading gave: a heading and eight captions of 2 of 38 papers, and a note of a third's bibliography where the entries are asked
+too. So a prefix is read where it touches its command alone, as before.
+
+### 18.137 A citation is read by its form where its class defines the command with no argument (the coordinator's ruling of 2026-12-31)
+
+A paper's own definition says what its command reads (§18.73), and one of no argument reads what follows only where its
+body's last command does (`readsOn`). Two of ACM's older classes (`sig-alternate`, `sigkddExp`) end theirs in a call whose
+arguments are given: `\def\cite{\start@cite23}`, where `23` is what `\start@cite` takes and the step after it looks for a
+star, the options and the keys. The body looked ended, so `\cite` was a placeholder alone and `{key}` a group
+of the sentence's words: the key went to the translator, and the citation's place could not be told, which kept whole
+paragraphs in English.
+
+How a citation is called is LaTeX's interface, not its class's: a star, options in brackets, a group of keys. So a command the
+citation table names (`CITATION`), defined with no argument and called in that form, its first group its keys, is read as LaTeX's
+own (`citesAt`, by `citationArgs`), and the definition is not asked (`source/latex-front.ts`). What a list of keys looks like is
+BibTeX's: no white space, backslash or brace in a key, a comma between two (`KEYS`, the group's comments out). A comment runs to
+its line's end and takes the next line's indent, and the next line may be a comment too: `texUncommented` read the first of two
+and left the second standing, so a list with an old key in one line of comment and a note in the next was no list. It reads both
+now, for its eleven other callers as well; over 564 papers no unit and no marked file moves by that. Everything else keeps its
+definition's reading, each a case of `packages/engine/tests/front/cite-by-its-form.test.ts`:
+
+- **No keys after it.** `\citepunct` (IEEEtran's `], [`), and a macro that holds a paragraph, `\howtocite` or `\howtocite{}`: its
+  words stay a unit of their own. So the call is asked, and not the table of definitions left without the name, which is shorter
+  and lost that paragraph.
+- **One defined with its arguments, a single one too.** The table goes by the name, and `\IEEEcompsocitemizethanks` holds "cite" by
+  chance: read by a citation's form, the notes of three papers' authors were one placeholder, never translated.
+- **A first group that is no list of keys.** `\excited{} {\em only when light is present}` and `\citenote{} {assuming the boundary
+  is smooth}`: a name that holds "cite" by chance, or a note's, its call closed by `{}` or not, and the paragraph's own words in a
+  group after it. Any group with something in it was taken for the keys, and those words were left in English.
+
+Over the sources of 778 papers, 43 units of 2 papers move, 111 calls: the keys go from the text into the
+call and nothing else moves. No unit and no marked file of another paper does. Of the 89 commands so named that a
+paper defines with no argument and calls in its text, 88 are followed by keys at every call and one (mciteplus') by no group.
+
+**Known limits.** One word with no command in it, in a group right after a macro so named (`\citenote {really}`), looks like a key
+and stays the original's; none of the 778 papers holds one. A key LaTeX takes and BibTeX does not write, a hand-made
+`\bibitem{van Dam}`'s, or one with a backslash or a brace in it, is no key here, and its call keeps its definition's reading: of
+the 111 calls of 564 papers none holds one. A citation whose every call in a paper holds a comment is never asked by the mark
+probe (§18.136's reading is a note's alone), and its paragraphs stay English, LaTeX's own `\cite` too. And a citation takes every group that follows its keys, an ordinary
+`\cite` too (`citationArgs`, older than this section): the words of `\cite{ours} {\em under other assumptions}` are left in English
+with it. Of 564 papers read, 5 hold one, nine calls: six clauses of a paragraph, two notes of a table's cells, one display. It is
+left to a change of its own.
+
+### 18.138 A symbol before a note shipped inside a paragraph is the note's, as a number is (the coordinator's ruling of 2026-12-31)
+
+A paragraph that crosses the column holds the column's notes inside its own range, and the glyphs right before a note's start on
+the note's line are the note's label where they are a label's form (§18.117). The form's table (`marks/label-form.ts`) holds `∗`
+and no other footnote symbol. One paper's authors' notes are marked `∗`, `†` and `‡`: the first was its note's, the
+others the crossing paragraph's words, which laid a seventh line of its translation on "†Corresponding authors.". The case stood
+hidden while that paragraph's citations kept its place unknown (§18.137).
+
+LaTeX marks a title's notes by `\fnsymbol`: `∗ † ‡ § ¶ ‖ ∗∗ †† ‡‡`. So the whole of that set is a label there (`own/own.ts`
+`FNSYMBOL`, in `shippedLabels`), each mark by every character a face reads it as: `∗` or `*`, `‖` or `∥`. The rule's other conditions stand: the
+mark alone before the note's start on its line, and nothing more of the paragraph's on that line. "A† and B" before a unit set in
+the line stays the paragraph's, and so does a mark the paragraph goes on after.
+
+- **Not in the form's table.** The table has six other readers, and a "†" elsewhere is its unit's label by where TeX set it, a script
+  glued to the unit's first word (`gluedMark`): on the word's baseline it is the original's ink
+  (`packages/engine/tests/front/other-sides.test.ts`).
+- **A mark a word's gap before the note's word** is left the original's ink by that same rule, and is no word of the paragraph's.
+
+Over 38 papers one moves, by that paragraph and its three notes. The cases: `packages/engine/tests/shipped-label.test.ts`.
+
+**Known limit.** A note whose text TeX set in part outside its unit's range (an author's, its address after it on the line) is not
+told so: the paragraph seems to go on with that line, and keeps the mark, as before.
 
 ## 19. The engine's contract
 

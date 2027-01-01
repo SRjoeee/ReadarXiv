@@ -21,7 +21,7 @@
     "cycles": 7,
     "chains": 1,
     "gplReached": 3,
-    "productCode": 147784,
+    "productCode": 147801,
     "productModules": 789,
     "contentVersions": 9,
     "budgetsUnmeasured": 277,
@@ -596,7 +596,7 @@
     },
     "productCode": {
      "extension": 19058,
-     "pkg:engine": 46069,
+     "pkg:engine": 46086,
      "pkg:format": 1239,
      "pkg:reader": 27965,
      "pkg:text": 869,
@@ -6034,6 +6034,51 @@
    "reason": "perf/no-bitmaps, packages/engine alone, over the 147,764 of fix/compile-once-more: every full pass of a paper's first compile under pdfTeX writes a blank pixel for each bitmap the driver reads (compile/live.ts BLANK_BITMAPS, blankOf), and one that does not run through with it is made again without, no pass counted (compile/paper.ts passesOf); TeX's time on 55 papers that hold bitmaps 730 to 406 s (docs/PDF-READER.md §19.7)",
    "commit": "cd8606471e0390d4340eb5c0250c40591dd7db1c",
    "at": "2026-12-31T19:24:13.647Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 149119,
+   "to": 149125,
+   "reason": "an element's ink read as its glyphs and its boxes where a class's marks after a unit's text are told, on the page and in the source: +6 lines in locate",
+   "commit": "ef9a1e2c2c2e063612b086a46c8b450d20dc361e",
+   "at": "2026-12-31T23:34:35.180Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 149119,
+   "to": 149126,
+   "reason": "fix/marks-safe-points, packages/engine/src/marks/marks.ts alone, over rebuild/v2 b36d0fb89 (149119): the points the marking left out where TeX reads nothing past their place (docs/PDF-READER.md 18.136): prefixAt, one reading of a prefix past white space for its five readers; commentsEnd, a footnote whose every call holds a comment asked as it is written; the \\noeqref case of `ahead`; the second copy of the probe filter is gone",
+   "commit": "7fece4c3bfe823282786f80b8a0c115cb7d3e605",
+   "at": "2026-12-31T13:00:54.983Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 149126,
+   "to": 149129,
+   "reason": "fix/cite-by-its-form, packages/engine/src/source/latex-front.ts alone, over fix/marks-safe-points 115f61960 (149126): a citation is read by the form LaTeX gives it where its class defines the command with no argument (docs/PDF-READER.md 18.137): citesAt, three lines, by the citation table and the reading of its arguments the source reader has; the shorter forms lost a paragraph a macro so named holds",
+   "commit": "2e6a1e9db958cf7b3108cec3ebf7e5197e17bbc5",
+   "at": "2026-12-31T13:14:42.791Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 149129,
+   "to": 149130,
+   "reason": "fix/cite-by-its-form, packages/engine/src/own/own.ts alone, over its citation change (149129): the symbol before a note TeX shipped inside a paragraph is the note's label as a number is (docs/PDF-READER.md 18.138): FNSYMBOL, one line, the whole of LaTeX's \\fnsymbol; the table of label forms has six other readers and holds the first of the symbols alone",
+   "commit": "8240fabaf46aca3fe4cbda131ab774c2f6bf60da",
+   "at": "2026-12-31T14:31:03.786Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 149130,
+   "to": 149132,
+   "reason": "fix/cite-by-its-form, packages/engine/src/source/latex-front.ts alone, over its symbol change (149130): a citation defined with no argument is read by its first group, and that group is a list of keys (KEYS, citesAt, +2): a name that holds cite by chance no longer keeps the paragraph's own words in English; the prefix's white space told by TeX's rule (marks.ts prefixAt) adds none",
+   "commit": "549d70762bad96fbb17f6682b5d6002f851d9e1b",
+   "at": "2026-12-31T16:49:35.907Z"
   }
  ]
 }
