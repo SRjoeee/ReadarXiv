@@ -288,6 +288,39 @@ describe('declarations that take no argument (2608.05876: five of eight tables s
   })
 })
 
+describe('an abstract takes no argument unless the paper defines it with one (a body written whole in braces had no unit)', () => {
+  const ABSTRACT = 'An abstract of our own says one thing and then another.'
+  const paper = (files: Record<string, string>) => loadProject(inMemory(new Map(Object.entries(files).map(([f, t]) => [f, new TextEncoder().encode(t)]))), 'main.tex')
+  const doc = (abstract: string, preamble = '', cls = 'article') => `\\documentclass{${cls}}\n${preamble}\\title{A title}\\author{An author}\n\\begin{document}\n\\maketitle\n${abstract}\n\nA paragraph of the body.\n\\end{document}\n`
+  const kinds = (p: ReturnType<typeof paper>) => (p.units as Unit[]).filter(u => u.kind !== 'heading' && u.kind !== 'author').map(u => [u.kind, textOf(u).trim()])
+
+  it('a body written whole in braces is the abstract (a REVTeX paper: its abstract no unit, its ink the names\' once nothing else ended their block)', () => {
+    expect(kinds(paper({ 'main.tex': doc(`\\begin{abstract}\n{${ABSTRACT}\n}\n\\end{abstract}`) }))).toEqual([['abstract', ABSTRACT], ['para', 'A paragraph of the body.']])
+    // (and where a class keeps the abstract for its title block, written before \\maketitle)
+    const revtex = `\\documentclass{revtex4-2}\n\\begin{document}\n\\title{A title}\\author{An author}\n\\begin{abstract}\n{${ABSTRACT}\n}\n\\end{abstract}\n\\maketitle\nA paragraph of the body.\n\\end{document}\n`
+    expect(kinds(paper({ 'main.tex': revtex }))).toEqual([['abstract', ABSTRACT], ['para', 'A paragraph of the body.']])
+  })
+
+  it('a footnote in braces before its text is a note of its own, the text the abstract', () => {
+    expect(kinds(paper({ 'main.tex': doc(`\\begin{abstract}\n{\\footnote{A note of our own on the subject.}}\n${ABSTRACT}\n\\end{abstract}`) }))).toEqual([['footnote', 'A note of our own on the subject.'], ['abstract', ABSTRACT], ['para', 'A paragraph of the body.']])
+  })
+
+  it('a body written plainly, and one that begins with a group and goes on, read as they did', () => {
+    expect(kinds(paper({ 'main.tex': doc(`\\begin{abstract}\n${ABSTRACT}\n\\end{abstract}`) }))).toEqual([['abstract', ABSTRACT], ['para', 'A paragraph of the body.']])
+    expect(kinds(paper({ 'main.tex': doc(`\\begin{abstract}\nWords before {words in a group} and after.\n\\end{abstract}`) }))).toEqual([['abstract', 'Words before words in a group and after.'], ['para', 'A paragraph of the body.']])
+  })
+
+  it('an abstract the paper defines with an argument keeps it: the group after \\begin is that argument, not its text', () => {
+    const body = `\\begin{abstract}{A heading of our own}\n${ABSTRACT}\n\\end{abstract}`
+    const begin = '{\\par\\noindent\\textbf{#1}\\par\\noindent\\ignorespaces}{\\par}\n'
+    for (const define of [`\\renewenvironment{abstract}[1]${begin}`, `\\RenewDocumentEnvironment{abstract}{m}${begin}`])
+      expect(kinds(paper({ 'main.tex': doc(body, define) })), define).toEqual([['abstract', ABSTRACT], ['para', 'A paragraph of the body.']])
+    // (the same by a class the paper ships)
+    const cls = `\\NeedsTeXFormat{LaTeX2e}\\ProvidesClass{ours}\\LoadClass{article}\n\\renewenvironment{abstract}[1]${begin}`
+    expect(kinds(paper({ 'main.tex': doc(body, '', 'ours'), 'ours.cls': cls }))).toEqual([['abstract', ABSTRACT], ['para', 'A paragraph of the body.']])
+  })
+})
+
 describe('the paper\'s own macros (2608.06007: its run-in headings \\nosection{…} stayed in English)', () => {
   const doc = (defs: string, body: string) => project(`\\documentclass{article}${defs}\\begin{document}\n${body}\n\\end{document}`)
 
