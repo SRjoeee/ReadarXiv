@@ -288,7 +288,7 @@ describe('declarations that take no argument (2608.05876: five of eight tables s
   })
 })
 
-describe('an environment nothing defines whose whole content is one brace group: the group is its body, not its argument (an abstract written whole in braces had no unit)', () => {
+describe('an abstract nothing defines anew whose whole content is one brace group: the group is the abstract, not its argument (it had no unit); any other undefined environment keeps its groups', () => {
   const ABSTRACT = 'An abstract of our own says one thing and then another.'
   const BODY = 'A paragraph of the body.'
   const enc = (files: Record<string, string>) => new Map(Object.entries(files).map(([f, t]) => [f, new TextEncoder().encode(t)]))
@@ -314,10 +314,17 @@ describe('an environment nothing defines whose whole content is one brace group:
     expect(kinds(revtex)).toEqual([['abstract', ABSTRACT], ['para', BODY]])
   })
 
-  it('so are keywords, a loosely set paragraph and a ragged block written whole in braces', () => {
-    expect(kinds(plain('\\begin{keywords}\n{first subject -- second subject -- third subject}\n\\end{keywords}'))).toEqual([['para', 'first subject -- second subject -- third subject'], ['para', BODY]])
-    expect(kinds(plain('\\begin{sloppypar}\n{\\it Words of a paragraph that is set loosely, and more of them.}\n\\end{sloppypar}'))).toEqual([['para', 'Words of a paragraph that is set loosely, and more of them.'], ['para', BODY]])
-    expect(kinds(plain('\\begin{raggedright}\n{\\Huge\\bfseries Words of a large line \\\\[0.5em] \\Large and of a smaller one }\n\\end{raggedright}')).map(([, t]) => t!.replace(/\s+/g, ' '))).toEqual(['Words of a large line and of a smaller one', BODY])
+  it('no other undefined environment is read so: keywords, a loosely set paragraph, a ragged block, a file\'s name and a width alone in braces are arguments as they were', () => {
+    for (const begin of [
+      '\\begin{keywords}\n{first subject -- second subject -- third subject}\n\\end{keywords}',
+      '\\begin{sloppypar}\n{\\it Words of a paragraph that is set loosely, and more of them.}\n\\end{sloppypar}',
+      '\\begin{raggedright}\n{\\Huge\\bfseries Words of a large line \\\\[0.5em] \\Large and of a smaller one }\n\\end{raggedright}',
+      '\\begin{foo}{a.pdf}\\end{foo}',
+      '\\begin{foo}{a file.pdf}\\end{foo}',
+      '\\begin{foo}{3cm}\\end{foo}',
+      '\\begin{includegraphics}{a.pdf}\\end{includegraphics}',
+    ])
+      unread(plain(begin), begin)
   })
 
   it('a group with text after it is an argument as it was: a footnote in braces, a colour\'s name, a colour and a footnote (the abstract begins after the group)', () => {
@@ -344,33 +351,21 @@ describe('an environment nothing defines whose whole content is one brace group:
     expect(marked(tex)).toBe(`\n\\noindent\\footnote{\\leavevmode\\axtmark{0s}First note.\\axtend{0e}}\\dimen0=2pt Words of interest.\\axtend{1e}\n\n\\leavevmode\\axtmark{2s}${BODY}\\axtend{2e}\n`)
   })
 
-  it('the other side of the rule: a file\'s name or a width alone in the braces is read as words too (no unit before; nothing tells it from a body)', () => {
-    expect(kinds(plain('\\begin{foo}{a.pdf}\\end{foo}'))).toEqual([['para', 'a.pdf'], ['para', BODY]])
-    expect(kinds(plain('\\begin{foo}{3cm}\\end{foo}'))).toEqual([['para', '3cm'], ['para', BODY]])
+  it('an abstract of several groups, of a bracket first, of a star before its group or a comment after it: arguments as they were', () => {
+    for (const begin of [
+      '\\begin{abstract}{A heading of our own}{Words of a body of our own.}\\end{abstract}',
+      '\\begin{abstract}[t]{Words of a body of our own.}\\end{abstract}',
+      '\\begin{abstract}*{Words of a body of our own.}\\end{abstract}',
+      '\\begin{abstract}{Words of a body of our own.}% a comment\n\\end{abstract}',
+    ])
+      unread(plain(begin), begin)
   })
 
-  it('several groups are arguments as they were, the last one too', () => {
-    unread(plain('\\begin{foo}{-1cm}{-1cm}{Words of a body set wider than the page.}\\end{foo}'), '\\begin{foo}{-1cm}{-1cm}{Words of a body set wider than the page.}\\end{foo}')
-    unread(plain('\\begin{foo}{A heading of our own}{Words of a body of our own.}\\end{foo}'), '\\begin{foo}{A heading of our own}{Words of a body of our own.}\\end{foo}')
-  })
-
-  it('a bracket first is an argument as it was, and the group after it', () => {
-    unread(plain('\\begin{foo}[t]{Words of a body of our own.}\\end{foo}'), '\\begin{foo}[t]{Words of a body of our own.}\\end{foo}')
-    unread(plain('\\begin{foo}[Words of an option of our own]\\end{foo}'), '\\begin{foo}[Words of an option of our own]\\end{foo}')
-  })
-
-  it('a star before the group, or a comment after it: as it was (the rule asks for the group and white space, nothing else)', () => {
-    unread(plain('\\begin{foo}*{Words of a body of our own.}\\end{foo}'), '\\begin{foo}*{Words of a body of our own.}\\end{foo}')
-    unread(plain('\\begin{foo}{Words of a body of our own.}% a comment\n\\end{foo}'), '\\begin{foo}{Words of a body of our own.}% a comment\n\\end{foo}')
-  })
-
-  it('an environment the paper defines keeps what its definition says, and where that is not read (xparse), every group: a file\'s name is no body', () => {
-    unread(plain('\\begin{drawing}{a.pdf}\\end{drawing}', '\\usepackage{graphicx}\n\\NewDocumentEnvironment{drawing}{O{} m +b}{\\includegraphics[#1]{#2}}{}\n'), '\\begin{drawing}{a.pdf}\\end{drawing}')
-    unread(plain('\\begin{boxed}{Words of a heading of our own}\\end{boxed}', '\\newenvironment{boxed}[1]{\\textbf{#1}}{}\n'), '\\begin{boxed}{Words of a heading of our own}\\end{boxed}')
+  it('an abstract the paper defines anew keeps what its definition says, and where that is not read (xparse), every group', () => {
+    unread(plain('\\begin{abstract}{blue}\\end{abstract}', '\\usepackage{xcolor}\n\\renewenvironment{abstract}[1]{\\color{#1}}{}\n'), '\\begin{abstract}{blue}\\end{abstract}')
+    unread(plain('\\begin{abstract}{a.pdf}\\end{abstract}', '\\usepackage{graphicx}\n\\RenewDocumentEnvironment{abstract}{m}{\\includegraphics{#1}}{}\n'), '\\begin{abstract}{a.pdf}\\end{abstract}')
     // (one its definition gives no argument was read already: the group is its body)
-    expect(kinds(plain('\\begin{boxed}{Words of a body of our own.}\\end{boxed}', '\\newenvironment{boxed}{\\par}{\\par}\n'))).toEqual([['para', 'Words of a body of our own.'], ['para', BODY]])
-    // (and one the tables know: a minipage's width)
-    unread(plain('\\begin{minipage}{3cm}\\end{minipage}'), '\\begin{minipage}{3cm}\\end{minipage}')
+    expect(kinds(plain(`\\begin{abstract}{${ABSTRACT}}\\end{abstract}`, '\\renewenvironment{abstract}{\\par}{\\par}\n'))).toEqual([['abstract', ABSTRACT], ['para', BODY]])
   })
 })
 
