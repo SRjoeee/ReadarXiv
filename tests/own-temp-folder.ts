@@ -19,11 +19,12 @@ export default function setup(project: TestProject): void {
   const before = process.env.TMPDIR
   const own = mkdtempSync(join(tmpdir(), 'axt-t-'))
   process.env.TMPDIR = own
-  // Async, so that a folder that cannot be removed is one error of vitest's closing and the rest of it goes on. The last worker
-  // may still be stopping then (vitest 4.1 asks its pool to close and does not wait for it here), its tests over: a file made
-  // while the folder goes is what the retries are for. A watch calls this again at each later restart, where it changes nothing:
-  // the folder is gone, and the value is the one that stood before every setup
+  // Async, so that a folder that cannot be removed is one error of vitest's closing and the rest of it goes on. A watch whose
+  // configuration changes closes while its tests may still run, and vitest 4.1 does not wait for them here: this does, and goes on
+  // where that run failed, whose error vitest says itself. A watch calls this again at each later restart, where it changes
+  // nothing: the folder is gone, and the value is the one that stood before every setup
   project.vitest.onClose(async () => {
+    await project.vitest.waitForTestRunEnd().catch(() => {})
     if (before === undefined) delete process.env.TMPDIR
     else process.env.TMPDIR = before
     await rm(own, { recursive: true, force: true, maxRetries: 3 })
