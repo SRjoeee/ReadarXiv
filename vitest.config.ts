@@ -50,8 +50,9 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     // parked/ (parked/README.md) holds tests that are no longer run
     exclude: [...configDefaults.exclude, 'parked/**'],
-    // The fixtures the repository may not hold are downloaded and verified once, before the first test file (tests/fixtures/README.md)
-    globalSetup: ['tests/global-setup.ts'],
+    // One temporary folder for the whole run, every project's, removed at its end. The fixtures the repository may not hold are
+    // downloaded and verified once, before the first test file (tests/fixtures/README.md)
+    globalSetup: ['tests/own-temp-folder.ts', 'tests/global-setup.ts'],
     setupFiles: ['tests/setup.ts', 'tests/setup-memory.ts'],
     // Fixture-level tests walk every element of a 1.8 MB page, up to 6 s per case on a CI machine; the default 5 s would misreport
     testTimeout: 30_000,
