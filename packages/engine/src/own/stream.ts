@@ -26,8 +26,6 @@ export interface StreamPage {
   paras?: readonly InkPoint[]
   /** whether a box is a ground (doc.ts isGround), no piece's: what a piece's marks bracket is read past it */
   ground?: (box: number) => boolean
-  /** whether a box is a piece's ink (doc.ts isPieceInk): a link's area is none */
-  ink?: (box: number) => boolean
 }
 /** the one unmarked piece after a paper's macro (marks/marks.ts followsOf `split`): its opening mark's name, the text the probe
  *  showed the macro sets, and where text follows the piece, that text as an opening's (`want`, `rest`) and the points that
@@ -609,11 +607,14 @@ export function ownedOf(
     dropped = [],
     erasure = false,
     heads = null,
+    headInk = null,
   }: {
     follows: (name: string) => Follow | null
     dropped?: readonly string[]
     erasure?: boolean
     heads?: ((start: string) => Head | null) | null
+    /** the opening points of the head pieces with ink on their unit's first line, before its start mark (own.ts) */
+    headInk?: ReadonlySet<string> | null
   },
 ): Map<string, Owned> {
   const twice = new Set(dropped)
@@ -912,10 +913,11 @@ export function ownedOf(
       }
       let { glyphs, boxes } = takeTo(next)
       if (jumps(glyphs)) return none(HOW['across a column, unbracketed'])
-      // (its own unit's start mark, the closing mark of a macro at the unit's head (marks/marks.ts \\axthpk): all TeX set between
-      // the two is the piece's, over a line's end too, and the text after it stands past the start)
-      if (START.exec(N.name)?.[1] === m[2] && (glyphs.length || boxes.some(([p, b]) => pages[p - 1]!.ink?.(b))))
-        return { how: HOW.closed, glyphs, boxes }
+      // (its own unit's start mark, the closing mark of a macro at the unit's head (marks/marks.ts \\axthpk), the text after it past
+      // that mark: all TeX set between the two is the piece's, over a line's end too. A piece with none of its ink on the start's
+      // line, a table above the paragraph, is not told so)
+      if (START.exec(N.name)?.[1] === m[2] && headInk?.has(name))
+        return { how: HOW['open, to the text after it'], glyphs, boxes }
       // (nothing of its region before its next mark, that mark another region's, text after it in its unit: a float TeX set
       // right after its point, the text after it past that float, not found yet (pastOther). 2608.06701v1's u221,
       // `Specifically, \approach significantly …`, a figure set after the line its point ends, owned nothing and was LOST)

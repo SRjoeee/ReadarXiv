@@ -14734,9 +14734,12 @@ A paragraph may open with a macro of the paper's own, `\ours`. Its ink stands be
 opening point (`\axthpk`) and that mark, which closes it. The reading of a placeholder (`own/stream.ts` ownedOf) knew the
 opening alone: it ran to the next point, the start, and looked before it for the text after the piece, which stands past it.
 So it found nothing, and the unit was told it had lost a piece (`unhidden: 'marks'`), though the walk back from the start
-(`own/own.ts`, MR 5) had given the piece what stands on the start's line. A unit's own start mark ends the reading now: all
-TeX set between the two is the piece's. The walk alone took one line, so a macro set over the end of a line kept its last
-words and lost the first. A point TeX set twice, and one with nothing to its name but a link's area, are told as lost still.
+(`own/own.ts`, MR 5) had given the piece what stands on the start's line. Where the walk gave it ink, the unit's start mark
+ends the reading now (`headInk`), and all TeX set between the two is the piece's: the walk takes one line, so a macro set over
+the end of a line had kept its last words and lost the first. What is told as lost still: a point TeX set twice; one with
+nothing to its name but a link's area; and a piece with no ink on the start's line, a table above its paragraph or a web
+address another unit's text holds. Closed by the start too, such a table was set again with its rows apart, and the last word
+of such an address was translated.
 
 The flag by itself costs little, and most such units are laid. But a unit that carries it is passed over where the words of others
 inside its range are taken out of its text. A paragraph that crosses the column over the notes AASTeX sets at the column's foot,

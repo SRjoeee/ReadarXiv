@@ -292,6 +292,8 @@ describe('a paper\'s macro at a unit\'s head, its point \\axthpk\'s (marks.mjs l
       expect(own([{ pt: 'p0.0a' }, box, ...rest]).unhidden).toBe(null)
       expect(own([{ pt: 'p0.0a' }, box, ...rest], [head], [-1]).unhidden).toBe('marks')
     })
+    it('not where none of it stands on the start\'s line: a table above the paragraph', () =>
+      expect(own([{ pt: 'p0.0a' }, 'a b', '\n', 'c d', '\n', ...rest]).unhidden).toBe('marks'))
     it('not where TeX set the point twice', () =>
       expect(own([{ pt: 'p0.0a' }, 'Tern', '\n', { pt: 'p0.0a' }, 'Tern', ...rest]).unhidden).toBe('marks'))
   })

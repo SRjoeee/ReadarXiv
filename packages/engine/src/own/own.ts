@@ -579,6 +579,8 @@ export function ownOf(
   // form but a word, and what stands before the point is the author's before, its trail (locate). Walked back to the end mark
   // before, ICML's marks after a name would be the next name's label, 2611.03953v2's "12" before "Jiacheng Lu")
   const stated = new Set<number>()
+  /** the head pieces the walk gave ink on their unit's first line, by their opening points: closed by the start (ownedOf) */
+  const headInk = new Set<string>()
   labels: for (const [id, { s }] of textOf) {
     // (a table cell, its start mark `t<id>s`, carries no label: what stands before it on its line is another cell's, a number an
     // unmarked cell's)
@@ -724,7 +726,8 @@ export function ownOf(
       if (headOpen(X.name, id)) {
         const bx = boxesFrom(X.box)
         if (bx === null) continue labels
-        if (lead.glyphs.length || bx.length) claim({ glyphs: lead.glyphs.reverse(), boxes: bx }, `u${id}.p`, 'p')
+        if (lead.glyphs.length || bx.some(([, b]) => isPieceInk(pg.paths[b] ?? -1))) headInk.add(X.name)
+        claim({ glyphs: lead.glyphs.reverse(), boxes: bx }, `u${id}.p`, 'p')
         lead.glyphs = []
         upBox = X.box
         continue
@@ -935,7 +938,7 @@ export function ownOf(
   // and the displays units open with, by their start marks, `leads` below)
   const heads = units ? headsOf(units, new Set(where.keys())) : null
   const streamed = follows || heads ? pages.map((pg, i) => streamPage(pg, i)) : null
-  const owned = follows ? ownedOf(streamed!, { follows, erasure: true, heads }) : null
+  const owned = follows ? ownedOf(streamed!, { follows, erasure: true, heads, headInk }) : null
   for (const [name, list] of where) {
     const m = OPENING.exec(name)
     if (!m) continue
@@ -1912,6 +1915,5 @@ function streamPage(pg: OwnPage): StreamPage {
     view: pg.view ?? [0, 0, 0, 0],
     paras: pg.paras ?? [],
     ground: (b) => isGround(pg.paths[b] ?? -1),
-    ink: (b) => isPieceInk(pg.paths[b] ?? -1),
   }
 }
