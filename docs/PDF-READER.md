@@ -5619,9 +5619,10 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
 - 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, on rebuild/v2 at
   18c759e20), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays.
   Units (§18.73): no source unit's cut, number or text moves; in the rebuilt engine a heading a macro of the paper's sets
-  before its paragraph, and a caption the source reader makes no unit of, is a unit stated after every other, 213 in 28 of
-  495 papers. The marked TeX: the points `ks<n>` and `kz<n>` beside `ka<n>` (§18.34), so the digest of the compile's code
-  moves and every paper is compiled again; today's engine sets the same marks and reads past the two.
+  before its paragraph, and a caption the source reader makes no unit of, is a unit stated after every other: 211 in 27
+  papers, 131 headings in 13 and 80 captions in 14 (§18.73; the earlier rule, a caption's end read off the page, made 213 in
+  28 of 495 papers). The marked TeX: the points `ks<n>` and `kz<n>` beside `ka<n>` (§18.34), so the digest of the compile's
+  code moves and every paper is compiled again; today's engine sets the same marks and reads past the two.
 - 152: one brace group that is all an `abstract` nothing defines anew holds is the abstract, not its argument
   (2027-01-02, `fix/no-front-point`, on rebuild/v2 at 148c45a1f), no field added; TRANSLATE_VERSION stays 11 (no unit is
   serialised or a reply read otherwise), LAYOUT 53 stays. Units (§18.140), read over the sources of 814 papers: one paper's

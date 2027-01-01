@@ -1044,6 +1044,11 @@ for (const [name, , engine] of stays) {
     const key = `${stayKey(name, engine)}${hyper ? '-hyperref' : ''}`
     const [a, b] = [await pdfOf(`${key}-v0`), await pdfOf(`${key}-v1`)]
     const label = `no line moves: ${name}${engine === 'pdflatex' ? '' : ` (${engine})`}${hyper ? ', with hyperref' : ''}`
+    // (the probe's own compile holds the points too: an error there loses its answers, and the last compile need not show it)
+    if (/^a preamble that looked ahead/.test(name)) {
+      const { figure, table } = queued.find(q => q.name === key)?.names ?? {}, last = /^LAYOUT-PROBE \d+ lineskip /m.test(read(`${key}-probe`, 'log', 'latin1') ?? '')
+      check(`${label}: the probe answers, its names and its last row`, figure === 1 && table === 1 && last, JSON.stringify({ figure, table, last }))
+    }
     if (!a || !b) { check(label, false, `no PDF (${a ? 'v1' : 'v0'})`); continue }
     const m = moved(a, b), newErrors = errorsOf(`${key}-v1`).filter(e => !errorsOf(`${key}-v0`).includes(e))
     const logA = readLog(`${key}-v0`), logB = readLog(`${key}-v1`)
