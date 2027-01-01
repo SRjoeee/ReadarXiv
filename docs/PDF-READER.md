@@ -12401,13 +12401,15 @@ length, the name and its marks moved and the icon did not; the next name was lai
 - What TeX set after an author's name is one sequence, its glyphs and its painted boxes in the order TeX shipped them
   (`trails.ts` claimTrails): before each glyph the walk takes the boxes painted before it (a rule or an image of no unit's on
   the page of the member's last glyph, not before the line's start, up to the next author's call or any unit's mark), then
-  reads the glyph by the trail's rule (§18.59). A box is the mark's by one rule: it meets the name's line, or it stands
-  across wholly within the boxes taken before it (the dot of an icon's letter over the line, a block over a block with a
-  point of white between the two). The line does not grow over the boxes taken: a table's rule under the line, which a
-  hanging mark reaches, runs on past the mark and stays the table's. A box is a mark and is never cut: the glyphs before it
-  stay with it whatever follows (a comma between two icons ends nothing), and a letter after it is the text going on,
-  unless its ink lies wholly on a box taken, across and up: the mark's own letter (the ID of a badge on its ground), kept
-  with it as a script is.
+  reads the glyph by the trail's rule (§18.59). A box is the mark's by one rule: it meets the name's line, or it meets a
+  box taken before it, one over the other across (a word's gap allowed, `WORD_GAP` of the name's size) and less than a
+  line between the two up and down (that size): the dot of an icon's letter over the line, a cap over its stem, a block
+  over a block with white between them. A box is read against each box taken, never against their extent together, and
+  the line does not grow over them: a rule lines under a mark, or over the white between two marks, meets none and stays,
+  as a table's rule under the next cell does, a column's gap from the mark. A box is a mark and is never cut: the glyphs
+  before it stay with it whatever follows (a comma between two icons ends nothing), and a letter after it is the text
+  going on, unless its word lies on a box taken, every glyph of it: the mark's own letters (the ID of a badge on its
+  ground), kept with it as a script is. A word with one glyph past its ground is the text's whole, and is said whole.
 - The sequence has one owner and is claimed once: the run's first piece where the source writes pieces after the name, else
   the trail's element, whose ink is its glyphs' line grown over its boxes (`geometry.ts`; a trail of boxes alone stands on
   the baseline of the member's last glyph).
@@ -12427,9 +12429,12 @@ Held by `tests/pdf-reader/trail-ink-one-owner-tex.test.ts` (three papers of our 
 every box listed once and drawn in one crop that holds it on four sides, the gap within 0.5 pt of TeX's both ways, a trail of
 boxes alone, two icons round a comma, a word glued after an icon, a mark at the line's end; a rule under the next word, a
 thin rule and a glued bar before it, each the name's alone with both members laid again; the letters on a ground, dark and
-white, their piece's; a block over a block; a table's rule under the cell after a name, left; the mark as far under its
-line's baseline as TeX set it, on the last line of a name laid on two and at a smaller scale; every laid member's groups in
-the PDF, and no two members' ink meeting on a line) and the ownership's own tests.
+white, their piece's; a block over a block, a point of white between them and five; a cap wider than its stem, painted
+after it; a rule over the white between two marks, painted after both and between them, a rule 30 pt under a mark and a
+table's rule under the cell after a name, each left; a ground under a word's first letters alone, the word another
+member's whole; the mark as far under its line's baseline as TeX set it, on the last line of a name laid on two and at a
+smaller scale; every laid member's groups in the PDF, and no two members' ink meeting on a line) and the ownership's own
+tests.
 
 - **Reach**, over 343 papers of the lab's 600 with their stored compiles and the paper of the report (299 at e3c3be4a7, 45
   that have no stored compile there at b36d0fb89 with the change over it): the statement of 53 located members of 8 papers
@@ -12441,9 +12446,11 @@ the PDF, and no two members' ink meeting on a line) and the ownership's own test
   the end of the name's last advance (none of the 36 off by 0.5 pt); read ink to ink, the tracking the typesetter sets
   after the name's last character stands in it too: at most 0.41 pt over TeX's where the stand-in names are the originals,
   0.5 pt or more on 7 of 36 where they are shorter words, 0.95 pt the largest. 2608.08208v1's eight icons, a run's since
-  §18.108, take the dot of their letter with them. The rule of the line and of the boxes taken, the letters on a box and
-  the one asking of the ownership move no member of these papers against the rule of the grown line they replace (every
-  statement and every lay the same, 8,543 pages): what they settle is in the papers of our own alone.
+  §18.108, take the dot of their letter with them. The rule that reads a box against each box taken, the word on a box
+  read whole and the one asking of the ownership move no member of these papers against the rule of the grown line they
+  replace, nor against the rule between the two, which read a box within the extent of the boxes taken and a letter by
+  itself (every statement and every lay the same each time, 8,543 pages): what they settle is in the papers of our own
+  alone.
 - **Known limits**, each counted over the same papers:
   - A mark a class pushes to the line's end after an author's name (`\hfill`) is the name's trail, kept at TeX's distance
     from the name and not at the measure's end: it moves left with the name, drawn once, and a long name is laid smaller to
@@ -12457,8 +12464,14 @@ the PDF, and no two members' ink meeting on a line) and the ownership's own test
   - A ground painted under a word set after a name is the name's with the word on it, as a badge's letters are: both stay
     as the original set them, drawn after the name, and the word is not said again (no paper: the 8 places of
     2608.08208v1 are an icon's raised letters, taken with it).
-  - A block of an icon off the line that no block on the line precedes stays (no paper), and a box across within the boxes
-    taken is taken however far over or under the line it stands, before the glyph that ends the sequence (no paper).
+  - A block of an icon off the line that is painted before the block on the line it stands over stays: no box is taken
+    yet for it to meet (no paper).
+  - A rule that meets a mark is the mark's: a table's rule a mark hangs across, their ink one, travels with the mark (no
+    paper).
+  - A rule a class paints after a name and before the word it is set under is the name's: laid again it stands after
+    the name and before the word, not under it (no paper). So is a fraction's bar a class paints before the fraction's
+    letters: the name's, and shown once more in the crop of the fraction it lies in (no paper: the bar of a fraction
+    TeX sets is painted with the fraction, after the text before it).
   - A link annotation over an icon does not follow it once the name is laid again, as before.
 
 ### 18.109 A label is what TeX set before the start on the start's line, by the line's extent, in its paragraph (the coordinator's ruling of 2026-11-23)
