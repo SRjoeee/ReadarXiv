@@ -10426,6 +10426,9 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   point unseen; for 7 one made anew). The 144 in which nothing is made have the main line's bundle, byte for byte. In the 17
   others the same units are made as before the merge, and of the members there were that cell differs, and the place 60
   paragraphs begin at, each after its heading.
+  The points' words for `\xspace` left the hook's conditional after that (§18.34). 37 of the 161 were compiled again: 16 that
+  load the package, 9 whose preamble ends on a `\newtheorem` or a `\fi` without it, two named by a report, and each 13th of the
+  other 134. Every one has the bundle it had, byte for byte.
   What the paragraph laid after its heading costs, over the about 6,550 places of the 27 papers, by the widths of three
   stand-ins: a Chinese one, 1 place no longer grown with its page (12.25 to 11.96 pt, its original's size); an alphabet at
   0.42 em a letter, 28 so and 45 set larger; none under its original's size. At 0.62 em, a translation much longer than its
