@@ -12,6 +12,7 @@ import { SOUL_TEXT } from '../source/latex-front.ts'
 import { symbolText } from '../source/text-symbols.ts'
 import { cutLines, isInk } from './lines.ts'
 import type { Claims, Ink } from './ownership.ts'
+import { headingOf } from './unread.ts'
 import { eachBetweenPaired, INKED_CLASSES, type Member, ON_ROW, piecesOf, type Work } from './work.ts'
 
 export const empty = ({ members }: Work, u: number, kind: string, id: string): Member => ({
@@ -505,6 +506,17 @@ export function place(
     mem.place = turnedSame ? 'same' : 'shifted'
     return mem
   }
+  // (the glyphs held before its first of its own are its heading, where its macro says they are: a unit of their own, unread.ts)
+  const heading = headingOf(
+    unit,
+    sortedRoles
+      .filter(([a]) => a < (inOrder[0]?.[0] ?? 0))
+      .map(([a, [role]]) => {
+        const page = pageA[a] as number
+        return { page, g: a - (m.offA[page - 1] as number), u: gA(a).u, label: role === ROLE.label }
+      }),
+  )
+  if (heading) w.headings.push(heading)
   // (its ink, each glyph in its role (text, label, an element by piece) and each box's partner, taken whole)
   const ink = {
     text: [] as number[],

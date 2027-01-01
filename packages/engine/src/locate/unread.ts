@@ -1,0 +1,141 @@
+// The words TeX says are one whole though no source unit is them, each made an ink unit of its own (ink.ts): a heading a macro of
+// the paper's sets before its paragraph from its one argument, which the instrument gives the paragraph as an element of no piece
+// and place.ts holds as the original's ink; and a caption of a maker the front end reads none in, which the ledger counts as its
+// float's text (docs/PDF-READER.md §18.73). What each is, the source or TeX says: no wording, distance or size is read. Nothing of
+// one is made where any of its ink has no place in the unit: it stays the original's whole.
+import { type Annotation, annotationOf, pointsOf } from './annotations.ts'
+import { claimInk, type InkGlyph, type InkLink, type InkPage, inkUnitsOf, type TodayInkUnit } from './ink-units.ts'
+import { regionMask } from '../ink.ts'
+import type { InstrumentUnit } from '../instrument.ts'
+import { type LedgerPage, ledgerOf, type TodayOwn, type TodayPiece, type TodayUnit } from './ledger.ts'
+
+/** the glyphs of one such whole that print something, by their index on their page (1-based): its words', and the number before
+ *  them, its label */
+export interface Unread {
+  page: number
+  text: number[]
+  label: number[]
+}
+
+/** a call of one argument, plain words */
+const ONE_PLAIN = /^\\[A-Za-z@]+\s*\{([^\\{}$&#^_~%]*)\}$/u
+const printed = (s: string) => s.normalize('NFKC').replace(/\s+/g, '').replace(/[‘’]/g, "'")
+
+/** the heading the ink before a unit's text is, an element's of no piece after the unit's label (`held`: each glyph's page, index,
+ *  character and whether it is the label's), or null: the unit a paragraph whose first piece that prints is a macro's call of one
+ *  argument, plain words with a letter among them, and the ink that argument character for character, and at most one mark that
+ *  ends a sentence more. That mark or the label tells a heading from a word of the sentence (`\ac{PD}`). Known limit: a macro
+ *  that adds a stop to a word of the sentence (`\honor{Dr} Smith`) */
+export function headingOf(
+  unit: InstrumentUnit,
+  held: readonly { page: number; g: number; u: string; label: boolean }[],
+): Unread | null {
+  const silent = new Set((unit.classes ?? []).flatMap(([id, c]) => (c.cls === 'zero' ? [id] : [])))
+  const first = unit.content.find((p) => (p.t === 'text' ? /\S/u.test(p.s) : p.t !== 'el' || !silent.has(p.id)))
+  const said = printed((first?.t === 'el' && ONE_PLAIN.exec(first.src)?.[1]) || '')
+  const ink = held.filter((x) => /\S/u.test(x.u))
+  const text = ink.filter((x) => !x.label)
+  const label = ink.slice(0, ink.length - text.length)
+  const more = printed(text.map((x) => x.u).join(''))
+  if (unit.kind !== 'para' || !/\p{L}/u.test(said) || !more.startsWith(said)) return null
+  if (!label.every((x) => x.label) || ink.some((x) => x.page !== ink[0]!.page)) return null
+  if (more === said ? !label.length : !/^\p{Sentence_Terminal}$/u.test(more.slice(said.length))) return null
+  return { page: ink[0]!.page, text: text.map((x) => x.g), label: label.map((x) => x.g) }
+}
+
+/** the captions none of whose ink is a unit's (`free`): from the point TeX set before a caption's label (`ka<n>`, one or more at a
+ *  place) to the first end TeX states after it, its paragraph's, its float's (`fe<n>`) or a code region's start (a listing's
+ *  caption); none where another caption begins before that */
+export function captionsOf(pages: readonly InkPage[], free: (page: number, g: number) => boolean): Unread[] {
+  return pages.flatMap((pg, i) => {
+    const G = pg.glyphs ?? []
+    const at = (name: RegExp) => (pg.points ?? []).filter((x) => name.test(x.name)).map((x) => x.glyph)
+    const starts = [...new Set(at(/^ka\d+$/))]
+    if (!starts.length) return []
+    const code = regionMask(pg.regions, G.length, 'code')
+    const ends = [...(pg.paraEnds ?? []).map((x) => x.glyph), ...at(/^fe\d+$/)]
+    return starts.flatMap((from) => {
+      const to = Math.min(...ends.filter((e) => e > from))
+      if (to > Math.min(...starts.filter((s) => s > from), G.length)) return []
+      const text: number[] = []
+      for (let g = from; g < to && !code[g]; g++) if (/\S/u.test(G[g]!.u ?? '')) text.push(g)
+      return text.length && text.every((g) => free(i + 1, g)) ? [{ page: i + 1, text, label: [] }] : []
+    })
+  })
+}
+
+/** the unit `u` cut of a whole's words `c` holds all its ink and parts none of it: each glyph once; no two glyphs, one set over the
+ *  other (a mark over its letter), in two of its pieces, which a translation sets apart; each link over a part of it a group */
+function holdsWhole(
+  u: TodayInkUnit,
+  c: Unread,
+  G: readonly InkGlyph[],
+  annotations: readonly unknown[],
+  links: readonly InkLink[],
+) {
+  const piece = new Map<number, number>(u.glyphs.text.map(([, g]) => [g, -1]))
+  for (const [k, gs] of u.glyphs.runs ?? []) for (const [, g] of gs) piece.set(g, k)
+  if (piece.size !== c.text.length || c.text.some((g) => !piece.has(g) || (G[g] as { form?: boolean }).form))
+    return false
+  const over = (a: InkGlyph, b: InkGlyph) =>
+    (a.x0 + a.x1) / 2 > b.x0 && (a.x0 + a.x1) / 2 < b.x1 && Math.abs(a.y - b.y) < b.size
+  for (let i = 1; i < c.text.length; i++) {
+    const [a, b] = [c.text[i - 1]!, c.text[i]!]
+    if (piece.get(a) !== piece.get(b) && (over(G[a]!, G[b]!) || over(G[b]!, G[a]!))) return false
+  }
+  return annotations.every((an) => {
+    const read = annotationOf(an as Annotation)
+    const pts = read ? pointsOf(G as never, read) : []
+    if (!pts.some((g) => piece.has(g)) || c.text.every((g) => pts.includes(g))) return true
+    return links.some((l) => pts.every((g) => l.pts.has(g)) && u.pieces.some((p) => p.src === l.src))
+  })
+}
+
+/** the wholes `found` as ink units, their ids from `from` on, each cut by the ledger and the ink units' maker from its own words
+ *  alone and claimed in `own` where its ink is whole in one unit (holdsWhole), with each box painted among it, and the unit no
+ *  text kept as written (`kept`); its label's glyphs its label's, as a class's mark before a note's text is */
+export function unreadUnits(
+  pages: readonly InkPage[],
+  own: TodayOwn,
+  found: readonly Unread[],
+  o: {
+    from: number
+    units: readonly TodayUnit[]
+    links: readonly (readonly InkLink[] | null)[] | null
+    annotations: readonly (readonly unknown[] | null)[] | undefined
+    kept: (pieces: readonly TodayPiece[]) => boolean
+  },
+): TodayInkUnit[] {
+  const out: TodayInkUnit[] = []
+  if (!found.length) return out
+  const words = pages.map(() => new Set<number>())
+  for (const c of found) for (const g of c.text) words[c.page - 1]!.add(g)
+  // (a space the page shows as a glyph of its own parts no line)
+  const glyphs = pages.map((pg, i) =>
+    (pg.glyphs ?? []).map((x, g) => (words[i]!.has(g) || !/\S/u.test(x.u ?? '') ? null : 'u')),
+  )
+  const cut = ledgerOf(pages as readonly LedgerPage[], { glyphs }).lines.map((l) => ({ ...l, cls: 'orphan' as const }))
+  for (const c of found) {
+    const i = c.page - 1
+    const pg = pages[i]! as InkPage & { boxAt: ArrayLike<number> }
+    const mine = new Set(c.text)
+    const lines = cut.filter((l) => l.page === c.page && l.gs.some((g) => mine.has(g)))
+    const [u, more] = inkUnitsOf(pages, { lines }, { units: o.units, from: o.from + out.length, links: o.links })
+    if (!u || more || o.kept(u.pieces)) continue
+    if (!holdsWhole(u, c, pg.glyphs!, o.annotations?.[i] ?? [], o.links?.[i] ?? [])) continue
+    const label = c.label.map((g): [number, number] => [c.page, g])
+    u.glyphs.text.push(...label)
+    u.glyphs.label = [...(u.glyphs.label ?? []), ...label]
+    const claimed = { glyphs: [...own.glyphs], boxes: [...own.boxes] }
+    claimed.glyphs[i] = [...own.glyphs[i]!]
+    claimed.boxes[i] = [...own.boxes[i]!]
+    for (const g of [...c.label, ...c.text]) claimed.glyphs[i]![g] = null
+    claimInk(claimed, [u], pages)
+    const among = claimed.boxes[i]!.slice(pg.boxAt[c.text[0]!], pg.boxAt[c.text.at(-1)!])
+    if (among.some((w) => w !== `u${u.id}` && w !== `u${u.id}.p`)) continue
+    own.glyphs[i] = claimed.glyphs[i]!
+    own.boxes[i] = claimed.boxes[i]!
+    out.push(u)
+  }
+  return out
+}

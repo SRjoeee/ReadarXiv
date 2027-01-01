@@ -14,6 +14,7 @@ import type { DestPoint } from './dests.ts'
 import type { TargetKind } from '@readarxiv/format'
 import type { PaintedFrame } from './frames.ts'
 import type { FloatLine } from './ledger.ts'
+import type { Unread } from './unread.ts'
 import type { Word } from './words.ts'
 
 /** where a located unit stands on A against B */
@@ -419,6 +420,7 @@ interface Pitch {
  * The record locate's phases work over. Each shared field has one writer, named here with its readers (phases by their number
  * in the order locate.ts calls them); those `open` makes are the record from the start, those of `Assigned` are assigned once
  * by their writer and read through `field`, which throws where the writer has not run:
+ * - `headings`: written by 1 placeUnits (place.ts); read by 4 unitsMadeOnA.
  * - `jointPiece`: written by 4 unitsMadeOnA; read by 6 lineGeometry.
  * - `displays`, `floatLines`: written by 4 unitsMadeOnA; read by close.
  * - `trailSep`, `runShared`: written by 2 claimTrails; read by 6 lineGeometry.
@@ -435,6 +437,8 @@ export interface Work {
   readonly members: Member[]
   readonly units: InstrumentUnit[]
   readonly stats: Located['stats']
+  /** the headings a macro sets before a paragraph the source states without them (unread.ts) */
+  readonly headings: Unread[]
   readonly jointPiece: Set<string>
   readonly displays: DisplayLine[]
   readonly floatLines: FloatLine[]
@@ -637,6 +641,7 @@ export function open(
     members,
     units,
     stats,
+    headings: [],
     jointPiece,
     displays,
     floatLines,

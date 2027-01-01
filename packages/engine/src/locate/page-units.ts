@@ -21,7 +21,7 @@ export const TEXT_NAMES = 'textnames'
 
 export function unitsMadeOnA(w: Work, claims: Claims, o: LocateOptions): void {
   const { ins, inkA, m, pageA, setA, textA, fixedFaces, gA } = w.ix
-  const { members, units, stats, jointPiece, displays, floatLines } = w
+  const { members, units, stats, headings, jointPiece, displays, floatLines } = w
   const { artefacts, figureArtefact } = field(w, 'pitch')
   // ---- the units no source unit is, made on A by the ink makers (ink.ts): from A's glyphs no source unit owns after the transfer,
   // those B never printed among them but arXiv's ink (on a page our compile sets, a glyph it never printed: no figure glyph,
@@ -42,6 +42,7 @@ export function unitsMadeOnA(w: Work, claims: Claims, o: LocateOptions): void {
       m,
       pageA,
       owned: claims.taken,
+      headings,
       setA,
       textA,
       classesOf: o.classesOf,
