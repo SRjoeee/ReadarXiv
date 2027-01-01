@@ -8,7 +8,7 @@ import type { InkGlyph, InkLink, InkPage, TodayInkUnit } from './ink-units.ts'
 import { claimInk, inkUnitsOf, WORD_GAP } from './ink-units.ts'
 import { regionMask } from '../ink.ts'
 import type { InstrumentUnit } from '../instrument.ts'
-import { type LedgerPage, ledgerOf, type TodayOwn, type TodayPiece, type TodayUnit } from './ledger.ts'
+import { type LedgerPage, ledgerOf, type TodayOwn, type TodayPiece } from './ledger.ts'
 
 /** the glyphs of one such whole that print something, by their index on their page (1-based): its words', and the number before
  *  them, its label */
@@ -106,14 +106,14 @@ function holdsWhole(
 
 /** the wholes `found` as ink units, their ids from `from` on, each cut by the ledger and the ink units' maker from its own words
  *  alone and claimed in `own` where its ink is whole in one unit (holdsWhole), with each box painted among it, and the unit no
- *  text kept as written (`kept`); its label's glyphs its label's, as a class's mark before a note's text is */
+ *  text kept as written (`kept`); its label's glyphs its label's, as a class's mark before a note's text is. No echo of a unit of
+ *  the same letters: an echo says that one's words, and the full stop a heading's macro sets is none of them */
 export function unreadUnits(
   pages: readonly InkPage[],
   own: TodayOwn,
   found: readonly Unread[],
   o: {
     from: number
-    units: readonly TodayUnit[]
     links: readonly (readonly InkLink[] | null)[] | null
     annotations: readonly (readonly unknown[] | null)[] | undefined
     kept: (pieces: readonly TodayPiece[]) => boolean
@@ -134,7 +134,7 @@ export function unreadUnits(
     const pg = pages[i]! as InkPage & { boxAt: ArrayLike<number> }
     const all = new Set([...c.label, ...c.text])
     const lines = cut.filter((l) => l.page === c.page && l.gs.some((g) => all.has(g)))
-    const [u] = inkUnitsOf(pages, { lines }, { units: o.units, from: o.from + out.length, links })
+    const [u] = inkUnitsOf(pages, { lines }, { from: o.from + out.length, links })
     if (!u || o.kept(u.pieces)) continue
     if (!holdsWhole(u, c, pg.glyphs!, o.annotations?.[i] ?? [], links?.[i] ?? [])) continue
     const label = c.label.map((g): [number, number] => [c.page, g])

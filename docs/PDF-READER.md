@@ -10294,6 +10294,9 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
     text face, its letter a formula's, and a translation would set them apart; and 2509.02920v1's Figure 3, whose words soul
     highlights, the highlight boxes of no unit's. A link over a number holds the letter set against it too ("5" of "Fig. 5a"):
     the maker makes no group that parts a word, and the link of `\ref{…}a` had none.
+  - **Its words are its own**: the ink units' rule that a unit of the same letters as another takes that one's words (§19.10) is
+    not asked of it. Letters alone are compared, so 2609.35143v1's "Curated guidance." took a unit's "Curated guidance": its full
+    stop was not sent, and stood after the translation as the original's own ".", where every other heading's is translated.
   The paragraph after such a heading is laid from where the translated heading ends, as after any run-in head, and at one size
   with it: its first glyph is the one past them (`bFirst`), by which the flows find the unit TeX set right before it. Not read: a
   table's header (TeX states no cell the reader does not know), and a caption set by no caption command (2608.18836v2's `\figcap`).
@@ -10301,7 +10304,7 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   hold none.
   Measured on the 145 papers of the development set with a candidate, both engines over the same compiles: 152 units in 12 papers,
   102 headings of eight macros and 50 captions, each read against its page, none cut short, joined to another text or no text;
-  the 71,206 members there were keep their text, glyphs, place and flows. What the paragraph laid after its heading costs, over
+  the 71,399 members there were keep their text, glyphs, place and flows. What the paragraph laid after its heading costs, over
   the 1,700 places of the 8 papers with such headings, by the widths of three stand-ins: a Chinese one, 1 paragraph no longer
   grown with its page (12.25 to 11.96 pt, its original's size); an alphabet at 0.42 em a letter, 27 so and 27 set larger; none
   under its original's size. At 0.62 em, a translation much longer than its original, 10 are 0.25 to 0.9 pt smaller than before

@@ -174,6 +174,12 @@ describe('the heading a macro of the paper’s sets before its paragraph', () =>
     const { made } = run(heading('\\lead{Our own heading}', 'Our own heading', '3.1'))
     expect(made).toEqual([{ ...plain('Our own heading'), label: '3.1' }])
   })
+  it('says its own words where a unit of the source has the same letters: no echo of it, which would not send its full stop', () => {
+    const c = heading('\\runin{Our own heading}', 'Our own heading.')
+    const again = unitOf('heading', [text('Our own heading')])
+    const { made } = run({ units: [...c.units, again], lines: [...c.lines, ['Our own heading', 2, T]] })
+    expect(made).toEqual([plain('Our own heading.')])
+  })
   it('is read past an element that prints nothing and a line end before it', () => {
     const before = [macro('a', '\\label{sec:ours}'), text('\n')]
     expect(run(heading('\\runin{Our own heading}', 'Our own heading.', '', before)).made).toEqual([

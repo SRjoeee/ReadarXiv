@@ -438,7 +438,6 @@ export function inkOf(o: InkInput): {
   const captions = captionsOf(pages, (p, g) => own.glyphs[p - 1]![g] === null && ledgerOwn[p - 1]![g] === null)
   const unread = unreadUnits(pages, own, [...(o.headings ?? []), ...captions], {
     from: base + ink.length,
-    units,
     links,
     annotations: o.annotations,
     kept: (pieces) => !!keptMarks(contentOf(pieces)).kept,
