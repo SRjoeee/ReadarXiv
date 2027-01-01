@@ -5,6 +5,7 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 ## Unreleased
 
 - Fixed: in the PDF reader, a heading at the start of a paragraph, or the caption of a figure or a table, that the paper sets with a command of its own is translated. It had stayed in the original language beside its translated paragraph.
+- Fixed: in the PDF reader, a paragraph that opens with a command of the paper's own, such as a method's name, is no longer left in the original where it runs on into the next column over the authors' note. The space after such a name is kept, and a name that runs over the end of a line is kept whole. And a caption's "Fig. 1.—", as older papers print it, is set in your language as other captions' are.
 - Fixed: in the PDF reader, with the authors' names translated, a small mark a paper draws after a name, such as an ORCID icon, stays beside its name. It had stayed where the original name ended: apart from the translated name, or under the next one.
 - Fixed: in the PDF reader, a paragraph is no longer left in the original because of one note, citation or formula in it that the paper writes in an unusual way, as papers in two older ACM styles do with every citation. And a line of the translation no longer covers the authors' notes at the foot of a first page.
 - Fixed: in the PDF reader, a sentence that ends before a closing square of the paper's own no longer has a second full stop after the square.

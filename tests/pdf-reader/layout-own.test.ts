@@ -266,15 +266,49 @@ describe('a paper\'s macro at a unit\'s head, its point \\axthpk\'s (marks.mjs l
     const pages = [page([{ pt: '2e' }, '\n', { pt: 'p3.0a' }, 'BERT', { dx: 3 }, { pt: '3s' }, 'is simple', { pt: '3e' }, '\n', '1.', { dx: 3 }, { pt: 'p4.0a' }, 'BERT', { dx: 3 }, { pt: '4s' }, 'wins', { pt: '4e' }])]
     const head: SourcePiece = { t: 'ph', src: '\\bert' }
     const us: OwnUnit[] = [{ src: 'x' }, { src: 'x' }, { src: 'x' }, { kind: 'para', pieces: [head, { t: 'text', s: ' is simple' }] }, { kind: 'para', pieces: [head, { t: 'text', s: ' wins' }] }]
-    // (the marking's follows, as the adapter hands them: the opening alone reads to its next point, the start, and finds the text
-    // after it past that point, so claims nothing; the label's walk is what owns these glyphs)
+    // (the marking's follows, as the adapter hands them: the label's walk owns these glyphs, and the point it read is read no more:
+    // alone to its next point, the start, it finds no text after it, and the unit was told it had lost a piece)
     const follows = followsOf(us as never, new Set(pages[0]!.points.map(x => x.name)))
     const r = ownOf(pages, { units: us, follows })
     expect(groupsOf(r, pages)).toMatchObject({ u3: 'is simple', 'u3.p': 'BERT', u4: 'wins', 'u4.p': 'BERT', 'u4.l': '1.' })
+    expect([3, 4].map((id) => r.units.get(id)!.unhidden)).toEqual([null, null])
+  })
+  describe('whose ink is all TeX set from its point to the start, the point told of once', () => {
+    const head: SourcePiece = { t: 'ph', src: '\\ours' }, next: SourcePiece = { t: 'ph', src: '\\theirs' }
+    const own = (items: Item[], heads = [head], kinds: number[] = []) => {
+      const one = page(items)
+      one.paths.splice(0, kinds.length, ...kinds)
+      const us: OwnUnit[] = [{ kind: 'para', pieces: [...heads, { t: 'text', s: ' keeps' }] }]
+      const r = ownOf([one], { units: us, follows: followsOf(us as never, new Set(one.points.map((x) => x.name))) })
+      return { ...groupsOf(r, [one]), unhidden: r.units.get(0)!.unhidden }
+    }
+    const rest: Item[] = [{ dx: 3 }, { pt: '0s' }, 'keeps', { pt: '0e' }]
+    const box = { rule: [2, 699, 8, 706] as [number, number, number, number] }
+    it('over the end of a line, one macro and two', () => {
+      expect(own([{ pt: 'p0.0a' }, 'Te', '\n', 'rn', ...rest])).toEqual({ u0: 'keeps', 'u0.p': 'Tern', unhidden: null })
+      expect(own([{ pt: 'p0.0a' }, 'Te', '\n', 'rn', { dx: 3 }, { pt: 'p0.1a' }, 'Cd', ...rest], [head, next])).toEqual({ u0: 'keeps', 'u0.p': 'TernCd', unhidden: null })
+    })
+    it('a drawing alone; but a link\'s box alone is no ink, and the unit is told it lost a piece', () => {
+      expect(own([{ pt: 'p0.0a' }, box, ...rest]).unhidden).toBe(null)
+      expect(own([{ pt: 'p0.0a' }, box, ...rest], [head], [-1]).unhidden).toBe('marks')
+    })
+    it('not where none of it stands on the start\'s line: a table above the paragraph', () =>
+      expect(own([{ pt: 'p0.0a' }, 'a b', '\n', 'c d', '\n', ...rest]).unhidden).toBe('marks'))
+    it('not where TeX set the point twice', () =>
+      expect(own([{ pt: 'p0.0a' }, 'Tern', '\n', { pt: 'p0.0a' }, 'Tern', ...rest]).unhidden).toBe('marks'))
   })
 })
 
 describe('the points a reader of its own reads alone: a caption\'s label point, a float of no counter\'s (marks.mjs POINTS_TEX)', () => {
+  it('keeps a caption\'s label whatever its form, from TeX\'s point to its start, and asks the form of a paragraph\'s alone', () => {
+    // (an old AAS class sets "Fig. 1.—" and the caption package its ":" after it, three signs where a label's form takes two)
+    const owned = (kind: string, ...before: Item[]) => {
+      const pages = [page([...before, 'Fig. 1.—: ', { pt: '0s' }, 'Our comparison', { pt: '0e' }])]
+      return groupsOf(ownOf(pages, { units: [{ kind, src: 'Our comparison' }] }), pages)
+    }
+    expect(owned('caption', { pt: 'ka1' })).toEqual({ u0: 'Our comparison', 'u0.l': 'Fig. 1.—: ' })
+    expect(owned('para')).toEqual({ u0: 'Our comparison' })
+  })
   // (2406.06525v1 p6: a cell's superscript, its opening point alone after the cell's end mark, read to the next point; the
   // caption's label point `ka<k>` now stood there first, and the reading lost its ink. `ka<k>` is read by the label's walk
   // (MR 5) alone and `fn<n>` by the ledger alone: every other reading passes over them as over a bracket)

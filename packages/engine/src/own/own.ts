@@ -579,6 +579,8 @@ export function ownOf(
   // form but a word, and what stands before the point is the author's before, its trail (locate). Walked back to the end mark
   // before, ICML's marks after a name would be the next name's label, 2611.03953v2's "12" before "Jiacheng Lu")
   const stated = new Set<number>()
+  /** the head pieces the walk gave ink on their unit's first line, by their opening points: closed by the start (ownedOf) */
+  const headInk = new Set<string>()
   labels: for (const [id, { s }] of textOf) {
     // (a table cell, its start mark `t<id>s`, carries no label: what stands before it on its line is another cell's, a number an
     // unmarked cell's)
@@ -724,7 +726,8 @@ export function ownOf(
       if (headOpen(X.name, id)) {
         const bx = boxesFrom(X.box)
         if (bx === null) continue labels
-        if (lead.glyphs.length || bx.length) claim({ glyphs: lead.glyphs.reverse(), boxes: bx }, `u${id}.p`, 'p')
+        if (lead.glyphs.length || bx.some(([, b]) => isPieceInk(pg.paths[b] ?? -1))) headInk.add(X.name)
+        claim({ glyphs: lead.glyphs.reverse(), boxes: bx }, `u${id}.p`, 'p')
         lead.glyphs = []
         upBox = X.box
         continue
@@ -935,7 +938,7 @@ export function ownOf(
   // and the displays units open with, by their start marks, `leads` below)
   const heads = units ? headsOf(units, new Set(where.keys())) : null
   const streamed = follows || heads ? pages.map((pg, i) => streamPage(pg, i)) : null
-  const owned = follows ? ownedOf(streamed!, { follows, erasure: true, heads }) : null
+  const owned = follows ? ownedOf(streamed!, { follows, erasure: true, heads, headInk }) : null
   for (const [name, list] of where) {
     const m = OPENING.exec(name)
     if (!m) continue
@@ -1241,7 +1244,8 @@ export function ownOf(
       continue
     }
     const lead = label.get(id)
-    if (lead) {
+    // (a caption's label is TeX's call's, from its label point on, whatever its form: an old AAS class sets "Fig. 1.—")
+    if (lead && units?.[id]?.kind !== 'caption') {
       const chars = lead.map(([p, i]) => pages[p - 1]!.glyphs[i]!.u ?? '').join('')
       // the label is no label: its ink left the original's where it stands apart from the text's, else the unit the original
       // (a head's joint after the babel name that leads the unit, its punctuation alone, is a label: the name's lead draws it,

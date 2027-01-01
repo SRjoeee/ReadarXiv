@@ -14890,6 +14890,43 @@ Over 38 papers one moves, by that paragraph and its three notes. The cases: `pac
 **Known limit.** A note whose text TeX set in part outside its unit's range (an author's, its address after it on the line) is not
 told so: the paragraph seems to go on with that line, and keeps the mark, as before.
 
+### 18.139 A paper's macro at a unit's head is read once, the space after it is the unit's, and a caption's label is TeX's (the coordinator's ruling of 2027-01-01)
+
+A paragraph may open with a macro of the paper's own, `\ours`. Its ink stands before the unit's start mark, between its
+opening point (`\axthpk`) and that mark, which closes it. The reading of a placeholder (`own/stream.ts` ownedOf) knew the
+opening alone: it ran to the next point, the start, and looked before it for the text after the piece, which stands past it.
+So it found nothing, and the unit was told it had lost a piece (`unhidden: 'marks'`), though the walk back from the start
+(`own/own.ts`, MR 5) had given the piece what stands on the start's line. Where the walk gave it ink, the unit's start mark
+ends the reading now (`headInk`), and all TeX set between the two is the piece's: the walk takes one line, so a macro set over
+the end of a line had kept its last words and lost the first. What is told as lost still: a point TeX set twice; one with
+nothing to its name but a link's area; and a piece with no ink on the start's line, a table above its paragraph or a web
+address another unit's text holds. Closed by the start too, such a table was set again with its rows apart, and the last word
+of such an address was translated.
+
+The flag by itself costs little, and most such units are laid. But a unit that carries it is passed over where the words of others
+inside its range are taken out of its text. A paragraph that crosses the column over the notes AASTeX sets at the column's foot,
+inside the column's body, then held the authors' note among its words, was not its source's words (§18.127), and stayed the
+original's whole. That takes both, the macro and the note, and is why one paragraph of a paper was left.
+
+**The space after it.** `\ours\ keeps`: the space `\ ` stands before the start mark too. What TeX sets before a unit's start is
+outside the unit, and is drawn as nothing (`outsidePieces`, §18.83): so the macro's ink, which moves with the text, was set
+against the next word, "Ternkeeps". The pieces outside end now before the first one that owns a glyph. A head piece with no ink
+of its own found, a list's sign with the space after it, stays outside as before.
+
+**A caption's label has no form to pass.** With the flag gone, three captions that open with `\ours` met the check of their
+label's form that the flag had skipped, and lost the label: an old AAS class sets "Fig. 4.—", the caption package a ":" after it,
+and the form takes two signs. That form is asked where the walk guesses at a label. A caption's begins at a point TeX sets where
+it sets the label (`ka<n>`), so it is not asked (`own/own.ts`). Of 465 papers one holds such a label: nine captions, six of them
+without it before, whose name is set in the reader's language now, the number and the signs after it the paper's own.
+
+**Known limit.** A picture or a rule a paper puts inside a caption's label, between the name and the number, is of the label's
+group: where the label is set again in the reader's language, it is hidden with the label and drawn by no one. So it is for
+every label, "Fig. 1:" as well, and was before this section.
+
+No mark and no unit's text moves by any of these, so no version is raised. Of 778 papers, 7 paragraphs and captions of 6 open with such
+a macro and the space `\ `. The cases: `tests/pdf-reader/head-macro-once-tex.test.ts`, with TeX, and `layout-own.test.ts` and
+`instrument-classes.test.ts`.
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server

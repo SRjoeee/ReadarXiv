@@ -602,10 +602,16 @@ describe('a piece TeX set before its unit’s start point (Instrument `outside`)
   })
   const units: unknown[] = []
   units[5] = { kind: 'affiliation', pieces: [ph('\\textsuperscript{1}'), { t: 'text', s: 'Univ. ' }, ph('\\cite{a}')] }
+  units[6] = { kind: 'para', pieces: [ph('\\noindent'), ph('\\ours'), ph('\\ '), { t: 'text', s: 'keeps' }] }
   const run = (pages: { glyphs: { u: string }[]; points: unknown[] }[], rows: (string | null)[][]) =>
     outsidePieces(pages.map((pg) => ({ boxes: [], ...pg })) as never, units as never, { glyphs: rows.map(owners) } as never)
   it('states the unit’s head pieces outside it where its text begins at its start point', () => {
     expect(run([{ glyphs: glyphs('1Univ.'), points: [pt('5s', 1), pt('5e', 6)] }], [[null, ...Array(5).fill('u5')]])).toEqual([{ unit: 5, piece: '0' }])
+  })
+  it('states none from the first piece that owns a glyph on: its ink moves with the text, and the space after it with both', () => {
+    const page = { glyphs: glyphs('Ternkeeps'), points: [pt('p6.1a', 0), pt('6s', 4), pt('6e', 9)] }
+    expect(run([page], [[...Array(4).fill('u6.1'), ...Array(5).fill('u6')]])).toEqual([{ unit: 6, piece: '0' }])
+    expect(run([page], [[...Array(4).fill(null), ...Array(5).fill('u6')]])).toEqual(['0', '1', '2'].map((piece) => ({ unit: 6, piece })))
   })
   it('states none where TeX set no start point, or the ownership gives the unit text before it', () => {
     expect(run([{ glyphs: glyphs('1Univ.'), points: [pt('5e', 6)] }], [[null, ...Array(5).fill('u5')]])).toEqual([])

@@ -2241,7 +2241,9 @@ export function unmarkedInkOf(
  * whatever TeX set for a piece before that one stands before the unit's text, which begins at the point, and is never erased
  * with it: drawn as nothing, its ink, wherever TeX set it, the original's (format's El.keep: a head piece
  * not found, before its start mark). Only where the ownership gives the unit's text nothing before the start point in B's
- * stream; a unit whose points TeX set more than once is not read. `pages` the adapter's, `owners` the instrument's glyphs'
+ * stream; a unit whose points TeX set more than once is not read. And only up to the first piece that owns a glyph, a paper's
+ * macro at the head: its ink moves with the unit's text, and the space after it with both (`\\ours\\ keeps` read
+ * "Ternkeeps"). `pages` the adapter's, `owners` the instrument's glyphs'
  */
 export function outsidePieces(
   pages: readonly InkPage[],
@@ -2259,11 +2261,16 @@ export function outsidePieces(
       at.set(pt.name, [p, pt.glyph])
     }),
   )
-  // (each unit's first glyph of its text in B's stream)
+  // (each unit's first glyph of its text in B's stream, and the first of its pieces that owns one)
   const first = new Map<number, At>()
+  const inked = new Map<number, number>()
   glyphs.forEach((O, p) => {
-    for (let j = 0; j < (O?.unit.length ?? 0); j++)
-      if (O.unit[j]! >= 0 && O.role[j] === ROLE.text && !first.has(O.unit[j]!)) first.set(O.unit[j]!, [p, j])
+    for (let j = 0; j < (O?.unit.length ?? 0); j++) {
+      const u = O.unit[j]!
+      if (u >= 0 && O.role[j] === ROLE.text && !first.has(u)) first.set(u, [p, j])
+      if (u >= 0 && O.role[j] === ROLE.element && O.piece[j]! >= 0)
+        inked.set(u, Math.min(O.piece[j]!, inked.get(u) ?? Infinity))
+    }
   })
   const out: PieceRef[] = []
   units.forEach((unit, u) => {
@@ -2276,7 +2283,8 @@ export function outsidePieces(
       P.map((q) => (q.t === 'text' && q.src !== undefined ? { ...q, s: q.src } : q)),
       unit?.kind === 'cell',
     )[0]
-    for (let k = 0; k < start; k++) if (P[k]!.t === 'ph') out.push({ unit: u, piece: String(k) })
+    for (let k = 0; k < Math.min(start, inked.get(u) ?? start); k++)
+      if (P[k]!.t === 'ph') out.push({ unit: u, piece: String(k) })
   })
   return out
 }
