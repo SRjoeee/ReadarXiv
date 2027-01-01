@@ -288,6 +288,87 @@ describe('declarations that take no argument (2608.05876: five of eight tables s
   })
 })
 
+describe('an abstract nothing defines anew whose whole content is one brace group: the group is the abstract, not its argument (it had no unit); any other undefined environment keeps its groups', () => {
+  const ABSTRACT = 'An abstract of our own says one thing and then another.'
+  const BODY = 'A paragraph of the body.'
+  const enc = (files: Record<string, string>) => new Map(Object.entries(files).map(([f, t]) => [f, new TextEncoder().encode(t)]))
+  const kinds = (tex: string) => (loadProject(inMemory(enc({ 'main.tex': tex })), 'main.tex').units as Unit[]).filter(u => u.kind !== 'heading' && u.kind !== 'author').map(u => [u.kind, textOf(u).trim()])
+  /** the marked document's body, as the compile is given it */
+  const marked = (tex: string) => {
+    const t = new TextDecoder('latin1').decode(originalFiles(openPaper(enc({ 'main.tex': tex }))).get('main.tex'))
+    return t.slice(t.indexOf('\\begin{document}') + 16, t.indexOf('\\end{document}'))
+  }
+  const front = (abstract: string, preamble = '') => `\\documentclass{article}\n${preamble}\\title{A title}\\author{An author}\n\\begin{document}\n\\maketitle\n${abstract}\n\n${BODY}\n\\end{document}\n`
+  const plain = (body: string, preamble = '') => `\\documentclass{article}\n${preamble}\\begin{document}\n${body}\n\n${BODY}\n\\end{document}\n`
+  /** the last paragraph alone: nothing of the environment before it is a unit, and no mark stands in it */
+  const unread = (tex: string, begin: string) => {
+    expect(kinds(tex), begin).toEqual([['para', BODY]])
+    expect(marked(tex), begin).toBe(`\n${begin}\n\n\\leavevmode\\axtmark{0s}${BODY}\\axtend{0e}\n`)
+  }
+
+  it('an abstract written whole in braces is the abstract (article, and REVTeX\'s before \\maketitle)', () => {
+    const whole = `\\begin{abstract}\n{${ABSTRACT}\n}\n\\end{abstract}`
+    expect(kinds(front(whole))).toEqual([['abstract', ABSTRACT], ['para', BODY]])
+    expect(marked(front(whole))).toMatch(/\\begin\{abstract\}\n\{\\leavevmode\\axtmark\{(\d+)s\}An abstract of our own says one thing and then another\.\\axtend\{\1e\}\n\}\n\\end\{abstract\}/)
+    const revtex = `\\documentclass{revtex4-2}\n\\begin{document}\n\\title{A title}\\author{An author}\n${whole}\n\\maketitle\n${BODY}\n\\end{document}\n`
+    expect(kinds(revtex)).toEqual([['abstract', ABSTRACT], ['para', BODY]])
+  })
+
+  it('no other undefined environment is read so: keywords, a loosely set paragraph, a ragged block, a file\'s name and a width alone in braces are arguments as they were', () => {
+    for (const begin of [
+      '\\begin{keywords}\n{first subject -- second subject -- third subject}\n\\end{keywords}',
+      '\\begin{sloppypar}\n{\\it Words of a paragraph that is set loosely, and more of them.}\n\\end{sloppypar}',
+      '\\begin{raggedright}\n{\\Huge\\bfseries Words of a large line \\\\[0.5em] \\Large and of a smaller one }\n\\end{raggedright}',
+      '\\begin{foo}{a.pdf}\\end{foo}',
+      '\\begin{foo}{a file.pdf}\\end{foo}',
+      '\\begin{foo}{3cm}\\end{foo}',
+      '\\begin{includegraphics}{a.pdf}\\end{includegraphics}',
+    ])
+      unread(plain(begin), begin)
+  })
+
+  it('a group with text after it is an argument as it was: a footnote in braces, a colour\'s name, a colour and a footnote (the abstract begins after the group)', () => {
+    const note = front(`\\begin{abstract}\n{\\footnote{A note of our own on the subject.}}\n${ABSTRACT}\n\\end{abstract}`)
+    expect(kinds(note)).toEqual([['abstract', ABSTRACT], ['para', BODY]])
+    expect(marked(note)).toBe(`\n\\maketitle\n\\begin{abstract}\n{\\footnote{A note of our own on the subject.}}\n\\leavevmode\\axtmark{2s}${ABSTRACT}\\axtend{2e}\n\\end{abstract}\n\n\\leavevmode\\axtmark{3s}${BODY}\\axtend{3e}\n`)
+    const colour = front(`\\begin{abstract}{blue}${ABSTRACT}\\end{abstract}`)
+    expect(kinds(colour)).toEqual([['abstract', ABSTRACT], ['para', BODY]])
+    expect(marked(colour)).toBe(`\n\\maketitle\n\\begin{abstract}{blue}\\leavevmode\\axtmark{2s}${ABSTRACT}\\axtend{2e}\\end{abstract}\n\n\\leavevmode\\axtmark{3s}${BODY}\\axtend{3e}\n`)
+    const both = front('\\begin{abstract}{\\color{blue}\\footnote{First note.}} Words of this paper are quite clear.\\end{abstract}', '\\usepackage{xcolor}\n')
+    expect(kinds(both)).toEqual([['abstract', 'Words of this paper are quite clear.'], ['para', BODY]])
+    expect(marked(both)).toBe(`\n\\maketitle\n\\begin{abstract}{\\color{blue}\\footnote{First note.}} \\leavevmode\\axtmark{2s}Words of this paper are quite clear.\\axtend{2e}\\end{abstract}\n\n\\leavevmode\\axtmark{3s}${BODY}\\axtend{3e}\n`)
+  })
+
+  it('an abstract the paper makes a command with an argument: the group is that argument, the mark after it, never inside it', () => {
+    const tex = front('\\begin{abstract}{blue}Words of this paper are quite clear.\\end{abstract}', '\\usepackage{xcolor}\n\\renewcommand{\\abstract}[1]{\\color{#1}}\\def\\endabstract{}\n')
+    expect(kinds(tex)).toEqual([['abstract', 'Words of this paper are quite clear.'], ['para', BODY]])
+    expect(marked(tex)).toBe(`\n\\maketitle\n\\begin{abstract}{blue}\\leavevmode\\axtmark{2s}Words of this paper are quite clear.\\axtend{2e}\\end{abstract}\n\n\\leavevmode\\axtmark{3s}${BODY}\\axtend{3e}\n`)
+  })
+
+  it('a note and an assignment before a paragraph\'s first word: read as they were, no mark before the assignment\'s value', () => {
+    const tex = plain('\\noindent\\footnote{First note.}\\dimen0=2pt Words of interest.')
+    expect(kinds(tex)).toEqual([['footnote', 'First note.'], ['para', '=2pt Words of interest.'], ['para', BODY]])
+    expect(marked(tex)).toBe(`\n\\noindent\\footnote{\\leavevmode\\axtmark{0s}First note.\\axtend{0e}}\\dimen0=2pt Words of interest.\\axtend{1e}\n\n\\leavevmode\\axtmark{2s}${BODY}\\axtend{2e}\n`)
+  })
+
+  it('an abstract of several groups, of a bracket first, of a star before its group or a comment after it: arguments as they were', () => {
+    for (const begin of [
+      '\\begin{abstract}{A heading of our own}{Words of a body of our own.}\\end{abstract}',
+      '\\begin{abstract}[t]{Words of a body of our own.}\\end{abstract}',
+      '\\begin{abstract}*{Words of a body of our own.}\\end{abstract}',
+      '\\begin{abstract}{Words of a body of our own.}% a comment\n\\end{abstract}',
+    ])
+      unread(plain(begin), begin)
+  })
+
+  it('an abstract the paper defines anew keeps what its definition says, and where that is not read (xparse), every group', () => {
+    unread(plain('\\begin{abstract}{blue}\\end{abstract}', '\\usepackage{xcolor}\n\\renewenvironment{abstract}[1]{\\color{#1}}{}\n'), '\\begin{abstract}{blue}\\end{abstract}')
+    unread(plain('\\begin{abstract}{a.pdf}\\end{abstract}', '\\usepackage{graphicx}\n\\RenewDocumentEnvironment{abstract}{m}{\\includegraphics{#1}}{}\n'), '\\begin{abstract}{a.pdf}\\end{abstract}')
+    // (one its definition gives no argument was read already: the group is its body)
+    expect(kinds(plain(`\\begin{abstract}{${ABSTRACT}}\\end{abstract}`, '\\renewenvironment{abstract}{\\par}{\\par}\n'))).toEqual([['abstract', ABSTRACT], ['para', BODY]])
+  })
+})
+
 describe('the paper\'s own macros (2608.06007: its run-in headings \\nosection{…} stayed in English)', () => {
   const doc = (defs: string, body: string) => project(`\\documentclass{article}${defs}\\begin{document}\n${body}\n\\end{document}`)
 

@@ -12,12 +12,11 @@ const intents = (...names: string[]) => ({
 })
 
 describe('pageInk: the marked compile’s points', () => {
-  it('keeps a front matter environment’s point apart from the marks’ points (`fronts`)', () => {
-    // (`fm<n>`, where TeX begins the abstract: read among the points, it ended an opening alone that own.mjs MR 3 reads to
-    // the next point, 2608.06701v1's e-mail placeholder)
-    const got = pageInk(OPS, intents('1s', 'fm1', 'qe1c', '1e'), objs, { rotate: 0 })
+  it('keeps a forced break’s point and a paragraph’s end apart from the marks’ points', () => {
+    // (read among the points, one ended an opening alone that own.mjs MR 3 reads to the next point)
+    const got = pageInk(OPS, intents('1s', 'kb1', 'qe1c', '1e'), objs, { rotate: 0 })
     expect(got.points.map((p) => p.name)).toEqual(['1s', '1e'])
-    expect(got.fronts?.map((p) => p.name)).toEqual(['fm1'])
+    expect(got.breaks?.map((p) => p.name)).toEqual(['kb1'])
     expect(got.paraEnds?.map((p) => p.name)).toEqual(['qe1c'])
   })
 })

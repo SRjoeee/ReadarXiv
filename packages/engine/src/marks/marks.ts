@@ -2384,8 +2384,8 @@ const own = (tex: string | TemplateStringsArray, ...given: string[]): string =>
 /** the points, LAYOUT_TEX's last part: `\\axt@point{name}` in each engine, beside each destination and where TeX says of what it
  *  sets: a column's body or a text block shipped whole (`bs<n>`, `be<n>`), a float's box (`fs<n>`, `fe<n>`, and `fn<n>` beside one
  *  whose type has no counter), a caption's label, its text and its text's end (`ka<n>`, `ks<n>`, `kz<n>`), a pgf picture's own box
- *  (`zs`, `ze`: inside it, so that nothing outside moves), a front matter environment after the author block (`fm<n>`), a biblatex
- *  entry's start and a printed bibliography's end (`bi<n>`, `bz<n>`), a paragraph's start inside its indentation box (`q<n>`) and its end with TeX's alignment of it
+ *  (`zs`, `ze`: inside it, so that nothing outside moves), a biblatex entry's start and a printed bibliography's end
+ *  (`bi<n>`, `bz<n>`), a paragraph's start inside its indentation box (`q<n>`) and its end with TeX's alignment of it
  *  (`qe<n><code>`), a display's ink and the text inside it (`dps`, `dpe`, `dts`, `dte`, `dms`, `dme`) */
 const POINTS = [
   '\\ifdefined\\XeTeXrevision\\def\\axt@point#1{\\special{pdf:code /axt-#1 ri}}\\else\\ifdefined\\pdfextension\\def\\axt@point#1{\\special{pdf:direct:/axt-#1 ri}}\\else\\ifdefined\\pdfliteral\\def\\axt@point#1{\\ifnum\\pdfoutput>0 \\special{pdf:direct:/axt-#1 ri}\\fi}\\else\\def\\axt@point#1{}\\fi\\fi\\fi',
@@ -2447,21 +2447,6 @@ const POINTS = [
   '\\def\\axt@kmcw{\\axt@km\\axt@kmc}\\def\\axt@kmfw{\\axt@km\\axt@kmf}\\def\\axt@kmfr{\\ifdefined\\@makecaption\\ifx\\@makecaption\\axt@kmcw\\else\\ifx\\@makecaption\\axt@kmfw\\else\\let\\axt@kmf\\@makecaption\\let\\@makecaption\\axt@kmfw\\fi\\fi\\fi}',
   '\\ifdefined\\AddToHook\\AddToHook{begindocument/end}{\\ifdefined\\@makecaption\\let\\axt@kmc\\@makecaption\\let\\@makecaption\\axt@kmcw\\fi\\ifdefined\\@xfloat\\let\\axt@kxf\\@xfloat\\def\\@xfloat{\\axt@kmfr\\axt@kxf}\\fi\\ifdefined\\LT@makecaption\\let\\axt@klt\\LT@makecaption\\ifdefined\\caption@@make\\long\\def\\LT@makecaption#1#2#3{\\axt@klt#1{\\axt@kf a#2}{#3}}\\else\\long\\def\\LT@makecaption#1#2#3{\\axt@klt#1{\\axt@kf a#2}{\\axt@kf s#3\\axt@ke}}\\fi\\fi\\ifdefined\\floatc@plain\\let\\axt@kfp\\floatc@plain\\def\\floatc@plain{\\axt@km\\axt@kfp}\\fi\\ifdefined\\floatc@ruled\\let\\axt@kfr\\floatc@ruled\\def\\floatc@ruled{\\axt@km\\axt@kfr}\\fi\\ifdefined\\algocf@captiontext\\let\\axt@kac\\algocf@captiontext\\def\\algocf@captiontext{\\axt@km\\axt@kac}\\fi\\ifdefined\\caption@@make\\let\\axt@kcc\\caption@@make\\def\\caption@@make{\\axt@km\\axt@kcc}\\fi\\ifdefined\\@xspace\\let\\axt@xs\\@xspace\\def\\@xspace{\\ifx\\@let@token\\axt@ke\\expandafter\\axt@xk\\else\\expandafter\\axt@xs\\fi}\\def\\axt@xk#1{#1\\futurelet\\@let@token\\@xspace}\\fi}\\fi',
   '\\AtBeginDocument{\\ifdefined\\pgfsys@beginpicture\\let\\axt@pgfbp\\pgfsys@beginpicture\\def\\pgfsys@beginpicture{\\axt@pgfbp\\axt@point{zs}}\\let\\axt@pgfep\\pgfsys@endpicture\\def\\pgfsys@endpicture{\\axt@point{ze}\\axt@pgfep}\\fi}',
-  // (where TeX begins a front matter environment after the author block, `fm<n>`: the abstract, the keywords, IEEEtran's index
-  // terms, the role table's environments of the front matter that are no author's (source/arg-roles.ts FRONT_ROLES
-  // env:abstract, env:keywords, env:IEEEkeywords). A class may set the element's heading from a literal of its own, no babel name
-  // (spconf's "ABSTRACT", jmlr's "Abstract"), which the stream alone cannot tell from the author block's own last lines: the
-  // point is the block's end TeX states (packages/engine/src/locate/author-block.ts). Armed at the environment's before hook
-  // (LaTeX's env/<name>/before, run by \\begin before the environment's own code) and set at the start of the next paragraph TeX
-  // begins (para/begin), the element's heading or its text, as a babel name's start in vertical mode waits: never a node of the
-  // main vertical list, where \\lastskip, which \\addvspace reads, and the places to break would move, and from which TeX
-  // takes nothing back (1706.03762v7's \\begin{abstract} after a penalty already on the page: "You can't use \\unpenalty in
-  // vertical mode"). One the environment sets in a box it keeps (elsarticle's \\absbox) is set in that box, where its heading
-  // is; one whose environment keeps its text for the title block (acmart's, REVTeX's abstract) is disarmed where \\maketitle
-  // runs first, by a wrapper of ours: LaTeX hangs no generic hook on a \\maketitle that is \\relax once the document begins (a
-  // class that has set its title by then) nor on one it cannot read again, and says so in every compile; protected, as a class
-  // may store the command in an \\edef before it runs it. From \\begin{document} on, a count kept in a macro, while the gate is on)
-  '\\newif\\ifaxt@fmwait\\gdef\\axt@fm{0}\\def\\axt@fmpt{\\ifaxt@off\\else\\xdef\\axt@fm{\\the\\numexpr\\axt@fm+1\\relax}\\axt@point{fm\\axt@fm}\\fi}\\def\\axt@fmarm{\\ifhmode\\axt@fmpt\\else\\global\\axt@fmwaittrue\\fi}\\ifdefined\\AddToHook\\ifdefined\\IndentBox\\AddToHook{begindocument/end}{\\AddToHook{env/abstract/before}{\\axt@fmarm}\\AddToHook{env/keywords/before}{\\axt@fmarm}\\AddToHook{env/IEEEkeywords/before}{\\axt@fmarm}\\@ifundefined{maketitle}{}{\\let\\axt@fmmt\\maketitle\\protected\\def\\maketitle{\\global\\axt@fmwaitfalse\\axt@fmmt}}\\AddToHook{para/begin}{\\ifaxt@fmwait\\global\\axt@fmwaitfalse\\axt@fmpt\\fi}}\\fi\\fi',
   // (each biblatex entry's start, `bi<n>` where \\printbibliography sets it: biblatex's per-entry hook, run after the list's \\item,
   // the entry's paragraph begun there first, so that a numeric style's label, which the \\item sets, stands before the point, a count
   // kept in a macro. The printed bibliography is biber's data and no text of the source: the ledger cuts it one entry a unit by

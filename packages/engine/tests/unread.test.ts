@@ -142,20 +142,20 @@ const captioned = (n: number, from: number, label: string, to: number): NonNulla
   [`ks${n}`, from, label.length + 1],
   [`kz${n}`, to],
 ]
-/** nothing is made of the case, and its page is stated as where TeX names no caption on it (`ka<n>`) and the macro takes a second
- *  argument, which is none of a heading's */
+/** the case where TeX names no caption (`ka<n>`) and the macro takes a second argument, which is none of a heading's */
+const without = (c: Case): Case => ({
+  ...c,
+  points: c.points?.filter(([n]) => !/^k[asz]/.test(n)),
+  units: c.units?.map((u) => ({
+    ...u,
+    content: u.content.map((p) => (p.t === 'el' && p.src.endsWith('}') ? { ...p, src: `${p.src}{}` } : p)),
+  })),
+})
+/** nothing is made of the case, and its page is stated as without them */
 const refused = (c: Case) => {
   const r = run(c)
-  const none = run({
-    ...c,
-    points: c.points?.filter(([n]) => !/^k[asz]/.test(n)),
-    units: c.units?.map((u) => ({
-      ...u,
-      content: u.content.map((p) => (p.t === 'el' && p.src.endsWith('}') ? { ...p, src: `${p.src}{}` } : p)),
-    })),
-  })
   expect(r.L.members.slice(r.sources.length).filter((m) => !m.kept)).toEqual([])
-  expect(stated(r)).toEqual(stated(none))
+  expect(stated(r)).toEqual(stated(run(without(c))))
 }
 
 describe('the heading a macro of the paper’s sets before its paragraph', () => {
@@ -739,5 +739,75 @@ describe('a caption no source unit is', () => {
     expect(linked('As in Fig. 5a and on.', 24, 25)).toEqual([])
     expect(linked('As in Fig. 5a and on.', 28, 29)).toEqual([])
     expect(linked('The 5th of ours.', 14, 15)).toEqual([])
+  })
+})
+
+describe('beside the author block under the title', () => {
+  // (a class that prints the word itself, under the names and their places, which no mark of the compile ends: §19.13)
+  const title = { ...unitOf('heading', [text('A Title')]), title: true as const, front: true as const }
+  const words = (L: ReturnType<typeof run>['L'], u: number) =>
+    L.units[u]!.content.map((p) => (p.t === 'text' ? p.s : '')).join('')
+  /** the title, a name, its place (ink of no unit, the page's widest line), the word and the abstract, `put` over the word or
+   *  under it */
+  const page = (put: 'caption' | 'heading', under: boolean, inline: boolean): Case => {
+    const at = (line: number) => 700 - 12 * line - 24
+    const own = (y: number): Case['lines'] =>
+      put === 'caption'
+        ? [[{ text: 'Figure 1. Caption', x: 72, y }]]
+        : [
+            [{ text: 'Our settings.', x: 72, y }, 2, E],
+            [{ text: 'The words run on.', x: 72 + 6 * 14, y }, 2, T],
+          ]
+    const word: Case['lines'] = [[{ text: 'Abstract', x: 72, y: at(under ? 3 : 4) }]]
+    const body: Case['lines'] = [[{ text: 'Short body', x: inline ? 126 : 72, y: at(inline ? 4 : 5) }, 3, T]]
+    const made = own(at(under ? 4 : 3))
+    const lines: Case['lines'] = [
+      [{ text: 'Ann Lee', x: 72, y: 676 }, 1, T],
+      [{ text: 'Some University of our own city', x: 72, y: 664 }],
+      ...(under ? [...word, ...made] : [...made, ...word]),
+      ...body,
+    ]
+    const k = under ? 3 : 2
+    const n = put === 'caption' ? 1 : 2
+    return {
+      first: { line: { text: 'A Title', x: 72, y: 700 }, unit: title },
+      lines,
+      units: [
+        unitOf('author', [text('Ann Lee')]),
+        unitOf('para', [macro('m', '\\runin{Our settings}'), text(' The words run on.')]),
+        unitOf('abstract', [text('Short body')]),
+      ],
+      points: put === 'caption' ? [['fs2', k], ...captioned(1, k, 'Figure 1.', k + 1), ['fe2', k + 1]] : [],
+      ends: [1, 2, ...(under ? [3, 3 + n] : [2 + n, ...(inline ? [] : [3 + n])]), lines.length],
+    }
+  }
+  it('makes a caption or a heading and moves neither the names, the abstract’s title nor its abstract', () => {
+    for (const put of ['caption', 'heading'] as const)
+      for (const [under, inline] of [
+        [false, false],
+        [true, false],
+        [false, true],
+      ] as const) {
+        const c = page(put, under, inline)
+        const [r, before] = [run(c), run(without(c))]
+        /** each member that is neither the paragraph's own nor made here: its kind, its name, its id, what leads it and its ink */
+        const rest = ({ L }: typeof r) =>
+          L.members
+            .filter((m) => !['caption', 'para'].includes(m.kind) && words(L, m.unit) !== 'Our settings.')
+            .map((m) => [words(L, m.unit), m.kind, m.name, m.id, m.leads, m.leader, m.lines])
+        expect(r.made.at(-1)).toMatchObject(
+          put === 'caption' ? { kind: 'caption', said: 'Caption', label: 'Figure1.' } : plain('Our settings.'),
+        )
+        expect(rest(r)).toEqual(rest(before))
+        const named = r.L.members.findIndex((m) => m.name === 'abstract')
+        expect(rest(r).map((m) => m.slice(0, 2))).toEqual([
+          ['A Title', 'heading'],
+          ['Ann Lee', 'author'],
+          ['Short body', 'abstract'],
+          ['Some University of our own city', 'inknames'],
+          ['abstract', 'name'],
+        ])
+        expect([r.L.members[named]!.leads, r.sources[3]!.leader]).toEqual(inline ? [3, named] : [undefined, undefined])
+      }
   })
 })

@@ -7225,8 +7225,11 @@ const THEOREM_PARAMS = paramsOf('[t')
  * An environment's arguments after its \\begin{name}: those its definition takes — the paper's own (\\newenvironment's
  * count), a theorem's optional title, else the role table's (arg-roles.ts environmentParams) — and any optional ones
  * after them, which a package may add (enumitem's keys after a list's \\begin); else, an environment nothing defines,
- * every adjacent group. Their end, and `title`, a theorem's: its optional argument, unless that is a list of keys
- * (thmtools' name=…, label=…)
+ * every adjacent group. `abstract` alone is read otherwise, being the one such environment whose form is known: LaTeX's
+ * classes and REVTeX define it with no argument, so a brace group that is all it holds is the abstract itself
+ * (\\begin{abstract}{the whole abstract}\\end{abstract}), unless the paper defines it anew. Of any other name nothing
+ * says what its one group is: a file's name read as words loses its figure in our compile. Their end, and `title`, a
+ * theorem's: its optional argument, unless that is a list of keys (thmtools' name=…, label=…)
  */
 function envArgs(s: string, at: number, to: number, env: string, ctx: Ctx): { end: number; title: RoleArg | null } {
   const params =
@@ -7234,7 +7237,12 @@ function envArgs(s: string, at: number, to: number, env: string, ctx: Ctx): { en
     (ctx.theorems.has(env) ? THEOREM_PARAMS : null) ??
     (ctx.ownEnvs.has(env) || isLineEnv(env, ctx.lineEnvs) ? null : environmentParams(env, paper?.bindings ?? null))
   const r = params && readArgs(s, at, params, to)
-  if (!r?.complete) return { end: argsAfter(s, at).end, title: null }
+  if (!r?.complete) {
+    const { args, end } = argsAfter(s, at)
+    const g = env === 'abstract' && !params && !ctx.ownEnvs.has(env) && args.length === 1 ? args[0]! : null
+    const whole = g?.kind === 'req' && g.start === skipSpaces(s, at) && end <= to && !/\S/.test(s.slice(end, to))
+    return { end: whole ? at : end, title: null }
+  }
   let end = r.end
   for (;;) {
     const k = skipSpaces(s, end)

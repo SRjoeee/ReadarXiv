@@ -48,11 +48,12 @@ const markedDigests = (paper: ReturnType<typeof openPaper>) =>
  *  marked sources' taken again where the gated marks became robust (marks.ts GATED_MARKS), and again where a box's first piece and
  *  a pended opening mark moved LAYOUT_TEX (\\axt@pmb, \\axt@pmv, PDF-READER §18.123); the points' too where the primitives they
  *  call took names of ours and a point became a \\special in every engine, and LAYOUT_TEX's alone where `\\/` is left to a
- *  paper that changed it (PDF-READER §18.134), and where a paragraph's end states its skips and the line probes went (§18.135), and the
- *  points' with them where a caption's text states where it begins and where it ends (§18.73). The DVI forms' as they were */
+ *  paper that changed it (PDF-READER §18.134), and where a paragraph's end states its skips and the line probes went (§18.135);
+ *  the points', LAYOUT_TEX's and the marked sources' where the point of a front matter environment's start went (§19.13), and
+ *  again where a caption's text states where it begins and where it ends (§18.73). The DVI forms' as they were */
 const AT_BASE = {
-  tex: { points: '01ff2c0b2af71b6c', layout: '5c285630346783f1', dvi: '651ee0348d79c9fc' },
-  sources: { pdflatex: ['main.tex 30ca0d78e9324e61'], latex: ['main.tex a83cd0dac2551d8d'] },
+  tex: { points: 'cb2260c41a2682a2', layout: '5ecab78108bb804e', dvi: '651ee0348d79c9fc' },
+  sources: { pdflatex: ['main.tex 2b45f16a6272cfab'], latex: ['main.tex b1f86038253981e4'] },
 }
 
 describe('no byte of the marked TeX moves', () => {
