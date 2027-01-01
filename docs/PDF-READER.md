@@ -5122,8 +5122,9 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'150'`: two shapes the marking left without a point have theirs, and a display a
-paper's shorthand sets is one of a group of displays, §18.136, and a citation whose class defines its command with no argument is
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'151'`: what TeX set after an author's name is one sequence, its glyphs and the
+boxes it painted there, a mark a class draws after a name that name's, §18.108; 150 two shapes the marking left without a
+point have theirs, and a display a paper's shorthand sets is one of a group of displays, §18.136, and a citation whose class defines its command with no argument is
 its whole call, §18.137, and the symbol before a note TeX shipped inside a paragraph is the note's, §18.138; 149 a web
 address's `%` is a character in a bibliography written in the body too, §18.135; 148 in a bibliography entry a `\natexlab` and
 a field command whose definition names no argument are commands, never text, and a character by its code (`\char'100`) takes
@@ -5612,6 +5613,11 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 151: what TeX set after an author's name is one sequence, its glyphs and the boxes it painted there (2027-01-01,
+  `fix/icons-follow-names`, on rebuild/v2 at ec93876bf), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised
+  or a reply read otherwise), LAYOUT 53 stays. No unit, no unit's text and no marked file moves: what a located member of
+  the author block states does (§18.108: the boxes of its trail or its run, the gap before it), 53 members of 8 of
+  344 papers read at that base (48 authors' and 5 of their rows' connectors), 52 boxes newly listed, none twice.
 - 150: points left out where TeX reads nothing past their place (2026-12-31, `fix/marks-safe-points`, on rebuild/v2 at
   b36d0fb89, merged over 149 on 2027-01-01), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read
   otherwise), LAYOUT 53 stays, the one version raised for all of it by the coordinator's ruling (no source unit's cut moves).
@@ -12455,6 +12461,111 @@ two commas; nothing else.
   `$^2$` between two places), whose ink TeX set with no point of the marking's between it and the text around it: the ownership
   gave it to the unit's text or to the piece before it, and no rule of one owner tells it apart without a point of TeX's there;
   the marking's.
+
+**One sequence, one gap, one place for a box** (the coordinator's ruling of 2027-01-01). The walk read the glyphs TeX set
+after a name, and the boxes it painted there in a second pass, for a run of pieces alone. A class that draws an icon after
+each name and whose source writes the name alone (`\author[marks]{Name}`, the icon and the raised marks the class's own) has
+no such piece: the trail took the marks and the comma, the icon stayed on the page where the original had it, and the gap
+before the trail was read across the icon (13.76 pt for TeX's 1.99, 2612.45973v1 p1). Laid again with a name of another
+length, the name and its marks moved and the icon did not; the next name was laid over it.
+
+- What TeX set after an author's name is one sequence, its glyphs and its painted boxes in the order TeX shipped them
+  (`trails.ts` claimTrails): before each glyph the walk takes the boxes painted before it (a rule or an image of no unit's on
+  the page of the member's last glyph, not before the line's start, up to the next author's call or any unit's mark), then
+  reads the glyph by the trail's rule (§18.59). A box is the mark's by one rule: it meets the name's line, or it meets a
+  box taken before it, one over the other across (a word's gap allowed, `WORD_GAP` of the name's size) and less than a
+  line between the two up and down (that size): the dot of an icon's letter over the line, a cap over its stem, a block
+  over a block with white between them. A box is read against each box taken, never against their extent together, and
+  the line does not grow over them: a rule lines under a mark, or over the white between two marks, meets none and stays,
+  as a table's rule under the next cell does, a column's gap from the mark. A box is a mark and is never cut: the glyphs
+  before it stay with it whatever follows (a comma between two icons ends nothing), and a glyph on it is kept as a script
+  is (a badge's number). No box says whose a letter is: the trail's rule alone does (§18.59: glued to the name or raised,
+  the member's; past a gap, or past a box that stands between the two, the text going on, where the walk ends). The
+  letter the walk ends at says whose a box is: one it lies on is that text's ground, given back with every box taken
+  after it, the trail cut to where it stood. So a ground and its letters travel together (a badge's ID glued to the name:
+  the run's, as it was before the trail read boxes) or stay together (a word's colour), and no word is cut at its
+  ground's edge, however the ground is painted (a second part of it between two letters of the word).
+- The sequence has one owner and is claimed once: the run's first piece where the source writes pieces after the name, else
+  the trail's element, whose ink is its glyphs' line grown over its boxes (`geometry.ts`; a trail of boxes alone stands on
+  the baseline of the member's last glyph).
+- The gap before a trail (`El.sep`) is read once, after the walk: from the end of the member's own ink to where the kept
+  ink begins, its leftmost box or its first glyph, whichever TeX painted first.
+- A box is listed by one member in one role, and the ownership is the one place that says whose (`ownership.ts`): `take`
+  refuses whole a claim over a box some list holds (checked at the head of the one write, after the freeze's check: such a
+  claim after the freeze throws), the end mark's claim (§18.52) is none where it is refused, and `boxTaken` answers every
+  phase that picks boxes after the trails, before it picks: the ink units' rules (phase 4, `ink.ts`; an ink unit's claim is
+  written as stated and never refused, or its words went with its box) and the groups' fills and frames (phase 6b,
+  `geometry.ts` groupBoxes, which claims each box as it reads it and keeps no set of its own). A mark the trail took was
+  listed a second time as the end mark where it stood at the measure's end, and drawn twice; a rule under the word after a
+  name was the name's trail's and that word's both, the PDF's group the word's alone: the reader left the name the
+  original's and laid the word by the shorter name, over it.
+
+Held by `tests/pdf-reader/trail-ink-one-owner-tex.test.ts` (three papers of our own through the prepare and the typesetter:
+every box listed once and drawn in one crop that holds it on four sides, the gap within 0.5 pt of TeX's both ways, a trail of
+boxes alone, two icons round a comma, a word glued after an icon, a mark at the line's end; a rule under the next word, a
+thin rule and a glued bar before it, each the name's alone with both members laid again; the letters on a ground, dark and
+white, their piece's, and with a raised letter among them and a word glued after, all of it their piece's, drawn once; a
+block over a block, a point of white between them and five; a cap wider than its stem, painted after it; a rule over the
+white between two marks, painted after both and between them, a rule 30 pt under a mark and a table's rule under the cell
+after a name, each left; a ground under a word's first letters alone, painted whole before the word, in two parts before
+it or its second part between two of its letters, left no member's with the word another member's whole; two grounds
+after a raised mark, a digit on each, under the start of a word: both given back and the trail cut to the raised mark, no
+digit left the name's without its ground; a digit on a ground and a word past a gap after it, the ground and its digit
+the name's; the mark as far under its line's baseline as TeX set it, on the last line of a name laid on two and at a
+smaller scale; every laid member's groups in the PDF, and no two members' ink meeting on a line) and the ownership's own
+tests; what TeX glued to the name before the first gap is kept by `packages/engine/tests/locate.test.ts` and the older
+tests of a trail.
+
+- **Reach**, over 343 papers of the lab's 600 and the paper of the report, each read at ec93876bf and with the change merged
+  over it (the compiles that base asks anew made once and read by both): the statement of 53 located members of 8 papers
+  moves (48 authors' and 5 of their rows' connectors), 52 boxes newly listed, none listed twice over all members and roles,
+  before or after. The reader's default lay (the author block left as the original) lays every member as before; the
+  highlight of 34 names grows over their icons. With the names translated, 45 author members and 6 connectors of 7 papers
+  are laid anew: 36 icons of 44 paths travel after their names (28 of six papers, 8 of 2612.45973v1), each drawn once.
+  The gap before each is TeX's own and the 0.4 pt a crop's source is padded by, as every trail's, where it is read from
+  the end of the name's last advance (none of the 36 off by 0.5 pt); read ink to ink, the tracking the typesetter sets
+  after the name's last character stands in it too: at most 0.41 pt over TeX's where the stand-in names are the originals,
+  0.5 pt or more on 7 of 36 where they are shorter words, 0.95 pt the largest. 2608.08208v1's eight icons, a run's since
+  §18.108, take the dot of their letter with them. The rule that reads a box against each box taken, the ground given
+  back where the text goes on over it and the one asking of the ownership move no member of these papers against the
+  rules they replace: the grown line, a box read within the extent of the boxes taken, a letter on a box read by itself
+  and then by its word (read before the merge, at e3c3be4a7 and b36d0fb89: every statement and every lay the same each
+  time, 8,543 pages; a letter lies on a box taken in 8 members of one paper, 2608.08208v1's "iD", each a script of its
+  run): what they settle is in the papers of our own alone. Nor does the one count of what a trail keeps: with it at
+  ec93876bf every author and affiliation member of 334 papers, the 8 among them, states what it stated before the merge
+  with the two counts it replaces; the 10 others the base alone moves, the same with the change and without.
+- **Known limits**, each counted over the same papers:
+  - A mark a class pushes to the line's end after an author's name (`\hfill`) is the name's trail, kept at TeX's distance
+    from the name and not at the measure's end: it moves left with the name, drawn once, and a long name is laid smaller to
+    hold it on the line (no paper).
+  - An icon TeX painted between one name's marks and the next name, no point of the marking's between them, is the name's
+    before it (4 places of 2 papers, each that name's). An icon a class paints before each name is so the name's before it:
+    where the names are laid on more lines it stays at the end of the line before its name (no paper).
+  - An author table's upright rule that meets a name's line is taken with that name's marks, a row's piece at a time: laid
+    again, the reader sees the one rule broken into steps, each piece after its row's name (no paper; left so by the
+    coordinator's ruling of 2027-01-01).
+  - A ground with letters on it is no mark of its own: where the text goes on over it (a word set past a gap on its
+    colour, a badge a class sets a gap after the name) it stays where TeX painted it with its letters, and does not follow
+    the name laid again (no paper). Where TeX glued the letters to the name or raised them, the ground and its letters
+    are the name's run and travel as one crop (2608.08208v1's 8 icons, an "iD" raised on a disc), and a word TeX glued
+    after them with no gap travels in that crop too, untranslated (no paper); white letters so taken leave their name
+    the original's, as before. A comma or a digit set past a gap before a ground given back stays the name's.
+  - Two grounds one over the other: where the ground under letters TeX glued to the name reaches under the first letter
+    of the word after them, and that word has a ground of its own painted over it, the letter lies on both. The first
+    one taken is given back, the glued letters' ground, and the name is left the original's (no paper: samples of the
+    review's making alone, a hidden ground widened by 9.7 pt).
+  - A rule under a word of the row below a mark, painted right after the mark and before that word, over the mark across
+    and less than a line under it, meets the mark and is taken with it: laid again it stands under the mark, not under
+    its word (none in the 343 papers, by the review's count over their members' sequences).
+  - A block of an icon off the line that is painted before the block on the line it stands over stays: no box is taken
+    yet for it to meet (no paper).
+  - A rule that meets a mark is the mark's: a table's rule a mark hangs across, their ink one, travels with the mark (no
+    paper).
+  - A rule a class paints after a name and before the word it is set under is the name's: laid again it stands after
+    the name and before the word, not under it (no paper). So is a fraction's bar a class paints before the fraction's
+    letters: the name's, and shown once more in the crop of the fraction it lies in (no paper: the bar of a fraction
+    TeX sets is painted with the fraction, after the text before it).
+  - A link annotation over an icon does not follow it once the name is laid again, as before.
 
 ### 18.109 A label is what TeX set before the start on the start's line, by the line's extent, in its paragraph (the coordinator's ruling of 2026-11-23)
 

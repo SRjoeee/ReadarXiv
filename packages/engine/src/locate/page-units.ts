@@ -43,6 +43,7 @@ export function unitsMadeOnA(w: Work, claims: Claims, o: LocateOptions): void {
       pageA,
       owned: claims.taken,
       headings,
+      boxTaken: claims.boxTaken,
       setA,
       textA,
       classesOf: o.classesOf,
