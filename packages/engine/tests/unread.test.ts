@@ -161,6 +161,15 @@ describe('the heading a macro of the paper’s sets before its paragraph', () =>
     expect(sources[1]!.lines.map((l) => l[2])).toEqual([72 + 6 * 17])
     expect(L.groups[0]!.glyphs[18]).toBe('2.1.t')
   })
+  it('leads its paragraph on their line: the words run on from where its translation ends, as after any run-in head', () => {
+    for (const number of ['', '3.1']) {
+      const { L, sources } = run(heading('\\runin{Our own heading}', 'Our own heading.', number))
+      expect(L.flows).toEqual([[0], [2, 1]])
+      expect(sources[1]!.join).toEqual([6])
+    }
+    const two = run(heading('\\runin{Our own heading of two lines}', ['Our own heading', 'of two lines.']))
+    expect(two.L.flows).toEqual([[0], [2, 1]])
+  })
   it('keeps the number it stands after as its label, in the original’s ink, sent to no translator', () => {
     const { made } = run(heading('\\lead{Our own heading}', 'Our own heading', '3.1'))
     expect(made).toEqual([{ ...plain('Our own heading'), label: '3.1' }])

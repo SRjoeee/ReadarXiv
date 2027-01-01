@@ -8208,6 +8208,11 @@ and counted, so that a miss is seen.
   and the bodies that set a character, a formula or a command not known between them are one placeholder again, their lines
   the ledger's: 2608.18836v2 0 to 101 (80 `other`, 21 `cells`), 2608.13505v1 0 to 26, 2312.16071v1 21 to 27, 2610.40276v1
   1 to 9, 9999.00001v1 0 to 7; 2611.34147v1 keeps its reading (1 line, as before the round's fixes).
+- **A caption among them is a unit of its own** (2027-01-01, §18.73, `locate/unread.ts`): TeX states where it begins and ends,
+  and a caption is a text whoever's command sets it, so the class the depth gives its lines no longer keeps it the original's.
+  The class itself stays, and with it the counts: they are the ledger's, read before those units are made, and a caption made
+  one is still counted here. Every other line of the class stays as it was: cells, listings and a drawing's labels are not
+  told apart by their place.
 - **Where it goes.** Beside the units, never into them: locate's `Located.floatLines`, and `InkStats.ledger`
   (`stats.made.ledger`): `{ orphanLetters, floatLines, floatLetters, floatWhy }`, where `orphanLetters` are the letters of the
   orphan lines no ink unit owns once the ink units own theirs (invariant (o), today's `wrapFinal` `inkLeft`). The rebuild's
@@ -10265,6 +10270,32 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   (2510.25626v2's `\production`). The eighth, 2510.25626v2's `\funct` = `\mymacro{{\color{…} #1}}`, is missing by the
   test's reading of the space after `\color`'s argument as a space, which TeX does not set (`\color` ends in
   `\ignorespaces`, in color.sty and in xcolor.sty).
+- **A heading or a caption the reader keeps one placeholder is read off the page instead** (`packages/engine` `locate/unread.ts`;
+  the coordinator's ruling of 2027-01-01). The statements above refuse a call on purpose wherever the unit could not tell all its
+  macro sets: carried through the source, the body's own stop, word, rule or space would be put in another place or lost. That
+  reason does not hold for an ink unit (§19.10). It is cut of the glyphs arXiv's page prints, in the page's order, whatever macro
+  set them: what the body sets beside its argument is in the unit as the page has it, and nothing of the body is read. What the
+  page cannot tell is which ink is a text and where it ends: of 960 units made of every such line, about 646 were a table's
+  names, variables and numbers, or code. So one is made only where TeX or the source says both, never by a wording, a distance or
+  a size:
+  - **A caption**: from the point TeX sets before its label (`ka<n>`; two at one place are one caption) to the first end TeX
+    states after it, its paragraph's (`qe`), its float's (`fe<n>`) or a code region's start (a listing's caption, whose
+    paragraph has no end of its own). None where the next caption begins before any. These are the captions whose whole text is a
+    call the reader keeps (`\caption{\new{…}}`, `\new` = `\textcolor{black}{#1}\xspace`) or whose maker is the paper's own
+    (`\mycaptionof` = `\captionof{#1}{#2}`).
+  - **A heading**: a paragraph whose first piece that prints is a macro's call of one argument, plain words. `place.ts` holds its
+    ink before the paragraph's as the original's; the ink must be that argument character for character, at most one mark that
+    ends a sentence after it, and that mark or the paragraph's label ("3.1", which stays the original's ink, as every label
+    does) must be there. Neither, and the call is a word of the sentence (`\ac{PD}`); a command of no argument
+    (`\ours is a …`) never is a heading, nor is an argument that holds a citation, a note, a formula or a command.
+  - **All of it or none**: every glyph, every box painted among them and every link over a part of them has its place in the one
+    unit the ink units' maker cuts of them, and no two glyphs set one over the other are in two of its pieces. Anything else
+    leaves the whole the original's. 2509.01799v2's six captions with `\bar{v}` are so left: the page's bar is a glyph of the
+    text face, its letter a formula's, and a translation would set them apart.
+  The paragraph after such a heading is laid from where the translated heading ends, as after any run-in head. Not read: a
+  table's header (TeX states no cell the reader does not know), and a caption set by no caption command (2608.18836v2's `\figcap`).
+  Known limit: a macro that adds a stop to a word of the sentence (`\honor{Dr} Smith`) is taken for a heading; the papers measured
+  hold none.
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the

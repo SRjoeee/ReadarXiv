@@ -84,7 +84,7 @@ function holdsWhole(
   }
   return annotations.every((an) => {
     const read = annotationOf(an as Annotation)
-    const pts = read ? pointsOf(G as never, read) : []
+    const pts = read ? pointsOf(G, read) : []
     if (!pts.some((g) => piece.has(g)) || c.text.every((g) => pts.includes(g))) return true
     return links.some((l) => pts.every((g) => l.pts.has(g)) && u.pieces.some((p) => p.src === l.src))
   })

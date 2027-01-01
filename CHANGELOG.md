@@ -4,6 +4,7 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 
 ## Unreleased
 
+- Fixed: in the PDF reader, a heading at the start of a paragraph, or the caption of a figure or a table, that the paper sets with a command of its own is translated. It had stayed in the original language beside its translated paragraph.
 - Fixed: in the PDF reader, a paragraph is no longer left in the original because of one note, citation or formula in it that the paper writes in an unusual way, as papers in two older ACM styles do with every citation. And a line of the translation no longer covers the authors' notes at the foot of a first page.
 - Fixed: in the PDF reader, a sentence that ends before a closing square of the paper's own no longer has a second full stop after the square.
 - Fixed: in the PDF reader, a translation is no longer put over a sentence it does not translate, or drawn with numbers the page does not print, where our copy of the paper set other words than the paper writes. Such a passage stays in the original language.
