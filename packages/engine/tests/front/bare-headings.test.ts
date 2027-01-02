@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { openPaper } from '../../src/compile/live.ts'
 import { sourceUnitsOf } from '../../src/front.ts'
 import { printedOf, unitFactsOf } from '../../src/instrument/instrument.ts'
-import { LAYOUT_TEX, POINTS_TEX } from '../../src/marks/marks.ts'
+import { CARRY_TEX, GATED_MARKS, LAYOUT_TEX, POINTS_TEX } from '../../src/marks/marks.ts'
 import { docOf } from '../helpers/doc.ts'
 
 const enc = (s: string) => new TextEncoder().encode(s)
@@ -124,12 +124,16 @@ describe('what TeX printed of it (instrument/instrument.ts printedOf)', () => {
 })
 
 describe('the marks a title’s argument is looked at through (marks/marks.ts)', () => {
-  it('a heading’s mark is nothing in the name of a control sequence (\\csname sec:#1\\endcsname), and its gate anywhere else', () => {
+  // (a title's own mark, and those of a formula or a command in it: with the heading's alone so, a class that keeps its numbers by
+  // title ended the name at the first of the others)
+  it('every gated mark is nothing in the name of a control sequence (\\csname sec:#1\\endcsname), and its gate anywhere else', () => {
+    for (const [cs, inner] of GATED_MARKS)
+      expect(cs === 'axtpmd' ? CARRY_TEX : LAYOUT_TEX, cs).toContain(
+        `\\def\\${cs}{\\ifincsname\\expandafter\\@gobble\\else\\expandafter\\axt@gate\\expandafter\\${inner}\\expandafter\\${cs}\\fi}`,
+      )
     expect(LAYOUT_TEX).toContain(
-      '\\let\\axt@hgate\\axthmark\\def\\axthmark{\\ifincsname\\expandafter\\@gobble\\else\\expandafter\\axt@hgate\\fi}',
+      '\\def\\axt@gate#1#2{\\ifx\\protect\\@typeset@protect\\expandafter\\axt@lc\\expandafter#1\\else\\noexpand#2\\fi}',
     )
-    // (the other gated marks as they were)
-    expect(LAYOUT_TEX.match(/\\ifincsname/g)).toHaveLength(1)
   })
   it('\\xspace looks past a heading’s mark, its gate or what an upper-casing leaves of it, at the token it would have met', () => {
     expect(POINTS_TEX).toContain('\\axt@xt\\axthmark\\axt@xh{\\axt@xt\\axt@hm\\axt@xh\\axt@xs}')

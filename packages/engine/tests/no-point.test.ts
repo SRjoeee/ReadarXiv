@@ -69,7 +69,8 @@ describe('a note written in a paragraph of no text of its own', () => {
   }
 })
 
-/** the definition the marked original's head gives a control word: its parameter text and its body, or null */
+/** the definition the marked original's head gives a control word: its parameter text and its body, or null. A gated mark's is
+ *  read as TeX expands it outside a control sequence's name: the gate they share, with its two arguments put in */
 function definitionOf(head: string, cs: string): { protectedDef: boolean; params: string; body: string } | null {
   const m = new RegExp(String.raw`(\\protected)?\\def\\${cs}(?![A-Za-z@])((?:#\d)*)\{`).exec(head)
   if (!m) return null
@@ -77,7 +78,16 @@ function definitionOf(head: string, cs: string): { protectedDef: boolean; params
     k = m.index + m[0].length
   const from = k
   for (; k < head.length && depth > 0; k++) depth += head[k] === '{' ? 1 : head[k] === '}' ? -1 : 0
-  return { protectedDef: !!m[1], params: m[2]!, body: head.slice(from, k - 1) }
+  const body = head.slice(from, k - 1)
+  const gate =
+    /^\\ifincsname\\expandafter\\@gobble\\else\\expandafter\\([A-Za-z@]+)\\expandafter(\\[A-Za-z@]+)\\expandafter(\\[A-Za-z@]+)\\fi$/.exec(
+      body,
+    )
+  return {
+    protectedDef: !!m[1],
+    params: m[2]!,
+    body: gate ? definitionOf(head, gate[1]!)!.body.replace(/#([12])/g, (_, n) => gate[Number(n) + 1]!) : body,
+  }
 }
 /** LaTeX's \protected@edef over a run of our marks (control word, braced argument), as TeX expands each: a \protected one is
  *  kept as it is; one whose body tests \protect against \@typeset@protect takes its other branch there: kept where that branch

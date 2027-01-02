@@ -2743,8 +2743,9 @@ export function regionsTex(
  *   that text is set. Not `\protect\axthmark`: a stored text written later goes through \protected@write's \edef too, where
  *   `\protect` keeps the mark from expanding and so from being taken out (WRITES_TEX).
  * - **In the name of a control sequence** (\ifincsname: a class or a paper that keeps a heading's number by its title,
- *   `\csname sec:#1\endcsname`) a heading's mark is nothing: TeX takes characters alone there, and the mark's command ended the
- *   name with an error, every paragraph after it left untranslated. The heading's alone, whose argument a class handles so
+ *   `\csname sec:#1\endcsname`, the title's own mark in it and those of a formula or a command the title holds) the mark is
+ *   nothing: TeX takes characters alone there, and the mark's command ended the name with an error, every paragraph after it
+ *   left untranslated. Asked before \protect is, which a name may be read under either way
  * - **What TeX writes and reads back** (WRITES_TEX): LaTeX's \protected@write (and \protected@iwrite where a package or the
  *   kernel defines one), the one path of \addtocontents, \addcontentsline, \label, \index and \glossary, lets each gated mark be
  *   \@gobble in its own group, before its \edef: in a contents line, a list's entry, a label, an index entry, as raw text or
@@ -2763,10 +2764,10 @@ export const GATED_MARKS = [
   ['axtcolour', 'axt@colour'],
   ['axtpmd', 'axt@pmy'],
 ] as const
-/** a gated mark's gate (GATED_MARKS): its command with its argument where LaTeX typesets (an upper-cased name lowered:
- *  \axt@lc), itself unexpanded anywhere else */
+/** a gated mark's gate (GATED_MARKS): in a control sequence's name nothing, its argument taken; else (\axt@gate) its command
+ *  with its argument where LaTeX typesets (an upper-cased name lowered: \axt@lc), itself unexpanded anywhere else */
 const gateTex = (cs: string, inner: string): string =>
-  `\\def\\${cs}{\\ifx\\protect\\@typeset@protect\\expandafter\\axt@lc\\expandafter\\${inner}\\else\\noexpand\\${cs}\\fi}`
+  `\\def\\${cs}{\\ifincsname\\expandafter\\@gobble\\else\\expandafter\\axt@gate\\expandafter\\${inner}\\expandafter\\${cs}\\fi}`
 /**
  * LaTeX's writes with every gated mark taken out (GATED_MARKS): \protected@write wrapped where LAYOUT_TEX stands, before the
  * class and every package, its second argument (the code it runs in its own group, before \protect is set for its \edef) with
@@ -2843,9 +2844,8 @@ const LAYOUT = [
   '\\protected\\def\\axt@gp#1{\\ifaxt@off\\else\\expandafter\\gdef\\csname axt@gp@#1\\endcsname{\\axt@pm{#1}}\\expandafter\\aftergroup\\csname axt@gp@#1\\endcsname\\fi}',
   '\\protected\\def\\axt@hm#1{\\ifaxt@off\\else\\axt@align{#1}\\ifhmode\\relax\\axt@holdtrue\\axt@put{#1}\\axt@holdfalse\\fi\\fi}',
   '\\protected\\def\\axt@colour#1{\\ifaxt@off\\else\\ifdefined\\current@color\\message{^^JAXT-COLOUR #1 \\current@color^^J}\\fi\\fi\\ignorespaces}',
-  '\\def\\axt@lc#1#2{\\axt@lcup#2\\@nil{\\lowercase{#1{#2}}}{#1{#2}}}\\def\\axt@lcup#1#2\\@nil{\\ifnum\\lccode`#1=`#1 \\expandafter\\@secondoftwo\\else\\expandafter\\@firstoftwo\\fi}',
+  '\\def\\axt@gate#1#2{\\ifx\\protect\\@typeset@protect\\expandafter\\axt@lc\\expandafter#1\\else\\noexpand#2\\fi}\\def\\axt@lc#1#2{\\axt@lcup#2\\@nil{\\lowercase{#1{#2}}}{#1{#2}}}\\def\\axt@lcup#1#2\\@nil{\\ifnum\\lccode`#1=`#1 \\expandafter\\@secondoftwo\\else\\expandafter\\@firstoftwo\\fi}',
   ...GATED_MARKS.filter(([cs]) => cs !== 'axtpmd').map(([cs, inner]) => gateTex(cs, inner)),
-  '\\let\\axt@hgate\\axthmark\\def\\axthmark{\\ifincsname\\expandafter\\@gobble\\else\\expandafter\\axt@hgate\\fi}',
   WRITES_TEX,
   '\\ifdefined\\AddToHook\\AddToHook{cmd/@starttoc/before}{\\global\\axt@offtrue}\\AddToHook{cmd/@starttoc/after}{\\global\\axt@offfalse}\\AddToHook{cmd/@outputpage/before}{\\axt@offtrue}',
   '\\AddToHook{package/gettitlestring/after}{\\let\\axt@title@of\\GetTitleString\\long\\def\\GetTitleString#1{\\def\\axt@title{#1}\\axt@unmark\\axt@title\\expandafter\\axt@title@of\\expandafter{\\axt@title}}}',

@@ -51,11 +51,11 @@ const markedDigests = (paper: ReturnType<typeof openPaper>) =>
  *  paper that changed it (PDF-READER §18.134), and where a paragraph's end states its skips and the line probes went (§18.135);
  *  the points', LAYOUT_TEX's and the marked sources' where the point of a front matter environment's start went (§19.13), and
  *  again where a caption's text states where it begins and where it ends (§18.73); the points' where \xspace looks past a heading's
- *  mark, LAYOUT_TEX's where that mark is nothing in a control sequence's name and a cell's leaves no branch of \mathchoice, and the
- *  marked sources' because they hold both (§6.3). The DVI forms' as they were */
+ *  mark, LAYOUT_TEX's where every gated mark is nothing in a control sequence's name and a cell's leaves no branch of \mathchoice,
+ *  and the marked sources' because they hold both (§6.3, §18.111). The DVI forms' as they were */
 const AT_BASE = {
-  tex: { points: 'f9a3f81a1b8d630f', layout: 'a90a11b053eccd87', dvi: '651ee0348d79c9fc' },
-  sources: { pdflatex: ['main.tex b444ba8fd2afa073'], latex: ['main.tex 16db161410d46e87'] },
+  tex: { points: 'f9a3f81a1b8d630f', layout: 'f10b6f2acc1fe8b4', dvi: '651ee0348d79c9fc' },
+  sources: { pdflatex: ['main.tex 50de178f0547be14'], latex: ['main.tex 2d6b31702118fd3d'] },
 }
 
 describe('no byte of the marked TeX moves', () => {
