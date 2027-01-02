@@ -580,9 +580,17 @@ come. On a fine pointer the greyed segment stays, its tooltip saying why.
   every place of such a title was listed at its first, so that "B.1.2 Self-supervision" of page 14 stood between 4.6 and 5
   (2010.11929v2). Over the 567 papers the lab held whole bundles of that day (10,925 entries) 90 list a title twice; 78 of
   them were in another order than the paper's, 75 with their pages going back. None is since, no entry gained, lost or said
-  otherwise, and the 477 others are entry for entry as they were. Such a title's entries share the level of its first place,
-  as they did ("6.2 Gauge cochains" at the third level, 1.2.2's: 2608.01567v1): at least 18 titles of 11 papers, by the dots
-  of their numbers.
+  otherwise, and the 477 others are entry for entry as they were.
+- **Each entry is at the level of its own place's command.** A unit has one depth, its first place's (`Unit.depth`), so every
+  entry of a title that stands twice had that one: "6.2 Gauge cochains" stood at the third level, 1.2.2's (2608.01567v1);
+  three sections of 2608.21544v1 ("C.1 Datasets" among them) were left out, their titles first set by a \paragraph; and a
+  proof's run-in name stood in the contents as the section of its title does (2509.03772v1). The head now states the depth of
+  each entry that is not at its unit's (`Head.depths`, by its member's ord as `Head.numbers`, null for a command that has none:
+  PIPELINE 154), and the contents list, leave out and rank by it. Over the same 567 papers 51 state 102 such places. In 34 of
+  them entries were at another level than their command's (60, in 31 papers) or missing (6, in 3); in 18, 36 entries that are no
+  section of the contents' three levels (24 names of theorems, remarks and proofs, 9 \paragraphs, 3 headings of a fourth level)
+  are gone. Under a head made before, every place is at its unit's depth, as it was. (The depth is no fourth value of the
+  outline's entry: a reader made before refuses such a head, and the paper with it.)
 
 ### 6.4 The page pills
 
@@ -5627,9 +5635,11 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
 - 154: the word a class prints before its list of keywords ("Keywords:", "Index Terms-") is a unit of its own, no label of the
-  list (2027-01-02, `fix/keywords-head`, on rebuild/v2 at 8bcede609), no field added; TRANSLATE_VERSION stays 11 (no unit is
-  serialised or a reply read otherwise), LAYOUT 53 and REMOVAL 26 stay. Units (§18.141): over 463 compiled papers
-  86 gain one unit each, this word, and no other unit, number or text moves; the other 377 papers' objects byte for byte the same.
+  list (2027-01-02, `fix/keywords-head`, on rebuild/v2 at 8bcede609), and the head states the depth of an outline entry that is
+  not at its unit's (`depths`, `fix/contents-levels`, §6.3): optional, a reader made before strips it, so FORMAT stays 1;
+  TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 and REMOVAL 26 stay. Units
+  (§18.141): over 463 compiled papers 86 gain one unit each, this word, and no other unit, number or text moves; the other 377
+  papers' objects byte for byte the same.
   No marked TeX moves and no paper is compiled again (`marks/label-form.ts` is read after TeX alone). Two rules of the lay
   move with it, and two more, for labels, that move no unit.
 - 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, on rebuild/v2 at
