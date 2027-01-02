@@ -23,6 +23,8 @@ describe('the table: LaTeXML\'s prototypes, and the commands written out where t
     expect(roles('setcounter')).toBe('{n{d')
     expect(roles('href')).toBe('[k{n{t')
     expect(roles('raisebox')).toBe('{d[d[d{c')
+    // (TeX's \lowercase, whose group stands as text in a title: `H\lowercase{ydrogen}`)
+    expect(roles('lowercase')).toBe('{t')
     expect(roles('multicolumn')).toBe('{d{n{c')
   })
   it('etoolbox\'s and ifthen\'s conditionals: their test a control sequence, a name or code, their two branches the content TeX sets (2608.25210v2)', () => {

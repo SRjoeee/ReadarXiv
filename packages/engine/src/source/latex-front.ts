@@ -214,6 +214,8 @@ export type SourceUnit<F extends string | null = string> = {
   trail?: string
   inner?: string
   title?: boolean
+  /** a heading of no words of its source's: its pieces, for which it has one text, what TeX prints of them (flush) */
+  printed?: SourcePiece<F>[]
   depth?: number
   front?: boolean
   held?: boolean
@@ -5807,7 +5809,15 @@ class Builder<F extends WalkFile = WalkFile> {
           .join(''),
       ),
     )
-    if ((letters.match(/\p{L}/gu) ?? []).length < 2) {
+    const wordless = (letters.match(/\p{L}/gu) ?? []).length < 2
+    // (a sectioning command's title of the paper's macros or a formula alone is a heading all the same, which the contents list:
+    // marked whole, its one text the source's until what TeX prints between its marks takes its place, instrument/instrument.ts
+    // printedOf; one that holds a note is none, the note a unit of its own)
+    const title = wordless && this.depth !== undefined && !u.pieces.some((p) => p.t === 'nested')
+    if (title && u.pieces.some((p) => p.t === 'ph' && !textless(p.src))) {
+      u.printed = u.pieces
+      u.pieces = [{ t: 'text', s: this.src.slice(u.start, u.end) }]
+    } else if (wordless) {
       // a display standing alone between blank lines is read with the paragraph it follows, nothing but white space
       // and comments between them
       const prev = this.units.at(-1),
