@@ -39,7 +39,7 @@ describe('readAlign: the alignment TeX set a unit\'s paragraph by', () => {
     expect(LAYOUT_TEX).toContain('\\def\\axt@czw{\\let\\axt@icol\\insert@column\\def\\insert@column{\\noexpand\\axt@cl\\axt@icol}\\axt@cz\\let\\insert@column\\axt@icol\\axt@ate}\\def\\axt@mkw#1{\\let\\axt@cz\\@classz\\let\\@classz\\axt@czw\\axt@mkp{#1}}')
     expect(LAYOUT_TEX).toContain('\\AddToHook{begindocument/end}{\\let\\axt@mkp\\@mkpream\\def\\@mkpream#1{\\ifx\\@classz\\axt@czw\\expandafter\\axt@mkp\\else\\expandafter\\axt@mkw\\fi{#1}}}')
     expect(LAYOUT_TEX).toContain('\\protected\\def\\axtmark#1{\\ifaxt@off\\axt@colseen\\else\\axt@align{#1}')
-    expect(LAYOUT_TEX).toContain('\\protected\\def\\axt@hm#1{\\ifaxt@off\\else\\axt@align{#1}')
+    expect(LAYOUT_TEX).toContain('\\protected\\def\\axt@hm#1{\\ifincsname\\else\\ifaxt@off\\else\\axt@align{#1}')
     // (the skips a paragraph is broken by are those at its \\par, so its own are read once it ends: a one-shot para/after hook set
     // at the mark, at its group level or below, or deeper through ordinary groups back to it; in a box, or after its end, at the
     // mark. Each end mark's reading a serial of its own, its skips taken at the mark, and written once)

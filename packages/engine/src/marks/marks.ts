@@ -2222,7 +2222,8 @@ export function readMarkProbe(
  *   A cell's start mark (`t<i>s`) defines its index in its own cell's group, carried out through the groups around the
  *   mark (the paper's braces, a template's \begingroup, colortbl's box, a p column's \vtop) by \aftergroup to the
  *   innermost alignment entry's (\currentgrouptype 6), never past it, and never out of a branch of \mathchoice (13: amsmath's
- *   \text in a column of formulas), after which TeX reads the next branch's brace; the template's end writes `AXT-CELL <i> <class>`
+ *   \text in a column of formulas): after the first three TeX reads the next branch's brace, and after the fourth, where none
+ *   follows, the one rule leaves a cell set in it without its class. The template's end writes `AXT-CELL <i> <class>`
  *   where the index is defined at its own group level, so that a cell of a tabular inside the cell, whose group is deeper,
  *   never writes the outer cell's. A cell no template of LaTeX's sets (a plain \halign, tabularray's tblr) writes none.
  *   A unit that is no cell's but set in one — an author block's name or place, each a row of the tabular LaTeX's \maketitle,
@@ -2330,7 +2331,7 @@ export function readMarkProbe(
  *   in any list, gated as the marks are; nothing where no colour package is loaded. It ends in \ignorespaces: \color ends
  *   in one, which the mark, unexpandable, would stop short of the spaces after it (2503.06072's `\textcolor{red}{ \underline`
  *   moved its URL a space right)
- * - **Nothing written.** Each is robust in every expansion and kept out of every write (GATED_MARKS): where \protect is
+ * - **Nothing written.** Each is robust in every expansion and kept out of LaTeX's own writes (GATED_MARKS): where \protect is
  *   not \@typeset@protect it writes itself through unexpanded, so that a class's \protected@edef of a heading keeps it, and
  *   LaTeX's \protected@write lets it gobble in its own group (WRITES_TEX), so that the aux's labels and the contents lists
  *   hold none; a running head (\markboth) keeps it and sets it with every mark off (the output routine's gate); in a PDF
@@ -2725,7 +2726,7 @@ export function regionsTex(
 
 /**
  * The gated marks (LAYOUT_TEX's, and CARRY_TEX's \axtpmd), each with the \protected command that sets its point: robust, as
- * LaTeX's robust commands are, in every expansion, and kept out of every file LaTeX writes (PDF-READER §18.111).
+ * LaTeX's robust commands are, in every expansion, and kept out of what LaTeX's own writes write (PDF-READER §18.111).
  * - **Where LaTeX typesets** (\protect is \@typeset@protect) the gate expands to its command and its argument, as before: by
  *   expansion alone (\axt@lc, a macro), so that where TeX reads past a mark by expanding it it still does (TeX resumes the
  *   paragraph after `$$` by reading one token with expansion and dropping a space: a placeholder's closing mark there expands to
@@ -2744,8 +2745,12 @@ export function regionsTex(
  *   `\protect` keeps the mark from expanding and so from being taken out (WRITES_TEX).
  * - **In the name of a control sequence** (\ifincsname: a class or a paper that keeps a heading's number by its title,
  *   `\csname sec:#1\endcsname`, the title's own mark in it and those of a formula or a command the title holds) the mark is
- *   nothing: TeX takes characters alone there, and the mark's command ended the name with an error, every paragraph after it
- *   left untranslated. Asked before \protect is, which a name may be read under either way
+ *   nothing, where the gate itself stands in what the name is read from: TeX takes characters alone there, and the mark's command
+ *   ended the name with an error, every paragraph after it left untranslated. Asked before \protect is, which a name may be read
+ *   under either way. A title stored by a plain \edef first (`\edef\cached{#1}`, then `\csname sec:\cached\endcsname`) has spent
+ *   its gates and holds their commands: the heading's asks for itself (\axt@hm, here and where GAPS_TEX wraps it, which writes
+ *   the heading's skips first); the others do not, so that a title of words with a formula or a command in it, stored so, ends
+ *   the name as it did
  * - **What TeX writes and reads back** (WRITES_TEX): LaTeX's \protected@write (and \protected@iwrite where a package or the
  *   kernel defines one), the one path of \addtocontents, \addcontentsline, \label, \index and \glossary, lets each gated mark be
  *   \@gobble in its own group, before its \edef: in a contents line, a list's entry, a label, an index entry, as raw text or
@@ -2764,7 +2769,7 @@ export const GATED_MARKS = [
   ['axtcolour', 'axt@colour'],
   ['axtpmd', 'axt@pmy'],
 ] as const
-/** a gated mark's gate (GATED_MARKS): in a control sequence's name nothing, its argument taken; else (\axt@gate) its command
+/** a gated mark's gate (GATED_MARKS): read in a control sequence's name nothing, its argument taken; else (\axt@gate) its command
  *  with its argument where LaTeX typesets (an upper-cased name lowered: \axt@lc), itself unexpanded anywhere else */
 const gateTex = (cs: string, inner: string): string =>
   `\\def\\${cs}{\\ifincsname\\expandafter\\@gobble\\else\\expandafter\\axt@gate\\expandafter\\${inner}\\expandafter\\${cs}\\fi}`
@@ -2842,7 +2847,7 @@ const LAYOUT = [
   '\\def\\axt@hpkv#1{\\def\\axt@hn{#1}\\expandafter\\futurelet\\expandafter\\axt@ht\\expandafter\\axt@hpkd}\\def\\axt@hpkh{\\ifinner\\expandafter\\axt@pmd\\else\\expandafter\\axt@pmc\\fi}',
   '\\def\\axt@hpkb{\\ifhmode\\expandafter\\axt@hpkh\\else\\expandafter\\axt@hpkv\\fi}\\protected\\def\\axt@hpk{\\ifaxt@off\\expandafter\\@gobble\\else\\expandafter\\axt@hpkb\\fi}',
   '\\protected\\def\\axt@gp#1{\\ifaxt@off\\else\\expandafter\\gdef\\csname axt@gp@#1\\endcsname{\\axt@pm{#1}}\\expandafter\\aftergroup\\csname axt@gp@#1\\endcsname\\fi}',
-  '\\protected\\def\\axt@hm#1{\\ifaxt@off\\else\\axt@align{#1}\\ifhmode\\relax\\axt@holdtrue\\axt@put{#1}\\axt@holdfalse\\fi\\fi}',
+  '\\protected\\def\\axt@hm#1{\\ifincsname\\else\\ifaxt@off\\else\\axt@align{#1}\\ifhmode\\relax\\axt@holdtrue\\axt@put{#1}\\axt@holdfalse\\fi\\fi\\fi}',
   '\\protected\\def\\axt@colour#1{\\ifaxt@off\\else\\ifdefined\\current@color\\message{^^JAXT-COLOUR #1 \\current@color^^J}\\fi\\fi\\ignorespaces}',
   '\\def\\axt@gate#1#2{\\ifx\\protect\\@typeset@protect\\expandafter\\axt@lc\\expandafter#1\\else\\noexpand#2\\fi}\\def\\axt@lc#1#2{\\axt@lcup#2\\@nil{\\lowercase{#1{#2}}}{#1{#2}}}\\def\\axt@lcup#1#2\\@nil{\\ifnum\\lccode`#1=`#1 \\expandafter\\@secondoftwo\\else\\expandafter\\@firstoftwo\\fi}',
   ...GATED_MARKS.filter(([cs]) => cs !== 'axtpmd').map(([cs, inner]) => gateTex(cs, inner)),
@@ -2889,7 +2894,7 @@ export const GAPS_TEX = [
   String.raw`\def\axt@glv#1#2#3{\edef\axt@glx{\the#3}\expandafter\ifx\csname axt@gl@#2\endcsname\axt@glx\else\expandafter\global\expandafter\let\csname axt@gl@#2\endcsname\axt@glx\message{^^JAXT-GLUE #1 #2 \axt@glx^^J}\fi}`,
   String.raw`\def\axt@glflt#1{\axt@glv{#1}{textfloatsep}\textfloatsep\axt@glv{#1}{floatsep}\floatsep\axt@glv{#1}{intextsep}\intextsep\axt@glv{#1}{dbltextfloatsep}\dbltextfloatsep\axt@glv{#1}{dblfloatsep}\dblfloatsep\axt@glv{#1}{fpsep}\@fpsep\axt@glv{#1}{dblfpsep}\@dblfpsep\axt@glv{#1}{footins}{\skip\footins}\axt@glv{#1}{footnotesep}\footnotesep}`,
   String.raw`\def\axt@glcap#1{\ifdefined\abovecaptionskip\axt@glv{#1}{abovecaptionskip}\abovecaptionskip\fi\ifdefined\belowcaptionskip\axt@glv{#1}{belowcaptionskip}\belowcaptionskip\fi}`,
-  String.raw`\ifdefined\AddToHook\AddToHook{begindocument/end}{\ifdefined\@startsection\let\axt@sst\@startsection\def\@startsection#1#2#3#4#5#6{\axt@sst{#1}{#2}{#3}{#4}{#5}{\axt@sgset{#4}{#5}#6}}\fi\let\axt@sghm\axt@hm\protected\def\axt@hm#1{\ifaxt@off\else\ifhmode\axt@sgtell{#1}\fi\fi\axt@sghm{#1}}\axt@glflt{0}\axt@glcap{0}\ifdefined\@endfloatbox\let\axt@glfb\@endfloatbox\def\@endfloatbox{\axt@glcap{\the\numexpr\axt@bn+1\relax}\axt@glfb\ifvoid\@currbox\else\axt@glflt{\axt@bn}\fi}\fi}\fi`,
+  String.raw`\ifdefined\AddToHook\AddToHook{begindocument/end}{\ifdefined\@startsection\let\axt@sst\@startsection\def\@startsection#1#2#3#4#5#6{\axt@sst{#1}{#2}{#3}{#4}{#5}{\axt@sgset{#4}{#5}#6}}\fi\let\axt@sghm\axt@hm\protected\def\axt@hm#1{\ifincsname\else\ifaxt@off\else\ifhmode\axt@sgtell{#1}\fi\fi\axt@sghm{#1}\fi}\axt@glflt{0}\axt@glcap{0}\ifdefined\@endfloatbox\let\axt@glfb\@endfloatbox\def\@endfloatbox{\axt@glcap{\the\numexpr\axt@bn+1\relax}\axt@glfb\ifvoid\@currbox\else\axt@glflt{\axt@bn}\fi}\fi}\fi`,
   String.raw`\makeatother`,
 ].join('')
 /**
