@@ -306,9 +306,10 @@ function unitWindows(units: Unit[]): Unit[][] {
  * its own command's (`all`, the units by member) is not the one its unit is stated with (`stated`, by id: a title that stands
  * twice is stated once, as it first stands), null where it has none, and what each element of its title prints, those that print
  * nothing left out, as its member's part states it (`placed`, by ord; format's copyTextOf): what the reader's contents read at
- * open (packages/reader session/contents.ts), the parts of its far pages unread. The texts have a room of their own, so that
- * the head of a paper keeps within its bound (format's BOUNDS.head) however long its titles' formulas: the title that does not
- * fit is left out whole, and waits for its page's part
+ * open (packages/reader session/contents.ts), the parts of its far pages unread. The texts have a room of their own, which
+ * bounds what they add to the head however long a paper's formulas; the rest of the head is not weighed against what is left of
+ * its bound (format's BOUNDS.head). The title that does not fit is left out whole: it waits for its page's part, or, where it
+ * stands twice, has the text stated of its other place
  */
 export function outlineOf(
   members: readonly Member[],

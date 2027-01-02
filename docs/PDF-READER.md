@@ -571,8 +571,10 @@ come. On a fine pointer the greyed segment stays, its tooltip saying why.
   formula in 424 of them, the number of a reference in 208); a paper of 61 pages, opened and left at its first page, had the
   same 21 short after 30 s. None of the 711 is since, and no other entry moved. The field costs the heads of 315 papers 122
   bytes on average and 1,057 at most, 0.7% of all the 567 heads' bytes. It has a room of its own in the head, 2^16 characters a
-  document (`outlineOf`), so that no paper loses its layer to its titles' formulas (§18.10, `BOUNDS.head`): a title that does not
-  fit is left out whole, and waits for its part as under a head made before. None of the lab's papers comes near it.
+  document (`outlineOf`), which bounds what it adds however long a paper's formulas. The rest of the head is not weighed against
+  what is left of `BOUNDS.head`, so a head close under that bound could pass it by its texts; the largest of the lab's is at 1.5%
+  of it. A title that does not fit is left out whole, and waits for its part as under a head made before;
+  one that stands twice has, at both places, the text of the place stated first. None of the lab's papers comes near the room.
 - **A title of a command or a formula alone is an entry too** (`\section{\sys}`, `\subsection{$G=SL_2$}`; `fix/bare-headings`,
   2027-01-02). A unit has two letters of its source's at least, and such a title has none: 53 sections of 25 of the lab's 824
   papers were missing. The source reader takes its whole argument as one text now (`source/latex-front.ts` flush), so that it is
