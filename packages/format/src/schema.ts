@@ -744,6 +744,10 @@ export const Head = z.object({
   // parts of far pages unread (docs/PDF-READER.md §6.3). Absent (a head made before), a reader numbers a heading as its part is
   // read; a reader of before strips it, so FORMAT stays
   numbers: z.array(z.tuple([int, z.string().min(1).max(32)])).optional(),
+  // the depth of each outline entry whose place's command is not of its unit's depth, by its member's ord, null for a command of
+  // none: a title set as a \subsection and again as a \section is one unit, Unit.depth its first place's. An entry not here is at
+  // its unit's (a head made before: every one); a reader of before strips it, so FORMAT stays
+  depths: z.array(z.tuple([int, int.nullable()])).optional(),
   // what PDF.js recovered from inside its worker while the prepare read our final pass (B) and arXiv's PDF (A), each
   // [document, site, count, its first reason] (the engine's warnings.ts RECOVER_SITES): the page or the font read as PDF.js
   // answered it. None where nothing was (the corpus's every paper)

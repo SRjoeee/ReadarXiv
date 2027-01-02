@@ -259,7 +259,50 @@ describe('the contents: a title that stands twice is one unit of two members', (
     const c = createContents(PAPER.slice(0, 4), at([4, 2, 'a'], [5, 2, 'b'], [20, 6, 'c'], [21, 6, 'b']))
     expect(rows(c)).toEqual(['1 Experiments p2', '2 Setup p2', '1 Ablations p6', '2 Setup p6'])
   })
-  it('lists one written with two levels at the level its unit has: both, or neither where it has none', () => {
+  it('lists each at the level of its own place, where the head states it', () => {
+    // (Setup a \subsection, then a \section; and a third level that one place alone has)
+    expect(rows(createContents(PAPER, { ...TWICE, depths: [[21, 1]] }))).toEqual([
+      '1 Experiments p2',
+      '2 Setup p2',
+      '1 Ablations p6',
+      '1 Setup p6',
+      '1 Conclusion p9',
+    ])
+    expect(rows(createContents(PAPER, { ...TWICE, depths: [[21, 3]] }))[3]).toBe('3 Setup p6')
+    // (a \chapter's depth is 0, a level as the others are)
+    const zero = createContents(PAPER, { ...TWICE, depths: [[21, 0]] })
+    expect(rows(zero).filter((r) => r.includes('Setup'))).toEqual(['3 Setup p2', '1 Setup p6'])
+    // (the levels are ranked among the depths the places have: no place left at the unit's own)
+    const c = createContents(PAPER, {
+      ...TWICE,
+      depths: [
+        [5, 3],
+        [21, 3],
+      ],
+    })
+    expect(rows(c).filter((r) => r.includes('Setup'))).toEqual(['2 Setup p2', '2 Setup p6'])
+  })
+  it('lists the section whose title stood before at the head of a paragraph, and not the paragraph', () => {
+    // (2608.21544v1's "B Threat Model", "C.1 Datasets" and "C.4.1 Stage 1 Unlearning Methods" were in no contents)
+    const first = PAPER.map((u) => (u.id === id('b') ? unit('b', 'heading', 'Setup') : u))
+    const c = createContents(first, { ...TWICE, depths: [[21, 2]], numbers: [[21, '2.1']] })
+    expect(rows(c)).toEqual(['1 Experiments p2', '1 Ablations p6', '2 Setup p6', '1 Conclusion p9'])
+    expect(c.entries()[2]?.number).toBe('2.1')
+    // (the paper's title is a section's too: the front matter's is none of the contents, the section is)
+    const front = [unit('b', 'heading', 'Setup'), ...PAPER.filter((u) => u.id !== id('b'))]
+    const titled = at([1, 1, 'b'], [4, 2, 'a'], [20, 6, 'c'], [21, 6, 'b'], [40, 9, 'd'])
+    expect(rows(createContents(front, { ...titled, depths: [[21, 2]] }))).toEqual(rows(c))
+  })
+  it('leaves out the head of a paragraph or a proof whose words are a section’s title', () => {
+    // (2509.03772v1: "A Proof of Theorem 3.4", then the proof's own head, "Proof of Theorem 3.4.")
+    expect(rows(createContents(PAPER, { ...TWICE, depths: [[21, null]] }))).toEqual([
+      '1 Experiments p2',
+      '2 Setup p2',
+      '1 Ablations p6',
+      '1 Conclusion p9',
+    ])
+  })
+  it('lists one written with two levels at the level its unit has under a head made before: both, or neither where it has none', () => {
     // (a \subsection and a \paragraph of one title: one unit, its depth the first's)
     expect(rows(createContents(PAPER, TWICE)).filter((r) => r.includes('Setup'))).toEqual(['2 Setup p2', '2 Setup p6'])
     const first = PAPER.map((u) => (u.id === id('b') ? unit('b', 'heading', 'Setup') : u))
@@ -312,6 +355,53 @@ describe('the contents: a title that stands twice is one unit of two members', (
     const c = createContents([...PAPER.slice(0, 4), unit('e', 'heading', 'Seeds', 2), PAPER[4]!], TWICE)
     expect(await c.outline(doc)).toBe(true)
     expect(c.entries().find((e) => e.original === 'Seeds')?.page).toBe(4)
+  })
+  /** the original's own outline: each title at its page */
+  const marked = (...marks: [string, number][]): OutlineDoc => ({
+    getOutline: async () => marks.map(([title, page]) => ({ title, dest: [page - 1] })),
+    getDestination: async () => null,
+    getPageIndex: async () => 0,
+  })
+  it("gives a heading located nowhere its page by the original's own outline, where that has not every place of another", async () => {
+    // (Setup the head of a paragraph, then a starred section, then a section: the outline has the last alone. The starred one
+    // had taken it, and Data, before it in the outline, had no page)
+    const c = createContents(
+      [PAPER[0]!, unit('b', 'heading', 'Setup'), unit('c', 'heading', 'Ablations', 1), unit('e', 'heading', 'Data', 1)],
+      {
+        ...at([1, 1, 'b'], [3, 2, 'b'], [4, 2, 'c'], [6, 4, 'b']),
+        depths: [
+          [3, 1],
+          [6, 1],
+        ],
+      },
+    )
+    expect(await c.outline(marked(['Data', 3], ['Setup', 4]))).toBe(true)
+    expect(rows(c)).toEqual(['1 Setup p2', '1 Ablations p2', '1 Data p3', '1 Setup p4'])
+  })
+  it("gives it no page of the original's own outline that is another place's of its title, one the contents leave out too", async () => {
+    // (Setup a section, then the head of a paragraph, which the outline has and the contents do not: "Setup." had its page)
+    const c = createContents(
+      [
+        PAPER[0]!,
+        unit('b', 'heading', 'Setup', 1),
+        unit('c', 'heading', 'Ablations', 1),
+        unit('e', 'heading', 'Setup.', 1),
+        unit('f', 'heading', 'Setup:', 1),
+      ],
+      { ...at([1, 1, 'b'], [2, 2, 'b'], [4, 2, 'c']), depths: [[2, null]] },
+    )
+    expect(await c.outline(marked(['Setup', 1], ['Setup', 2], ['Setup.', 3], ['Setup:', 5]))).toBe(true)
+    // (two of a title, each located nowhere: in order)
+    expect(rows(c)).toEqual(['1 Setup p1', '1 Ablations p2', '1 Setup. p3', '1 Setup: p5'])
+  })
+  it("does not read the original's own outline where the head locates every heading listed", async () => {
+    let read = 0
+    const getOutline = async () => {
+      read++
+      return []
+    }
+    expect(await createContents(PAPER, TWICE).outline({ ...marked(), getOutline })).toBe(false)
+    expect(read).toBe(0)
   })
   it('is as it was where no title stands twice', () => {
     expect(
