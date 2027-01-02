@@ -15322,7 +15322,8 @@ The new unit is `PIPELINE_VERSION` 154 (§18.2). The cases: `tests/pdf-reader/la
 A paper may come as several documents, its body and its supplement: arXiv compiles each and joins their PDFs in turn, as the
 package's `00README.json` lists them (its `toplevel` sources). The prepare compiled the first alone. Every page after it was a
 page our compile never makes, so no unit was made of it (§19.12) and a reader found the supplement in the original, whole. Of
-the 1,016 papers the lab held that day 18 list more than one document, and 14 of them have a supplement, 140 pages.
+the 1,016 papers the lab held that day 18 have a package of more than one document, and arXiv's PDF of 14 of them holds a
+supplement, 133 pages in all. 12 of the 14 packages list their documents.
 
 **The rule** (`packages/engine/src/documents.ts`, and `withLater` in `packages/engine/src/prepare.ts`).
 
@@ -15365,11 +15366,10 @@ and the rest of the prepare knows of one document.
 
 - 16 open, and their first documents' 304 pages, units' objects and add-on are byte for byte the same. The other two have the
   wrong document compiled first and are refused, as before.
-- 12 of the 14 with a supplement are joined, 237 pages and 128 after them; 126 of the 128 have a part, and no unit is placed on
-  the other two. Two of the supplements have a heading at another level than its unit's, one each, and the head's `depths` has
+- 12 of the 14 with a supplement are joined, every one whose package lists its documents: 237 pages and 128 after them; 126 of
+  the 128 have a part, and no unit is placed on the other two. Two of the supplements have a heading at another level than its unit's, one each, and the head's `depths` has
   them.
-- The two others are the first document alone: 2312.08613's second sets two pages more than arXiv's, and 2312.14058 lists
-  nothing.
+- The two others, 2312.08613v2 and 2312.14058v4, have no list: each is its first document alone, and no second is compiled.
 - No other paper moves: 793 papers of one document, 18,448 pages, read again from kept compiles, are the same to the byte in
   every object and ask for the same 3,380 compiles.
 - The head of a joined paper comes later by the later documents' compiles and their back half: 4.0 s in the median of the 12 and
@@ -15378,6 +15378,8 @@ and the rest of the prepare knows of one document.
 
 **Known limits.**
 
+- A supplement of a package that lists nothing stays the original's: which of its files follow, and in what order, would be a
+  guess.
 - A paper whose first document is not the one compiled is refused as before (2211.17192v2, 2312.14285v1).
 - Where a later document fails once by chance, the supplement stays the original's until the paper is prepared again.
 - The stored instrument is the first document's. A prepare that starts from it compiles the later ones anew.
