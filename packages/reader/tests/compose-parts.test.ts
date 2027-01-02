@@ -174,6 +174,26 @@ describe("a link's name, order and border (S-R-25)", () => {
     as[0]?.click()
     expect(opened).toEqual(['https://example.org/'])
   })
+  it('follows a destination as PDF.js gives it: a name of characters JSON escapes too, an explicit array, a name as it stands', () => {
+    // (arXiv joins a paper's documents into one PDF and ends a name two of them have with U+0001)
+    const dests = ['cite.b\u0001', 'a "b" \\c', [{ num: 12, gen: 0 }, { name: 'XYZ' }, 72, 700, null]]
+    const keys = [...dests.map((d) => JSON.stringify(d)), 'sec']
+    const followed: unknown[] = []
+    const layer = linkLayer(
+      {
+        page: 1,
+        wait: { rows: [], faces: [] },
+        members: [],
+        links: keys.map((dest, i) => [[10, 100 * i, 40, 100 * i + 10], { dest }]),
+      },
+      { width: 600, height: 800, convertToViewportPoint: (x: number, y: number) => [x, 800 - y] } as never,
+      { open: () => {}, follow: (d) => followed.push(d), unnamed: () => 'Link' },
+      null,
+    ) as HTMLElement
+    for (const a of layer.querySelectorAll<HTMLAnchorElement>('a.axt-link')) a.click()
+    expect(followed).toHaveLength(4)
+    expect(followed).toEqual(expect.arrayContaining([...dests, 'sec']))
+  })
 })
 
 const facesStub = {

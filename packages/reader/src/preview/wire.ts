@@ -21,6 +21,7 @@
 import { type Head, headNumberOf, type Part, type Placed, type Target, type Unit } from '@readarxiv/format'
 import { R } from '@readarxiv/ui'
 import type { Composer } from '../compose/composer.ts'
+import { destOf } from '../compose/links.ts'
 import type { Box } from '../compose/page.ts'
 import type { Panes, Side } from '../panes/panes.ts'
 import type { Clock } from '../stack/clock.ts'
@@ -65,16 +66,6 @@ export interface WireOptions {
   open(url: string): void
 }
 
-/** a destination's key (JSON of PDF.js's dest) read back to what the reader's one jump is given: a name, or an explicit array */
-const destValue = (key: string): string | unknown[] => {
-  try {
-    const d = JSON.parse(key)
-    if (typeof d === 'string' || Array.isArray(d)) return d
-  } catch {
-    /* as written */
-  }
-  return key
-}
 const overlap = (a: { left: number; top: number; right: number; bottom: number }, b: typeof a) =>
   Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
   Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
@@ -429,7 +420,7 @@ export function wirePreviews(o: WireOptions): Previews {
     dest: string
     keyboard: boolean
     origin: { side: Side; page: number; box: [number, number, number, number] } | null
-  }) => o.jump({ ...j, dest: destValue(j.dest) })
+  }) => o.jump({ ...j, dest: destOf(j.dest) })
   const hoverless = globalThis.matchMedia?.('(hover: none)') ?? null
   return createPreviews({
     root: o.root,

@@ -50,17 +50,16 @@ export interface LinkHooks {
   textUnder?(box: Box): string
 }
 
-/** a destination as the page carries it: a name, or an explicit one written as JSON */
-function destOf(dest: string): string | unknown[] {
-  if (dest.startsWith('[')) {
-    try {
-      const d = JSON.parse(dest)
-      if (Array.isArray(d)) return d
-    } catch {
-      /* a name */
-    }
+/** a destination as Link.to.dest writes it (JSON of PDF.js's dest) read back to what the reader's one jump is given: a name, or an
+ *  explicit array */
+export function destOf(dest: string): string | unknown[] {
+  try {
+    const d = JSON.parse(dest)
+    if (typeof d === 'string' || Array.isArray(d)) return d
+  } catch {
+    /* as written */
   }
-  return dest.startsWith('"') && dest.endsWith('"') ? dest.slice(1, -1) : dest
+  return dest
 }
 
 type TextItem = Extract<TextContent['items'][number], { str: string }>

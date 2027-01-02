@@ -15350,6 +15350,11 @@ the 1,016 papers the lab held that day 18 list more than one document, and 14 of
   memory, a run past its time). The first object of a later document handed out is the sign that they are all made, and what was
   kept is no end of that run any more. **A host without `spare` is given the first document alone, as before**, and no later one
   is compiled. The lab's runner is such a host (`lab/pdf/prepare-back/run.mjs`), so the lab's gates read the first alone.
+- **A link keeps to its own document.** Where two documents name a destination alike, arXiv's join ends the later one's name with
+  U+0001. `Link.to.dest` states a name as JSON, and the reader reads it back as JSON (`destOf`,
+  `packages/reader/src/compose/links.ts`, the previews' reading too). It had cut the quotes off and kept the escape, so such a link
+  on a translated page did nothing: 58 of the 205 links inside the paper on the supplements' pages, in 4 of the 12 papers below,
+  and none on a page of their bodies.
 
 **Why a prepare of its own, and no join of finished bundles.** A join afterwards has to move every page and member number in a
 part's flows, ties, links, groups and figures and in the add-on's groups, and misses one that is added later. With blank pages
@@ -15382,7 +15387,7 @@ and the rest of the prepare knows of one document.
   why they were not told.
 
 No version moves for it alone: §18.10's line of `PIPELINE_VERSION` 154 says why. The cases:
-`packages/engine/tests/later-documents.test.ts`.
+`packages/engine/tests/later-documents.test.ts`, and the link's in `packages/reader/tests/compose-parts.test.ts`.
 
 ## 19. The engine's contract
 
