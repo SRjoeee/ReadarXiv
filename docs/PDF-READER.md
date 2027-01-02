@@ -573,6 +573,25 @@ come. On a fine pointer the greyed segment stays, its tooltip saying why.
   bytes on average and 1,057 at most, 0.7% of all the 567 heads' bytes. It has a room of its own in the head, 2^16 characters a
   document (`outlineOf`), so that no paper loses its layer to its titles' formulas (§18.10, `BOUNDS.head`): a title that does not
   fit is left out whole, and waits for its part as under a head made before. None of the lab's papers comes near it.
+- **A title of a command or a formula alone is an entry too** (`\section{\sys}`, `\subsection{$G=SL_2$}`; `fix/bare-headings`,
+  2027-01-02). A unit has two letters of its source's at least, and such a title has none: 53 sections of 25 of the lab's 824
+  papers were missing. The source reader takes its whole argument as one text now (`source/latex-front.ts` flush), so that it is
+  marked at both ends as any title is, and keeps its pieces beside it (`printed`). Once the marks are compiled, what TeX printed
+  takes that text's place (`instrument/instrument.ts` printedOf): a command's own words and a formula's copy text where TeX set
+  the same letters and digits ("Vision Transformer (ViT)", where the class sets capitals), else the text of the glyphs between
+  the two marks. Where the page has no start mark (the title begins its paragraph) only the first of the two is taken. A title in
+  a branch TeX never took printed nothing, and is no entry. No translator reads such a title before the compile
+  (`sourceUnitsOf`: its text is TeX code until then); after it, it is asked as any heading, but formulas alone, a name or an
+  identifier are kept, as a table's cell is (§18.72). That judgement is for these titles alone: of titles at large it would
+  keep "RELATED WORK". The 53 have their number, page, level and place.
+  Known limits, each from a paper made to show it but the second. Words that TeX's letters cannot tell apart are taken as the
+  source writes them: `$x\not=y$` reads "x=y". A superscript a command sets is lost ("AIDE²" reads "AIDE2", 2609.26457v1). A
+  sentence printed by a command in a class that sets capitals is taken for an identifier and kept. A command that looks at the
+  token after it otherwise than by `\xspace` can find our mark there (one that asks whether the class adds a full stop sets
+  two); one that ends the page, or a `\section` of the paper's own that boxes the number before the title's paragraph begins,
+  leaves the entry without its words or with the number among them; one given fewer arguments than it takes has our mark for its
+  last, and the title is no entry, as before; and a title that ends in a space of its own can take a line more in a narrow column
+  of our copy. What our copy prints so is in no page a reader sees: that is arXiv's own.
 - **Nothing is marked as the section being read** (2026-11-26: 「选中状态是跟随页面滑动的，这个跟随效果我们可以去掉，也不需要一直保持选中状态，用户点击直接跳转就可以了」):
   a row is one link, named by its number, its translation and its original in that order, each title in its own `lang`
   (WCAG 2.5.3, 3.1.2), and jumps both sides to the heading; hover and the focus ring alone. The reader no longer tracks the
@@ -5703,6 +5722,15 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   And a fifth (`fix/contents-whole-at-open`, on the fourth), which shares it for the same reason: the head states what each
   element of an outline entry's title prints (`texts`, §6.3): optional, a reader made before strips it, so FORMAT stays 1, and no
   marked TeX, unit, part or add-on moves with it. Of the 793 papers 465 state it, and only their heads differ.
+  And a sixth (`fix/bare-headings`, on the fifth), which shares it for the same reason: a title of a command or a formula alone is
+  a unit (§6.3), 53 in 25 of 824 papers, and the group of TeX's `\lowercase` is text, which moves the source units of three
+  (2312.01340v2's six titles, each asked once more, whole; an `\expandafter` beside it is read as before). Here the marked TeX
+  moves, the digest of the compile's code with it, and every paper is compiled again, once: a mark at each end of such a title,
+  a heading's mark in a control sequence's name (§18.111), `\xspace` before one (§18.34), a mark in a branch of `\mathchoice`
+  (§18.12). Over 94 papers compiled by both, 34 with every such paper among them and 60 drawn by lot: the contents gain the
+  53 and no other entry moves but 2312.01340v2's VI, which is whole; the 60 papers' units, parts and contents are the same; and
+  each of the 699,212 glyphs of our copies' 2,480 pages stands where it stood.
+  Today's engine sets the same marks and reads none of the rest: its two bundles hold no byte of `source/latex-front.ts`.
 - 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, on rebuild/v2 at
   18c759e20), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays.
   Units (§18.73): no source unit's cut, number or text moves; in the rebuilt engine a heading a macro of the paper's sets
@@ -6227,7 +6255,10 @@ NiceTabular) has each column's template end in `\axt@te{<class>}`, wrapped at `b
 and `\@classz` the packages left. A cell's start mark defines its unit's index in its own alignment entry's group, carried
 out through the groups around the mark (the paper's braces, a template's `\begingroup`, colortbl's box, a p column's `\vtop`)
 by `\aftergroup` up to the innermost entry and never past it; the template's end writes `AXT-CELL <i> <class>` only where
-that index is defined at its own group level, so a cell of a tabular inside a cell never writes the outer cell's. A cell's
+that index is defined at its own group level, so a cell of a tabular inside a cell never writes the outer cell's. In a branch of
+`\mathchoice` (group type 13: amsmath's `\text` in a column of formulas) a mark defines its index and carries it nowhere: TeX
+reads the next branch's brace right after, and with a token of ours there it stopped (2027-01-02: a paper made to show it,
+words in bold in such a column, had 7 cells read, and has all 48). `\discretionary`'s branches (type 10) are left as they were. A cell's
 end mark writes `AXT-ALIGN` as any unit's does (named `t<i>`, which today's reader passes over): a p, m or b cell's lines are
 its paragraph's (`>{\centering\arraybackslash}p`, tabularx's X, tblr's cells), and an m or a b cell's class is where TeX stands
 those lines in its row, which the part states (`Placed.stand`, §18.92). The engine (`marks/channels.ts` `readAlign`)
@@ -7720,10 +7751,10 @@ states, for each, what TeX knows (layout/marks.mjs POINTS_TEX); one move of the 
   What a point in the text could change is left as it was, each found by a page that moved: `\label` first in the text
   (`\caption{\label{f} Text`, 244 of the 5,676 captions written in the sources of 465 papers) takes out the space after it
   where a space stands before it, which a point between the two hid (2509.01408v1: a space more, a line broken elsewhere);
-  `\xspace` last in it looks at the token after it, and looks past the end's macro at the one it would have met (made a token
-  it adds no space before, a caption of a class that measures `\hbox{#1: #2}` lost the space the original has), its words kept
-  out of the hook's conditional: where the package is not loaded TeX skips that branch, counting the conditionals in it by what
-  each token means, and `\@let@token` means what the preamble looked ahead at last, an `\else` after amsthm's `\newtheorem`
+  `\xspace` last in it looks at the token after it, and looks past the end's macro, as past a heading's mark (§6.3), at the one
+  it would have met (made a token it adds no space before, a caption of a class that measures `\hbox{#1: #2}` lost the space the
+  original has), its words kept out of the hook's conditional: where the package is not loaded TeX skips that branch, counting the
+  conditionals in it by what each token means, and `\@let@token` means what the preamble looked ahead at last, an `\else` after amsthm's `\newtheorem`
   (two errors more in the marked compile), a `\fi` (three) or an `\if` (no PDF at all); and a maker
   that leaves its separator out of a caption with no text asks that of the text's tokens, caption.sty by `\caption@if@empty`,
   amsart by what stands after the first: an empty text is handed on with no point in it. Whether it is empty is asked of its
@@ -13032,7 +13063,10 @@ expansion took off (all in this section's last item), and the rest are the holes
   alone: TeX resumes the paragraph after `$$` by reading one token with expansion and dropping a space, and a placeholder's
   closing mark there expands to nothing; a first form that sent every name through `\lowercase` (a step that does not expand)
   left that space to be set, the line after such a display a space to the right (one paper of the lab's 245, 299 text items
-  on 15 pages; a red test now holds the case). What a file holds of our marks is as before, byte for byte: a caption's own
+  on 15 pages; a red test now holds the case). And in the name of a control sequence a heading's mark is nothing (`\ifincsname`,
+  2027-01-02): a class or a paper that keeps a heading's number by its title (`\csname sec:#1\endcsname`) had our command in the
+  name, TeX's error there, and every paragraph after it untranslated, a title of plain words as one of a command. None of the
+  lab's papers does it; in three the mark of another kind stands in such a name, and those are as they were. What a file holds of our marks is as before, byte for byte: a caption's own
   `\axtmark` and `\axtend` in its list entry's text, a babel name's marks
   (`NAME_MARK_FILE`), an author's call (`\axtcall`), and the gated marks a package writes unexpanded into a list entry's text
   (thmtools' list of theorems, a caption's colour); `\index` reads its own argument verbatim (`\@sanitize`). A package that
