@@ -55,8 +55,8 @@ const part = (m: Placed): Part => ({
 const row: Row = { id, ok: true, by: 'test', content: [{ t: 'text', s: 'Die Ergebnisse der Modelle.' }] }
 const rows: Rows = { get: (k) => (k === id ? row : undefined), done: true }
 /** what the caption's laid lines draw as text, in order */
-const drawn = (m: Placed) => {
-  const [laid] = layPage(part(m), rows, rules, metrics()).members
+const drawn = (m: Placed, to = rules) => {
+  const [laid] = layPage(part(m), rows, to, metrics()).members
   expect(laid!.state).toBe('laid')
   return laid!.lines
     .flatMap((l) => l[3])
@@ -82,6 +82,24 @@ describe('a caption’s label drawn by its float’s type (Label.float)', () => 
   it('reads a label of a part that states no type by its spelling, as before', () => {
     expect(drawn(caption(['Table', '2', ':']))).toMatch(/^Tabelle 2:/)
     expect(drawn(caption(['Table', 'A1', ':']))).not.toMatch(/Tabelle/)
+  })
+})
+
+describe('a label’s name in the target, whatever unit carries it', () => {
+  const on = (kind: Placed['kind'], ...parts: [string, string?, string?]): Placed => {
+    const m = caption(parts)
+    return { ...m, kind, label: { ...m.label!, kind: 'head' } }
+  }
+  it('names a theorem’s head that is the label of a paragraph as it does a theorem’s', () => {
+    for (const kind of ['theorem', 'heading', 'para', 'footnote'] as const)
+      expect(drawn(on(kind, 'Theorem', '2', '.')), kind).toMatch(/^Satz 2\./)
+  })
+  it('names an appendix’s and a proof’s head, which no theorem dictionary holds, in babel’s word, in capitals where printed so', () => {
+    expect(drawn(on('heading', 'Appendix', 'A', ':'))).toMatch(/^Anhang A:/)
+    expect(drawn(on('heading', 'APPENDIX', 'B'))).toMatch(/^ANHANG B/)
+    const ja = rulesFor('ja')
+    expect(drawn(on('heading', 'Appendix', 'A'), ja)).toMatch(/^\u4ed8\u9332 ?A/)
+    expect(drawn(on('theorem', 'Proof', undefined, '.'), ja)).toMatch(/^\u8a3c\u660e/)
   })
 })
 

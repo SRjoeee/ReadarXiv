@@ -22,13 +22,15 @@ export function ownRowOf(m: Placed, rows: Rows, leave: ReadonlySet<string>): str
   return m.text
 }
 
-/** whether member `m`'s facts can draw one of its paper's own names (Part.paper.names, §19.14): a theorem's or a heading's head
- *  name (Label.name, which U.label names in the target, the paper's word where the rules have none), or an element whose source
+/** whether member `m`'s facts can draw one of its paper's own names (`names`, Part.paper.names, §19.14): a label whose name
+ *  is one of them, with the stop it may end in or without (Label.name, which U.label names in the target, the paper's word
+ *  where the rules have none; a caption's is its float's), or an element whose source
  *  a cross-referencing package generates or a citation's note (U.rename's sources, renamedBy, over each element's source as the
  *  part states it, srcOfEl). The one test of which members a page waits for its paper's names for (waitOf) and which members'
  *  reading is given them at all (lay/entry.ts): no other member reads a name's row */
-export function drawsName(m: Placed): boolean {
-  if ((m.kind === 'theorem' || m.kind === 'heading') && m.label?.name) return true
+export function drawsName(m: Placed, names: Part['paper']['names']): boolean {
+  const name = m.kind === 'caption' ? undefined : m.label?.name?.[0]
+  if (name && names?.some(([w]) => w === name || w === `${name}.`)) return true
   return (m.els ?? []).some(([id, e]) => renamedBy(srcOfEl(id, e)))
 }
 
@@ -56,7 +58,7 @@ export function waitOf(
       // (a unit naming a person of the block elsewhere, with the names shown: its variant's row and the block's, named.ts)
       for (const id of namedWaits(part, own, leave)) need(id)
       // (a member that can draw one of the paper's own names: every name of its paper)
-      if (drawsName(m)) for (const [, id] of part.paper.names ?? []) need(id)
+      if (drawsName(m, part.paper.names)) for (const [, id] of part.paper.names ?? []) need(id)
     }
   return out
 }

@@ -48,7 +48,6 @@ export type HeadParts = { name?: Glyph; num?: Glyph; punct?: Glyph; whole: boole
 export type LabelInput = {
   label: UnitLabel | undefined
   head: HeadParts | null
-  kind: string
   /** the reader draws labels anew */
   labels: boolean
   relabels: boolean
@@ -163,10 +162,7 @@ export function headLabelInTarget(
 /** U.label: the unit's label in the target where the reader draws it anew, and the label it is laid with */
 export function label(i: LabelInput): Labelled {
   const relabel = i.labels && i.relabels ? labelInTarget(i.label, i.words, i.captions, i.to) : null
-  const read =
-    !relabel && i.labels && i.relabels && (i.kind === 'theorem' || i.kind === 'heading') && i.head?.name
-      ? headLabelInTarget(i.head, i.heads, i.names)
-      : null
+  const read = !relabel && i.labels && i.relabels && i.head?.name ? headLabelInTarget(i.head, i.heads, i.names) : null
   const head = read
     ? { ...read, chars: [i.head!.name, i.head!.num, i.head!.punct].filter((c): c is Glyph => !!c) }
     : null

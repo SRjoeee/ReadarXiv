@@ -75,6 +75,16 @@ export class NoRules extends Error {
   }
 }
 
+/** babel's names as a head prints them, which no theorem dictionary holds: an appendix's ("Appendix A", a class's "APPENDIX A")
+ *  and a proof's */
+const babelHeads = (labels: Readonly<Record<string, string>>, target: Lang) =>
+  Object.fromEntries(
+    ['Appendix', 'Proof'].flatMap((name) => {
+      const word = labels[name.toLowerCase()]
+      return word ? [[name, word] as const, [name.toUpperCase(), word.toLocaleUpperCase(target)] as const] : []
+    }),
+  )
+
 const copy = <T>(v: T): T => (v !== null && typeof v === 'object' ? structuredClone(v) : v)
 
 /** the rule set resolved for one target: the params, the labels, the patterns' languages, the CJK faces */
@@ -116,7 +126,7 @@ export function rulesFor(target: Lang, choices: Choices = {}, hyph: Readonly<Rec
     script: r.script as Script,
     set: past === undefined ? r.params : { ...r.params, pastFoot: past },
     labels: r.labels,
-    heads: Object.hasOwn(HEADS, target) ? { ...HEADS[target] } : null,
+    heads: Object.hasOwn(HEADS, target) ? { ...babelHeads(r.labels, target), ...HEADS[target] } : null,
     refs: refsFor(target),
     patterns: r.patterns,
     hyph,

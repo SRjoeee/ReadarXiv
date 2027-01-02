@@ -130,10 +130,12 @@ function read1(line: string, { of = never, turned = '', label = 0, own = {}, poi
     const part = read('part', o.bytes)
     const outside = part.flows[0]![0]!.els?.some(([, e]) => e.keep)
     const [laid] = layPage(part, rows, rulesFor('de'), metrics).members
+    // (its label's own ink, off the page where the label is drawn anew)
+    const LABEL_OFF = 4
     return {
       state: laid!.state,
       lines: laid!.lines.map((l) => l[3].map((item) => ('s' in item ? item.s : '')).join('').trim()),
-      standing: (outside ? line.slice(0, label) : '') + (aside.every((g) => g === null) ? turned : ''),
+      standing: (outside && !(laid!.off & LABEL_OFF) ? line.slice(0, label) : '') + (aside.every((g) => g === null) ? turned : ''),
     }
   }
   // (the page has no part: it stays arXiv's, whole)
@@ -148,8 +150,12 @@ describe('a macro’s word stands on the page as often as arXiv’s sets it', ()
     expect(read1(`We ${REST}`)).toEqual({ state: 'laid', lines: ['Wir stimmen zu.'], standing: '' })
   })
   it('set before the paragraph’s start, as its label: it stands there, and the translation does not print it again', () => {
+    const of = para([1, REST], { 1: 'Basis.' }, [1, ' stimmen zu.'])
+    expect(read1(`Basis.${REST}`, { of, label: 6 })).toEqual({ state: 'laid', lines: ['stimmen zu.'], standing: 'Basis.' })
+  })
+  it('set before the paragraph’s start, a label the target has a word for: that word once, the original’s ink off the page', () => {
     const of = para([1, REST], { 1: 'Proof.' }, [1, ' stimmen zu.'])
-    expect(read1(`Proof.${REST}`, { of, label: 6 })).toEqual({ state: 'laid', lines: ['stimmen zu.'], standing: 'Proof.' })
+    expect(read1(`Proof.${REST}`, { of, label: 6 })).toEqual({ state: 'laid', lines: ['Beweis. stimmen zu.'], standing: '' })
   })
   it('set in the line: the translation prints it, in the place of the original’s', () => {
     expect(read1(`We never${REST}`)).toEqual({ state: 'laid', lines: ['Wir never stimmen zu.'], standing: '' })

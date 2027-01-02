@@ -147,9 +147,10 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
     }
   })
   it("waits for the paper's own names where a member can draw one, and no page reads a name it does not wait for (§19.14)", () => {
-    // (a paper naming its own "Hypothesis" (Part.paper.names): a heading whose head name is it, a paragraph with a cleveref
-    // reference, and a plain paragraph. A page holding either of the first two waits for every name of its paper and reads
-    // only what its members ask; a page of the plain one alone waits for none and reads none)
+    // (a paper naming its own "Hypothesis" (Part.paper.names): a heading and a paragraph whose label's name is it, a paragraph
+    // with a cleveref reference, and a plain paragraph. A page holding any of the first three waits for every name of its paper
+    // and reads only what its members ask; a page of the plain one alone waits for none and reads none, nor does one of a label
+    // of another name (a list's "(a)", a heading the packages name), nor a caption's, whose name is its float's)
     const [h, r, q, n1, n2] = ['6', '7', '8', '9', 'a'].map((c) => c.repeat(64))
     const head = member({
       ord: 0,
@@ -161,6 +162,10 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
         style: { role: 'serif', size: 10 },
       } as Placed['label'],
     })
+    const para: Placed = { ...head, kind: 'para' }
+    const caption: Placed = { ...head, kind: 'caption' }
+    const item: Placed = { ...para, label: { ...head.label!, name: ['a', head.label!.ink] } }
+    const theorem: Placed = { ...head, label: { ...head.label!, name: ['Theorem', head.label!.ink] } }
     const ref = member({
       ord: 1,
       text: r!,
@@ -203,6 +208,10 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
         [ref, plain],
         [r, n1, n2, q],
       ],
+      [[para], [h, n1, n2]],
+      [[caption], [h]],
+      [[item], [h]],
+      [[theorem], [h]],
       [[plain], [q]],
     ] as [Placed[], string[]][]) {
       const pt = pageOf(ms)
@@ -213,6 +222,9 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
         expect([...reads].filter((x) => !waited.includes(x))).toEqual([])
       }
     }
+    // (the paragraph's label drawn in the paper's own word)
+    const [named] = layPage(pageOf([para]), rows(true), rules, metrics()).members
+    expect(named!.lines[0]![3].map((it) => ('face' in it ? it.s : '')).join('')).toMatch(/^Hypothese /)
     // (the plain page alone reads no name)
     reads.clear()
     layPage(pageOf([plain]), rows(true), rules, metrics())
