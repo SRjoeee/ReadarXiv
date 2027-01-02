@@ -70,7 +70,7 @@ describe("the head's bound", () => {
   })
   it('writes it with a formula of 200 characters in every title, and the two heads of a paper and its supplement as one', () => {
     // (three bytes a character: with no room of their own these texts alone were 12 MB, and the paper had no layer at all)
-    const texts = textsOf(Array(2 * PAGES_MAX).fill('式'.repeat(200)))
+    const texts = textsOf(Array(2 * PAGES_MAX).fill('\u5f0f'.repeat(200)))
     const h = headOf({ pages: PAGES_MAX, originalBytes: 256 * 1024 * 1024, units: 64, headings: 2 * PAGES_MAX, texts })
     expect(() => write('head', h)).not.toThrow()
     const supplement = { ...headOf({ pages: 1, originalBytes: 1, units: 64, headings: 0 }), texts }
