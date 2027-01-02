@@ -539,6 +539,20 @@ come. On a fine pointer the greyed segment stays, its tooltip saying why.
   head of the lab's 322 papers is 26,920 bytes, 2,063 of them numbers (`packages/engine/tests/head-bound.test.ts`). A heading TeX set no number for (a starred section, the references) has an empty column, its
   titles on its level's edge. Each level's column is as wide as its widest number as drawn (`Outline.tsx` measures it once
   the entries or the faces change), so that a level's titles share one edge; a level with no number has no column.
+- **Three forms of a printed number** were lost on the way to the contents until `fix/heading-numbers-printed` (2027-01-02), the
+  third of them told as another number. Counters joined by stops with no digit among them ("IV.A", "A.ii"): a name to the
+  label's reading, as "IV." alone is, and a number to the contents now, as that is. A number with a letter before it ("S7.",
+  "A3.1.", a supplement's or an appendix's sections): no label's form, so it stayed the original's ink before the translated
+  title and the entry had none; a heading's label takes the letter now (§19.9). The number of a title whose first letter has an
+  accent ("Étale"): "2.1" was told as "21" (§18.109). Over 793 papers of one document, read again from kept compiles beside the
+  same engine without the change, 15 gain 114 numbers and one has its two right; two more have a mark beside an accented letter
+  right, a list item's stop and an author's superscript (§18.109). The other 775 are the same to the byte, no entry is lost,
+  none has other words, another level or page, and no unit moves. Of the papers whose supplement is a later document
+  (§18.142) two gain 22 more. In two papers that print "Appendix S1." the number was the word's own ("Appendix", a name of
+  babel's) and is the heading's now, as it is in the papers that print "Appendix A.".
+- Known limits of the number. A number after two letters or more ("EC.1", an e-companion's) is no label's form, and its entry
+  has none. Nor has a heading that opens with a command of the paper's own, or a formula, right after a lettered number: the two
+  are parted there by the form every unit's label has (`own/own.ts`), which takes no letter; none of the 567 papers shows one.
 - **The translated title** wraps to two lines at most, then an ellipsis; **the original** one line, an ellipsis
   (「译文最多两行，原文一行」), whole in the tooltip to the right and in the link's name. A heading not yet translated shows its
   original once, in the translation's place, in the paper's `lang`; so does one whose translation is its original's text.
@@ -5667,6 +5681,10 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   same to the byte; one of several gains units after its own, no id and no number of the first document's moves, and a host makes
   it again as it makes any paper again for a new engine. The marks are as they were, and so is every stored compile. LAYOUT 53,
   TRANSLATE_VERSION 11, REMOVAL 26 and FORMAT 1 stay.
+  And a fourth (`fix/heading-numbers-printed`, on the third), which shares it for the same reason: a heading's printed number is
+  its label's in three forms it was not (§6.3). No unit, no wire and no marked TeX moves: of a paper that prints such a number,
+  or a label before a letter with an accent (§18.109), the parts of those pages, the add-on and the head are others, and every
+  other paper's objects are the same to the byte.
 - 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, on rebuild/v2 at
   18c759e20), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays.
   Units (§18.73): no source unit's cut, number or text moves; in the rebuilt engine a heading a macro of the paper's sets
@@ -12793,6 +12811,13 @@ paragraph's start (`q<n>`, LaTeX's para/begin, which runs before `\everypar` set
 point being another paragraph's. TeX keeps two lines' boxes apart by `\lineskip` at least, so no glyph of the line above or
 below meets the line's extent. A caption's label stays TeX's call's, read on any line (§18.34).
 
+(2027-01-02, `fix/heading-numbers-printed`.) The first glyph may be an accent: TeX sets one before its letter, raised where the
+letter is a capital ("Étale" in OT1), and no other glyph of the line shares its baseline. The extent was the accent's own then,
+above the line, and a label's low glyphs met it in part: of "2.1" the stop was left out, and the label read "21". The line is
+measured from the letter now (`lineExtentOf`'s `ACCENT`: a mark, or its spacing clone). Of 793 papers it moves three: two
+headings' numbers (2608.01567v1), a list item's "3." whose stop had stayed the original's (2211.09619v8), and the "21," set after
+an author's name, the name's now and not the next author's, whose first letter has the accent (1907.10121v1).
+
 - **Reach**, over the lab's 245 papers: besides 2604.10456v1's first institute, 5 units' labels or lead moved, each drawn
   before and after: a "*" acmart sets after an author's name in that name's paragraph, read by the band as the next author's
   label across the row, is no label (the paragraph bound) and the trail of the name it follows (2608.03063v1, two); the "."
@@ -17247,7 +17272,8 @@ staging). LAYOUT stays 16: the layout file does not change; the base PDF's bytes
   or an item's mark, maybe a caption's, a section's or a theorem's name before it, the number after a name maybe with a letter
   before it, a supplement's or an appendix's "Table S3:", "Figure A1" (REMOVAL 10: 2610.21924's fifteen and 2610.16663's ten
   centred captions were drawn left, their labels kept and their text centred apart; a letter and a number alone, "A100", are
-  no label), in brackets or with a stop, a dash or a bar after it) or empty; a theorem's note (a unit the front end read in a
+  no label, but before a heading, whose number a supplement or an appendix counts so, "S7.", "A3.1."), in brackets or with a
+  stop, a dash or a bar after it) or empty; a theorem's note (a unit the front end read in a
   head's brackets, `bracketed`) may end it in the bracket its head opens the note with ("Definition 5.1 ("), and the head's
   joint after the babel name that leads its unit, its punctuation alone (amsthm's "." after "Proof", IEEEtran's "—" after
   "Abstract"), is a label too (REMOVAL 11, §19.11: both were left the original's ink, their names English); so is a head of a
