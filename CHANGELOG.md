@@ -4,6 +4,9 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 
 ## Unreleased
 
+- Fixed: in the PDF reader, the word a paper prints before its list of keywords, such as “Keywords:” or “Index Terms”, is translated as the list is. It had stayed in the original language in front of it.
+- Fixed: in the PDF reader, “Appendix A” at the head of an appendix is set in your language, and so is the name of a theorem or a proof in the papers where it had stayed in the original.
+- Fixed: in the PDF reader, a figure that a paper numbers under a name of its own, such as “SuppFigure 1”, keeps that name. It had been set as “Figure 1” in your language, like the paper's first figure.
 - Fixed: in the PDF reader, a heading at the start of a paragraph, or the caption of a figure or a table, that the paper sets with a command of its own is translated. It had stayed in the original language beside its translated paragraph.
 - Fixed: in the PDF reader, a paper whose abstract opens with an empty paragraph in its source gets its full translation. Our copy of such a paper had set the abstract one line lower than the paper's own PDF, which could make the copy a page longer than the original, and the full translation was then refused.
 - Fixed: in the PDF reader, a paragraph that opens with a command of the paper's own, such as a method's name, is no longer left in the original where it runs on into the next column over the authors' note. The space after such a name is kept, and a name that runs over the end of a line is kept whole. And a caption's "Fig. 1.—", as older papers print it, is set in your language as other captions' are.
