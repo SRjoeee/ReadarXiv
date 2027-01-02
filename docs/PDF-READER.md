@@ -574,6 +574,15 @@ come. On a fine pointer the greyed segment stays, its tooltip saying why.
   2026-11-13, 2608.25210v2's 25 headings were 50 entries, the view counted 600 units where the head's count 336 (§6.6), and
   the source's object was fetched with the head's. The view's count, the units the paper keeps, the rows made here and their context
   (the paper's abstract) read the same units, each once.
+- **The entries stand in the order the paper sets them**, by their members' ords. A title that stands twice ("Setup" in two
+  sections) is one unit of two members, its rows and words one; it has an entry at each place, each with its own number, page
+  and place to jump to. A heading located nowhere stays after the one before it, at that one's first place. Until 2027-01-02
+  every place of such a title was listed at its first, so that "B.1.2 Self-supervision" of page 14 stood between 4.6 and 5
+  (2010.11929v2). Over the 567 papers the lab held whole bundles of that day (10,925 entries) 90 list a title twice; 78 of
+  them were in another order than the paper's, 75 with their pages going back. None is since, no entry gained, lost or said
+  otherwise, and the 477 others are entry for entry as they were. Such a title's entries share the level of its first place,
+  as they did ("6.2 Gauge cochains" at the third level, 1.2.2's: 2608.01567v1): at least 18 titles of 11 papers, by the dots
+  of their numbers.
 
 ### 6.4 The page pills
 
