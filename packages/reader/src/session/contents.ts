@@ -1,12 +1,13 @@
 // The contents (docs/PDF-READER.md §6.3):
-// the paper's headings as its units name them (kind `heading`, their `depth` the sectioning command's), the title left out, a
-// tree of three levels at most ranked among the depths the paper uses (an article's sections are 1, a thesis's chapters 1 and
-// its sections 2); a heading with no depth (a \paragraph) is not in the contents once any has one. Each is at its member's first
-// line once a part places it, else at the page the head's outline gives it (the located headings, by member), else at the page
-// the original's own outline gives a heading of its title (matched in order), else at none; titled by its row once taken, else by
-// its source; in either, each element as its copy text (the part's), never its TeX source; numbered by its label as the part that
-// places it states it (none until then, none where TeX set none). Pure: the reader tells it what comes and asks it what to
-// show. No heading is told as the one being read: the contents mark none (§6.3).
+// the paper's headings as its units name them (kind `heading`, their `depth` the sectioning command's), the title left out, in
+// the order the paper sets them, a title that stands twice at each of its places; a tree of three levels at most ranked among
+// the depths the paper uses (an article's sections are 1, a thesis's chapters 1 and its sections 2); a heading with no depth (a
+// \paragraph) is not in the contents once any has one. Each is at its member's first line once a part places it, else at the
+// page the head's outline gives it (the located headings, by member), else at the page the original's own outline gives a
+// heading of its title (matched in order), else at none; titled by its row once taken, else by its source; in either, each
+// element as its copy text (the part's), never its TeX source; numbered by its label as the part that places it states it (none
+// until then, none where TeX set none). Pure: the reader tells it what comes and asks it what to show. No heading is told as
+// the one being read: the contents mark none (§6.3).
 import {
   type El,
   type Head,
@@ -140,14 +141,19 @@ export function createContents(units: readonly Unit[], head: Pick<Head, 'outline
   const at = new Map<string, [number, number][]>()
   for (const [ord, page, id] of head.outline ?? []) (at.get(id) ?? at.set(id, []).get(id))?.push([ord, page])
   for (const l of at.values()) l.sort((a, b) => a[0] - b[0])
-  const headings: Heading[] = []
+  // (by where each `stands`, its member's ord: a title that stands twice is one unit of two members; a heading located nowhere
+  // stays after the one before it, at that one's first place)
+  const found: (Omit<Heading, 'id'> & { stands: number })[] = []
+  let stands = -1
   for (const u of listedOf(units)) {
     const src = plainOf(u.content)
     const occurs = at.get(u.id) ?? []
     const base = { unit: u, src, ...(u.depth === undefined ? {} : { depth: u.depth }) }
-    if (!occurs.length) headings.push({ id: headings.length, ...base, ord: null, page: null })
-    for (const [ord, page] of occurs) headings.push({ id: headings.length, ...base, ord, page })
+    if (!occurs.length) found.push({ ...base, ord: null, page: null, stands })
+    for (const [ord, page] of occurs) found.push({ ...base, ord, page, stands: ord })
+    stands = occurs[0]?.[0] ?? stands
   }
+  const headings: Heading[] = found.sort((a, b) => a.stands - b.stands).map((h, id) => ({ ...h, id }))
   const depths = depthsOf(headings)
   const byOrd = new Map<number, Heading>()
   for (const h of headings) if (h.ord !== null) byOrd.set(h.ord, h)

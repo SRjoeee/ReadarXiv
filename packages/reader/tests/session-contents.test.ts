@@ -215,3 +215,114 @@ describe('the contents: the review of round 2 into main (#676)', () => {
     expect(c.firstRect(2)).toEqual([2, 140, 400, 152, 460])
   })
 })
+
+describe('the contents: a title that stands twice is one unit of two members', () => {
+  // (the paper: 1 Experiments, 1.1 Setup; 2 Ablations, 2.1 Setup; 3 Conclusion. A unit's id is its text's, so that the two
+  // "Setup" are one unit, told where it first stands)
+  const PAPER: Unit[] = [
+    unit('2', 'abstract', 'We study things.'),
+    unit('a', 'heading', 'Experiments', 1),
+    unit('b', 'heading', 'Setup', 2),
+    unit('c', 'heading', 'Ablations', 1),
+    unit('d', 'heading', 'Conclusion', 1),
+  ]
+  const at = (...o: [number, number, string][]) =>
+    ({ outline: o.map(([ord, page, c]) => [ord, page, id(c)]) }) as typeof HEAD
+  const rows = (c: ReturnType<typeof createContents>) => c.entries().map((e) => `${e.level} ${e.original} p${e.page}`)
+  const TWICE = at([4, 2, 'a'], [5, 2, 'b'], [20, 6, 'c'], [21, 6, 'b'], [40, 9, 'd'])
+
+  it('lists each in its own section', () => {
+    const c = createContents(PAPER, TWICE)
+    expect(rows(c)).toEqual(['1 Experiments p2', '2 Setup p2', '1 Ablations p6', '2 Setup p6', '1 Conclusion p9'])
+    // (each entry's id its place in the list, by which the reader asks for it again)
+    expect(c.entries().map((e) => e.id)).toEqual([0, 1, 2, 3, 4])
+    expect(c.entries().map((e) => c.ordOf(e.id))).toEqual([4, 5, 20, 21, 40])
+  })
+  it('gives each its own number, rectangle and page, and both the one translation', () => {
+    const c = createContents(PAPER, {
+      ...TWICE,
+      numbers: [
+        [5, '1.1'],
+        [21, '2.1'],
+      ],
+    })
+    expect(c.entries().map((e) => e.number)).toEqual([null, '1.1', null, '2.1', null])
+    expect(c.place([placed(21, [6, 0, 72, 300, 500, 512, 498, 72, 300, 0])])).toBe(true)
+    expect(c.firstRect(1)).toBeNull()
+    expect(c.firstRect(3)).toEqual([6, 72, 498, 300, 512])
+    expect(c.place([placed(5, [2, 0, 72, 300, 700, 712, 698, 72, 300, 0])])).toBe(true)
+    expect(c.firstRect(1)).toEqual([2, 72, 698, 300, 712])
+    expect(c.take([row('b', 'Aufbau')])).toBe(true)
+    expect(c.entries().map((e) => e.title)).toEqual(['Experiments', 'Aufbau', 'Ablations', 'Aufbau', 'Conclusion'])
+  })
+  it('lists the last heading last where its title stood before', () => {
+    const c = createContents(PAPER.slice(0, 4), at([4, 2, 'a'], [5, 2, 'b'], [20, 6, 'c'], [21, 6, 'b']))
+    expect(rows(c)).toEqual(['1 Experiments p2', '2 Setup p2', '1 Ablations p6', '2 Setup p6'])
+  })
+  it('lists one written with two levels at the level its unit has: both, or neither where it has none', () => {
+    // (a \subsection and a \paragraph of one title: one unit, its depth the first's)
+    expect(rows(createContents(PAPER, TWICE)).filter((r) => r.includes('Setup'))).toEqual(['2 Setup p2', '2 Setup p6'])
+    const first = PAPER.map((u) => (u.id === id('b') ? unit('b', 'heading', 'Setup') : u))
+    expect(rows(createContents(first, TWICE))).toEqual(['1 Experiments p2', '1 Ablations p6', '1 Conclusion p9'])
+    // (a paper whose headings have no depth at all: flat, every one in its place)
+    const flat = PAPER.map(({ depth: _d, ...u }) => u as Unit)
+    expect(rows(createContents(flat, TWICE))).toEqual([
+      '1 Experiments p2',
+      '1 Setup p2',
+      '1 Ablations p6',
+      '1 Setup p6',
+      '1 Conclusion p9',
+    ])
+  })
+  it('leaves a heading located nowhere after the one before it, the first place of one that stands twice', () => {
+    const nowhere = (after: string, s: string, depth: number) =>
+      PAPER.flatMap((u) => (u.id === id(after) ? [u, unit('e', 'heading', s, depth)] : [u]))
+    expect(rows(createContents(nowhere('b', 'Data', 2), TWICE))).toEqual([
+      '1 Experiments p2',
+      '2 Setup p2',
+      '2 Data pnull',
+      '1 Ablations p6',
+      '2 Setup p6',
+      '1 Conclusion p9',
+    ])
+    expect(rows(createContents(nowhere('c', 'Seeds', 2), TWICE))).toEqual([
+      '1 Experiments p2',
+      '2 Setup p2',
+      '1 Ablations p6',
+      '2 Seeds pnull',
+      '2 Setup p6',
+      '1 Conclusion p9',
+    ])
+    // (two in a row, and one before every heading that is located)
+    const two = [PAPER[0]!, unit('e', 'heading', 'Overview', 1), unit('f', 'heading', 'Scope', 2), ...PAPER.slice(1)]
+    expect(rows(createContents(two, TWICE)).slice(0, 3)).toEqual([
+      '1 Overview pnull',
+      '2 Scope pnull',
+      '1 Experiments p2',
+    ])
+  })
+  it("matches the original's own outline to each in turn", async () => {
+    // (Seeds located nowhere, between the two: matched in order, the second Setup had taken the outline past it)
+    const doc: OutlineDoc = {
+      getOutline: async () =>
+        ['Experiments', 'Setup', 'Ablations', 'Seeds', 'Setup', 'Conclusion'].map((title, i) => ({ title, dest: [i] })),
+      getDestination: async () => null,
+      getPageIndex: async () => 0,
+    }
+    const c = createContents([...PAPER.slice(0, 4), unit('e', 'heading', 'Seeds', 2), PAPER[4]!], TWICE)
+    expect(await c.outline(doc)).toBe(true)
+    expect(c.entries().find((e) => e.original === 'Seeds')?.page).toBe(4)
+  })
+  it('is as it was where no title stands twice', () => {
+    expect(
+      createContents(UNITS, HEAD)
+        .entries()
+        .map((e) => [e.id, e.original, e.level, e.page]),
+    ).toEqual([
+      [0, '1 Introduction', 1, 1],
+      [1, '1.1 Setup', 2, null],
+      [2, '2 Method', 1, 2],
+      [3, '2.1.1 Deep', 3, null],
+    ])
+  })
+})
