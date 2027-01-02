@@ -5122,8 +5122,10 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'152'`: one brace group that is all an `abstract` nothing defines anew holds is
-the abstract, not its argument, §18.140; 151 what TeX set after an author's name is one sequence, its glyphs and the
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'153'`: a caption states where its text begins and where it ends, and a heading or a
+caption the source reader makes no unit of is one in the rebuilt engine, §18.34, §18.73; 152 one brace group that is all an
+`abstract` nothing defines anew holds is the abstract, not its argument, §18.140; 151 what TeX set after an author's name is one
+sequence, its glyphs and the
 boxes it painted there, a mark a class draws after a name that name's, §18.108; 150 two shapes the marking left without a
 point have theirs, and a display a paper's shorthand sets is one of a group of displays, §18.136, and a citation whose class defines its command with no argument is
 its whole call, §18.137, and the symbol before a note TeX shipped inside a paragraph is the note's, §18.138; 149 a web
@@ -5614,6 +5616,13 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, on rebuild/v2 at
+  18c759e20), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays.
+  Units (§18.73): no source unit's cut, number or text moves; in the rebuilt engine a heading a macro of the paper's sets
+  before its paragraph, and a caption the source reader makes no unit of, is a unit stated after every other: 211 in 27
+  papers, 131 headings in 13 and 80 captions in 14 (§18.73; the earlier rule, a caption's end read off the page, made 213 in
+  28 of 495 papers). The marked TeX: the points `ks<n>` and `kz<n>` beside `ka<n>` (§18.34), so the digest of the compile's
+  code moves and every paper is compiled again; today's engine sets the same marks and reads past the two.
 - 152: one brace group that is all an `abstract` nothing defines anew holds is the abstract, not its argument
   (2027-01-02, `fix/no-front-point`, on rebuild/v2 at 148c45a1f), no field added; TRANSLATE_VERSION stays 11 (no unit is
   serialised or a reply read otherwise), LAYOUT 53 stays. Units (§18.140), read over the sources of 814 papers: one paper's
@@ -7602,9 +7611,9 @@ states, for each, what TeX knows (layout/marks.mjs POINTS_TEX); one move of the 
   `\fnum@<type>`, as an argument: LaTeX's and every class's `\@makecaption` (#1), longtable's `\LT@makecaption` (#2), float.sty's
   styles' `\floatc@plain`/`\floatc@ruled` (#1), algorithm2e's `\algocf@captiontext` (#1), caption.sty's `\caption@@make` (#1,
   every path of caption.sty's: a sub-caption's, subcaption setting `\@makecaption` to caption's own inside a sub-figure, a
-  rotated one's, a long table's). Each, once the document begins, hands its original the label with the point before it: no
-  assignment and nothing expanded before the original runs (longtable's starts a `\multispan`), the label's own tokens and
-  parameters as they were (algorithm2e's `\fnum@algocf` reads one). A class or package that sets its caption maker inside its
+  rotated one's, a long table's). Each, once the document begins, hands its original the label with the point before it: nothing
+  expanded before longtable's original runs (it starts a `\multispan`), the label's own tokens and parameters as they were
+  (algorithm2e's `\fnum@algocf` reads one). A class or package that sets its caption maker inside its
   float's environment, after the document began (Elsevier's cas-common sets `\@makecaption` to its figure's or table's own at
   the environment's start; algorithm2e and floatrow do so too, over a maker already handed its point), has that maker wrapped
   again as each float begins (`\@xfloat`, every float's way in, its arguments passed on untouched), in the float's own group:
@@ -7613,15 +7622,53 @@ states, for each, what TeX knows (layout/marks.mjs POINTS_TEX); one move of the 
   moving argument, a file or a bookmark), never while the gate is off, and in vertical mode at the paragraph the label begins
   (para/begin, once). own.mjs MR 5 takes a caption's label from its last label point before its start mark, whatever line it
   stands on; a caption TeX set no point for has no label: the baseline is no longer read for a caption.
+- **And its text by the same call** (2027-01-01: `ks<k>` at its start, `kz<k>` at its end). The text is the argument after
+  the label, so the same wrappers state it, and read by `locate/unread.ts` alone it says where a caption no source unit is
+  begins and ends (§18.73). Each stands before the space it meets, as a paragraph's `qe` does (§18.66, `\axt@tail`): the end
+  after the text's last content, before its last glue, kerns and penalties, and before each space more the same way (a text
+  closed by `.` and two lines of braces ends in two), but not where a glue that fills is left (`\\`'s `\hfil\break`,
+  leaders), where it would make a line of its own or lose the leaders. A text that ends in a box has its end: the debt §18.66
+  states is a paragraph end's, of points after every such paragraph of a paper, and 2610.30769v1 compiles with these.
+  What a point in the text could change is left as it was, each found by a page that moved: `\label` first in the text
+  (`\caption{\label{f} Text`, 244 of the 5,676 captions written in the sources of 465 papers) takes out the space after it
+  where a space stands before it, which a point between the two hid (2509.01408v1: a space more, a line broken elsewhere);
+  `\xspace` last in it looks at the token after it, and looks past the end's macro at the one it would have met (made a token
+  it adds no space before, a caption of a class that measures `\hbox{#1: #2}` lost the space the original has), its words kept
+  out of the hook's conditional: where the package is not loaded TeX skips that branch, counting the conditionals in it by what
+  each token means, and `\@let@token` means what the preamble looked ahead at last, an `\else` after amsthm's `\newtheorem`
+  (two errors more in the marked compile), a `\fi` (three) or an `\if` (no PDF at all); and a maker
+  that leaves its separator out of a caption with no text asks that of the text's tokens, caption.sty by `\caption@if@empty`,
+  amsart by what stands after the first: an empty text is handed on with no point in it. Whether it is empty is asked of its
+  spelling (`\detokenize`), and no token of the author's stands in a conditional, which would run it: a group first in the
+  text broke the compile (`{\iftrue …\else …\fi}`) or was printed twice (`{\protect\bf …}`, for `\protect` is `\relax` where
+  TeX typesets). Held by `lab/pdf/spikes/layout-marks-cases.mjs` (a caption's text to its ends), under the four engines: each
+  of the four, taken out, moves a line there.
+  A point parts a run of text, and the run after it begins at a place of its own, which XeTeX, LuaTeX and dvipdfmx round;
+  under pdfTeX nothing moves. A reader sees arXiv's PDF, never the marked one, which only says where things stand: so what is
+  held is the locate's result, and the distance to what the marks there were make of the same caption written in the source,
+  whose own marks part the run at the same two places. Over 65 documents of ours, 52 of them written both ways, by the
+  compile image: at most 0.121 pt from the plain compile under XeLaTeX, 0.0088 under LuaLaTeX and 0.149 under latex, as the
+  marks there were before; no letter, line or page else. floatrow's captions alone had no mark of ours in their text, either
+  way: at most 0.0486 pt where there was none. The locate pairs the two PDFs' glyphs by their order and their key and
+  compares no coordinate of the one with the other's (`align/align.ts`): every member the documents had keeps its words, its
+  glyphs' places, its lines and its cuts, and the marked compile's glyphs moved at random, each by up to 1 pt along both axes
+  or 2 pt along x alone, change none of them. One reading follows the distance as it is, the page's text frame, carried to
+  arXiv's page by the shift most of its glyphs share (`locate/work.ts` framesOnA): on a page that holds nearly nothing but
+  such captions it moves with them, by 0.01 and 0.04 pt in two documents, and the same where the caption is written in the
+  source. And one statement is made more often: of a command that sets no ink, first or last in a caption (`\label`,
+  `\small`), that it set none, for the stream's nearest point, of whatever it is the point (`instrument.ts` boundedEmpty,
+  which passes over none), now stands directly beside it. It is true, and no byte of the bundle changes with it: of
+  161 papers compiled both ways 34 state it more often, of 251 members, and none less.
 - **Today's reader keeps an own-line label as before.** Today's layer sets a float's relabel as its first line's start; a
   label on a line of its own would be carried into the text's line and its own line left blank, so it relabels a label only
   on its unit's first line (`layer2.mjs` labelOnFirstLine) and keeps any other as the original's ink, as before the label was
   found. v2 lays it as a row of its own (below). The flag is today's layer's alone, no rule of reading: it goes with that layer
   at the cut-over and is never carried into v2.
-- **Each point read by its own reader alone** (stream.mjs `READ_ALONE`): `ka<k>` by own.mjs MR 5, `fn<n>` by the ledger; every
-  other reading passes over them as over a bracket (the mark sequence an opening alone reads to, headInk's point before, the
-  sequence points, instrument.mjs's stop): 2406.06525v1 p6's cell superscript, an opening alone after its cell's end mark,
-  lost its ink where the caption's label point stood before the next mark.
+- **Each point read by its own reader alone** (stream.mjs `READ_ALONE`): `ka<k>` by own.mjs MR 5 and, with `ks<k>` and
+  `kz<k>`, by `locate/unread.ts`, `fn<n>` by the ledger; every other reading but boundedEmpty's (above) passes over them as
+  over a bracket (the mark sequence an opening alone reads to, headInk's point before, the sequence points, instrument.mjs's
+  stop): 2406.06525v1 p6's cell superscript, an opening alone after its cell's end mark, lost its ink where the caption's
+  label point stood before the next mark.
 - **A label on a line of its own** (`Label.align`, FORMAT 1's optional field). It stands on none of the caption's lines, so the
   part states no `line`, and states how TeX set that line against its measure, read as any line's alignment is (`alignOf`'s
   centring; flush right where it ends at its measure's end and starts within it; else flush left): the label line's own, never
@@ -8222,6 +8269,11 @@ and counted, so that a miss is seen.
   and the bodies that set a character, a formula or a command not known between them are one placeholder again, their lines
   the ledger's: 2608.18836v2 0 to 101 (80 `other`, 21 `cells`), 2608.13505v1 0 to 26, 2312.16071v1 21 to 27, 2610.40276v1
   1 to 9, 9999.00001v1 0 to 7; 2611.34147v1 keeps its reading (1 line, as before the round's fixes).
+- **A caption among them is a unit of its own** (2027-01-01, §18.73, `locate/unread.ts`): TeX states where it begins and ends,
+  and a caption is a text whoever's command sets it, so the class the depth gives its lines no longer keeps it the original's.
+  The class itself stays, and with it the counts: they are the ledger's, read before those units are made, and a caption made
+  one is still counted here. Every other line of the class stays as it was: cells, listings and a drawing's labels are not
+  told apart by their place.
 - **Where it goes.** Beside the units, never into them: locate's `Located.floatLines`, and `InkStats.ledger`
   (`stats.made.ledger`): `{ orphanLetters, floatLines, floatLetters, floatWhy }`, where `orphanLetters` are the letters of the
   orphan lines no ink unit owns once the ink units own theirs (invariant (o), today's `wrapFinal` `inkLeft`). The rebuild's
@@ -9574,7 +9626,8 @@ it. Not this round's: staging drew the same at round B10's engine; the lay follo
   that ends in a box states none yet, a debt with a stated end and no rule: with points after boxes as well as after whatsits,
   pdfTeX 1.40.28 segfaults on 2610.30769v1 (a link of the paper's own ending in another nesting level than it starts; the crash
   follows the node list's memory, no single point causes it; its reproduction in the lab's lane note para-start), and a paper
-  production serves is not refused. Its cost: five members of two papers keep B14's "justified" where the page centres them
+  production serves is not refused. (A caption's text that ends in a box does state its end, §18.34: a point a caption, and that
+  paper compiles with them.) Its cost: five members of two papers keep B14's "justified" where the page centres them
   (2610.21313v1's affiliation 7, 2610.42112v1's author 1 and affiliations 486 to 488: an end after the box they are set in is
   what tells their alignment, `marks/channels.ts` boxedAlignOf, right wherever it was read), and one paragraph TeX opens inside
   2307.16209v1's centred two-line title (its second line a `\resizebox`) is not stated. It goes when the marked compile is
@@ -10279,6 +10332,130 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   (2510.25626v2's `\production`). The eighth, 2510.25626v2's `\funct` = `\mymacro{{\color{…} #1}}`, is missing by the
   test's reading of the space after `\color`'s argument as a space, which TeX does not set (`\color` ends in
   `\ignorespaces`, in color.sty and in xcolor.sty).
+- **A heading or a caption the reader keeps one placeholder is read off the page instead** (`packages/engine`
+  `locate/unread.ts`; the coordinator's ruling of 2027-01-01). The statements above refuse a call on purpose wherever the
+  unit could not tell all its macro sets: carried through the source, the body's own stop, word, rule or space would be put
+  in another place or lost. That reason does not hold for an ink unit (§19.10). It is cut of the glyphs arXiv's page prints,
+  in the page's order, whatever macro set them: what the body sets beside its argument is in the unit as the page has it, and
+  nothing of the body is read. What the page cannot tell is which ink is a text and where it ends: of 960 units made of every
+  such line, about 646 were a table's names, variables and numbers, or code. So one is made only where TeX or the source says
+  both, never by a wording, a distance or a size:
+  - **A caption**: its label and its text as TeX states them, by the points its maker's call is wrapped with (§18.34): from
+    `ka<n>` to `ks<n>` the label, from there to `kz<n>` the text (two at one place are one point). The three are read in a
+    row or not at all: a caption TeX set no end of, or no label, is none, and takes no point of the one beside it. These are
+    the captions whose whole text is a call the reader keeps (`\caption{\new{…}}`, `\new` = `\textcolor{black}{#1}\xspace`)
+    or whose maker is the paper's own (`\mycaptionof` = `\captionof{#1}{#2}`). The label is the unit's label, as a caption's
+    of the source is: the original's ink, sent to no translator, drawn anew in the target's word where the rules name it, the
+    lines hung from it where the class hangs them (§18.29), and no sentence of the text ends in it. The end was first read
+    off the page, by two proofs: the end of the paragraph begun at the label's place, or, for a caption that fits its line,
+    one line up to its float's end. They held for the 82 captions below and took a table set in its caption's own paragraph
+    for the caption's words ("Table 1: Results", then a `tabular` and no `\par`), and the label had no end at all. TeX states
+    both, and neither proof is read any more.
+  - **A heading**: a paragraph whose first piece that prints is a macro's call of one argument, plain words. `place.ts` holds
+    its ink before the paragraph's as the original's; the ink must be that argument character for character, at most one mark
+    that ends a sentence after it, and that mark or the paragraph's label ("3.1", which stays the original's ink, as every
+    label does) must be there. Neither, and the call is a word of the sentence (`\ac{PD}`); a command of no argument (`\ours
+    is a …`) never is a heading, nor is an argument that holds a citation, a note, a formula or a command.
+  - **All of it or none**: every glyph, every box painted among them (after the first one's ink and before the last one's)
+    and every link over a part of them, to its own target or within one run kept as written (a URL's, a raised citation's,
+    which goes where that run goes), has its place in the one unit the ink units' maker cuts of them, and no two glyphs of a
+    line set one over the other are in two of its pieces. Anything else leaves the whole the original's. A rule painted
+    before the whole or after it, a frame's edge, is the page's, as beside every unit. 2509.01799v2's six captions with
+    `\bar{v}` are so left: the page's bar is a glyph of the text face, its letter a formula's, and a translation would set
+    them apart; and 2509.02920v1's Figure 3, whose words soul highlights, the highlight boxes of no unit's. A link over a
+    number holds the letter set against it too ("5" of "Fig. 5a"): the maker makes no group that parts a word, and the link
+    of `\ref{…}a` had none.
+  - **It changes nothing of the others.** The paragraph after a heading begins past it, and that is written only once the
+    heading is a unit. A glyph a block kept as written holds is no free ink. The page's columns, and the title over an
+    abstract (§18.131), are read by the members the source and the page gave (`readBy`), a whole none of them: a figure's
+    caption between the two hid the title. Setting every caption aside from the column count, old or new, was tried first,
+    for a figure's small captions are poor evidence of a page's columns: over 812 papers it changed the column of members on
+    90 pages of 57, 62 to TeX's own count and 27 away from it. A heading made so is of the kind `heading`, a caption of the
+    kind `caption`, as the source's are, so body text on its row stands past it, as past the source's, and it stands in no
+    flow with another member, as a cell and a figure's text do: it is whole, and read to its own end. (Two figures side by
+    side on a page whose columns the text did not tell had their captions laid as one line, the right one under the left
+    figure.) The captions the source gives keep their flows as they were. One reading still takes the whole's lines with the
+    others': on a page TeX states no frame of, and of too few lines to tell its measure, a line's room is the extent of all
+    the page's members, so an old line there may be given more width than it had.
+  - **Its words are its own**: the ink units' rule that a unit of the same letters as another takes that one's words (§19.10)
+    is not asked of it. Letters alone are compared, so 2609.35143v1's "Curated guidance." took a unit's "Curated guidance":
+    its full stop was not sent, and stood after the translation as the original's own ".", where every other heading's is
+    translated.
+  The paragraph after such a heading is laid from where the translated heading ends, as after any run-in head, and at one
+  size with it: its first glyph is the one past them (`bFirst`), by which the flows find the unit TeX set right before it.
+  Not read: a table's header (TeX states no cell the reader does not know), and a caption set by no caption command
+  (2608.18836v2's `\figcap`).
+  Known limits. A caption whose text ends in a line break (`\\`, `\newline`) has no stated end (§18.34), nor one of several
+  lines whose text ends its own paragraph (a blank line before its brace): neither is made. Of the captions counted in §18.34
+  6 in 5 papers end in the one and 40 in 22 papers in the other, nearly all of them the source reader's. Nor is one whose
+  maker sets the label as a list's mark, jmlr2e's for a caption longer than a line: TeX begins the text's paragraph before it
+  sets the mark, so the text's point stands before the label's. Two orders more come of captions without words: one of no
+  text, where caption.sty is not loaded, has its label's point alone, and one whose text sets no ink and ends in a line break
+  its label's and its text's; a `\caption*` directly after it, no other point of a caption between, then completes the row
+  for both. Of the first six documents were compiled and none made a wrong unit (the text was a longtable's, the body's
+  already); of the second one was, and the starred caption's text was made with the label of the one before. None of the 161
+  papers compiled has either. One number for a caption's three points would rule both out, at a level more in the writer: it
+  waits for a paper that has one (the coordinator's ruling, 2027-01-02). A caption of a code or a name alone stays the
+  original's, its label with it: 2312.01091v1's "Algorithm 1: S-1" and 2608.25210v2's `\caption{\code{top-k-provenance}}`,
+  five in all over the 814 papers of the lab, none in the 465 §18.34 counts. They are plain `\caption`s, of which the source
+  reader makes no unit either. Its test is not the one here, though: it takes two letters together for a word, and a text
+  read off the page is kept where it holds no ordinary word, as a cell's (§18.72), so a caption whose whole text is a name in
+  such a call (`\own{GPT-4}`) would stay where `\caption{GPT-4}` is sent. None of the 814 papers has one. A macro that adds a
+  stop to a word of the sentence (`\honor{Dr} Smith`) is taken for a heading; the papers measured hold none. And a list's
+  mark (`\item`'s "1.", "–", "•", "(a)") is a label by its form, as a heading's number is, for the source reader does not say
+  which units begin an item: `\item \tool{Foo} is a …`, where the reader keeps the call one placeholder, makes Foo a unit. No
+  sentence is parted by it: the item's words were a unit beginning with that placeholder before, Foo the original's ink, and
+  the same words are sent now. 2608.01465v1's three (`\item \unbar{upper-line}:`) are heads of their items.
+  A number a caption sets as a formula is cut at its point and commas, as in every unit cut of the page's ink (§19.10): the
+  formula's face sets the marks and not the digits, so of `$t = 0, 0.93$` the digits are sent and each mark is a run kept as
+  written, up to 9 such marks in one caption, where a caption of the source's keeps its formula whole. Every glyph is there and
+  in its order; joining such runs is a change of its own.
+  Measured twice. Over 495 papers, both engines over the same compiles, while a caption's end was still read off the page:
+  the 146 of the development set with a candidate, and 349 the rules had not seen when they were first frozen (the review's
+  findings changed them after). 213 units in 28 papers: 131 headings of 12 macros in 13 papers and 82 captions in 16, each
+  read against its page, none cut short, joined to another text or no text. The 211,207 members there were keep their text,
+  glyphs, place, lines, columns and kind, and every unit sent before is sent as it was; 131 paragraphs are laid after their
+  headings, and 33 links to figures and tables of 8 papers gain a target, no target or float's box moving. Then with the
+  points of the label and the end, 141 papers compiled again: the 16 with a caption, 53 of the lab's own round, 2610.30769v1
+  (pdfTeX's crash with points after every box, §18.66) and 71 chosen for what a point could change, 27 that begin a caption
+  with a `\label`, 6 with an empty one and 38 for their classes. Each has the pages and the passes it had, and none of their
+  9,073,011 glyphs moves at all (131 by pdfLaTeX, 5 by XeLaTeX and 5 by latex, whose captions are all the source reader's,
+  parted there by its own marks already; none by LuaLaTeX, which no paper of the lab's 814 is set by and
+  `layout-marks-cases.mjs` alone holds). The 82 ends the page gave are TeX's own, each. 77 of them are made now, their labels
+  apart; the other 5 are the names alone of the known limits; 3 more are made, right on their pages. The headings are the
+  same 131. Of the members there were one differs: a cell of 1602.05629v4, kept as written, whose ink had taken in the
+  caption after it and is its own now.
+  Once more on the merged version, over rebuild/v2 at 18c759e20 (§18.140): those 141 and 20 more drawn at random from the
+  papers never compiled with the points (151 by pdfLaTeX, 5 by XeLaTeX, 5 by latex). On their 4,067 pages none of 10,427,786
+  glyphs stands elsewhere than in the main line's marked compile (for 154 the one kept from before §18.140, its front matter
+  point unseen; for 7 one made anew). The 144 in which nothing is made have the main line's bundle, byte for byte. In the 17
+  others the same units are made as before the merge, and of the members there were that cell differs, and the place 60
+  paragraphs begin at, each after its heading.
+  The points' words for `\xspace` left the hook's conditional after that (§18.34). 37 of the 161 were compiled again: 16 that
+  load the package, 9 whose preamble ends on a `\newtheorem` or a `\fi` without it, two named by a report, and each 13th of the
+  other 134. Every one has the bundle it had, byte for byte.
+  Then once over 44 papers never compiled or opened before, the list, the code and the lines to hold written down before the
+  first compile, each paper compiled by the main line (3ad0e18e0) and by this version: 1,103 pages (42 papers by
+  pdfLaTeX, 2 by XeLaTeX), none of 3,394,152 glyphs elsewhere, and the 25,637 members there were with their ids, text, places,
+  glyphs and cuts. 38 papers have the main line's bundle, byte for byte. In the other 6 are 120 units more, each read against
+  its page and right: 86 headings of 6 macros in 5 papers, 86 paragraphs laid after them, and 34 captions in one paper, which
+  reads them from files it names by a macro's argument. Not tried by it: a table's caption, of which none is among them (so
+  that none took its table in says nothing), and another mould of a figure's, the 34 being all of one.
+  Those macros set 115 headings there. 86 are made, 5 were units before, and 24 stay the original's, wholly or in their second
+  line, as they were: 9 hold a `\&` or a formula, 5 have a first word the instrument reads as a label ("A", "1)"), 5 are an
+  element of their paragraph's own, 3 stand before a unit of a theorem, 1 is written with `--`, and of 1 an older unit has the
+  first line alone.
+  What the paragraph laid after its heading costs, over the about 6,550 places of the 27 papers, by the widths of three
+  stand-ins: a Chinese one, 1 place no longer grown with its page (12.25 to 11.96 pt, its original's size); an alphabet at
+  0.42 em a letter, 28 so and 45 set larger; none under its original's size. At 0.62 em, a translation much longer than its
+  original, 12 are 0.25 to 0.9 pt smaller than before and under the original's size, the heading shrunk to its line and its
+  paragraph tied to it, as with every run-in head. No ink meets another's at any of them that did not before. Over the
+  about 6,000 places of the 6 papers above, 2, 3 and 6 are so, by 0.23 and 0.25, by 0.25 and by 0.25 to 0.6 pt, the Chinese
+  and the alphabet's for the first time, and no ink meets another's. Laid from the
+  original's start instead, the Chinese left more than 2 em empty after 58 of the development set's 102 headings, 9.5 em at
+  most. All but the points is read after TeX, in locate. The points are the marks', among the files the stored instrument is
+  keyed by, so a paper compiled before them is compiled again. `PIPELINE_VERSION` moves to 153 (the marks, which today's
+  engine sets too; §18.10).
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the

@@ -41,6 +41,7 @@ import {
   UNIT_FLAG,
 } from './ink-units.ts'
 import { type Annotation, annotationOf, pointsOf } from './annotations.ts'
+import { captionsOf, type PageLink, type Unread, unreadUnits } from './unread.ts'
 import { type FloatLine, inkLeft, ledgerOf, type TodayPage, type TodayPiece, type TodayUnit } from './ledger.ts'
 
 /** the owner the figure reading's input gives arXiv's ink (PDF-READER §18.27): on a page of A our compile sets, a glyph it never
@@ -96,6 +97,8 @@ export interface InkInput {
   pageA: Int32Array
   /** whether a glyph of A (global) is a source unit's: its partner's owner on B, a located member's claim, a held glyph */
   owned: (a: number) => boolean
+  /** the headings a macro sets before their paragraphs, held among the `owned` (place.ts): each a unit of its own (unread.ts) */
+  headings?: readonly Unread[]
   /** whether a member's list holds box `i` of A's page `p` already (a mark a name's trail took): no ink unit's rule to claim */
   boxTaken: (p: number, i: number) => boolean
   /** the pages of A our compile sets (align.ts setPagesOf): on one, a glyph with no partner on B is arXiv's ink */
@@ -133,27 +136,27 @@ export interface InkInput {
 function inkLinksOf(
   annotations: readonly (readonly unknown[] | null)[] | undefined,
   pages: readonly TodayPage[],
-): (InkLink[] | null)[] | null {
+): PageLink[][] | null {
   if (!annotations?.length) return null
   return annotations.map((list, i) => {
     // (the ink makers' page (TodayPage), its glyphs the ink units' own: InkPage's)
     const G = pages[i]?.glyphs as readonly { u: string; x0: number; x1: number; y: number }[] | undefined
-    if (!list?.length || !G) return null
-    const out: InkLink[] = []
+    if (!list?.length || !G) return []
+    const out: PageLink[] = []
     for (const an of list as Annotation[]) {
       const read = annotationOf(an)
-      if (!read) continue
+      const pts = read ? pointsOf(G, read) : []
+      if (!read || !pts.length) continue
       let src: string | null = null
       if ('url' in read.to) src = `\\href{${read.to.url.replace(/[#%_&~$]/g, '\\$&')}}{`
       else {
         const name: unknown = JSON.parse(read.to.dest)
         if (typeof name === 'string') src = `\\hyperlink{${name}}{`
       }
-      if (src === null || !sameTarget(linkTargetOf([{ t: 'open', src }], 0), read.to)) continue
-      const pts = pointsOf(G, read)
-      if (pts.length) out.push({ src, pts: new Set(pts) })
+      if (src !== null && !sameTarget(linkTargetOf([{ t: 'open', src }], 0), read.to)) src = null
+      out.push({ src, pts: new Set(pts) })
     }
-    return out.length ? out : null
+    return out
   })
 }
 /** two targets as the typesetter compares them (lay/links.ts `key`): an address in the WHATWG parser's form, a destination as
@@ -199,10 +202,12 @@ export interface InkStats {
  *  that the lab tells a display's lines apart from another's (lab/pdf/prepare-back/display-pieces.mjs) */
 export type DisplayLine = [number, number, number, number, number, number, number]
 
-/** the units made on A, in the bundle's order (ink units, kept blocks, figure texts: those drawn first), their indices from
- *  `ins.units.length` on (an echo's index, of a source unit or of an ink unit before it, in that one list) */
+/** the units made on A, in the bundle's order (ink units, kept blocks, figure texts: those drawn first, and the wholes no source
+ *  unit is, unread.ts), their indices from `ins.units.length` on (an echo's index, of a source unit or of an ink unit before it, in that one list) */
 export function inkOf(o: InkInput): {
   made: Made[]
+  /** how many of them, the last, are the wholes of unread.ts */
+  wholes: number
   stats: InkStats
   /** the float lines the ledger states (FloatLine; InkStats.ledger counts them all) */
   floatLines: FloatLine[]
@@ -414,14 +419,9 @@ export function inkOf(o: InkInput): {
         },
         { units, floats },
       ).lines.filter((L) => L.cls === 'heads')
-  const ink = inkUnitsOf(pages, ledger, {
-    units,
-    from: base,
-    unplaced,
-    stored,
-    links: inkLinksOf(o.annotations, pages),
-    heads,
-  })
+  const links = inkLinksOf(o.annotations, pages)
+  const groups = links?.map((l) => l.filter((x): x is InkLink => x.src !== null)) ?? null
+  const ink = inkUnitsOf(pages, ledger, { units, from: base, unplaced, stored, links: groups, heads })
   const namedAt = new Set<string>()
   for (const u of ink)
     if (u.kind === 'inknames') for (const [p, g] of [...u.glyphs.text, ...u.glyphs.ph]) namedAt.add(`${p - 1}|${g}`)
@@ -439,10 +439,20 @@ export function inkOf(o: InkInput): {
     { from: base + ink.length },
   )
 
+  // (the headings and the captions no source unit is, of the ink no unit above has: cut, claimed and made as ink units, stated last)
+  const global = (p: number, g: number) => (m.offA[p - 1] as number) + g
+  const keptAt = new Set(kept.flatMap((u) => u.glyphs.text.map(([p, g]) => global(p, g))))
+  const free = (p: number, g: number) =>
+    own.glyphs[p - 1]![g] === null && ledgerOwn[p - 1]![g] === null && !keptAt.has(global(p, g))
+  const unread = unreadUnits(pages, own, [...(o.headings ?? []), ...captionsOf(pages, free)], {
+    from: base + ink.length,
+    links,
+    kept: (pieces) => !!keptMarks(contentOf(pieces)).kept,
+  })
+
   // ---- the units, in the instrument's shape (InstrumentUnit)
   const made: Made[] = []
-  const global = (p: number, g: number) => (m.offA[p - 1] as number) + g
-  for (const u of ink) {
+  for (const u of [...ink, ...unread]) {
     const e = u.echo
     const echoed = e === null ? null : e < base ? ins.units[e]! : made[e - base]!.unit
     const content = echoed ? echoed.content : contentOf(u.pieces)
@@ -539,6 +549,7 @@ export function inkOf(o: InkInput): {
       best?.boxes.push([p, b])
     }
   }
+  const last = made.splice(ink.length)
   for (const u of kept) {
     const content: Piece[] = []
     const x: Made = {
@@ -683,6 +694,7 @@ export function inkOf(o: InkInput): {
       ...(several.length ? { spanSeveral: several } : {}),
     })
   }
+  made.push(...last)
   for (const x of made) x.text.sort((a, b) => a - b)
   // (the lines the ledger read as a display's formula: its glyphs in a display, not in the display's text mode, at least half:
   // inDisplay, the one test, which the instrument reads a piece's ink by too)
@@ -714,8 +726,9 @@ export function inkOf(o: InkInput): {
   return {
     displays,
     made,
+    wholes: last.length,
     stats: {
-      ink: ink.length,
+      ink: ink.length + unread.length,
       kept: kept.length,
       figures: fig.units.length,
       glyphs: made.reduce((n, x) => n + x.text.length + x.ph.length, 0),

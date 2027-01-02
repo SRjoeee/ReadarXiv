@@ -104,6 +104,17 @@ const STAY = {
   'a tie before \\ref': doc('\\usepackage{amsmath}', `\\begin{figure}[t]\\centering\\rule{2cm}{1cm}\\caption{A figure.}\\label{f}\\end{figure}\n${prose(24, i => (i % 3 === 0 ? ' Fig.~\\ref{f}' : i % 3 === 1 ? ' see~\\eqref{e}' : ' and Section~\\ref{s}'))}\n\\section{More}\\label{s}\n\\begin{equation}a=b\\label{e}\\end{equation}`),
   '\\xspace after a paper\'s macro': doc('\\usepackage{xspace}\\newcommand\\bert{BERT\\xspace}', `${prose(30, i => [' \\bert words', ' \\bert.', ' \\bert, then', ' with \\bert'][i % 4])}`),
   'a macro reading an optional argument by \\@ifnextchar[ after it': doc('\\makeatletter\\newcommand\\opt{\\@ifnextchar[\\opt@x{\\opt@x[none]}}\\def\\opt@x[#1]{opt(#1)}\\makeatother', `${prose(24, i => (i % 2 ? ' \\opt[a] then' : ' \\opt and'))}`),
+  // a caption's text, its start and its end stated by TeX (marks.ts POINTS `ks`, `kz`), the caption a macro of the paper's own sets, in
+  // which no piece has a mark: what a node at either end could move, on one line, which the class centres, and on several. `\label`
+  // first in the text looks at the space before it; `\xspace` last in it at the token after it (a group's end in a box a class measures
+  // its caption in, the third); a box, two spaces, a formula, a line break that stays. A group first in it that holds a
+  // conditional, a `\protect` or a `\relax`, which a test of the text may run. And a caption with no text, whose separator
+  // caption.sty and AMS's classes leave out, each by a test of its own
+  ...Object.fromEntries(Object.entries({
+    'LaTeX\'s': [''], 'caption.sty\'s, hung': ['\\usepackage[format=hang,labelsep=period]{caption}\\usepackage{subcaption}'], 'AMS\'s': ['', '\\documentclass{amsart}'],
+    'a class\'s': ['\\makeatletter\\def\\@makecaption#1#2{\\setbox\\@tempboxa\\hbox{#1: #2}\\ifdim\\wd\\@tempboxa>\\hsize #1: #2\\par\\else\\hbox to\\hsize{\\hfil\\box\\@tempboxa\\hfil}\\fi}\\makeatother'],
+  }).map(([whose, [pre, cls]]) => [`a caption's text to its ends, ${whose}`, { engines: ENGINES3, src: doc(`\\usepackage{xspace}${pre}\\newcommand\\bert{BERT\\xspace}\\newcommand\\panel[1]{\\begin{figure}[h]\\centering\\rule{2cm}{1cm}\\caption{#1}\\end{figure}}`,
+    `${['\\bert', 'on \\mbox{a box}', '{on two spaces } ', 'on $x_1$', 'on a break \\\\'].flatMap(end => ['One line of it ', `\\label{a} ${prose(3, () => '')} `].map(t => `\\panel{${t}${end}}`)).join('\n')}\n${['{\\protect\\bf One} line of it', '{\\iftrue One\\else Two\\fi} line of it', '{\\relax One line of it}', '\\protect\\textbf{One} line of it'].map(t => `\\panel{${t}}`).join('\n')}\n\\panel{\\label{b} One line}\n\\panel{}\n${prose(6, () => ' $x$')}`, cls) }])),
   'an inline formula opening a paragraph': doc('', Array.from({ length: 6 }, (_, i) => `$x_${i}$ is ${prose(8, j => (j % 3 ? '' : ` $y_${j}$`))}`).join('\n\n')),
   // two displays in a row: TeX drops the empty paragraph between them, which a mark would keep (2608.20051)
   'two displays in a row': { engines: ENGINES3, src: doc('\\usepackage{amsmath}', `${prose(6, () => '')} define\n\\[ a = b \\]\n\\[ c = d \\]\n\\begin{equation} e = f \\end{equation}\n$$ g = h $$\n${prose(6, () => '')}`) },
@@ -221,6 +232,9 @@ const STAY = {
   'a macro that ends in leaders': doc('\\newcommand\\fillto[1]{#1\\dotfill}', `\\noindent\\fillto{Entry} $3$\n\n\\noindent\\fillto{Other entry} \\cite{a}\n\n${prose(6, () => '')}\n${BIB}`),
   // the probe takes the marks off these calls (fnpct sets the full stop first); the formula keeps the case from being vacuous
   'fnpct, a full stop after a footnote\'s call': doc('\\usepackage{fnpct}', `${prose(16, i => (i % 2 ? ' word\\footnote{One.}. And $x$' : ' more\\footnote{Two.}, then'))}`),
+  // what the preamble looked ahead at last is a word of a conditional: \\@let@token, which TeX counts as one in a branch it skips
+  // (POINTS' words for \\xspace, the package not loaded: two errors or three, and after an \\if no PDF at all)
+  ...Object.fromEntries(Object.entries({ 'an \\else': '\\usepackage{amsthm}\\newtheorem{claim}{Claim}', 'a \\fi': '\\iftrue\\newtheorem{claim}{Claim}\\fi', 'an \\if': '\\newtheorem{claim}{Claim}\\iftrue\\fi' }).map(([what, pre]) => [`a preamble that looked ahead at ${what} last`, { engines: ENGINES3, src: doc(pre, `\\begin{figure}[h]\\centering\\rule{2cm}{1cm}\\caption{A short caption of a few words.}\\end{figure}\n${prose(24, i => (i % 4 ? '' : ` $x_{${i}}$`))}`) }])),
   // an italic word's correction before \\eqref's \\textup, under each engine: XeTeX's word is a whatsit (review I2)
   'an italic word before \\eqref': { engines: ['pdflatex', 'xelatex', 'lualatex'], src: doc('\\usepackage{iftex}\\ifPDFTeX\\else\\usepackage{fontspec}\\fi\\usepackage{amsmath}\\usepackage{amsthm}\\newtheorem{theorem}{Theorem}', `\\begin{equation} x = y \\label{e} \\end{equation}\n\\begin{theorem}${prose(24, i => [' by \\eqref{e}', ' with~\\eqref{e} and', ' of \\ref{e}', ' \\emph{set} by \\eqref{e}'][i % 4])}.\\end{theorem}\n${prose(6, () => '')}`) },
   'a word glued to a formula or a footnote\'s call, never hyphenated': doc('\\usepackage[margin=6.5cm]{geometry}', `${prose(30, i => [' representations$x_{' + i + '}$', ' characterization\\footnote{N.}', ' considerably$y$ is', ' experimentally\\footnotemark{} and'][i % 4])}`),
@@ -1030,6 +1044,11 @@ for (const [name, , engine] of stays) {
     const key = `${stayKey(name, engine)}${hyper ? '-hyperref' : ''}`
     const [a, b] = [await pdfOf(`${key}-v0`), await pdfOf(`${key}-v1`)]
     const label = `no line moves: ${name}${engine === 'pdflatex' ? '' : ` (${engine})`}${hyper ? ', with hyperref' : ''}`
+    // (the probe's own compile holds the points too: an error there loses its answers, and the last compile need not show it)
+    if (/^a preamble that looked ahead/.test(name)) {
+      const { figure, table } = queued.find(q => q.name === key)?.names ?? {}, last = /^LAYOUT-PROBE \d+ lineskip /m.test(read(`${key}-probe`, 'log', 'latin1') ?? '')
+      check(`${label}: the probe answers, its names and its last row`, figure === 1 && table === 1 && last, JSON.stringify({ figure, table, last }))
+    }
     if (!a || !b) { check(label, false, `no PDF (${a ? 'v1' : 'v0'})`); continue }
     const m = moved(a, b), newErrors = errorsOf(`${key}-v1`).filter(e => !errorsOf(`${key}-v0`).includes(e))
     const logA = readLog(`${key}-v0`), logB = readLog(`${key}-v1`)

@@ -299,7 +299,7 @@ export function lineGeometry(w: Work, owned: Claims): void {
     const source = unit && unit.name === undefined ? sourceText(unit.content) : null
     // (its size read with its faked small capitals aside, facts.ts fakedCaps; their share Style.sc, and whether its text is set
     // in them, the vote of its letters, Style.caps)
-    const caps = fakedCaps(txt, source, mem.kind.startsWith('ink'))
+    const caps = fakedCaps(txt, source, mem.unit >= w.ix.ins.units.length)
     const read = unitSize(caps.small.size ? txt.filter((g) => !caps.small.has(g)) : txt)
     const size = read ?? mostOf(txt.map((g) => r2(g.size))) ?? 10
     if (read === undefined && mem.lines.length) mem.read.push('size:lines')
@@ -793,7 +793,8 @@ function standsAsDrawn(
 export function frameMeasures(w: Work): void {
   const { inkA, gA, framesA } = w.ix
   const { members, units } = w
-  columnsAndMeasures(members, inkA, gA, (mem) => (mem.unit >= 0 ? units[mem.unit]?.cell?.table : undefined), framesA)
+  const tableOf = (mem: Member) => (mem.unit >= 0 ? units[mem.unit]?.cell?.table : undefined)
+  columnsAndMeasures(members, field(w, 'readBy'), inkA, gA, tableOf, framesA)
 }
 
 export function rooms(w: Work): void {
@@ -840,6 +841,7 @@ export function rooms(w: Work): void {
  *  a paragraph that states one (its \parshape, \hangindent, \leftskip, \rightskip) is read after it (measures.ts) */
 function columnsAndMeasures(
   members: Member[],
+  readBy: readonly Member[],
   inkA: Doc,
   gA: (a: number) => DocGlyph,
   tableOf: (mem: Member) => number | undefined,
@@ -847,11 +849,12 @@ function columnsAndMeasures(
 ): void {
   const byPage = new Map<number, Line[]>()
   for (const mem of members) for (const l of mem.lines) (byPage.get(l[0]) ?? byPage.set(l[0], []).get(l[0])!).push(l)
+  const counted = new Set(readBy.flatMap((mem) => mem.lines))
   for (const [p, lines] of byPage) {
     const v = inkA.pages[p - 1]!.view
     const mid = (v[0] + v[2]) / 2
-    const left = lines.filter((l) => l[3] <= mid + 2).length
-    const right = lines.filter((l) => l[2] >= mid - 2).length
+    const left = lines.filter((l) => counted.has(l) && l[3] <= mid + 2).length
+    const right = lines.filter((l) => counted.has(l) && l[2] >= mid - 2).length
     const two = left >= 3 && right >= 3
     for (const l of lines) l[1] = !two ? 0 : l[3] <= mid + 2 ? 0 : l[2] >= mid - 2 ? 1 : 2
   }

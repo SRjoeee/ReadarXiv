@@ -286,6 +286,8 @@ export const EDGE = 0.75
 export const INDENT = 6
 /** two glyphs one word: closer than this share of their size */
 const WORD_GAP = 0.12
+/** whether `d`, a distance across between two glyphs, is over that share */
+export const wide = (d: number, a: InkGlyph, b: InkGlyph): boolean => d > WORD_GAP * Math.max(a.size, b.size)
 /** a unit's label: up to three digits or marks of a label, or up to three marks of no letter or digit (the marks a first line
  *  holds before its first word). "⁷,⁸" is neither: the reader would erase it as the unit's text, and, the translation not
  *  saying it, it would be drawn by nobody */
@@ -522,7 +524,7 @@ function wordsOf(
       f = famOf(fams, x.font)
     const fam: Fam =
       f === 'math' ? 'math' : f === 'mono' ? 'mono' : scripts.has(g) || (x.nu && !joined.has(g)) ? 'math' : 'text'
-    if (!cur || (prev !== null && x.x0 - G[prev]!.x1 > WORD_GAP * Math.max(x.size, G[prev]!.size)) || cur.fam !== fam) {
+    if (!cur || (prev !== null && wide(x.x0 - G[prev]!.x1, x, G[prev]!)) || cur.fam !== fam) {
       cur = { gs: [], ts: [], text: '', fam }
       out.push(cur)
     }

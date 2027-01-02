@@ -119,9 +119,10 @@ const HOW = Object.fromEntries(OWNED_HOW.map((h, i) => [h, i])) as Readonly<Reco
 const BRACKET = /^([bf])([se])(\d+)$/
 /** a babel name's point (marks/marks.ts NAMES_TEX): no piece's next mark, its text no unit's */
 const NAME_POINT = /^n\d+\.[^.]+\.[se]$/
-/** a point one reader reads alone (marks/marks.ts POINTS_TEX): a caption's label's `ka<k>` (own.ts's labels), a float of no
- *  counter's `fn<n>` (the ledger's); every other reading passes over it as over a bracket (PDF-READER §18.34) */
-export const READ_ALONE = /^(?:ka|fn)\d+$/
+/** a point one reader reads alone (marks/marks.ts POINTS_TEX): a caption's label's `ka<k>` (own.ts's labels, locate/unread.ts), its
+ *  text's `ks<k>` and `kz<k>` (locate/unread.ts), a float of no counter's `fn<n>` (the ledger's); every other reading passes over
+ *  it as over a bracket (PDF-READER §18.34) */
+export const READ_ALONE = /^(?:k[asz]|fn)\d+$/
 /** where other text begins that no unit's mark opens: the start of a babel name that heads a block of its own ("References",
  *  "Abstract", "Proof", marks/marks.ts NAME_MACROS; not a figure's or a table's, which a caption or a formula sets inside its own
  *  text: `\[x=\text{\figurename}\,1\]`), its key in any case (a primitive \uppercase's capitals), and a biblatex entry's

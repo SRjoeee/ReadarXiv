@@ -21,15 +21,17 @@ export const TEXT_NAMES = 'textnames'
 
 export function unitsMadeOnA(w: Work, claims: Claims, o: LocateOptions): void {
   const { ins, inkA, m, pageA, setA, textA, fixedFaces, gA } = w.ix
-  const { members, units, stats, jointPiece, displays, floatLines } = w
+  const { members, units, stats, headings, jointPiece, displays, floatLines } = w
   const { artefacts, figureArtefact } = field(w, 'pitch')
   // ---- the units no source unit is, made on A by the ink makers (ink.ts): from A's glyphs no source unit owns after the transfer,
   // those B never printed among them but arXiv's ink (on a page our compile sets, a glyph it never printed: no figure glyph,
   // none born); each a member as an instrument's unit is, its ink A's own (`same`), its span on B its glyphs' partners' (a
   // paragraph end of TeX's between two of them tells their flows apart, as it tells a source unit's)
+  let wholes = 0
   if (o.pages) {
     const {
       made,
+      wholes: n,
       stats: st,
       block,
       displays: dl,
@@ -42,6 +44,7 @@ export function unitsMadeOnA(w: Work, claims: Claims, o: LocateOptions): void {
       m,
       pageA,
       owned: claims.taken,
+      headings,
       boxTaken: claims.boxTaken,
       setA,
       textA,
@@ -142,6 +145,11 @@ export function unitsMadeOnA(w: Work, claims: Claims, o: LocateOptions): void {
         if (b > mem.bLast) mem.bLast = b
       }
     }
+    // (a heading made: its paragraph begins past it)
+    for (const h of headings)
+      if (claims.unit((m.offA[h.page - 1] as number) + h.text[0]!) >= ins.units.length) h.body.bFirst = h.bFirst
     stats.made = st
+    wholes = n
   }
+  assign(w, 'readBy', members.slice(0, members.length - wholes))
 }

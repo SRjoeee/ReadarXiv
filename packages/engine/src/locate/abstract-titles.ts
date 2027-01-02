@@ -9,7 +9,7 @@ import { unitId } from '@readarxiv/format'
 import { textOf } from './facts.ts'
 import { SHARED_SEP } from './flows.ts'
 import { ON_BASE } from './geometry.ts'
-import type { Member, Work } from './work.ts'
+import { field, type Member, type Work } from './work.ts'
 
 /** the whole text of an abstract's title, its white space aside: the word, and the stop or the colon a class sets after it */
 const TITLE = /^abstract[.:]?$/i
@@ -27,7 +27,7 @@ export function abstractTitles(w: Work): void {
     const [x0, x1] = [Math.min(...on.map((g) => g.x0)), Math.max(...on.map((g) => g.x1))]
     return [{ mem, page, first, last: Math.min(...on.map((g) => g.y)), x0, x1, from, size: on[0]!.size }]
   }
-  const boxes = w.members.flatMap(boxOf)
+  const boxes = field(w, 'readBy').flatMap(boxOf)
   for (const body of boxes) {
     if (body.mem.kind !== 'abstract') continue
     // (the text right before it: on its first line, no further than two pieces of one line stand (flows.ts), the nearest; else the

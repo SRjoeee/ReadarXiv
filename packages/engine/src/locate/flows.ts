@@ -33,7 +33,10 @@ export function flowsAndTies(w: Work): void {
     }
     return a < ends.length && (ends[a] as number) <= hi
   }
-  const ownBox = (x: Member) => x.kind === 'cell' || x.figure || x.kind === 'inkfigures'
+  // (and a caption unread.ts makes: whole, and read to its own end)
+  const madeOnA = (x: Member) => x.unit < 0 || x.unit >= ins.units.length
+  const ownBox = (x: Member) =>
+    x.kind === 'cell' || x.figure || x.kind === 'inkfigures' || (x.kind === 'caption' && madeOnA(x))
   // (TeX keeps a paragraph open across the inserts set inside it: a float's caption and cells, a figure's text, a footnote's
   // text, each in a box of its own; so the member of the body before a member of the body is the last one before it that is
   // no insert's, and the paragraph ends inside those inserts (their own paragraphs: a caption's, a footnote's) are none of
@@ -109,7 +112,6 @@ export function flowsAndTies(w: Work): void {
   // paragraph's. One B never printed, or after which no
   // member begins on its page, stands after the instrument's, as made. Which box TeX set a member made on A in the instrument
   // does not say: none is the body an insert is passed over to)
-  const madeOnA = (x: Member) => x.unit < 0 || x.unit >= ins.units.length
   const madeB = new Set<number>()
   const firstAt = new Map<number, number>()
   for (const x of members) {
