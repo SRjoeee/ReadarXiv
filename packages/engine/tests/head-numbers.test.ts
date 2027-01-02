@@ -36,7 +36,7 @@ describe("the head's outline numbers", () => {
         member(20, 'heading', 7, { ...label('head'), name: ['IV', [7, 72, 698, 80, 712, 700]] }),
       ],
       [],
-      [],
+      new Map(),
     )
     expect(outline.map(([ord, page]) => [ord, page])).toEqual([
       [2, 1],

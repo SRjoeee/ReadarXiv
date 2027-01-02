@@ -9,8 +9,8 @@ import type { AddOn } from '../src/wrap/wrap.ts'
 import { docOf } from './helpers/doc.ts'
 import { locate } from './helpers/locate.ts'
 
-/** a unit of its own line: its words, and a heading's depth (none: a \paragraph's) */
-type Line = [kind: 'heading' | 'para', words: string, depth?: number]
+/** a unit of its own line: its words, and a heading's depth (none: a \paragraph's); `nowhere`, its glyphs are not known for its */
+type Line = [kind: 'heading' | 'para', words: string, depth?: number, nowhere?: 'nowhere']
 
 /** the head and the units of a page that sets these, a line each in this order */
 function bundled(lines: Line[]): { head: Head; units: Unit[] } {
@@ -25,6 +25,7 @@ function bundled(lines: Line[]): { head: Head; units: Unit[] } {
     glyphs: B.pages.map((pg) => {
       const O = ownersOf(pg.glyphs.length)
       pg.glyphs.forEach((g, j) => {
+        if (lines[g.n]?.[3]) return
         O.unit[j] = g.n
         O.role[j] = ROLE.text
       })
@@ -75,6 +76,17 @@ describe("the head's depths", () => {
   it('states that a later place has no level, where the title was first a section’s', () => {
     const { head } = bundled([['heading', 'Proof of Theorem 1', 1], TEXT, ['heading', 'Proof of Theorem 1']])
     expect(head.depths).toEqual([[2, null]])
+  })
+  it('states a place’s level against the one its unit has, its first place’s, where that one is located nowhere', () => {
+    const { head, units } = bundled([
+      ['heading', 'Setup', 2, 'nowhere'],
+      ['heading', 'Experiments', 1],
+      TEXT,
+      ['heading', 'Setup', 1],
+    ])
+    expect(units[0]?.depth).toBe(2)
+    expect(head.outline?.map(([ord]) => ord)).toEqual([1, 3])
+    expect(head.depths).toEqual([[3, 1]])
   })
   it('states nothing where every place has its unit’s level: the head is, byte for byte, the one of before', () => {
     const { head } = bundled([

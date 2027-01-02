@@ -591,6 +591,18 @@ come. On a fine pointer the greyed segment stays, its tooltip saying why.
   section of the contents' three levels (24 names of theorems, remarks and proofs, 9 \paragraphs, 3 headings of a fourth level)
   are gone. Under a head made before, every place is at its unit's depth, as it was. (The depth is no fourth value of the
   outline's entry: a reader made before refuses such a head, and the paper with it.)
+- **A heading the engine located nowhere takes its page from the original PDF's own outline** (10 entries in 7 of the 567
+  papers, 6 of which the outline has): the page of the first outline entry of its title that is on no page the head gives that
+  title, at a place the contents list or leave out. The outline is read for these alone. Until `fix/contents-levels` every
+  entry of the contents was matched to it in turn, though only these use the page, so that an entry come or gone with the
+  levels took or left another heading's: in two papers made to show it, a heading of page 3 led nowhere, or to page 2. Over the
+  567 every entry and page is as it was. The outline and the head name one page for 271 of 273 places of titles that stand
+  more than once and 6,771 of 6,828 others; most of the rest are outline entries that point at the foot of the page before.
+- Known limits; none of the 567 papers' contents shows one. A heading located nowhere can stand before a section whose title
+  first stood earlier in the paper, at a \paragraph: it stays after that title's first place. Of a title located at some of its
+  places, the others have no entry: the head does not know them. A new head over the same units' objects in the same place of
+  the store would not be read into the contents, which are made once for these paths (`reader.ts` `contentsFor`); our server
+  gives every build of a prepare a place of its own.
 
 ### 6.4 The page pills
 

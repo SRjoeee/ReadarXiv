@@ -269,6 +269,9 @@ describe('the contents: a title that stands twice is one unit of two members', (
       '1 Conclusion p9',
     ])
     expect(rows(createContents(PAPER, { ...TWICE, depths: [[21, 3]] }))[3]).toBe('3 Setup p6')
+    // (a \chapter's depth is 0, a level as the others are)
+    const zero = createContents(PAPER, { ...TWICE, depths: [[21, 0]] })
+    expect(rows(zero).filter((r) => r.includes('Setup'))).toEqual(['3 Setup p2', '1 Setup p6'])
     // (the levels are ranked among the depths the places have: no place left at the unit's own)
     const c = createContents(PAPER, {
       ...TWICE,
@@ -352,6 +355,53 @@ describe('the contents: a title that stands twice is one unit of two members', (
     const c = createContents([...PAPER.slice(0, 4), unit('e', 'heading', 'Seeds', 2), PAPER[4]!], TWICE)
     expect(await c.outline(doc)).toBe(true)
     expect(c.entries().find((e) => e.original === 'Seeds')?.page).toBe(4)
+  })
+  /** the original's own outline: each title at its page */
+  const marked = (...marks: [string, number][]): OutlineDoc => ({
+    getOutline: async () => marks.map(([title, page]) => ({ title, dest: [page - 1] })),
+    getDestination: async () => null,
+    getPageIndex: async () => 0,
+  })
+  it("gives a heading located nowhere its page by the original's own outline, where that has not every place of another", async () => {
+    // (Setup the head of a paragraph, then a starred section, then a section: the outline has the last alone. The starred one
+    // had taken it, and Data, before it in the outline, had no page)
+    const c = createContents(
+      [PAPER[0]!, unit('b', 'heading', 'Setup'), unit('c', 'heading', 'Ablations', 1), unit('e', 'heading', 'Data', 1)],
+      {
+        ...at([1, 1, 'b'], [3, 2, 'b'], [4, 2, 'c'], [6, 4, 'b']),
+        depths: [
+          [3, 1],
+          [6, 1],
+        ],
+      },
+    )
+    expect(await c.outline(marked(['Data', 3], ['Setup', 4]))).toBe(true)
+    expect(rows(c)).toEqual(['1 Setup p2', '1 Ablations p2', '1 Data p3', '1 Setup p4'])
+  })
+  it("gives it no page of the original's own outline that is another place's of its title, one the contents leave out too", async () => {
+    // (Setup a section, then the head of a paragraph, which the outline has and the contents do not: "Setup." had its page)
+    const c = createContents(
+      [
+        PAPER[0]!,
+        unit('b', 'heading', 'Setup', 1),
+        unit('c', 'heading', 'Ablations', 1),
+        unit('e', 'heading', 'Setup.', 1),
+        unit('f', 'heading', 'Setup:', 1),
+      ],
+      { ...at([1, 1, 'b'], [2, 2, 'b'], [4, 2, 'c']), depths: [[2, null]] },
+    )
+    expect(await c.outline(marked(['Setup', 1], ['Setup', 2], ['Setup.', 3], ['Setup:', 5]))).toBe(true)
+    // (two of a title, each located nowhere: in order)
+    expect(rows(c)).toEqual(['1 Setup p1', '1 Ablations p2', '1 Setup. p3', '1 Setup: p5'])
+  })
+  it("does not read the original's own outline where the head locates every heading listed", async () => {
+    let read = 0
+    const getOutline = async () => {
+      read++
+      return []
+    }
+    expect(await createContents(PAPER, TWICE).outline({ ...marked(), getOutline })).toBe(false)
+    expect(read).toBe(0)
   })
   it('is as it was where no title stands twice', () => {
     expect(

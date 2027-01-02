@@ -296,14 +296,14 @@ function unitWindows(units: Unit[]): Unit[][] {
 /**
  * The head's outline: each located heading member as [ord, its first line's page, its unit], and each one's printed number
  * where its label states one (format's headNumberOf: a label of kind `head`, its number or a counter alone), and its depth where
- * its own command's (`all`, the units by member) is not the one its unit is stated with (`units`: a title that stands twice is
- * stated once, as it first stands), null where it has none: what the reader's contents read at open (packages/reader
+ * its own command's (`all`, the units by member) is not the one its unit is stated with (`stated`, by id: a title that stands
+ * twice is stated once, as it first stands), null where it has none: what the reader's contents read at open (packages/reader
  * session/contents.ts), the parts of its far pages unread
  */
 export function outlineOf(
   members: readonly Member[],
   all: readonly Pick<Unit, 'depth'>[],
-  units: readonly Unit[],
+  stated: ReadonlyMap<string, number | undefined>,
 ): {
   outline: [number, number, string][]
   numbers: [number, string][]
@@ -312,7 +312,6 @@ export function outlineOf(
   const outline: [number, number, string][] = []
   const numbers: [number, string][] = []
   const depths: [number, number | null][] = []
-  const stated = new Map(units.map((u) => [u.id, u.depth]))
   for (const mem of members) {
     if (mem.kind !== 'heading' || !mem.located || !mem.lines[0]) continue
     outline.push([mem.ord, mem.lines[0][0], mem.id])
@@ -445,11 +444,12 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
   }
   /** the ids asked: of a unit some instance of which TeX set (or another names) */
   const asked = new Set<string>()
-  const seen = new Set<string>()
+  /** the units stated, by id, each with its depth */
+  const seen = new Map<string, number | undefined>()
   const units: Unit[] = []
   const add = (u: Unit) => {
     if (seen.has(u.id)) return
-    seen.add(u.id)
+    seen.set(u.id, u.depth)
     units.push(u)
   }
   for (const [i, u] of all.entries()) {
@@ -596,7 +596,7 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
     yield { kind: 'addon', bytes: addOn.bytes, digest }
     for (const [pg, x] of addOn.pages) if (!x.ok) refused.push([pg, 'page'])
   }
-  const { outline, numbers, depths } = outlineOf(members, all, units)
+  const { outline, numbers, depths } = outlineOf(members, all, seen)
   const targets = targetsOf(input.located.targets)
   const head: Head = {
     format: 1,

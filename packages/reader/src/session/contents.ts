@@ -5,10 +5,10 @@
 // the depths the paper uses (an article's sections are 1, a thesis's chapters 1 and its sections 2); a heading with no depth (a
 // \paragraph) is not in the contents once any has one. Each is at its member's first line once a part places it, else at the
 // page the head's outline gives it (the located headings, by member), else at the page the original's own outline gives a
-// heading of its title (matched in order), else at none; titled by its row once taken, else by its source; in either, each
-// element as its copy text (the part's), never its TeX source; numbered by its label as the part that places it states it (none
-// until then, none where TeX set none). Pure: the reader tells it what comes and asks it what to show. No heading is told as
-// the one being read: the contents mark none (§6.3).
+// heading of its title (in order, the pages of the title's located places left out), else at none; titled by its row once taken,
+// else by its source; in either, each element as its copy text (the part's), never its TeX source; numbered by its label as the
+// part that places it states it (none until then, none where TeX set none). Pure: the reader tells it what comes and asks it
+// what to show. No heading is told as the one being read: the contents mark none (§6.3).
 import {
   type El,
   type Head,
@@ -120,8 +120,8 @@ export interface Contents {
   take(rows: Iterable<Row>): boolean
   /** the rows' titles let go (another target's rows to come): whether a heading had one */
   clearTexts(): boolean
-  /** the original's own outline, its entries matched to the headings in order by their titles: whether a heading not located
-   *  gained a page */
+  /** the original's own outline, read for the headings the head does not locate alone, each by its title, in order, no page of
+   *  another place of that title: whether one has a page by it */
   outline(doc: OutlineDoc): Promise<boolean>
   /** an entry's first rectangle, where a part has placed it */
   firstRect(id: number): Rect | null
@@ -147,8 +147,7 @@ export function createContents(units: readonly Unit[], head: Pick<Head, 'outline
   const places = units.flatMap((unit) =>
     (at.get(unit.id) ?? [[null, null] as const]).map(([ord, page]) => {
       const stated = own.get(ord)
-      const depth = stated === undefined ? unit.depth : stated
-      return { kind: unit.kind, unit, ord, page, ...(depth == null ? {} : { depth }) }
+      return { kind: unit.kind, unit, ord, page, depth: stated === undefined ? unit.depth : (stated ?? undefined) }
     }),
   )
   // (by where each `stands`, its member's ord: a title that stands twice is one unit of two members; a heading located nowhere
@@ -248,6 +247,8 @@ export function createContents(units: readonly Unit[], head: Pick<Head, 'outline
       return had
     },
     async outline(doc) {
+      const lost = new Set(headings.filter((h) => h.page === null))
+      if (!lost.size) return false
       const items: { title: string; dest: unknown }[] = []
       const walk = (list: readonly unknown[] | null | undefined) => {
         for (const it of (list ?? []) as { title: string; dest: unknown; items?: readonly unknown[] }[]) {
@@ -256,7 +257,6 @@ export function createContents(units: readonly Unit[], head: Pick<Head, 'outline
         }
       }
       walk(await doc.getOutline().catch(() => null))
-      if (!items.length) return false
       const pageAt = async (dest: unknown): Promise<number | null> => {
         try {
           const d = typeof dest === 'string' ? await doc.getDestination(dest) : dest
@@ -267,23 +267,17 @@ export function createContents(units: readonly Unit[], head: Pick<Head, 'outline
           return null
         }
       }
-      let moved = false,
-        from = 0
-      for (const h of headings) {
-        const want = normal(h.src)
-        if (!want) continue
-        for (let i = from; i < items.length; i++) {
-          if (normal(items[i]?.title) !== want) continue
-          from = i + 1
-          const page = await pageAt(items[i]?.dest)
-          if (page && outlined.get(h.id) !== page) {
-            outlined.set(h.id, page)
-            if (!first.has(h.id) && h.page === null) moved = true
-          }
-          break
-        }
+      for (const it of items) {
+        const name = normal(it.title)
+        const h = [...lost].find((h) => name && normal(h.src) === name)
+        if (!h) continue
+        const page = await pageAt(it.dest)
+        // (the page of a place of this title the head gives, listed or not, is that place's)
+        if (!page || places.some((p) => p.page === page && normal(plainOf(p.unit.content)) === name)) continue
+        outlined.set(h.id, page)
+        lost.delete(h)
       }
-      return moved
+      return outlined.size > 0
     },
     firstRect: (id) => first.get(id) ?? null,
     pageOf,
