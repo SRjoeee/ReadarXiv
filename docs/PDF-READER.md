@@ -10481,12 +10481,13 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   most. All but the points is read after TeX, in locate. The points are the marks', among the files the stored instrument is
   keyed by, so a paper compiled before them is compiled again. `PIPELINE_VERSION` moves to 153 (the marks, which today's
   engine sets too; §18.10).
-  The headings of version 154 (a paragraph's first element) were read from the kept compiles, in one engine with §18.141's
-  units. Of the 465 papers 463 can be read. 461 have the bundle they have without them, byte for byte: 376 the main line's
-  (8bcede609), 85 §18.141's. The 2 others gain 40 headings, 2608.02030v1 36 and 2509.03141v1 4, every one it has of that form;
-  the 40 paragraphs they stand in are asked for once more, and no other unit's words, place or state moves. The 161 have none.
-  The 13 of the 44 whose compile is kept gain 79 in 4 papers, and 82 paragraphs are asked for once more: 3 of the elements are
-  an abbreviation alone ("VLAs."), which is sent nowhere, and stay the original's.
+  The headings of version 154 (a paragraph's first element) were read in one engine with §18.141's units, from kept compiles,
+  those of the 465 and the 161 made before a caption's text and end had points (no heading is read by one). Of the 465 papers
+  463 can be read. 461 have the bundle they have without them, byte for byte: 376 the main line's (8bcede609), 85 §18.141's.
+  The 2 others gain 40 headings, 2608.02030v1 36 and 2509.03141v1 4, every one it has of that form; the 40 paragraphs they
+  stand in are asked for once more, and no other unit's words, place or state moves. The 161 have none. The 13 of the 44
+  whose compile is kept gain 79 in 4 papers, and 82 paragraphs are asked for once more: 3 of the elements are an
+  abbreviation alone ("VLAs."), which is sent nowhere, and stay the original's.
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the
