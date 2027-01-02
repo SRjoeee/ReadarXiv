@@ -50,10 +50,12 @@ const markedDigests = (paper: ReturnType<typeof openPaper>) =>
  *  call took names of ours and a point became a \\special in every engine, and LAYOUT_TEX's alone where `\\/` is left to a
  *  paper that changed it (PDF-READER §18.134), and where a paragraph's end states its skips and the line probes went (§18.135);
  *  the points', LAYOUT_TEX's and the marked sources' where the point of a front matter environment's start went (§19.13), and
- *  again where a caption's text states where it begins and where it ends (§18.73). The DVI forms' as they were */
+ *  again where a caption's text states where it begins and where it ends (§18.73); the points' where \xspace looks past a heading's
+ *  mark, LAYOUT_TEX's where that mark is nothing in a control sequence's name and a cell's leaves no branch of \mathchoice, and the
+ *  marked sources' because they hold both (§6.3). The DVI forms' as they were */
 const AT_BASE = {
-  tex: { points: 'ea5a64bbb4e0be0e', layout: '875e2038bb123132', dvi: '651ee0348d79c9fc' },
-  sources: { pdflatex: ['main.tex 22f41fa644b94c16'], latex: ['main.tex 1fb953b961004651'] },
+  tex: { points: 'f9a3f81a1b8d630f', layout: 'a90a11b053eccd87', dvi: '651ee0348d79c9fc' },
+  sources: { pdflatex: ['main.tex b444ba8fd2afa073'], latex: ['main.tex 16db161410d46e87'] },
 }
 
 describe('no byte of the marked TeX moves', () => {

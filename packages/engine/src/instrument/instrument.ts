@@ -2453,9 +2453,9 @@ export function unitFactsOf(paper: InstrumentPaper): {
 }
 /** the words of heading `i`, whose source has none of its own (source/latex-front.ts `printed`, its pieces): each command's the
  *  text TeX told of it, each formula's its copy text, where TeX set the same letters before the heading's end mark, else the text of
- *  the glyphs from its start mark to it. None where it set no end mark (a branch it never took), and none where the page holds
- *  no start mark (an argument read at an earlier page's end, a macro that looks past it) and the letters are others: what
- *  stands there may be the number's, or the line's before it */
+ *  the glyphs from its start mark to it. None where it set no end mark (a branch it never took), and none where the page holds no
+ *  start mark (the title begins its paragraph, and \axt@hm sets none between two: wlscirep's \subsubsection*) and the letters
+ *  before the end are others: the number's, or the line's before it */
 export function printedOf(
   pages: readonly { glyphs: readonly DocGlyph[]; points: readonly InkPoint[] }[],
   i: number,

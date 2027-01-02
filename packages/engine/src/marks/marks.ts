@@ -2221,7 +2221,8 @@ export function readMarkProbe(
  *   would call itself.
  *   A cell's start mark (`t<i>s`) defines its index in its own cell's group, carried out through the groups around the
  *   mark (the paper's braces, a template's \begingroup, colortbl's box, a p column's \vtop) by \aftergroup to the
- *   innermost alignment entry's (\currentgrouptype 6), never past it; the template's end writes `AXT-CELL <i> <class>`
+ *   innermost alignment entry's (\currentgrouptype 6), never past it, and never out of a branch of \mathchoice (13: amsmath's
+ *   \text in a column of formulas), after which TeX reads the next branch's brace; the template's end writes `AXT-CELL <i> <class>`
  *   where the index is defined at its own group level, so that a cell of a tabular inside the cell, whose group is deeper,
  *   never writes the outer cell's. A cell no template of LaTeX's sets (a plain \halign, tabularray's tblr) writes none.
  *   A unit that is no cell's but set in one — an author block's name or place, each a row of the tabular LaTeX's \maketitle,
@@ -2439,8 +2440,9 @@ const POINTS = [
   // space after it out where one is before it. The end stands as a paragraph's does (`qe`): after the text's last content, before
   // its last glue, kerns and penalties, and before each space more the same way (`… .} }` ends in two); none where a glue that
   // fills is left (\\\\'s \\hfil, leaders). And \\xspace, which looks at the token after it (`BERT\\xspace` last in the text), looks
-  // past the end's macro at the one it would have met: its words stand out of the hook's conditional, for TeX skips that branch
-  // where xspace is not loaded and would count \\@let@token there as the \\if, \\else or \\fi the preamble looked ahead at last)
+  // past the end's macro at the one it would have met, and past a heading's mark (a title that ends in such a macro, marked whole:
+  // \\axthmark, or the \\axt@hm an upper-casing leaves of it): its words stand out of the hook's conditional, for TeX skips that
+  // branch where xspace is not loaded and would count \\@let@token there as the \\if, \\else or \\fi the preamble looked ahead at last)
   '\\gdef\\axt@kn{0}\\global\\let\\axt@kw\\@empty\\def\\axt@kpt#1{\\xdef\\axt@kn{\\the\\numexpr\\axt@kn+1\\relax}\\axt@point{k#1\\axt@kn}}\\def\\axt@klate{\\let\\axt@kx\\axt@kw\\global\\let\\axt@kw\\@empty\\ifaxt@off\\else\\ifhmode\\axt@kx\\fi\\fi}',
   '\\protected\\def\\axt@k#1{\\ifaxt@off\\else\\ifhmode\\axt@tail{\\axt@kpt#1}\\else\\ifvmode\\ifdefined\\AddToHookNext\\ifx\\axt@kw\\@empty\\AddToHookNext{para/begin}{\\axt@klate}\\fi\\g@addto@macro\\axt@kw{\\axt@kpt#1}\\fi\\fi\\fi\\fi}\\def\\axt@kf#1{\\ifx\\protect\\@typeset@protect\\axt@k#1\\fi}',
   '\\protected\\def\\axt@ke{\\ifx\\protect\\@typeset@protect\\ifaxt@off\\else\\ifhmode\\axt@kz\\fi\\fi\\fi}\\def\\axt@kz{\\axt@tail{\\if0\\axt@pet\\ifnum\\lastnodetype=11 \\ifnum\\gluestretchorder\\lastskip=\\z@\\begingroup\\axt@kz\\endgroup\\fi\\fi\\else\\axt@kpt z\\fi}}',
@@ -2740,6 +2742,9 @@ export function regionsTex(
  *   (textcase's \MakeTextUppercase, thmtools' proof's optional title) keeps the marks in it, and they set their points where
  *   that text is set. Not `\protect\axthmark`: a stored text written later goes through \protected@write's \edef too, where
  *   `\protect` keeps the mark from expanding and so from being taken out (WRITES_TEX).
+ * - **In the name of a control sequence** (\ifincsname: a class or a paper that keeps a heading's number by its title,
+ *   `\csname sec:#1\endcsname`) a heading's mark is nothing: TeX takes characters alone there, and the mark's command ended the
+ *   name with an error, every paragraph after it left untranslated. The heading's alone, whose argument a class handles so
  * - **What TeX writes and reads back** (WRITES_TEX): LaTeX's \protected@write (and \protected@iwrite where a package or the
  *   kernel defines one), the one path of \addtocontents, \addcontentsline, \label, \index and \glossary, lets each gated mark be
  *   \@gobble in its own group, before its \edef: in a contents line, a list's entry, a label, an index entry, as raw text or
