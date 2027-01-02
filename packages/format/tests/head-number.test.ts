@@ -1,7 +1,8 @@
 // A heading's printed number, read off its label as its part states it (headNumberOf; docs/PDF-READER.md §6.3): the label's
 // number where it states one; where a heading's label is a counter alone (IEEEtran's "IV.", an appendix's "A", which the
 // label's reading states as its name: no word before it), that counter as LaTeX prints one (\Roman, \roman, \Alph, \alph);
-// none for a label of another kind or a name that is a word ("Keywords").
+// none for a label of another kind or a name that is a word ("Keywords"). A subsection may be numbered by such counters joined by
+// stops ("IV.A").
 import { describe, expect, it } from 'vitest'
 import { headNumberOf, type Label } from '../src/index.ts'
 
@@ -22,6 +23,11 @@ describe('headNumberOf', () => {
     expect(headNumberOf(label({ name: ['IV', ink], punct: ['.', ink] }))).toBe('IV')
     expect(headNumberOf(label({ name: ['xii', ink] }))).toBe('xii')
     expect(headNumberOf(label({ name: ['B', ink] }))).toBe('B')
+  })
+  it('several such counters joined by stops, a subsection’s number of no digit', () => {
+    expect(headNumberOf(label({ name: ['IV.A', ink], punct: ['.', ink] }))).toBe('IV.A')
+    expect(headNumberOf(label({ name: ['A.ii.b', ink] }))).toBe('A.ii.b')
+    expect(headNumberOf(label({ name: ['Sec.A', ink] }))).toBeNull()
   })
   it('none for a word, a label of another kind, or no label', () => {
     expect(headNumberOf(label({ name: ['Keywords', ink] }))).toBeNull()

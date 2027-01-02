@@ -422,9 +422,9 @@ export const Label = z.object({
   align: z.enum(['l', 'c', 'r']).optional(),
   unheld: int.positive().optional(),
 })
-/** a counter as LaTeX prints one alone (\Roman, \roman, \Alph, \alph): what a heading's label states as its name where no
- *  word stands before it (IEEEtran's "IV.", an appendix's "A") */
-const PRINTED_COUNTER = /^(?:[IVXLCDM]+|[ivxlcdm]+|[A-Za-z])$/
+/** a counter as LaTeX prints one alone (\Roman, \roman, \Alph, \alph), or several joined by stops: what a heading's label states
+ *  as its name where no word stands before it (IEEEtran's "IV.", an appendix's "A", a subsection's "IV.A") */
+const PRINTED_COUNTER = /^(?:[IVXLCDM]+|[ivxlcdm]+|[A-Za-z])(?:\.(?:[IVXLCDM]+|[ivxlcdm]+|[A-Za-z]))*$/
 /**
  * A heading's printed number, as its part states its label (docs/PDF-READER.md §6.3): a label of kind `head`, its number, else
  * its name where that is a counter alone (the label's reading takes a Roman numeral or a letter for a number only after a word,

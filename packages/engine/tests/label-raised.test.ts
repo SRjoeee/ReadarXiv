@@ -21,9 +21,12 @@ type G = {
   top: number
   bottom: number
 }
-/** a page from runs: each run its text, its baseline, its size, its x; `pt` a point before the next glyph, `para` TeX's
- *  paragraph point `q<n>` there (marks.ts POINTS_TEX, kept apart: the page's `paras`) */
-function page(items: ({ pt: string } | { para: string } | { s: string; y: number; size: number; x: number })[]) {
+/** a page from runs: each run its text, its baseline, its size, its x, how high it reaches over its baseline in its size (`h`);
+ *  `pt` a point before the next glyph, `para` TeX's paragraph point `q<n>` there (marks.ts POINTS_TEX, kept apart: the page's
+ *  `paras`) */
+function page(
+  items: ({ pt: string } | { para: string } | { s: string; y: number; size: number; x: number; h?: number })[],
+) {
   const glyphs: G[] = []
   const points: { name: string; glyph: number; box: number }[] = []
   const paras: { name: string; glyph: number; box: number }[] = []
@@ -47,7 +50,7 @@ function page(items: ({ pt: string } | { para: string } | { s: string; y: number
         x1: x + w,
         y: it.y,
         size: it.size,
-        top: it.y + 0.68 * it.size,
+        top: it.y + (it.h ?? 0.68) * it.size,
         bottom: it.y - 0.02 * it.size,
       })
       x += w
@@ -151,5 +154,58 @@ describe('a glyph TeX set in the paragraph before a unit’s, on the same row', 
   it('where TeX states no paragraph there, the row reads as before: the mark is the next name’s lead', () => {
     const pages = [row(false)]
     expect(groupsOf(ownOf(pages, { units: units2 }), pages)['u1.l']).toBe('*')
+  })
+})
+
+/** a heading as amsart sets one: its number, each of its stops reaching a tenth of its size over the baseline, and its title
+ *  after its start mark */
+const numbered = (number: string, title: Parameters<typeof page>[0]) =>
+  page([
+    ...[...number].map((s, i) => ({ s, y: 572.72, size: 10.91, x: 70 + 5.5 * i, h: s === '.' ? 0.1 : 0.68 })),
+    { pt: '0s' },
+    ...title,
+    { pt: '0e' },
+  ])
+
+describe('the number of a heading whose title begins with an accented letter', () => {
+  it.each([
+    ['´', 'Étale maps', 'Etalemaps'],
+    ['ˇ', 'Čech maps', 'Cechmaps'],
+  ])(
+    'keeps its stops: the line is measured from the letter, not from the accent TeX sets over it first (%s)',
+    (accent, src, letters) => {
+      // (OT1 sets the accent of "É" before its letter, 2.64 pt over the title's baseline: a line measured from that glyph is the
+      // accent's height alone, which no stop on the baseline reaches, and "2.1." was "21")
+      const pages = [
+        numbered('2.1.', [
+          { s: accent, y: 575.36, size: 10.91, x: 93.4 },
+          { s: letters, y: 572.72, size: 10.91, x: 92.4 },
+        ]),
+      ]
+      const r = ownOf(pages, { units: [{ kind: 'heading', src }] })
+      expect(groupsOf(r, pages)).toEqual({ 'u0.l': '2.1.', u0: accent + letters })
+    },
+  )
+})
+
+describe('a letter and a number before a unit', () => {
+  const lead = (number: string, unit: Record<string, unknown>, title = 'Devices') => {
+    const pages = [numbered(number, [{ s: title, y: 572.72, size: 10.91, x: 110 }])]
+    const r = ownOf(pages, { units: [{ src: title, ...unit }] })
+    return { groups: groupsOf(r, pages), kept: r.units.get(0)?.labelKept }
+  }
+  it('are a heading’s number, as a supplement counts its sections', () => {
+    expect(lead('S7.', { kind: 'heading' })).toEqual({ groups: { 'u0.l': 'S7.', u0: 'Devices' }, kept: false })
+    expect(lead('A3.1.', { kind: 'heading' })).toEqual({ groups: { 'u0.l': 'A3.1.', u0: 'Devices' }, kept: false })
+  })
+  it('are a product’s name before a paragraph ("A100"), no number of it', () => {
+    expect(lead('A100', { kind: 'para' })).toEqual({ groups: { u0: 'Devices' }, kept: true })
+  })
+  it('and before a heading’s words where a macro of the title’s own sets them', () => {
+    const pieces = [
+      { t: 'ph', src: '\\gpu' },
+      { t: 'text', s: ' Devices' },
+    ]
+    expect(lead('A100', { kind: 'heading', src: undefined, pieces }).groups).toEqual({ 'u0.p': 'A100', u0: 'Devices' })
   })
 })

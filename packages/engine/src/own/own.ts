@@ -201,8 +201,12 @@ const BRACKET = /^[bf][se]\d+$/
 export { spellOf }
 /** a coordinate on a hundredth, as the engine states its numbers (one box's glyphs share one baseline there) */
 const r2 = (v: number): number => Math.round(v * 100) / 100
+/** an accent TeX sets beside or over its letter, a glyph of its own before it: a mark, or its spacing clone (U+02C6 and U+02C7,
+ *  OT1's \\^ and \\v, are modifier letters to Unicode, the others modifier symbols) */
+const ACCENT = /^[\p{M}\p{Sk}\u02c6\u02c7]$/u
 /** a unit's first line's extent up and down (MR 5): the glyphs of its own group `own` (`owners`, the page's) TeX set on the
- *  baseline of its first glyph `from` (one box's glyphs share one baseline, equal on a hundredth), from it up to glyph `to` */
+ *  baseline of its first glyph `from` (one box's glyphs share one baseline, equal on a hundredth), from it up to glyph `to`. An
+ *  accent first is no glyph of the baseline: it stands over its letter, set after it, whose height is then the line's */
 function lineExtentOf(
   glyphs: readonly OwnGlyph[],
   owners: readonly (string | null)[],
@@ -210,6 +214,7 @@ function lineExtentOf(
   from: number,
   to: number,
 ): { bottom: number; top: number } {
+  while (from + 1 < to && ACCENT.test(glyphs[from]!.u ?? '')) from++
   const F = glyphs[from]!
   const base = r2(F.y)
   const line = { bottom: F.bottom, top: F.top }
@@ -1253,8 +1258,11 @@ export function ownOf(
       // (a lead a call states, set after the author's call, is the author's label whatever its form — a "†" before the name —, but
       // a word the class sets there, no label's form, llncs' and IJCAI's " and " before the last author: left the original's ink
       // where it stands and so to the ink units, translated there, never the author's label, which would keep it English)
+      // (a heading's number may have a letter before it, as a supplement counts its sections, "S7.", "A3.1.": alone before any
+      // other unit a letter and a number are a model's or a product's name, label-form.ts, "A100")
+      const number = units?.[id]?.kind === 'heading' ? chars.replace(/^\p{Lu}(?=\d)/u, '') : chars
       if (
-        !isLabelForm(chars, units?.[id]?.bracketed === true, form) &&
+        !isLabelForm(number, units?.[id]?.bracketed === true, form) &&
         !(afterName.has(id) && JOINT.test(labelText(chars))) &&
         !(stated.has(id) && !/\p{L}/u.test(labelText(chars))) &&
         !gluedMark(lead, id)
