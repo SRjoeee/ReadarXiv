@@ -5152,7 +5152,8 @@ The edge cases, decided:
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
 | `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'154'`: the word a class prints before its list of keywords is a unit of its own,
-no label, §18.141, and in the rebuilt engine the later documents of a package have units, §18.142; 153 a caption states where its text begins and where it ends, and a heading or a
+no label, §18.141, a heading a paragraph holds as its first element is one in the rebuilt engine, §18.73, and there the later
+documents of a package have units, §18.142; 153 a caption states where its text begins and where it ends, and a heading or a
 caption the source reader makes no unit of is one in the rebuilt engine, §18.34, §18.73; 152 one brace group that is all an
 `abstract` nothing defines anew holds is the abstract, not its argument, §18.140; 151 what TeX set after an author's name is one
 sequence, its glyphs and the
@@ -5653,15 +5654,19 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 and REMOVAL 26 stay. Units
   (§18.141): over 463 compiled papers 86 gain one unit each, this word, and no other unit, number or text moves; the other 377
   papers' objects byte for byte the same.
-  And the later documents of a package have units and parts (`feat/later-documents`, §18.142). By §18.1 that is extraction, and
-  it would raise the number by itself; it came while 154 had reached no reader, and shares it. What each of the two flows is
-  found by: today's engine prepares the first document alone still, reads none of the files changed, and every object it makes
-  is the same, so nothing of it is made or asked again. The rebuilt engine's bundle of a paper of one document is the same to the
-  byte; one of several gains units after its own, no id and no number of the first document's moves, and a host makes it again as
-  it makes any paper again for a new engine. The marks are as they were, and so is every stored compile. LAYOUT 53,
-  TRANSLATE_VERSION 11, REMOVAL 26 and FORMAT 1 stay.
   No marked TeX moves and no paper is compiled again (`marks/label-form.ts` is read after TeX alone). Two rules of the lay
   move with it, and two more, for labels, that move no unit.
+  The version holds one more change of the units, raised once for both (`fix/own-heading-in-paragraph`, on it): in the rebuilt
+  engine a heading a macro of the paper's sets is a unit where its paragraph holds it as its first element too (§18.73): 40
+  more in 2 of the 465 papers, each paragraph it stood in asked for once more, and no other unit's words or place moved. It
+  is read after TeX, so no paper is compiled again for it either.
+  And a third (`feat/later-documents`, on both): the later documents of a package have units and parts (§18.142). By §18.1 that
+  is extraction, and it would raise the number by itself; it came while 154 had reached no reader, and shares it. Each of the two
+  flows, read by these rules: today's engine prepares the first document alone still and reads none of the files changed, so what
+  it makes is the same and nothing of it is made or asked again. The rebuilt engine's bundle of a paper of one document is the
+  same to the byte; one of several gains units after its own, no id and no number of the first document's moves, and a host makes
+  it again as it makes any paper again for a new engine. The marks are as they were, and so is every stored compile. LAYOUT 53,
+  TRANSLATE_VERSION 11, REMOVAL 26 and FORMAT 1 stay.
 - 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, on rebuild/v2 at
   18c759e20), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays.
   Units (§18.73): no source unit's cut, number or text moves; in the rebuilt engine a heading a macro of the paper's sets
@@ -10402,7 +10407,13 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
     its ink before the paragraph's as the original's; the ink must be that argument character for character, at most one mark
     that ends a sentence after it, and that mark or the paragraph's label ("3.1", which stays the original's ink, as every
     label does) must be there. Neither, and the call is a word of the sentence (`\ac{PD}`); a command of no argument (`\ours
-    is a …`) never is a heading, nor is an argument that holds a citation, a note, a formula or a command.
+    is a …`) never is a heading, nor is an argument that holds a citation, a note, a formula or a command. The instrument
+    gives that ink in one of two ways: as an element of no piece, where no placeholder's points stand round it, or, where
+    they do, as the paragraph's first element. The second is read from version 154 on, and only where the element is glyphs
+    alone, all of them before the rest of the paragraph's ink: they are held as the other's are, and the element is stated
+    to set nothing. The paragraph keeps its id and its words and is asked for once more, for the text an element prints is
+    part of what its row is keyed by. An element that holds a box too, a rule or a ground, stays in its paragraph, for its
+    glyphs alone would part from it.
   - **All of it or none**: every glyph, every box painted among them (after the first one's ink and before the last one's)
     and every link over a part of them, to its own target or within one run kept as written (a URL's, a raised citation's,
     which goes where that run goes), has its place in the one unit the ink units' maker cuts of them, and no two glyphs of a
@@ -10453,10 +10464,17 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   which units begin an item: `\item \tool{Foo} is a …`, where the reader keeps the call one placeholder, makes Foo a unit. No
   sentence is parted by it: the item's words were a unit beginning with that placeholder before, Foo the original's ink, and
   the same words are sent now. 2608.01465v1's three (`\item \unbar{upper-line}:`) are heads of their items.
+  A heading is not made where its argument is written with `\&` or `--`: the source's characters are compared with the page's,
+  and there the two differ ("&", "–"). The 465 papers §18.34 counts hold none, the 161 below 2 in one paper, the 44 below 6
+  in two. Nor is one that is its paragraph's first element after the paragraph's label (`\item \head{Foo}`), or with a box in
+  it: none of those papers holds either.
   A number a caption sets as a formula is cut at its point and commas, as in every unit cut of the page's ink (§19.10): the
-  formula's face sets the marks and not the digits, so of `$t = 0, 0.93$` the digits are sent and each mark is a run kept as
-  written, up to 9 such marks in one caption, where a caption of the source's keeps its formula whole. Every glyph is there and
-  in its order; joining such runs is a change of its own.
+  formula's face sets the marks and not the digits, so of `$t = 0, 0.93$` each mark is a run kept as written and the digits
+  are the unit's text, up to 9 such marks in one caption, where a caption of the source's keeps its formula whole. A digit
+  tight against such a mark is sent to no translator: it is held with the mark and put back beside it in the translation
+  (`packages/translate/src/words.ts`, `heldRunsOf`). A digit that white space parts from the formula, the 0 of `𝑡=` and
+  ` 0`, is sent as the sentence's text, and nothing checks that the translation still has it. Every glyph is there and in
+  its order in the unit; joining such runs is a change of its own.
   Measured twice. Over 495 papers, both engines over the same compiles, while a caption's end was still read off the page:
   the 146 of the development set with a candidate, and 349 the rules had not seen when they were first frozen (the review's
   findings changed them after). 213 units in 28 papers: 131 headings of 12 macros in 13 papers and 82 captions in 16, each
@@ -10503,6 +10521,13 @@ and was no unit (`flush`), its ink A's. Two statements, both in `source/latex-fr
   most. All but the points is read after TeX, in locate. The points are the marks', among the files the stored instrument is
   keyed by, so a paper compiled before them is compiled again. `PIPELINE_VERSION` moves to 153 (the marks, which today's
   engine sets too; §18.10).
+  The headings of version 154 (a paragraph's first element) were read in one engine with §18.141's units, from kept compiles,
+  those of the 465 and the 161 made before a caption's text and end had points (no heading is read by one). Of the 465 papers
+  463 can be read. 461 have the bundle they have without them, byte for byte: 376 the main line's (8bcede609), 85 §18.141's.
+  The 2 others gain 40 headings, 2608.02030v1 36 and 2509.03141v1 4, every one it has of that form; the 40 paragraphs they
+  stand in are asked for once more, and no other unit's words, place or state moves. The 161 have none. The 13 of the 44
+  whose compile is kept gain 79 in 4 papers, and 82 paragraphs are asked for once more: 3 of the elements are an
+  abbreviation alone ("VLAs."), which is sent nowhere, and stay the original's.
 - A `\\` written inside a cell still ends the cell's unit: a header set on two lines is two line units, as every cell of several
   lines is today (the coordinator's ruling: the whole cell is the owner's decision, with the column room of a cell of several
   lines; lane hdr-lines' phase 1b measured both). A `\\` a paper's macro sets between two prose arguments is a break inside the

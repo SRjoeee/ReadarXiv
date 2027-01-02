@@ -54,8 +54,8 @@ const rawOf = (doc: Doc): PageInk[] =>
 interface Case {
   /** the page's first line and its unit, where they are not the paragraph every case has */
   first?: { line: LineSpec; unit: InstrumentUnit }
-  /** each line, the unit that owns it (-1 none) and its role */
-  lines: [line: string | LineSpec, unit?: number, role?: number][]
+  /** each line, the unit that owns it (-1 none), its role and the element of the unit it is (-1 none) */
+  lines: [line: string | LineSpec, unit?: number, role?: number, piece?: number][]
   units?: InstrumentUnit[]
   /** TeX's points, each before the line of its index, or before a character of it */
   points?: [name: string, line: number, at?: number][]
@@ -64,6 +64,8 @@ interface Case {
   starts?: number[]
   code?: [from: number, to: number]
   boxes?: PageSpec['boxes']
+  /** the unit and its element that owns each box */
+  owns?: [unit: number, piece: number][]
   annotations?: Record<string, unknown>[]
 }
 /** one page whose first line is a paragraph's the source reads, then the case's lines; the units made past the source's own */
@@ -95,13 +97,20 @@ function run(c: Case) {
   B.pages[0]!.glyphs.forEach((x, j) => {
     owners.unit[j] = lines[x.n]![1] ?? -1
     owners.role[j] = lines[x.n]![2] ?? T
+    owners.piece[j] = lines[x.n]![3] ?? -1
+  })
+  const boxed = ownersOf(B.pages[0]!.kinds.length)
+  c.owns?.forEach(([unit, piece], x) => {
+    boxed.unit[x] = unit
+    boxed.role[x] = E
+    boxed.piece[x] = piece
   })
   const units = [c.first?.unit ?? unitOf('para', [text('Body words of ours')]), ...(c.units ?? [])]
   const ins: Instrument = {
     ink: B,
     units,
     glyphs: [owners],
-    boxes: [ownersOf(B.pages[0]!.kinds.length)],
+    boxes: [boxed],
     tex: { paragraphEnds: [(B.pages[0]!.marks?.paraEnds ?? []).map((x) => x.glyph)] },
     made: { compiler: 'pdflatex', tree: '2025', front: 'test' },
   }
@@ -296,6 +305,56 @@ describe('the heading a macro of the paper’s sets before its paragraph', () =>
   it('is none in a unit of another kind', () => {
     const c = heading('\\runin{Our own heading}', 'Our own heading.')
     expect(run({ ...c, units: [{ ...c.units[0]!, kind: 'item' }] }).made).toEqual([])
+  })
+
+  /** the same case where TeX's points stand round the macro's ink: it is the paragraph's element, drawn from the original's ink */
+  const element = (c: Case): Case => ({
+    ...c,
+    lines: c.lines.map(([line, unit, role]) => (role === E ? [line, unit, role, 0] : [line, unit, role])),
+    units: c.units!.map((u) =>
+      unitOf(
+        u.kind,
+        u.content.map((p) => (p.t === 'el' && p.id === 'm' ? { ...p, id: '0' } : p)),
+      ),
+    ),
+  })
+  it('is one where it is its paragraph’s first element too, which then sets nothing there: the words begin past it', () => {
+    for (const printed of ['Our own heading.', ['Our own', 'heading.']]) {
+      const loose = run(heading('\\runin{Our own heading}', printed))
+      const { L, made, sources } = run(element(heading('\\runin{Our own heading}', printed)))
+      expect(made).toEqual([plain('Our own heading.')])
+      const { els, sets, text, lines, bFirst, join } = sources[1]!
+      expect([...els.keys()]).toEqual([])
+      // (stated, or the typesetter would take the words for lost and leave the paragraph the original's)
+      expect(sets?.get('0')).toBe('')
+      const was = loose.sources[1]!
+      expect({ text, lines, bFirst, join }).toEqual({
+        text: was.text,
+        lines: was.lines,
+        bFirst: was.bFirst,
+        join: was.join,
+      })
+      expect(L.flows).toEqual(loose.L.flows)
+    }
+  })
+  it('stays its paragraph’s element where it is no heading: a word of the sentence, or ink of it after the words', () => {
+    const whole = (c: Case) => {
+      const { made, sources } = run(c)
+      expect(made).toEqual([])
+      return [...sources[1]!.els].map(([id, gs]) => [id, gs.length])
+    }
+    expect(whole(element(heading('\\ac{PD}', 'PD')))).toEqual([['0', 2]])
+    expect(whole(element(heading('\\ours', 'OurName.')))).toEqual([['0', 8]])
+    // (its full stop is the element's too, and stands after the words: the letters and the mark are a heading's, their place is not)
+    const c = element(heading('\\runin{Our own heading}', 'Our own heading'))
+    expect(whole({ ...c, lines: [...c.lines, [{ text: '.', x: 300, y: 660 }, 1, E, 0]] })).toEqual([['0', 16]])
+  })
+  it('stays its paragraph’s element where a rule or a ground is drawn in it: the two go together', () => {
+    const c = element(heading('\\runin{Our own heading}', 'Our own heading.'))
+    const { made, sources } = run({ ...c, boxes: [[8, 1, 72, 657, 168, 658]], owns: [[1, 0]] })
+    expect(made).toEqual([])
+    expect([...sources[1]!.els].map(([id, gs]) => [id, gs.length])).toEqual([['0', 16]])
+    expect([...sources[1]!.elBoxes.keys()]).toEqual(['0'])
   })
 })
 

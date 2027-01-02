@@ -458,6 +458,20 @@ export function place(
   // label and "Dark rim band" an element of no piece; read as (b)'s text its line ran over (a), (a)'s English was erased with
   // nothing drawn there, and "(a)" drawn before "(b)")
   const sortedRoles = [...roleAt].sort((x, y) => x[0] - y[0])
+  const asHeld = (rs: typeof sortedRoles) =>
+    rs.map(([a, [role]]) => {
+      const page = pageA[a] as number
+      return { page, g: a - (m.offA[page - 1] as number), u: gA(a).u, label: role === ROLE.label }
+    })
+  // (its first element, kept in it, where its ink is glyphs alone, all of them before the rest, and is its macro's heading
+  // (unread.ts): ink of no piece, as the loose below is, and the element one TeX set nothing for)
+  const lead = sortedRoles[0]?.[1][1] ?? -1
+  const its = sortedRoles.filter(([, [role, k]]) => role === ROLE.element && k === lead)
+  const apart = its.at(-1) === sortedRoles[its.length - 1] && boxes.every(([p, x]) => ins.boxes[p]!.piece[x] !== lead)
+  if (lead >= 0 && apart && headingOf(unit, asHeld(its))) {
+    for (const [, r] of its) r[1] = -1
+    facts!.set(String(lead), '')
+  }
   const loose = sortedRoles.filter(([, [role, k]]) => role === ROLE.element && k < 0).map(([a]) => a)
   if (loose.length) {
     const firstText = sortedRoles.find(([, [role]]) => role === ROLE.text)?.[0] ?? Number.POSITIVE_INFINITY
@@ -510,14 +524,7 @@ export function place(
   // and, once that is made (page-units.ts), its own first glyph, by which the flows find what TeX set before it, the one past them)
   if (loose.length && unit.kind === 'para') {
     const first = inOrder[0]?.[0] ?? 0
-    const held = sortedRoles.filter(([a]) => a < first)
-    const heading = headingOf(
-      unit,
-      held.map(([a, [role]]) => {
-        const page = pageA[a] as number
-        return { page, g: a - (m.offA[page - 1] as number), u: gA(a).u, label: role === ROLE.label }
-      }),
-    )
+    const heading = headingOf(unit, asHeld(sortedRoles.filter(([a]) => a < first)))
     const bFirst = list.find((b) => (m.bToA[b] as number) >= first) ?? mem.bFirst
     if (heading) w.headings.push({ ...heading, body: mem, bFirst })
   }
