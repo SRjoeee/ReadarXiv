@@ -7,6 +7,7 @@
 // owns. Left where TeX set it, it stands at the original line's start while the unit's translation is centred: the number far
 // from its text. In the translated TeX it is glued before its text, the line centred as a whole, as each other number is.
 // Content of our own: a page as a stream of points and glyphs (each glyph its box), the units the ownership reads.
+import { headNumberOf, type Label } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import { ownOf } from '../src/own/own.ts'
 
@@ -186,6 +187,20 @@ describe('the number of a heading whose title begins with an accented letter', (
       expect(groupsOf(r, pages)).toEqual({ 'u0.l': '2.1.', u0: accent + letters })
     },
   )
+})
+
+describe('counters joined by stops, no digit among them, before a heading', () => {
+  // (both steps: the label this reads off the page, then the number the contents tell of its name. The label's form has one letter
+  // alone after a stop, so "A.ii." is put back as no label and the second step never sees it, though it would tell it)
+  it.each([
+    ['IV.A.', 'IV.A'],
+    ['A.ii.', null],
+  ])('%s is told in the contents as %s', (number, told) => {
+    const pages = [numbered(number, [{ s: 'Devices', y: 572.72, size: 10.91, x: 110 }])]
+    const label = groupsOf(ownOf(pages, { units: [{ kind: 'heading', src: 'Devices' }] }), pages)['u0.l']
+    const name = label && { name: [label.replace(/\.$/, ''), [1, 0, 0, 0, 0, 0]] }
+    expect(headNumberOf({ kind: 'head', ...name } as Label)).toBe(told)
+  })
 })
 
 describe('a letter and a number before a unit', () => {

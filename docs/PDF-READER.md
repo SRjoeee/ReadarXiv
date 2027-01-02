@@ -540,20 +540,21 @@ come. On a fine pointer the greyed segment stays, its tooltip saying why.
   titles on its level's edge. Each level's column is as wide as its widest number as drawn (`Outline.tsx` measures it once
   the entries or the faces change), so that a level's titles share one edge; a level with no number has no column.
 - **Three forms of a printed number** were lost on the way to the contents until `fix/heading-numbers-printed` (2027-01-02),
-  the third of them told as another number. Counters joined by stops with no digit among them ("IV.A", "A.ii"): a name to the
-  label's reading, as "IV." alone is, and a number to the contents now, as that is. A number with a letter before it ("S7.",
-  "A3.1.", a supplement's or an appendix's sections): no label's form, so it stayed the original's ink before the translated
-  title, apart from it where the title is centred, and the entry had none; a heading's label takes the letter now (§19.9). The
-  number of a title whose first letter has an accent ("Étale"): "2.1" was told as "21" (§18.109). Over 793 papers of one
-  document, read again from kept compiles beside the same engine without the change, 15 gain 114 numbers and one has its two
-  right; two more have a mark beside an accented letter right, a list item's stop and an author's superscript (§18.109). The
-  other 775 are the same to the byte, no entry is lost, none has other words, another level or page, and no unit moves. Of the
-  papers whose supplement is a later document (§18.142) two gain 22 more. In two papers that print "Appendix S1." the number
-  was the word's own ("Appendix", a name of babel's) and is the heading's now, as it is in the papers that print "Appendix
-  A.".
+  the third of them told as another number. A Roman numeral and a letter joined by a stop ("IV.A"): a name to the label's
+  reading, as "IV." alone is, and a number to the contents now, as that is; of a bundle made before, whose head has none, once
+  the part of that page is read. A number with a letter before it ("S7.", "A3.1.", a supplement's or an appendix's sections):
+  no label's form, so it stayed the original's ink before the translated title, apart from it where the title is centred, and
+  the entry had none; a heading's label takes the letter now (§19.9). The number of a title whose first letter has an accent
+  ("Étale"): "2.1" was told as "21" (§18.109). Over 793 papers of one document, read again from kept compiles beside the same
+  engine without the change, 15 gain 114 numbers and one has its two right; two more have a mark beside an accented letter
+  right, a list item's stop and an author's superscript (§18.109). The other 775 are the same to the byte, no entry is lost,
+  none has other words, another level or page, and in these 793 no unit moves. Of the papers whose supplement is a later
+  document (§18.142) two gain 22 more. In two papers that print "Appendix S1." the number was the word's own ("Appendix", a
+  name of babel's) and is the heading's now, as it is in the papers that print "Appendix A.".
 - Known limits of the number. A number after two letters or more ("EC.1", an e-companion's) is no label's form, and its entry
-  has none. Nor has a heading that opens with a command of the paper's own, or a formula, right after a lettered number: the two
-  are parted there by the form every unit's label has (`own/own.ts`), which takes no letter; none of the 567 papers shows one.
+  has none; nor is one with a Roman numeral of two letters or more after its stop ("A.ii"). Nor has a heading that opens with
+  a command of the paper's own, or a formula, right after a lettered number: the two are parted there by the form every unit's
+  label has (`own/own.ts`), which takes no letter; none of the 567 papers shows one.
 - **The translated title** wraps to two lines at most, then an ellipsis; **the original** one line, an ellipsis
   (「译文最多两行，原文一行」), whole in the tooltip to the right and in the link's name. A heading not yet translated shows its
   original once, in the translation's place, in the paper's `lang`; so does one whose translation is its original's text.
@@ -5683,9 +5684,11 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   it again as it makes any paper again for a new engine. The marks are as they were, and so is every stored compile. LAYOUT 53,
   TRANSLATE_VERSION 11, REMOVAL 26 and FORMAT 1 stay.
   And a fourth (`fix/heading-numbers-printed`, on the third), which shares it for the same reason: a heading's printed number is
-  its label's in three forms it was not (§6.3). No unit, no wire and no marked TeX moves: of a paper that prints such a number,
-  or a label before a letter with an accent (§18.109), the parts of those pages, the add-on and the head are others, and every
-  other paper's objects are the same to the byte.
+  its label's in three forms it was not (§6.3). No marked TeX moves; no unit and no wire of the 793 papers does (measured, no
+  rule of the code: words no unit owns are made units after the labels are read, so a label that takes its number from such
+  words would leave a unit with other ones). Of a paper that prints such a number, or a label before a letter with an accent
+  (§18.109), the parts of those pages, the add-on and the head are others, and every other of the 793 has the same objects to
+  the byte.
 - 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, on rebuild/v2 at
   18c759e20), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays.
   Units (§18.73): no source unit's cut, number or text moves; in the rebuilt engine a heading a macro of the paper's sets
