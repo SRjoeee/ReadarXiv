@@ -543,7 +543,7 @@ come. On a fine pointer the greyed segment stays, its tooltip saying why.
   third of them told as another number. Counters joined by stops with no digit among them ("IV.A", "A.ii"): a name to the
   label's reading, as "IV." alone is, and a number to the contents now, as that is. A number with a letter before it ("S7.",
   "A3.1.", a supplement's or an appendix's sections): no label's form, so it stayed the original's ink before the translated
-  title and the entry had none; a heading's label takes the letter now (§19.9). The number of a title whose first letter has an
+  title, apart from it where the title is centred, and the entry had none; a heading's label takes the letter now (§19.9). The number of a title whose first letter has an
   accent ("Étale"): "2.1" was told as "21" (§18.109). Over 793 papers of one document, read again from kept compiles beside the
   same engine without the change, 15 gain 114 numbers and one has its two right; two more have a mark beside an accented letter
   right, a list item's stop and an author's superscript (§18.109). The other 775 are the same to the byte, no entry is lost,
