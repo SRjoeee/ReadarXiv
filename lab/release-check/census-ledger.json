@@ -21,7 +21,7 @@
     "cycles": 7,
     "chains": 1,
     "gplReached": 3,
-    "productCode": 147957,
+    "productCode": 147960,
     "productModules": 790,
     "contentVersions": 9,
     "budgetsUnmeasured": 277,
@@ -598,7 +598,7 @@
      "extension": 19058,
      "pkg:engine": 46237,
      "pkg:format": 1239,
-     "pkg:reader": 27965,
+     "pkg:reader": 27968,
      "pkg:text": 869,
      "pkg:translate": 6299,
      "pkg:typeset": 16643,
@@ -6174,7 +6174,16 @@
    "tree": "NOW",
    "measure": "productCode",
    "from": 147947,
-   "to": 147952,
+   "to": 147950,
+   "reason": "fix/contents-in-paper-order, packages/reader/src/session/contents.ts: the contents' entries ordered by their members' ords, a title that stands twice at each of its places (PDF-READER §6.3): +3 lines",
+   "commit": "db29c7594df86a19e644c820a729a19bc75de9d7",
+   "at": "2027-01-02T04:43:33.934Z"
+  },
+  {
+   "tree": "NOW",
+   "measure": "productCode",
+   "from": 147950,
+   "to": 147955,
    "reason": "fix/keywords-head: +5, babel's words for an appendix's and a proof's heads under the dictionary's (rules-for.ts babelHeads); the label table and the unit's kind in U.label give lines back",
    "commit": "5f3ee226cbb384a2b7f2601b13a51524a21f8bd5",
    "at": "2027-01-02T05:10:56.126Z"
@@ -6182,9 +6191,9 @@
   {
    "tree": "NOW",
    "measure": "productCode",
-   "from": 147952,
-   "to": 147957,
-   "reason": "fix/own-heading-in-paragraph, packages/engine/src/locate/place.ts alone, over fix/keywords-head (147952): a macro's heading its paragraph holds as its first element is given up as the one of no piece is, and is a unit of its own by the rule unread.ts has (docs/PDF-READER.md 18.73)",
+   "from": 147955,
+   "to": 147960,
+   "reason": "fix/own-heading-in-paragraph, packages/engine/src/locate/place.ts alone, over rebuild/v2 at 8e4f1023f (147955): a macro's heading its paragraph holds as its first element is given up as the one of no piece is, and is a unit of its own by the rule unread.ts has (docs/PDF-READER.md 18.73)",
    "commit": "64b9092504e0234a44cc88f93cb75ee97fa2cc5b",
    "at": "2027-01-02T06:05:48.136Z"
   }
