@@ -5636,7 +5636,8 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
 - 154: the word a class prints before its list of keywords ("Keywords:", "Index Terms-") is a unit of its own, no label of the
   list (2027-01-02, `fix/keywords-head`, on rebuild/v2 at 8bcede609), and the head states the depth of an outline entry that is
-  not at its unit's (`depths`, `fix/contents-levels`, §6.3): optional, a reader made before strips it, so FORMAT stays 1;
+  not at its unit's (`depths`, `fix/contents-levels`, §6.3): optional, a reader made before strips it, so FORMAT stays 1, and no
+  unit, part or add-on moves with it (of the same 463 papers 46 state 96 places, and only their heads differ).
   TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 and REMOVAL 26 stay. Units
   (§18.141): over 463 compiled papers 86 gain one unit each, this word, and no other unit, number or text moves; the other 377
   papers' objects byte for byte the same.
