@@ -46,7 +46,11 @@ export type BundleObject =
       members: number
     }
   | { kind: 'addon'; bytes: Uint8Array; digest: string }
-  | { kind: 'head'; bytes: Uint8Array; digest: string; head: Head }
+  | { kind: 'head'; bytes: Uint8Array; digest: string; head: Head; told: Told }
+
+/** units by their ids: a document's own (the head's `told`: each its pages ask for, one a document before it told too), or those of
+ *  the documents so far, each as it was first told (documents.ts Before) */
+export type Told = ReadonlyMap<string, Unit>
 
 interface BundleInput {
   ins: Instrument
@@ -58,6 +62,8 @@ interface BundleInput {
   made: string
   /** what PDF.js recovered from while B and A were read (read.ts readPdf), stated in the head where any */
   recovered?: Head['recovered']
+  /** what the paper's documents before this one told: a unit of theirs is not told again */
+  before?: Told | undefined
 }
 
 /** the kinds of unit the reader reads beyond its lay, which leave the units a translator is asked for never: a heading, which
@@ -324,7 +330,7 @@ export function outlineOf(
 }
 
 export function* bundle(input: BundleInput): Generator<BundleObject> {
-  const { ins, located, addOn, original, paper } = input
+  const { ins, located, addOn, original, paper, before } = input
   const members = located.members
   const states = members.map((m) => stateOf(m, addOn))
   // (each unit's titles set in the line, read once over its source, the paragraphs TeX opened at its groups wherever a member
@@ -444,12 +450,12 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
   }
   /** the ids asked: of a unit some instance of which TeX set (or another names) */
   const asked = new Set<string>()
-  /** the units stated, by id, each with its depth */
+  /** the units stated, by id, each with its depth: a document's before this one, where it told the unit */
   const seen = new Map<string, number | undefined>()
   const units: Unit[] = []
   const add = (u: Unit) => {
     if (seen.has(u.id)) return
-    seen.set(u.id, u.depth)
+    seen.set(u.id, (before?.get(u.id) ?? u).depth)
     units.push(u)
   }
   for (const [i, u] of all.entries()) {
@@ -503,7 +509,7 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
     return v ? [u, v] : [u]
   })
   const unitDigests: string[] = []
-  for (const w of unitWindows(written)) {
+  for (const w of unitWindows(before ? written.filter((u) => !before.has(u.id)) : written)) {
     const { bytes, digest } = write('units', { format: 1, units: w })
     unitDigests.push(digest)
     yield { kind: 'units', bytes, digest, count: w.length }
@@ -619,7 +625,7 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
     ...(targets.length ? { targets } : {}),
   }
   const { bytes, digest } = write('head', head)
-  yield { kind: 'head', bytes, digest, head }
+  yield { kind: 'head', bytes, digest, head, told: new Map(written.map((u) => [u.id, u])) }
 }
 
 /** the head's targets (docs/PDF-READER.md §20): each landing locate made (locate/targets.ts) as format's Target, sorted by its

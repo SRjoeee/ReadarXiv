@@ -493,6 +493,8 @@ export interface LocateOptions {
   /** every destination A's links name, resolved on A (dests.ts destinationsOf), by its key as Link.to.dest writes it: where each
    *  lands is the last phase's (targets.ts). None given, no destination lands */
   dests?: ReadonlyMap<string, DestPoint | null>
+  /** how many members the paper's documents before this one have (documents.ts): its own are numbered after them */
+  membersBefore?: number
   /** a clock: given, locate states how long its link phases took (Located.linkMs) */
   now?: () => number
 }

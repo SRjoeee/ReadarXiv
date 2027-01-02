@@ -6,7 +6,7 @@
 // prepareBack(instrument, originalPdf), the back half: arXiv's PDF read once (read.ts), B's ownership carried onto it (align,
 // locate), arXiv's runs wrapped (wrap), and the bundle's objects made (bundle), yielded as each is made: the units first, then
 // each page's part, the add-on, the head last; then a tally of what was done and how long each step took.
-import type { Head } from '@readarxiv/format'
+import { type Head, sha256Hex, write } from '@readarxiv/format'
 import { align, type Mapping } from './align/align.ts'
 import { type BundleObject, bundle } from './bundle/bundle.ts'
 import type { Doc } from './doc.ts'
@@ -19,7 +19,8 @@ import {
   type Refusal,
   treeOf,
 } from './front.ts'
-import { handoverOf } from './compile/paper.ts'
+import { type Before, blankPage, joinedHead, laterPackages, standAfter, standsPast, toldTwoWays } from './documents.ts'
+import { HostFailure, handoverOf } from './compile/paper.ts'
 import type { Compiled, CompileRequest } from './compile/live.ts'
 import { classesOf } from './instrument/instrument.ts'
 import type { Instrument } from './instrument.ts'
@@ -29,6 +30,7 @@ import { isMemoryError } from './memory.ts'
 import { INSTRUMENT_OBJECTS, PrepareRefusal, type OriginalFacts, type StoredInstrument, short } from './plan.ts'
 import { type PdfJs, type ReadPage, type Recovered, readPdf } from './read.ts'
 import { type AlignFacts, alignReader, type PdfLib } from './remove.ts'
+import { concat } from './section.ts'
 import { type AddOn, type WrapPageA, wrap, wrapPageOf } from './wrap/wrap.ts'
 
 export interface PrepareDeps {
@@ -52,6 +54,9 @@ export interface PrepareDeps {
    *  box), each is let go once located: A's raw pages as locate's ink step reads them, A's Doc and B's (the instrument's `ink`,
    *  its pages emptied, and its owners) once locate has ended, so that the wrap and the bundle run without them */
   keep?: boolean
+  /** the paper's documents before this one (documents.ts): the pages they stand on are blank to it, and what it makes is numbered
+   *  and told after theirs */
+  before?: Before
 }
 
 export type Tally = {
@@ -103,6 +108,8 @@ export async function* prepareBack(
 ): AsyncGenerator<BundleObject | Tally> {
   const now = deps.now ?? (() => 0)
   const t0 = now()
+  const { before } = deps
+  if (before) standAfter(ins, before.pages)
   // (read, align and locate in a function of their own, whose frame ends with them: what they read is let go there, unless kept,
   // and nothing of the wrap's or the bundle's holds it. Nulled inside one running function, it would stay reachable)
   const p = await placedOf(ins, original, deps, now)
@@ -117,7 +124,8 @@ export async function* prepareBack(
       'no-source',
       "no unit of the source is placed on any page of arXiv's PDF: the document compiled is not the one arXiv's PDF shows",
     )
-  const addOn = await wrap(original, located, p.wrapPages, deps)
+  // (a later document's section follows those before it: the add-on so far stays as it is)
+  const addOn = await wrap(before ? concat([original, before.addOn]) : original, located, p.wrapPages, deps)
   const t4 = now()
   // (what PDF.js recovered from while it read B (the instrument's) and A: the head states it)
   const recovered: NonNullable<Head['recovered']> = []
@@ -134,6 +142,7 @@ export async function* prepareBack(
     paper: { ...deps.paper, pages: p.pages },
     made: deps.made,
     ...(recovered.length ? { recovered } : {}),
+    before: before?.told,
   }))
     yield x
   const t5 = now()
@@ -197,6 +206,11 @@ async function placedOf(
     deps.pdfOptions,
   )
   const t1d = now()
+  for (const [i, pg] of read.pages.slice(0, deps.before?.pages ?? 0).entries()) {
+    read.doc.pages[i] = blankPage(read.doc.pages[i]!)
+    pg.raw = null
+    pg.annotations = null
+  }
   const owners = new Int32Array(ins.ink.pages.reduce((n, p) => n + p.glyphs.length, 0)).fill(-1)
   let o = 0
   ins.ink.pages.forEach((pg, p) => {
@@ -218,6 +232,7 @@ async function placedOf(
     take: !keep,
     classesOf: deps.classesOf,
     dests,
+    ...(deps.before ? { membersBefore: deps.before.members } : {}),
     ...(deps.now ? { now: deps.now } : {}),
   })
   const t3 = now()
@@ -279,6 +294,12 @@ export interface PrepareHost extends Pick<PrepareDeps, 'PL' | 'deflate' | 'infla
   instrument(name: keyof StoredInstrument, bytes: Uint8Array): Promise<void>
   /** a bundle object, as the back half makes it */
   object(x: BundleObject): Promise<void>
+  /** the add-on and the head the package's first document ends with by itself, before a later one is compiled: the host's to keep, and
+   *  to give as the bundle's where the run does not live to its end */
+  spare?(x: BundleObject): Promise<void>
+  /** all that is left of a bundle of several documents, made, before any of it is handed out: where it is more than the host takes, the
+   *  host ends the run here, with what it kept */
+  rest?(left: readonly BundleObject[]): void
   /** a record of what was decided or measured (the tree, the bibliography, the stored instrument, the timings): read for the
    *  log alone */
   note(name: string, data: unknown): void
@@ -293,8 +314,12 @@ export type PrepareEnd =
   | ({ ok: false; handover?: string } & Refusal)
   | { wrongTree: string }
 
-/** what the front half hands the back half: the instrument and A, the only two things the back half reads */
-type Fronted = { instrument: Instrument; original: Uint8Array }
+/** what the front half hands the back half: the instrument and A, the only two things the back half reads; and, where the document
+ *  compiled is fewer pages than A and the host keeps its end (`spare`), the package's later documents (documents.ts; its list is
+ *  read as the first is asked for) and the front half over one, of the pages of A left to it and those after it */
+type Fronted = { instrument: Instrument; original: Uint8Array; later: Later | null }
+type Files = PrepareInputs['files']
+type Later = { packages: Iterable<Files>; front: (files: Files, pages: number) => ReturnType<FrontHalf> }
 
 /**
  * The prepare: the inputs taken once (`take`), A read for what the front half asks of it, the tree decided (a paper of
@@ -319,7 +344,7 @@ export async function prepare(
   try {
     const fronted = await frontOf(take, host, front, lap)
     if (!('instrument' in fronted)) return fronted
-    const tally = await backOf(fronted.instrument, fronted.original, host, lap)
+    const tally = await backOf(fronted, host, lap)
     host.note('timings', {
       ms,
       back: Object.fromEntries(Object.entries(tally.ms).map(([k, v]) => [k, Math.round(v)])),
@@ -377,11 +402,20 @@ async function frontOf(
     return host.compile(q)
   }
   let sentUnits = false
-  const r = await front({
-    files,
+  const asked = {
     tree: host.tree.year,
-    original: facts,
     compile,
+    note: (n: string, d: unknown) => host.note(n, d),
+    engines: host.engines,
+    pdfjs: host.pdfjs,
+    documentOptions: host.documentOptions,
+    filesBound: host.filesBound ?? null,
+    ...(tried.length ? { tried } : {}),
+  }
+  const r = await front({
+    ...asked,
+    files,
+    original: facts,
     stored: input.stored,
     units: async (objects) => {
       for (const b of objects) await host.units(b)
@@ -389,12 +423,6 @@ async function frontOf(
       lap('units')
     },
     stage: (s) => host.stage(s),
-    note: (n, d) => host.note(n, d),
-    engines: host.engines,
-    pdfjs: host.pdfjs,
-    documentOptions: host.documentOptions,
-    filesBound: host.filesBound ?? null,
-    ...(tried.length ? { tried } : {}),
   })
   if (!r.ok) {
     // (TeX could not make the paper here: the served tree it is handed to next, of those not yet tried; the
@@ -411,21 +439,27 @@ async function frontOf(
   // what it stored under their key and takes no other in that run, even where the front half did not take them (a plan it
   // cannot read, another original's facts) and TeX ran again: handed out there, they would end the run as the host's fault)
   if (r.made && !input.stored) for (const name of INSTRUMENT_OBJECTS) await host.instrument(name, r.made[name])
-  return { instrument: r.instrument, original: input.original }
+  const more = host.spare && r.instrument.ink.pages.length < facts.pages
+  const later: Later = {
+    packages: laterPackages(files),
+    front: (files, pages) =>
+      front({ ...asked, files, original: { ...facts, pages }, stored: null, units: async () => {}, stage: () => {} }),
+  }
+  return { instrument: r.instrument, original: input.original, later: more ? later : null }
 }
 
 /** the back half as it is, every object handed out as it is made; given the front half's own reading of an ink unit's pieces
  *  (instrument/instrument.ts classesOf: each element's class) */
 async function backOf(
-  ins: Instrument,
-  original: Uint8Array,
+  { instrument, original, later }: Fronted,
   host: PrepareHost,
   lap: (k: string) => void,
 ): Promise<Tally> {
   host.stage('laying-out')
   let first = true
   let tally: Tally | null = null
-  for await (const x of prepareBack(ins, original, {
+  const pages = instrument.ink.pages.length
+  const deps: PrepareDeps = {
     pdfjs: host.pdfjs,
     pdfOptions: host.documentOptions,
     PL: host.PL,
@@ -436,7 +470,9 @@ async function backOf(
     now: () => host.now(),
     classesOf,
     ...(host.keep ? { keep: true } : {}),
-  })) {
+  }
+  const last: BundleObject[] = []
+  for await (const x of prepareBack(instrument, original, deps)) {
     if (x.kind === 'tally') {
       tally = x
       continue
@@ -446,9 +482,68 @@ async function backOf(
       lap('laid')
       host.stage('bundle')
     }
-    await host.object(x)
+    // (the add-on and the head are the whole paper's, its later documents' too: told last)
+    if (x.kind === 'addon' || x.kind === 'head') last.push(x)
+    else await host.object(x)
   }
-  lap('bundle')
   if (!tally) throw new Error('the back half ended with no tally')
+  const all = later ? await withLater(last, tally, pages, later, original, deps, host) : last
+  for (const x of all) await host.object(x)
+  lap('bundle')
   return tally
+}
+
+/** the objects a paper ends with: what its later documents tell, then the add-on and the head of them all, where every one of them is
+ *  made and together they are arXiv's pages; else the first's own, `alone`, nothing of the others told. A later document's own
+ *  failure (refused, or stopped by a limit on one compile) is so never the paper's; the host's is, and is thrown as it is */
+async function withLater(
+  alone: BundleObject[],
+  first: Tally,
+  own: number,
+  later: Later,
+  original: Uint8Array,
+  deps: PrepareDeps,
+  host: PrepareHost,
+): Promise<BundleObject[]> {
+  for (const x of alone) await host.spare?.(x)
+  let [addOn, head] = alone
+  let located = first.locatedAll
+  let pages = own
+  const told: BundleObject[] = []
+  const refuse = (message: string) => {
+    throw new PrepareRefusal('cannot-typeset', message)
+  }
+  try {
+    for (const files of later.packages) {
+      if (addOn?.kind !== 'addon' || head?.kind !== 'head') return refuse('no page of the documents before is wrapped')
+      if (located.members.some((m) => standsPast(m, pages))) return refuse('a page is two documents')
+      // (their members counted and let go: no later document reads them)
+      const before = { pages, members: located.members.splice(0).length, addOn: addOn.bytes, told: head.told }
+      const r = await later.front(files, first.pages - pages)
+      if (!r.ok) throw new PrepareRefusal(r.why, r.detail)
+      pages += r.instrument.ink.pages.length
+      for await (const x of prepareBack(r.instrument, original, { ...deps, before })) {
+        if (x.kind === 'tally') located = x.locatedAll
+        else if (x.kind === 'addon') {
+          const bytes = concat([addOn.bytes, x.bytes])
+          addOn = { ...x, bytes, digest: sha256Hex(bytes) }
+        } else if (x.kind === 'head') {
+          if (!x.head.addOn) return refuse('no page of a later document is wrapped')
+          if (toldTwoWays(head.told, x.told)) return refuse('a unit is another in a document before')
+          const whole = joinedHead(head.head, x.head, { digest: addOn.digest, bytes: addOn.bytes.length })
+          // (a unit stays as it was first told: what its later places are read against)
+          head = { ...x, ...write('head', whole), head: whole, told: new Map([...x.told, ...head.told]) }
+        } else told.push(x)
+      }
+    }
+    if (!told.length) return alone
+    told.push(addOn!, head!)
+    host.rest?.(told)
+    host.note('later-documents', { pages })
+    return told
+  } catch (e) {
+    if (!(e instanceof PrepareRefusal || (e instanceof HostFailure && e.fault.why === 'limit'))) throw e
+    host.note('later-documents', { refused: e instanceof PrepareRefusal ? e.why : 'limit' })
+    return alone
+  }
 }
