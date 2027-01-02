@@ -5728,10 +5728,12 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   a unit (§6.3), 53 in 25 of 824 papers, and the group of TeX's `\lowercase` is text, which moves the source units of three
   (2312.01340v2's six titles, each asked once more, whole; an `\expandafter` beside it is read as before). Here the marked TeX
   moves, the digest of the compile's code with it, and every paper is compiled again, once: a mark at each end of such a title,
-  a heading's mark in a control sequence's name (§18.111), `\xspace` before one (§18.34), a mark in a branch of `\mathchoice`
+  every gated mark in a control sequence's name (§18.111), `\xspace` before a heading's (§18.34), a mark in a branch of `\mathchoice`
   (§18.12). Over 94 papers compiled by both, 34 with every such paper among them and 60 drawn by lot: the contents gain the
   53 and no other entry moves but 2312.01340v2's VI, which is whole; the 60 papers' units, parts and contents are the same; and
-  each of the 699,212 glyphs of our copies' 2,480 pages stands where it stood.
+  each of the 6,798,702 glyphs of our copies' 2,480 pages stands where it stood. (In those compiles the heading's mark alone was
+  nothing in such a name. 30 of the 94 and 6 more papers were compiled again with every gated mark so, each of the eight in
+  some paper's last compile: the same units, parts and contents, and none of 3,520,995 glyphs on 1,203 pages moved.)
   Today's engine sets the same marks and reads none of the rest: its two bundles hold no byte of `source/latex-front.ts`.
 - 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, on rebuild/v2 at
   18c759e20), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays.
@@ -13065,10 +13067,13 @@ expansion took off (all in this section's last item), and the rest are the holes
   alone: TeX resumes the paragraph after `$$` by reading one token with expansion and dropping a space, and a placeholder's
   closing mark there expands to nothing; a first form that sent every name through `\lowercase` (a step that does not expand)
   left that space to be set, the line after such a display a space to the right (one paper of the lab's 245, 299 text items
-  on 15 pages; a red test now holds the case). And in the name of a control sequence a heading's mark is nothing (`\ifincsname`,
-  2027-01-02): a class or a paper that keeps a heading's number by its title (`\csname sec:#1\endcsname`) had our command in the
-  name, TeX's error there, and every paragraph after it untranslated, a title of plain words as one of a command. None of the
-  lab's papers does it; in three the mark of another kind stands in such a name, and those are as they were. What a file holds of our marks is as before, byte for byte: a caption's own
+  on 15 pages; a red test now holds the case). And in the name of a control sequence every gated mark is nothing (`\ifincsname`,
+  asked first in `gateTex`, 2027-01-03): a class or a paper that keeps a heading's number by its title (`\csname sec:#1\endcsname`)
+  had our command in the name, TeX's error there, and every paragraph after it untranslated, a title of plain words as one of a
+  command. The heading's own mark alone was not enough: a title with a formula or a command in it has the marks of those in its
+  argument too, and three made-up papers of such titles kept 2 paragraphs of 5, 2 of 5 and 2 of 4, all of them now. None of the lab's 824 papers keeps its numbers so.
+  The plain marks of a text (`\leavevmode\axtmark`, `\axtend`) are no gated marks and still end such a name: three of the 824
+  have one there, and lose no paragraph by it. What a file holds of our marks is as before, byte for byte: a caption's own
   `\axtmark` and `\axtend` in its list entry's text, a babel name's marks
   (`NAME_MARK_FILE`), an author's call (`\axtcall`), and the gated marks a package writes unexpanded into a list entry's text
   (thmtools' list of theorems, a caption's colour); `\index` reads its own argument verbatim (`\@sanitize`). A package that
