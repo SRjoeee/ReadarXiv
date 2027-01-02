@@ -183,6 +183,55 @@ describe('the contents', () => {
     expect(d.place([member])).toBe(true)
     expect(d.entries()[0]?.title).toBe('BLIP: Überblick und τ_V-Funktionen gegenüber')
   })
+  it('titles every heading whole at once by what its head states its elements print, a part read after it changing none', () => {
+    // ("Proof of Theorem \ref{main}\\ for $E$", on a far page: "Proof of Theorem for" until the reader came to it)
+    const heading: Unit = {
+      id: id('a'),
+      kind: 'heading',
+      depth: 1,
+      content: [
+        { t: 'text', s: 'Proof of Theorem ' },
+        { t: 'el', id: '1', kind: 'ref', src: '\\ref{main}' },
+        { t: 'el', id: '2', kind: 'break', src: '\\\\' },
+        { t: 'text', s: 'for ' },
+        { t: 'el', id: '3', kind: 'math', src: '$E$' },
+        { t: 'el', id: '4', kind: 'macro', src: '\\sage' },
+      ],
+    }
+    const c = createContents([unit('2', 'abstract', 'We study things.'), heading], {
+      outline: [[1, 30, id('a')]],
+      texts: [
+        [
+          1,
+          [
+            ['1', '1.4'],
+            ['3', 'E'],
+          ],
+        ],
+      ],
+    })
+    const r: Row = {
+      id: id('a'),
+      ok: true,
+      content: [
+        { t: 'el', id: '3' },
+        { t: 'text', s: ': Beweis von Satz ' },
+        { t: 'el', id: '1' },
+      ],
+      by: 'x',
+    }
+    expect(c.take([r])).toBe(true)
+    const whole = { title: 'E: Beweis von Satz 1.4', original: 'Proof of Theorem 1.4 for E' }
+    expect(c.entries()[0]).toMatchObject(whole)
+    // (its part read: the heading's place, and no word of it)
+    const els = [
+      ['1', { kind: 'ref', ink: [], text: '1.5' }],
+      ['3', { kind: 'math', ink: [], copy: 'E' }],
+    ]
+    c.place([{ ...placed(1, [30, 0, 72, 300, 700, 712, 698, 72, 300, 0]), els } as unknown as Placed])
+    expect(c.firstRect(0)).toEqual([30, 72, 698, 300, 712])
+    expect(c.entries()[0]).toMatchObject(whole)
+  })
   it("gives a heading the head does not place the page the original's own outline gives it, matched in order by title", async () => {
     const c = createContents(UNITS, HEAD)
     const doc: OutlineDoc = {
@@ -254,6 +303,23 @@ describe('the contents: a title that stands twice is one unit of two members', (
     expect(c.firstRect(1)).toEqual([2, 72, 698, 300, 712])
     expect(c.take([row('b', 'Aufbau')])).toBe(true)
     expect(c.entries().map((e) => e.title)).toEqual(['Experiments', 'Aufbau', 'Ablations', 'Aufbau', 'Conclusion'])
+  })
+  it('titles both by what the elements print at the first, whichever part is read', () => {
+    // (one unit, so one title and one translation: a reference that prints another number at the second place is the first's)
+    const ref = { t: 'el' as const, id: '1', kind: 'ref', src: '\\ref{main}' }
+    const twice = PAPER.map((u) => (u.id === id('b') ? { ...u, content: [...u.content, ref] } : u))
+    const c = createContents(twice, {
+      ...TWICE,
+      texts: [
+        [5, [['1', ' 1.4']]],
+        [21, [['1', ' 1.5']]],
+      ],
+    })
+    const both = ['Experiments', 'Setup 1.4', 'Ablations', 'Setup 1.4', 'Conclusion']
+    expect(c.entries().map((e) => e.original)).toEqual(both)
+    const els = [['1', { kind: 'ref', ink: [], text: ' 1.5' }]]
+    c.place([{ ...placed(21, [6, 0, 72, 300, 500, 512, 498, 72, 300, 0]), els } as unknown as Placed])
+    expect(c.entries().map((e) => e.original)).toEqual(both)
   })
   it('lists the last heading last where its title stood before', () => {
     const c = createContents(PAPER.slice(0, 4), at([4, 2, 'a'], [5, 2, 'b'], [20, 6, 'c'], [21, 6, 'b']))

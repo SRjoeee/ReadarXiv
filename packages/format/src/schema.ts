@@ -438,6 +438,15 @@ export function headNumberOf(label: Label | undefined): string | null {
   const name = label.name?.[0].trim()
   return name && PRINTED_COUNTER.test(name) ? name : null
 }
+/**
+ * What an element prints, as its part states it, for a title to be shown with (docs/PDF-READER.md §6.3): a forced break a space,
+ * else `text`, its glyphs' text on A ('' where TeX set nothing for it), else `copy`, its source's plain text (a formula's as
+ * linear text: "τ_V"); nothing for one that states neither (its ink not found: 2608.06701v1's `\sage`), never its TeX source. The
+ * one reading of it: the prepare's head (bundle outlineOf) and the reader's contents
+ */
+export function copyTextOf(el: El): string {
+  return el.brk ? ' ' : (el.text ?? el.copy ?? '')
+}
 /** the room about a placement: below its last line, to the next ink under it, beside its lines (a level figure text's: the free
  *  line along its run the figure reading gives it; a turned one's room is its run's, Placed.run), a cell's clear band; `under`
  *  a figure text's depth under its baseline of the nearest stroke under its text (S.figures: a translation that reaches it is
@@ -748,6 +757,11 @@ export const Head = z.object({
   // none: a title set as a \subsection and again as a \section is one unit, Unit.depth its first place's. An entry not here is at
   // its unit's (a head made before: every one); a reader of before strips it, so FORMAT stays
   depths: z.array(z.tuple([int, int.nullable()])).optional(),
+  // what each element of an outline entry's title prints, by its member's ord: [the element's id, its text as the entry's part
+  // states it (copyTextOf)], those that print nothing left out. The contents show a title whole from it at open, the parts of
+  // far pages unread. Absent (a head made before), a title lacks its formulas and numbers until its part is read; a reader of
+  // before strips it, so FORMAT stays
+  texts: z.array(z.tuple([int, z.array(z.tuple([z.string(), z.string().min(1)])).min(1)])).optional(),
   // what PDF.js recovered from inside its worker while the prepare read our final pass (B) and arXiv's PDF (A), each
   // [document, site, count, its first reason] (the engine's warnings.ts RECOVER_SITES): the page or the font read as PDF.js
   // answered it. None where nothing was (the corpus's every paper)

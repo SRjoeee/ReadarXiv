@@ -6,11 +6,12 @@
 // \paragraph) is not in the contents once any has one. Each is at its member's first line once a part places it, else at the
 // page the head's outline gives it (the located headings, by member), else at the page the original's own outline gives a
 // heading of its title (in order, the pages of the title's located places left out), else at none; titled by its row once taken,
-// else by its source; in either, each element as its copy text (the part's), never its TeX source; numbered by its label as the
-// part that places it states it (none until then, none where TeX set none). Pure: the reader tells it what comes and asks it
-// what to show. No heading is told as the one being read: the contents mark none (§6.3).
+// else by its source; in either, each element as its copy text, never its TeX source; numbered by its label (none where TeX set
+// none). The head states the copy texts and the numbers, at open; under a head made before it did, the part that places a
+// heading states its own, once read. Pure: the reader tells it what comes and asks it what to show. No heading is told as the
+// one being read: the contents mark none (§6.3).
 import {
-  type El,
+  copyTextOf,
   type Head,
   headNumberOf,
   type OutPiece,
@@ -61,16 +62,6 @@ export function plainOf(pieces: readonly Piece[]): string {
     out += p.t === 'text' ? p.s : p.t === 'el' ? p.src : p.t === 'span' ? plainOf(p.content) : `${p.pre}${p.post}`
   return out.replace(/\s+/g, ' ').trim()
 }
-/**
- * An element's copy text in a title, as its part states it (format's El): `text`, its glyphs' text on A ('' where TeX set nothing
- * for it), else `copy`, its source's plain text (a formula's as linear text: "τ_V"); a forced break a space. An element no part has
- * stated yet, or one that states neither (its ink not found: 2608.06701v1's `\sage`), is nothing: never its TeX source, which
- * the contents showed as "\sys" and the translated words for "Overview of BLIP" (2608.25210v2; 177 entries of 38 papers)
- */
-function copyTextOf(kind: string | undefined, el: El | undefined): string {
-  if (kind === 'break' || el?.brk) return ' '
-  return el?.text !== undefined ? el.text : (el?.copy ?? '')
-}
 /** a unit's text as a title: its text, each element as its copy text, a nested unit nothing (its mark) */
 function titleOf(pieces: readonly Piece[], copyOf: (id: string) => string): string {
   let out = ''
@@ -84,11 +75,11 @@ function titleOfRow(content: readonly OutPiece[], copyOf: (id: string) => string
   for (const p of content) out += p.t === 'text' ? p.s : p.t === 'el' ? copyOf(p.id) : titleOfRow(p.content, copyOf)
   return out
 }
-/** a unit's elements' kinds, by id */
-function kindsOf(pieces: readonly Piece[], into = new Map<string, string>()): Map<string, string> {
+/** a unit's forced breaks, each a space in a title, by id */
+function breaksOf(pieces: readonly Piece[], into = new Map<string, string>()): Map<string, string> {
   for (const p of pieces) {
-    if (p.t === 'el') into.set(p.id, p.kind)
-    else if (p.t === 'span') kindsOf(p.content, into)
+    if (p.t === 'el' && p.kind === 'break') into.set(p.id, ' ')
+    else if (p.t === 'span') breaksOf(p.content, into)
   }
   return into
 }
@@ -138,7 +129,10 @@ export interface OutlineDoc {
 }
 
 /** the contents of a layer's paper, from its units (in their objects' order) and its head */
-export function createContents(units: readonly Unit[], head: Pick<Head, 'outline' | 'numbers' | 'depths'>): Contents {
+export function createContents(
+  units: readonly Unit[],
+  head: Pick<Head, 'outline' | 'numbers' | 'depths' | 'texts'>,
+): Contents {
   const at = new Map<string, [number, number][]>()
   for (const [ord, page, id] of head.outline ?? []) (at.get(id) ?? at.set(id, []).get(id))?.push([ord, page])
   for (const l of at.values()) l.sort((a, b) => a[0] - b[0])
@@ -164,8 +158,7 @@ export function createContents(units: readonly Unit[], head: Pick<Head, 'outline
   for (const h of headings) if (h.ord !== null) byOrd.set(h.ord, h)
   const byUnit = new Map<string, Heading[]>()
   for (const h of headings) (byUnit.get(h.unit.id) ?? byUnit.set(h.unit.id, []).get(h.unit.id))?.push(h)
-  /** each entry's first rectangle once a part places it; the pages the original's outline gives; by unit, the rows taken, its
-   *  elements' kinds and the copy texts its members' parts state (Placed.els) */
+  /** each entry's first rectangle once a part places it; the pages the original's outline gives; by unit, the rows taken */
   const first = new Map<number, Rect>()
   /** each entry's number: the head's, by its member's ord, at once; else the first part that places it states its label's (a
    *  head made before it stated numbers) */
@@ -176,14 +169,21 @@ export function createContents(units: readonly Unit[], head: Pick<Head, 'outline
   }
   const outlined = new Map<number, number>()
   const rowOf = new Map<string, readonly OutPiece[]>()
-  const kinds = new Map<string, Map<string, string>>()
-  const copies = new Map<string, Map<string, El>>()
-  const pageOf = (id: number) => first.get(id)?.[0] ?? headings[id]?.page ?? outlined.get(id) ?? null
-  const copyOf = (unit: Unit) => {
-    const k = kinds.get(unit.id) ?? kinds.set(unit.id, kindsOf(unit.content)).get(unit.id)
-    const c = copies.get(unit.id)
-    return (id: string) => copyTextOf(k?.get(id), c?.get(id))
+  /** by unit, the copy text of each element of its title (format's copyTextOf), the first stated kept: the head's, its first
+   *  place's, at once; else the first part's that places it (a head made before it stated them). One stated by neither is
+   *  nothing: never its TeX source, which the contents showed as "\sys" and the translated words for "Overview of BLIP"
+   *  (2608.25210v2; 177 entries of 38 papers) */
+  const copies = new Map(headings.map((h) => [h.unit.id, breaksOf(h.unit.content)]))
+  const copied = (h: Heading, els: readonly (readonly [string, string])[]) => {
+    const c = copies.get(h.unit.id)
+    for (const [id, s] of els) if (!c?.has(id)) c?.set(id, s)
   }
+  for (const [ord, els] of head.texts ?? []) {
+    const h = byOrd.get(ord)
+    if (h) copied(h, els)
+  }
+  const pageOf = (id: number) => first.get(id)?.[0] ?? headings[id]?.page ?? outlined.get(id) ?? null
+  const copyOf = (unit: Unit) => (id: string) => copies.get(unit.id)?.get(id) ?? ''
   /** a heading's source as a title, and its title: its row's text once taken (a row of no text, the source), each element as its
    *  copy text */
   const sourceTitle = (unit: Unit) => spaced(titleOf(unit.content, copyOf(unit)))
@@ -219,11 +219,11 @@ export function createContents(units: readonly Unit[], head: Pick<Head, 'outline
           numbers.set(h.id, n)
           moved = true
         }
-        // (its elements' copy texts, the first a part states for each: a title that gains one is told as moved)
+        // (its elements' copy texts: a title that gains one is told as moved)
         if (!m.els?.length) continue
         const was = [title(h.unit), sourceTitle(h.unit)]
-        const c = copies.get(h.unit.id) ?? copies.set(h.unit.id, new Map()).get(h.unit.id)
-        for (const [id, el] of m.els) if (!c?.has(id)) c?.set(id, el)
+        const els = m.els.map(([id, el]): [string, string] => [id, copyTextOf(el)])
+        copied(h, els)
         if (title(h.unit) !== was[0] || sourceTitle(h.unit) !== was[1]) moved = true
       }
       return moved

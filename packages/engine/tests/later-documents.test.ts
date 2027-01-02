@@ -288,7 +288,7 @@ function holdsTheFirst(whole: Prepared, first: Prepared): void {
   expect(whole.told.slice(0, own.length)).toEqual(own)
   expect(whole.head.units.slice(0, first.head.units.length)).toEqual(first.head.units)
   for (const [i, d] of first.head.parts.entries()) if (d) expect(whole.head.parts[i]).toBe(d)
-  for (const k of ['outline', 'numbers', 'depths', 'refused'] as const)
+  for (const k of ['outline', 'numbers', 'depths', 'texts', 'refused'] as const)
     expect((whole.head[k] ?? []).slice(0, first.head[k]?.length ?? 0)).toEqual(first.head[k] ?? [])
   expect(whole.addOn.length).toBeGreaterThan(first.addOn.length)
   expect(whole.addOn.subarray(0, first.addOn.length)).toEqual(first.addOn)

@@ -60,6 +60,7 @@ export {
   TargetKind,
   Tie,
   toggleKind,
+  copyTextOf,
   headNumberOf,
   Unit,
   Units,

@@ -11,6 +11,7 @@
 import {
   BOUNDS,
   chunkDigests,
+  copyTextOf,
   type El,
   type Head,
   headNumberOf,
@@ -303,21 +304,20 @@ function unitWindows(units: Unit[]): Unit[][] {
  * The head's outline: each located heading member as [ord, its first line's page, its unit], and each one's printed number
  * where its label states one (format's headNumberOf: a label of kind `head`, its number or a counter alone), and its depth where
  * its own command's (`all`, the units by member) is not the one its unit is stated with (`stated`, by id: a title that stands
- * twice is stated once, as it first stands), null where it has none: what the reader's contents read at open (packages/reader
- * session/contents.ts), the parts of its far pages unread
+ * twice is stated once, as it first stands), null where it has none, and what each element of its title prints, those that print
+ * nothing left out, as its member's part states it (`placed`, by ord; format's copyTextOf): what the reader's contents read at
+ * open (packages/reader session/contents.ts), the parts of its far pages unread
  */
 export function outlineOf(
   members: readonly Member[],
   all: readonly Pick<Unit, 'depth'>[],
   stated: ReadonlyMap<string, number | undefined>,
-): {
-  outline: [number, number, string][]
-  numbers: [number, string][]
-  depths: [number, number | null][]
-} {
+  placed: readonly Placed[],
+): Required<Pick<Head, 'outline' | 'numbers' | 'depths' | 'texts'>> {
   const outline: [number, number, string][] = []
   const numbers: [number, string][] = []
   const depths: [number, number | null][] = []
+  const texts: [number, [string, string][]][] = []
   for (const mem of members) {
     if (mem.kind !== 'heading' || !mem.located || !mem.lines[0]) continue
     outline.push([mem.ord, mem.lines[0][0], mem.id])
@@ -325,8 +325,11 @@ export function outlineOf(
     if (n) numbers.push([mem.ord, n.slice(0, 32)])
     const depth = all[mem.unit]?.depth
     if (depth !== stated.get(mem.id)) depths.push([mem.ord, depth ?? null])
+    const els = (placed[mem.ord]?.els ?? []).map(([id, el]): [string, string] => [id, copyTextOf(el)])
+    const printed = els.filter(([, s]) => s)
+    if (printed.length) texts.push([mem.ord, printed])
   }
-  return { outline, numbers, depths }
+  return { outline, numbers, depths, texts }
 }
 
 export function* bundle(input: BundleInput): Generator<BundleObject> {
@@ -602,7 +605,7 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
     yield { kind: 'addon', bytes: addOn.bytes, digest }
     for (const [pg, x] of addOn.pages) if (!x.ok) refused.push([pg, 'page'])
   }
-  const { outline, numbers, depths } = outlineOf(members, all, seen)
+  const { outline, numbers, depths, texts } = outlineOf(members, all, seen, placed)
   const targets = targetsOf(input.located.targets)
   const head: Head = {
     format: 1,
@@ -621,6 +624,7 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
     ...(outline.length ? { outline } : {}),
     ...(numbers.length ? { numbers } : {}),
     ...(depths.length ? { depths } : {}),
+    ...(texts.length ? { texts } : {}),
     ...(input.recovered?.length ? { recovered: input.recovered } : {}),
     ...(targets.length ? { targets } : {}),
   }
