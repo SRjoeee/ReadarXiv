@@ -169,18 +169,18 @@ export function createContents(
   }
   const outlined = new Map<number, number>()
   const rowOf = new Map<string, readonly OutPiece[]>()
-  /** by unit, the copy text of each element of its title (format's copyTextOf), the first stated kept: the head's, its first
-   *  place's, at once; else the first part's that places it (a head made before it stated them). One stated by neither is
-   *  nothing: never its TeX source, which the contents showed as "\sys" and the translated words for "Overview of BLIP"
-   *  (2608.25210v2; 177 entries of 38 papers) */
+  /** by unit, the copy text of each element of its title (format's copyTextOf), for each element the first stated kept: the
+   *  head's, its entries in order, at once; else the first part's that places it (a head made before it stated them, a title
+   *  the head had no room for). One stated by neither is nothing: never its TeX source, which the contents showed as "\sys" and
+   *  the translated words for "Overview of BLIP" (2608.25210v2; 177 entries of 38 papers) */
   const copies = new Map(headings.map((h) => [h.unit.id, breaksOf(h.unit.content)]))
-  const copied = (h: Heading, els: readonly (readonly [string, string])[]) => {
+  const put = (h: Heading, id: string, text: string) => {
     const c = copies.get(h.unit.id)
-    for (const [id, s] of els) if (!c?.has(id)) c?.set(id, s)
+    if (!c?.has(id)) c?.set(id, text)
   }
   for (const [ord, els] of head.texts ?? []) {
     const h = byOrd.get(ord)
-    if (h) copied(h, els)
+    if (h) for (const [id, text] of els) put(h, id, text)
   }
   const pageOf = (id: number) => first.get(id)?.[0] ?? headings[id]?.page ?? outlined.get(id) ?? null
   const copyOf = (unit: Unit) => (id: string) => copies.get(unit.id)?.get(id) ?? ''
@@ -222,8 +222,7 @@ export function createContents(
         // (its elements' copy texts: a title that gains one is told as moved)
         if (!m.els?.length) continue
         const was = [title(h.unit), sourceTitle(h.unit)]
-        const els = m.els.map(([id, el]): [string, string] => [id, copyTextOf(el)])
-        copied(h, els)
+        for (const [id, el] of m.els) put(h, id, copyTextOf(el))
         if (title(h.unit) !== was[0] || sourceTitle(h.unit) !== was[1]) moved = true
       }
       return moved

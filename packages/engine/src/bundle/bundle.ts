@@ -306,7 +306,9 @@ function unitWindows(units: Unit[]): Unit[][] {
  * its own command's (`all`, the units by member) is not the one its unit is stated with (`stated`, by id: a title that stands
  * twice is stated once, as it first stands), null where it has none, and what each element of its title prints, those that print
  * nothing left out, as its member's part states it (`placed`, by ord; format's copyTextOf): what the reader's contents read at
- * open (packages/reader session/contents.ts), the parts of its far pages unread
+ * open (packages/reader session/contents.ts), the parts of its far pages unread. The texts have a room of their own, so that
+ * the head of a paper keeps within its bound (format's BOUNDS.head) however long its titles' formulas: the title that does not
+ * fit is left out whole, and waits for its page's part
  */
 export function outlineOf(
   members: readonly Member[],
@@ -318,6 +320,8 @@ export function outlineOf(
   const numbers: [number, string][] = []
   const depths: [number, number | null][] = []
   const texts: [number, [string, string][]][] = []
+  // (in characters as written; no paper of the lab states 1,200 of them)
+  let room = 2 ** 16
   for (const mem of members) {
     if (mem.kind !== 'heading' || !mem.located || !mem.lines[0]) continue
     outline.push([mem.ord, mem.lines[0][0], mem.id])
@@ -327,7 +331,11 @@ export function outlineOf(
     if (depth !== stated.get(mem.id)) depths.push([mem.ord, depth ?? null])
     const els = (placed[mem.ord]?.els ?? []).map(([id, el]): [string, string] => [id, copyTextOf(el)])
     const printed = els.filter(([, s]) => s)
-    if (printed.length) texts.push([mem.ord, printed])
+    const size = JSON.stringify([mem.ord, printed]).length
+    if (printed.length && size <= room) {
+      texts.push([mem.ord, printed])
+      room -= size
+    }
   }
   return { outline, numbers, depths, texts }
 }

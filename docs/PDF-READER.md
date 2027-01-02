@@ -563,14 +563,16 @@ come. On a fine pointer the greyed segment stays, its tooltip saying why.
   text, "τ_V"), a forced break a space, and one that states neither nothing, as today's reader drops every element (format's
   `copyTextOf`, the one reading of it). The rebuilt reader showed the element's source there, "\sys" and the translated words
   for "Overview of BLIP" (2608.25210v2; 177 contents entries of 38 papers at B15).
-- **Every title is whole at open.** The head states the copy text of each element of an outline entry's title, those that
-  print nothing left out (`Head.texts`, by its member's ord as `Head.numbers`: PIPELINE 154), so that no title waits for the
-  part of its page, which is read only as the reader comes near it; the part, read later, changes no word. Under a head made
-  before, an element is nothing until then: "Proof of Theorem 1.4" stood as "Proof of Theorem". Until
+- **A title is whole at open.** The head states the copy text of each element of an outline entry's title, those that
+  print nothing left out (`Head.texts`, by its member's ord as `Head.numbers`: PIPELINE 154), so that no title located on a
+  page waits for the part of that page, which is read only as the reader comes near it; the part, read later, changes no word.
+  Under a head made before, an element is nothing until then: "Proof of Theorem 1.4" stood as "Proof of Theorem". Until
   `fix/contents-whole-at-open` (2027-01-02) 711 of the 10,925 entries of the 567 papers were so at open, in 203 papers (a
-  formula in 424 of them, the number of a reference in 208), and 33 had one word left; a paper of 61 pages, opened and left at
-  its first page, had the same 21 short after 30 s. None of the 711 is since, and no other entry moved. The field costs the
-  heads of 315 papers 122 bytes on average and 1,057 at most, 0.7% of all the 567 heads' bytes.
+  formula in 424 of them, the number of a reference in 208); a paper of 61 pages, opened and left at its first page, had the
+  same 21 short after 30 s. None of the 711 is since, and no other entry moved. The field costs the heads of 315 papers 122
+  bytes on average and 1,057 at most, 0.7% of all the 567 heads' bytes. It has a room of its own in the head, 2^16 characters a
+  document (`outlineOf`), so that no paper loses its layer to its titles' formulas (§18.10, `BOUNDS.head`): a title that does not
+  fit is left out whole, and waits for its part as under a head made before. None of the lab's papers comes near it.
 - **Nothing is marked as the section being read** (2026-11-26: 「选中状态是跟随页面滑动的，这个跟随效果我们可以去掉，也不需要一直保持选中状态，用户点击直接跳转就可以了」):
   a row is one link, named by its number, its translation and its original in that order, each title in its own `lang`
   (WCAG 2.5.3, 3.1.2), and jumps both sides to the heading; hover and the focus ring alone. The reader no longer tracks the
@@ -622,8 +624,8 @@ come. On a fine pointer the greyed segment stays, its tooltip saying why.
   567 every entry and page is as it was. The outline and the head name one page for 271 of 273 places of titles that stand
   more than once and 6,771 of 6,828 others; most of the rest are outline entries that point at the foot of the page before.
 - Known limits; none of the 567 papers' contents shows one. A title that stands twice is one unit and has one text, so an
-  element that prints another thing at its second place is shown in both entries as its first prints it (17 titles hold an
-  element and stand twice, and each prints the same at both). A heading located nowhere can stand before a section whose title
+  element that prints another thing at its second place, or at one of them nothing, is shown the same in both entries, as the
+  first place where it prints something does (17 titles hold an element and stand twice, and each prints the same at both). A heading located nowhere can stand before a section whose title
   first stood earlier in the paper, at a \paragraph: it stays after that title's first place. Of a title located at some of its
   places, the others have no entry: the head does not know them. A new head over the same units' objects in the same place of
   the store would not be read into the contents, which are made once for these paths (`reader.ts` `contentsFor`); our server
