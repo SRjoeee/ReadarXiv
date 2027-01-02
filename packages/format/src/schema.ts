@@ -759,8 +759,8 @@ export const Head = z.object({
   depths: z.array(z.tuple([int, int.nullable()])).optional(),
   // what each element of an outline entry's title prints, by its member's ord: [the element's id, its text as the entry's part
   // states it (copyTextOf)], those that print nothing left out. The contents show a title whole from it at open, the parts of
-  // far pages unread. Absent (a head made before), a title lacks its formulas and numbers until its part is read; a reader of
-  // before strips it, so FORMAT stays
+  // far pages unread. A title not here (a head made before, one the head had no room for) lacks them until its part is read; a
+  // reader of before strips it, so FORMAT stays
   texts: z.array(z.tuple([int, z.array(z.tuple([z.string(), z.string().min(1)])).min(1)])).optional(),
   // what PDF.js recovered from inside its worker while the prepare read our final pass (B) and arXiv's PDF (A), each
   // [document, site, count, its first reason] (the engine's warnings.ts RECOVER_SITES): the page or the font read as PDF.js
