@@ -295,22 +295,33 @@ function unitWindows(units: Unit[]): Unit[][] {
 
 /**
  * The head's outline: each located heading member as [ord, its first line's page, its unit], and each one's printed number
- * where its label states one (format's headNumberOf: a label of kind `head`, its number or a counter alone): what the reader's
- * contents read at open (packages/reader session/contents.ts), the parts of its far pages unread
+ * where its label states one (format's headNumberOf: a label of kind `head`, its number or a counter alone), and its depth where
+ * its own command's (`all`, the units by member) is not the one its unit is stated with (`units`: a title that stands twice is
+ * stated once, as it first stands), null where it has none: what the reader's contents read at open (packages/reader
+ * session/contents.ts), the parts of its far pages unread
  */
-export function outlineOf(members: readonly Member[]): {
+export function outlineOf(
+  members: readonly Member[],
+  all: readonly Pick<Unit, 'depth'>[],
+  units: readonly Unit[],
+): {
   outline: [number, number, string][]
   numbers: [number, string][]
+  depths: [number, number | null][]
 } {
   const outline: [number, number, string][] = []
   const numbers: [number, string][] = []
+  const depths: [number, number | null][] = []
+  const stated = new Map(units.map((u) => [u.id, u.depth]))
   for (const mem of members) {
     if (mem.kind !== 'heading' || !mem.located || !mem.lines[0]) continue
     outline.push([mem.ord, mem.lines[0][0], mem.id])
     const n = headNumberOf(mem.labelAt)
     if (n) numbers.push([mem.ord, n.slice(0, 32)])
+    const depth = all[mem.unit]?.depth
+    if (depth !== stated.get(mem.id)) depths.push([mem.ord, depth ?? null])
   }
-  return { outline, numbers }
+  return { outline, numbers, depths }
 }
 
 export function* bundle(input: BundleInput): Generator<BundleObject> {
@@ -585,7 +596,7 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
     yield { kind: 'addon', bytes: addOn.bytes, digest }
     for (const [pg, x] of addOn.pages) if (!x.ok) refused.push([pg, 'page'])
   }
-  const { outline, numbers } = outlineOf(members)
+  const { outline, numbers, depths } = outlineOf(members, all, units)
   const targets = targetsOf(input.located.targets)
   const head: Head = {
     format: 1,
@@ -603,6 +614,7 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
     ...(refused.length ? { refused: refused.sort((x, y) => x[0] - y[0]) } : {}),
     ...(outline.length ? { outline } : {}),
     ...(numbers.length ? { numbers } : {}),
+    ...(depths.length ? { depths } : {}),
     ...(input.recovered?.length ? { recovered: input.recovered } : {}),
     ...(targets.length ? { targets } : {}),
   }

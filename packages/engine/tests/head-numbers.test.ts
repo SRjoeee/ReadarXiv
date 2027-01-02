@@ -24,16 +24,20 @@ const member = (ord: number, kind: string, page: number, labelAt?: unknown, loca
 
 describe("the head's outline numbers", () => {
   it('states each located heading its printed number by its ord, and none where TeX set none or the label is no heading one', () => {
-    const { outline, numbers } = outlineOf([
-      member(2, 'heading', 1, label('head', '1')),
-      member(5, 'para', 1),
-      member(9, 'heading', 3, label('head', ' 3.2.1 ')),
-      member(12, 'heading', 4),
-      member(14, 'heading', 4, label('head')),
-      member(16, 'heading', 5, label('float', '2')),
-      member(18, 'heading', 6, label('head', 'A'), false),
-      member(20, 'heading', 7, { ...label('head'), name: ['IV', [7, 72, 698, 80, 712, 700]] }),
-    ])
+    const { outline, numbers } = outlineOf(
+      [
+        member(2, 'heading', 1, label('head', '1')),
+        member(5, 'para', 1),
+        member(9, 'heading', 3, label('head', ' 3.2.1 ')),
+        member(12, 'heading', 4),
+        member(14, 'heading', 4, label('head')),
+        member(16, 'heading', 5, label('float', '2')),
+        member(18, 'heading', 6, label('head', 'A'), false),
+        member(20, 'heading', 7, { ...label('head'), name: ['IV', [7, 72, 698, 80, 712, 700]] }),
+      ],
+      [],
+      [],
+    )
     expect(outline.map(([ord, page]) => [ord, page])).toEqual([
       [2, 1],
       [9, 3],

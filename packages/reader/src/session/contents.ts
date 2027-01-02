@@ -1,6 +1,7 @@
 // The contents (docs/PDF-READER.md §6.3):
 // the paper's headings as its units name them (kind `heading`, their `depth` the sectioning command's), the title left out, in
-// the order the paper sets them, a title that stands twice at each of its places; a tree of three levels at most ranked among
+// the order the paper sets them, a title that stands twice at each of its places, of that place's depth where the head states
+// one; a tree of three levels at most ranked among
 // the depths the paper uses (an article's sections are 1, a thesis's chapters 1 and its sections 2); a heading with no depth (a
 // \paragraph) is not in the contents once any has one. Each is at its member's first line once a part places it, else at the
 // page the head's outline gives it (the located headings, by member), else at the page the original's own outline gives a
@@ -102,7 +103,7 @@ const depthsOf = (hs: readonly { depth?: number }[]) =>
  * those before the abstract, or before the first paragraph where there is none: the units carry no title mark); once any has a
  * depth, those with none and those below the third depth used
  */
-export function listedOf(units: readonly Unit[]): Unit[] {
+export function listedOf<U extends Pick<Unit, 'kind' | 'depth'>>(units: readonly U[]): U[] {
   const firstBody = units.findIndex((u) => u.kind === 'abstract')
   const front = firstBody >= 0 ? firstBody : units.findIndex((u) => u.kind === 'para')
   const kept = units.filter((u, i) => u.kind === 'heading' && !(u.depth === undefined && front >= 0 && i < front))
@@ -137,21 +138,26 @@ export interface OutlineDoc {
 }
 
 /** the contents of a layer's paper, from its units (in their objects' order) and its head */
-export function createContents(units: readonly Unit[], head: Pick<Head, 'outline' | 'numbers'>): Contents {
+export function createContents(units: readonly Unit[], head: Pick<Head, 'outline' | 'numbers' | 'depths'>): Contents {
   const at = new Map<string, [number, number][]>()
   for (const [ord, page, id] of head.outline ?? []) (at.get(id) ?? at.set(id, []).get(id))?.push([ord, page])
   for (const l of at.values()) l.sort((a, b) => a[0] - b[0])
+  // (each unit at each of its places: of the depth the head states there, null none, else of its unit's)
+  const own = new Map<number | null, number | null>(head.depths)
+  const places = units.flatMap((unit) =>
+    (at.get(unit.id) ?? [[null, null] as const]).map(([ord, page]) => {
+      const stated = own.get(ord)
+      const depth = stated === undefined ? unit.depth : stated
+      return { kind: unit.kind, unit, ord, page, ...(depth == null ? {} : { depth }) }
+    }),
+  )
   // (by where each `stands`, its member's ord: a title that stands twice is one unit of two members; a heading located nowhere
   // stays after the one before it, at that one's first place)
   const found: (Omit<Heading, 'id'> & { stands: number })[] = []
   let stands = -1
-  for (const u of listedOf(units)) {
-    const src = plainOf(u.content)
-    const occurs = at.get(u.id) ?? []
-    const base = { unit: u, src, ...(u.depth === undefined ? {} : { depth: u.depth }) }
-    if (!occurs.length) found.push({ ...base, ord: null, page: null, stands })
-    for (const [ord, page] of occurs) found.push({ ...base, ord, page, stands: ord })
-    stands = occurs[0]?.[0] ?? stands
+  for (const h of listedOf(places)) {
+    found.push({ ...h, src: plainOf(h.unit.content), stands: h.ord ?? stands })
+    stands = at.get(h.unit.id)?.[0]?.[0] ?? stands
   }
   const headings: Heading[] = found.sort((a, b) => a.stands - b.stands).map((h, id) => ({ ...h, id }))
   const depths = depthsOf(headings)
