@@ -32,7 +32,7 @@ export function* laterPackages(files: ReadonlyMap<string, Uint8Array>): Generato
 }
 
 /** what a document after the first is made past: the pages and the members of those before it, the add-on over them (arXiv's PDF and it
- *  the document this one's section is appended to) and the units they told */
+ *  the document this one's section is appended to) and the units they told, each as the first of them to tell it did */
 export interface Before {
   pages: number
   members: number
@@ -40,11 +40,11 @@ export interface Before {
   told: Told
 }
 
-/** whether two documents tell a unit two ways (a macro each defines its own way): one id, and no unit both can be drawn by. A
- *  heading's level is no part of what is compared: the head states each place's own (`depths`) */
+/** whether a document (`now`, its own units) tells one of those before it another way (a macro each defines its own way): one id,
+ *  and no unit both can be drawn by. A heading's level is no part of what is compared: the head states each place's own (`depths`) */
 export function toldTwoWays(before: Told, now: Told): boolean {
   const saidOf = ({ depth: _, ...u }: Unit) => JSON.stringify(u)
-  return [...before].some(([id, u]) => now.get(id) !== u && saidOf(now.get(id)!) !== saidOf(u))
+  return [...now].some(([id, u]) => before.has(id) && saidOf(before.get(id)!) !== saidOf(u))
 }
 
 /** whether a member has ink on a page past the `n`th: a line, an element's or its label's */

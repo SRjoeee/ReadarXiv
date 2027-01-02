@@ -6,11 +6,11 @@ import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import { deflateSync, inflateSync } from 'node:zlib'
 import * as PL from '@cantoo/pdf-lib'
-import { type Piece, read, type Unit, unitId } from '@readarxiv/format'
+import { type Head, type Piece, read, type Unit, unitId } from '@readarxiv/format'
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, test, vi } from 'vitest'
 import { markedOfPaper } from '../src/compile/paper.ts'
-import { laterPackages, toldTwoWays } from '../src/documents.ts'
+import { joinedHead, laterPackages, toldTwoWays } from '../src/documents.ts'
 import type { PreparePdfJs } from '../src/front.ts'
 import { HostFailure } from '../src/index.ts'
 import { instrumentOf } from '../src/instrument/instrument.ts'
@@ -195,6 +195,8 @@ interface Run {
   unwrapped?: boolean
   /** where the objects the host is given to keep go */
   spared?: string[]
+  /** said as the host is shown all that is left of the bundle, with what it has been handed by then */
+  rest?: (left: string[], handed: string[]) => void
   /** said as each document's compile is asked */
   asked?: (main: string) => void | Promise<void>
 }
@@ -203,7 +205,7 @@ interface Run {
 async function prepared(
   listed: string[],
   shown: string[],
-  { fails = {}, list = listed, keepsNone, unwrapped, spared = [], asked }: Run = {},
+  { fails = {}, list = listed, keepsNone, unwrapped, spared = [], rest, asked }: Run = {},
 ) {
   const compiled: string[] = []
   vi.mocked(markedOfPaper).mockImplementation(async (paper) => {
@@ -222,6 +224,7 @@ async function prepared(
   )
   const A = await pdfOf(shown.flatMap((n) => DOCS[n]!))
   const objects: { kind: string; page?: number; bytes: Uint8Array; digest: string }[] = []
+  const named = (x: { kind: string; digest: string }) => `${x.kind} ${x.digest}`
   const notes: unknown[] = []
   const files = new Map([
     ...listed.map((n) => [`${n}.tex`, enc.encode(source(n))] as const),
@@ -253,15 +256,16 @@ async function prepared(
       ? {}
       : {
           spare: async (x) => {
-            spared.push(`${x.kind} ${x.digest}`)
+            spared.push(named(x))
           },
+          rest: (left) => rest?.(left.map(named), objects.map(named)),
         }),
     note: (n, d) => {
       if (n === 'later-documents') notes.push(d)
     },
     now: () => 0,
   })
-  const told = objects.map((x) => `${x.kind} ${x.digest}`)
+  const told = objects.map(named)
   const headed = objects.find((x) => x.kind === 'head')
   const head = headed ? read('head', headed.bytes) : null
   const addOn = objects.find((x) => x.kind === 'addon')?.bytes
@@ -343,6 +347,15 @@ test('a unit is one where it is a heading of two levels, and two where its words
   const told = (o: Partial<Unit>) => new Map([['h', { id: 'h', kind: 'heading', content: [], ...o } as Unit]])
   expect(toldTwoWays(told({ depth: 1 }), told({ depth: 2 }))).toBe(false)
   expect(toldTwoWays(told({}), told({ content: [{ t: 'text', s: 'Methods' }] }))).toBe(true)
+})
+
+test('a place two documents name is the first’s, and the places of both are told in the order of their names', () => {
+  const headOf = (...targets: [string, number][]) => ({ units: [], parts: [], targets }) as unknown as Head
+  const { targets } = joinedHead(headOf(['b', 1]), headOf(['a', 2], ['b', 2]), null)
+  expect(targets).toEqual([
+    ['a', 2],
+    ['b', 1],
+  ])
 })
 
 describe('a paper and its later documents', () => {
@@ -499,6 +512,28 @@ describe('the end the first has by itself is the host’s to keep, before a late
     expect(before).toEqual(first.told.slice(-2))
     expect(whole.spared).toEqual(before)
     expect(before.map((t) => t.split(' ')[0])).toEqual(['addon', 'head'])
+  }, 60_000)
+  test('all that is left of the bundle is shown to the host once, before any of it is handed out, and only where the later ones are told', async () => {
+    const shown: string[][][] = []
+    const rest: Run['rest'] = (...x) => void shown.push(x)
+    const whole = await prepared(both, both, { rest })
+    const own = (await alone(both, both)).told.length - 2
+    expect(shown).toEqual([[whole.told.slice(own), whole.told.slice(0, own)]])
+    expect(whole.told.length).toBe(own + 4)
+    await prepared(['paper', 'stub'], both, { rest })
+    await prepared(both, ['paper'], { rest })
+    expect(shown).toHaveLength(1)
+  }, 60_000)
+  test('the host cannot take so much: the prepare ends there as the host’s own fault does, nothing of a later document handed out', async () => {
+    const past = new Error('past what the host takes')
+    const spared: string[] = []
+    let handed: string[] = []
+    const rest: Run['rest'] = (_, so) => {
+      handed = so
+      throw past
+    }
+    await expect(prepared(both, both, { spared, rest })).rejects.toBe(past)
+    expect([...handed, ...spared]).toEqual((await alone(both, both)).told)
   }, 60_000)
   test('the host cannot keep it: the prepare ends as the host’s own fault does', async () => {
     const gone = new Error('the host has gone')

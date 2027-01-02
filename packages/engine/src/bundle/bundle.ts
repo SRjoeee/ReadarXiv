@@ -48,7 +48,8 @@ export type BundleObject =
   | { kind: 'addon'; bytes: Uint8Array; digest: string }
   | { kind: 'head'; bytes: Uint8Array; digest: string; head: Head; told: Told }
 
-/** each unit a paper's documents so far have told, by its id (documents.ts) */
+/** units by their ids: a document's own (the head's `told`: each its pages ask for, one a document before it told too), or those of
+ *  the documents so far, each as it was first told (documents.ts Before) */
 export type Told = ReadonlyMap<string, Unit>
 
 interface BundleInput {
@@ -508,7 +509,7 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
     return v ? [u, v] : [u]
   })
   const unitDigests: string[] = []
-  for (const w of unitWindows(written.filter((u) => !before?.has(u.id)))) {
+  for (const w of unitWindows(before ? written.filter((u) => !before.has(u.id)) : written)) {
     const { bytes, digest } = write('units', { format: 1, units: w })
     unitDigests.push(digest)
     yield { kind: 'units', bytes, digest, count: w.length }
@@ -624,8 +625,7 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
     ...(targets.length ? { targets } : {}),
   }
   const { bytes, digest } = write('head', head)
-  const told = new Map([...(before ?? []), ...written.map((u) => [u.id, u] as const)])
-  yield { kind: 'head', bytes, digest, head, told }
+  yield { kind: 'head', bytes, digest, head, told: new Map(written.map((u) => [u.id, u])) }
 }
 
 /** the head's targets (docs/PDF-READER.md §20): each landing locate made (locate/targets.ts) as format's Target, sorted by its
