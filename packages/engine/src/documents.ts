@@ -98,6 +98,7 @@ export function joinedHead(a: Head, b: Head, addOn: Head['addOn']): Head {
     outline: both(a.outline, b.outline),
     numbers: both(a.numbers, b.numbers),
     depths: both(a.depths, b.depths),
+    texts: both(a.texts, b.texts),
     recovered: both(a.recovered, recovered),
     reduced: a.reduced,
     targets: both(a.targets, targets)?.sort((x, y) => (x[0] < y[0] ? -1 : 1)),

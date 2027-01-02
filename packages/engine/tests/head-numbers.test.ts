@@ -37,6 +37,7 @@ describe("the head's outline numbers", () => {
       ],
       [],
       new Map(),
+      [],
     )
     expect(outline.map(([ord, page]) => [ord, page])).toEqual([
       [2, 1],

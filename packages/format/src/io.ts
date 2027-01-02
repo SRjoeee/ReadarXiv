@@ -19,6 +19,7 @@ export const BOUNDS: Readonly<Record<ObjKind, { bytes: number; values: number; d
   // arXiv's PDF, an outline entry and a printed number a heading. A head past its bound is a paper with no layer at all, so the
   // bound is the part's, the largest object a reader already reads whole: a head at the prepare's page bound (the engine's
   // PAGES_MAX, 10,000), every page's part named, holds some 0.7 MB of them, the room left for over 30,000 numbered headings.
+  // What the elements of its titles print is held to a room of its own, 2 ** 16 characters a document (the engine's outlineOf).
   // The bound was 64 KiB, which a paper of some 970 pages filled with its parts' digests alone; the largest head of the lab's
   // papers is some 27,000 bytes)
   head: { bytes: 4 * 1024 * 1024, values: 1024 * 1024, depth: 8 },
