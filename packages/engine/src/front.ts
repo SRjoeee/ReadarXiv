@@ -144,6 +144,8 @@ export function sourceUnitsOf(paper: Paper): Unit[] {
     }
   }
   units.forEach((u, i) => {
+    // (a heading whose words are TeX's to print, `printed`: its one text is the source's until the compile, no words to send)
+    if (u.printed) return
     const content = contentOf(u.pieces, {
       kindOf: elementKindOf,
       idOfNested: (x) => ids[units.indexOf(x)] ?? null,

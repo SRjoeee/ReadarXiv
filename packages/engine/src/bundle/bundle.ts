@@ -306,9 +306,10 @@ function unitWindows(units: Unit[]): Unit[][] {
  * its own command's (`all`, the units by member) is not the one its unit is stated with (`stated`, by id: a title that stands
  * twice is stated once, as it first stands), null where it has none, and what each element of its title prints, those that print
  * nothing left out, as its member's part states it (`placed`, by ord; format's copyTextOf): what the reader's contents read at
- * open (packages/reader session/contents.ts), the parts of its far pages unread. The texts have a room of their own, so that
- * the head of a paper keeps within its bound (format's BOUNDS.head) however long its titles' formulas: the title that does not
- * fit is left out whole, and waits for its page's part
+ * open (packages/reader session/contents.ts), the parts of its far pages unread. The texts have a room of their own, which
+ * bounds what they add to the head however long a paper's formulas; the rest of the head is not weighed against what is left of
+ * its bound (format's BOUNDS.head). The title that does not fit is left out whole: it waits for its page's part, or, where it
+ * stands twice, has the text stated of its other place
  */
 export function outlineOf(
   members: readonly Member[],
@@ -428,7 +429,7 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
   // prints, a picture's text, whose glyphs the figure reading makes its own units of (PDF-READER §18.102), an author's unit a
   // class prints from its own store. Nothing of it is on a page, and what TeX printed of it, where it printed any, is an ink
   // unit's, asked as that: it is not asked. One another unit asked names in its content (a nested unit) is kept, so is one of a
-  // kind the reader reads beyond its lay (READ_BEYOND_LAY: a heading, an abstract, a name), and the names
+  // kind the reader reads beyond its lay (READ_BEYOND_LAY: a heading, an abstract, a name) that has a text, and the names
   // of the block are read from every unit as before (names.ts: an author's unit TeX never set still writes its names, which the
   // block TeX printed draws: 2608.14557v1), only what is written left without it)
   const everyMember = new Map<number, boolean>()
@@ -446,7 +447,9 @@ export function* bundle(input: BundleInput): Generator<BundleObject> {
   // line, as names.ts reads them below)
   for (const x of placed) if (typeof x.text === 'string' && x.lines.length) named.add(x.text)
   const neverSet = (u: (typeof all)[number], i: number) =>
-    everyMember.get(i) === true && !named.has(u.id) && !READ_BEYOND_LAY.has(u.kind)
+    everyMember.get(i) === true &&
+    !named.has(u.id) &&
+    (!READ_BEYOND_LAY.has(u.kind) || u.content.every((p) => p.t === 'text' && !p.s.trim()))
   // (the nested units of the units asked alone, and theirs in turn: a note nested in a branch TeX never takes goes with it)
   const scanned = new Set<number>()
   for (let grew = true; grew; ) {

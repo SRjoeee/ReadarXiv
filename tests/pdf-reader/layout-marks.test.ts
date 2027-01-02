@@ -673,9 +673,9 @@ describe('LAYOUT_TEX', () => {
     expect(LAYOUT_TEX).toContain('\\pdfstringdefDisableCommands')
     // and nameref's titles: stripped where nameref sanitizes them, whoever set them (titlesec's \\@currentlabelname)
     expect(LAYOUT_TEX).toContain('\\AddToHook{package/nameref/after}{\\ifdefined\\NR@sanitize@labelname')
-    for (const name of ['axtpma', 'axtpm', 'axthmark']) expect(LAYOUT_TEX).toContain(`\\def\\${name}{\\ifx\\protect\\@typeset@protect`)
+    for (const name of ['axtpma', 'axtpm', 'axthmark']) expect(LAYOUT_TEX).toMatch(new RegExp(`\\\\def\\\\${name}\\{[^}]*\\\\axt@gate[^}]*\\\\${name}\\\\fi\\}`))
     // robust in every expansion (themselves, unexpanded, where LaTeX does not typeset), and taken out of LaTeX's writes
-    for (const name of ['axtpma', 'axtpm', 'axthmark']) expect(LAYOUT_TEX).toContain(`\\else\\noexpand\\${name}\\fi}`)
+    expect(LAYOUT_TEX).toContain('\\def\\axt@gate#1#2{\\ifx\\protect\\@typeset@protect\\expandafter\\axt@lc\\expandafter#1\\else\\noexpand#2\\fi}')
     expect(LAYOUT_TEX).toContain('\\let\\axthmark\\@gobble')
     expect(LAYOUT_TEX).toContain('\\let\\protected@write\\axt@pwa')
     // MARK_DEF's own mark gated too
@@ -1058,7 +1058,7 @@ describe("each colour piece's fill, as TeX set its run in the marked original (P
   })
   it("LAYOUT_TEX writes it through \\message alone, gated as the marks are, and never into a file or a PDF string", () => {
     expect(LAYOUT_TEX).toContain('\\protected\\def\\axt@colour#1{\\ifaxt@off\\else\\ifdefined\\current@color\\message{^^JAXT-COLOUR #1 \\current@color^^J}\\fi\\fi\\ignorespaces}')
-    expect(LAYOUT_TEX).toContain('\\def\\axtcolour{\\ifx\\protect\\@typeset@protect\\expandafter\\axt@lc\\expandafter\\axt@colour\\else\\noexpand\\axtcolour\\fi}')
+    expect(LAYOUT_TEX).toContain('\\def\\axtcolour{\\ifincsname\\expandafter\\@gobble\\else\\expandafter\\axt@gate\\expandafter\\axt@colour\\expandafter\\axtcolour\\fi}')
     expect(LAYOUT_TEX).toContain('\\let\\axtcolour\\@gobble')
   })
   it('reads each piece\'s fill from the log, joins a line TeX wrapped, and gives none to a piece set in two colours or of no form', () => {
@@ -1084,7 +1084,7 @@ describe('an opening point that waits in vertical mode is set with its unit, not
   it("the heading's and the names' marks hold it; every other mark sets it beside its own", () => {
     expect(LAYOUT_TEX).toContain('\\newif\\ifaxt@hold')
     expect(LAYOUT_TEX).toContain('\\def\\axt@mark#1{\\axt@colseen\\ifaxt@off\\else\\axt@dest{#1}\\ifaxt@hold\\else\\ifx\\axt@pend\\@empty\\else\\axt@dest{\\axt@pend}\\global\\let\\axt@pend\\@empty\\fi\\fi\\fi}')
-    expect(LAYOUT_TEX).toContain('\\protected\\def\\axt@hm#1{\\ifaxt@off\\else\\axt@align{#1}\\ifhmode\\relax\\axt@holdtrue\\axt@put{#1}\\axt@holdfalse\\fi\\fi}')
+    expect(LAYOUT_TEX).toContain('\\protected\\def\\axt@hm#1{\\ifincsname\\else\\ifaxt@off\\else\\axt@align{#1}\\ifhmode\\relax\\axt@holdtrue\\axt@put{#1}\\axt@holdfalse\\fi\\fi\\fi}')
     // (the unit's start mark and a placeholder's own still set it; every mark in horizontal mode keeps a letter's italic
     // correction, a unit's as a cell's)
     expect(LAYOUT_TEX).toContain('\\protected\\def\\axtmark#1{\\ifaxt@off\\axt@colseen\\else\\axt@align{#1}\\ifhmode\\axt@put{#1}\\else\\axt@mark{#1}\\fi\\fi}')

@@ -94,9 +94,13 @@ describe("\\texorpdfstring with no second group (source/latex-front.mjs's walk)"
       ],
     )
   it('is read as any call the role table reads, never as the pair: no second argument is looked for, nothing throws', () => {
-    expect(unitsOf(doc('\\section{\\texorpdfstring{Plain words}}\nThe text goes on.'))).toEqual(
-      unitsOf(doc('\\section{\\nopair{Plain words}}\nThe text goes on.')),
-    )
+    // (a title of a call alone is a heading, whose one text is the call as written until TeX prints it, front/bare-headings.test.ts:
+    // so the two differ by the call's name, and the paragraph after is one of its own under both)
+    for (const call of ['\\texorpdfstring{Plain words}', '\\nopair{Plain words}'])
+      expect(unitsOf(doc(`\\section{${call}}\nThe text goes on.`))).toEqual([
+        ['heading', call],
+        ['para', 'The text goes on.'],
+      ])
     expect(unitsOf(doc('In text, \\texorpdfstring{the typeset words} stand.'))).toEqual(
       unitsOf(doc('In text, \\nopair{the typeset words} stand.')),
     )

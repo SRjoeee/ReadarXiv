@@ -4,6 +4,7 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 
 ## Unreleased
 
+- Fixed: in the PDF reader, the contents list a section whose title is only a name that the paper sets with a command of its own, or only a formula, such as “ActLifter” or “G=SL₂”. Such sections had been missing. And a title that its paper prints partly in capitals, with TeX's own command for small letters, is shown and translated whole: one had read “I Q N E FR P”.
 - Fixed: in the PDF reader, the contents show the formulas, numbers and citations in a title as soon as the paper opens, such as the “1.4” of “Proof of Theorem 1.4”. They had been missing until you came near that title's page.
 - Fixed: in the PDF reader, the contents show the numbers of more headings: “IV.A”, and a supplement's “S7.” or “A3.1.”. They had stood without one. And a heading whose title starts with an accented letter, such as “Étale”, keeps the point in its number: “2.1” had been shown as “21”. On the page, a number such as “S7.” stands right before its translated title; where the title is centred, it had been left where the original began.
 - Fixed: in the PDF reader, a supplement that the authors wrote as a second file of their paper's source is translated as the paper is, and its sections stand in the contents. Every page of it had stayed in the original language. Such a paper's full translation is ready some seconds later than before, the first time it is opened.

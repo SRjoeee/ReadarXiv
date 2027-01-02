@@ -1,8 +1,8 @@
 // The head's size and its bound (docs/PDF-READER.md §6.3): the head grows with the paper it names (a part's digest a page, a
 // refused page's entry, 22 characters a ORIGINAL_CHUNK of arXiv's PDF, an outline entry and a printed number a heading, and what
 // the elements of its titles print, up to a room of their own), and its bound in the format (BOUNDS.head) is what write and read
-// hold it to. A paper the prepare admits is never refused for the size of its head: the paper then gets no layer at all,
-// whatever its pages hold.
+// hold it to. A paper whose head is past it gets no layer at all, whatever its pages hold: the sizes here are far past any stored
+// paper's, and within it.
 import { type Head, ORIGINAL_CHUNK, type Placed, write } from '@readarxiv/format'
 import { describe, expect, it } from 'vitest'
 import { outlineOf } from '../src/bundle/bundle.ts'

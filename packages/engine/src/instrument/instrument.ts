@@ -34,7 +34,8 @@ import { groupFacts } from '../marks/faces.ts'
 import { holdsLetter } from '../locate/figure-lines.ts'
 import { isInk } from '../locate/lines.ts'
 import { INKED_CLASSES } from '../locate/work.ts'
-import { linkTargetOf, unicodeOf } from '../locate/ink.ts'
+import { latin1View, linkTargetOf, unicodeOf } from '../locate/ink.ts'
+import { textOf } from '../locate/facts.ts'
 import { ownersOf, ROLE } from '../instrument.ts'
 import { readPdf } from '../read.ts'
 import { runIns } from '../marks/run-ins.ts'
@@ -55,7 +56,7 @@ import {
   refKeyOf,
   refKeysOf,
 } from '../marks/marks.ts'
-import { ownOf } from '../own/own.ts'
+import { ownOf, spellOf } from '../own/own.ts'
 import { READ_ALONE, regionsOf, WANT } from '../own/stream.ts'
 import {
   BACKREF_LIST,
@@ -72,7 +73,7 @@ import { phClass, texToText } from './layer1.ts'
 import { textPieceOf } from '../source/text-piece.ts'
 import { symbolText } from '../source/text-symbols.ts'
 import { DECLARATION_WORDS } from '../source/tex-kernel.ts'
-import { displayStop, isInkless } from './mt.ts'
+import { displayStop, isInkless, utf8 } from './mt.ts'
 import { keptAsWritten, namesOfBlocks, paperNamesOf, RUNNING } from './language.ts'
 import type { Piece } from '@readarxiv/format'
 import { displayTextMask, inDisplay, regionMask } from '../ink.ts'
@@ -2428,15 +2429,17 @@ export function unitFactsOf(paper: InstrumentPaper): {
   const float = new Map(paper.floatTypes ?? [])
   const why = new Map<number, KeptBy>((paper.pseudocode ?? []).map((i) => [i, 'pseudocode']))
   const contents = paper.units.map((u) =>
-    JUDGED.has(u.kind) || RUNNING.has(u.kind) ? piecesOf(u.pieces, { kindOf: elementKindOf }) : null,
+    JUDGED.has(u.kind) || u.printed || RUNNING.has(u.kind) ? piecesOf(u.pieces, { kindOf: elementKindOf }) : null,
   )
   // (the paper's own names, R2: read off its running text)
   const names = paperNamesOf(
     paper.units.flatMap((u, i) => (RUNNING.has(u.kind) ? [{ kind: u.kind, content: contents[i]! }] : [])),
   )
   paper.units.forEach((u, i) => {
-    if (why.has(i) || !JUDGED.has(u.kind)) return
-    const k = keptAsWritten(contents[i]!, names)
+    if (why.has(i) || !(JUDGED.has(u.kind) || u.printed)) return
+    // (a heading of formulas alone is no language, whatever letters TeX prints of them)
+    const math = u.printed?.every((p) => p.t !== 'ph' || elementKindOf(p) === 'math' || textless(p.src))
+    const k = math ? 'words' : keptAsWritten(contents[i]!, names)
     if (k) why.set(i, k)
   })
   // (R4: the texts the paper's names blocks keep, over R1's and R2's, each kept in every cell of the paper's tables that prints it)
@@ -2447,6 +2450,30 @@ export function unitFactsOf(paper: InstrumentPaper): {
       if (u.kind === 'cell' && !why.has(i) && blockNames.has(keyOf(i))) why.set(i, 'namesBlock')
     })
   return { float, kept: new Set(why.keys()), why }
+}
+/** the words of heading `i`, whose source has none of its own (source/latex-front.ts `printed`, its pieces): each command's the
+ *  text TeX told of it, each formula's its copy text, where TeX set the same letters before the heading's end mark, else the text of
+ *  the glyphs from its start mark to it. None where it set no end mark (a branch it never took), and none where the page holds no
+ *  start mark (the title begins its paragraph, and \axt@hm sets none between two: wlscirep's \subsubsection*) and the letters
+ *  before the end are others: the number's, or the line's before it */
+export function printedOf(
+  pages: readonly { glyphs: readonly DocGlyph[]; points: readonly InkPoint[] }[],
+  i: number,
+  printed: readonly SrcPiece[],
+  told: ReadonlyMap<string | undefined, string> | null,
+): string {
+  for (const { glyphs, points } of pages) {
+    const end = points.findIndex((x) => x.name === `h${i}e`)
+    if (end < 0) continue
+    const start = points.find((x) => x.name === `h${i}s`)
+    const seen = textOf(glyphs.slice((start ?? points[end - 1])?.glyph ?? 0, points[end]!.glyph))
+    const textAs = (x: SrcPiece) =>
+      x.t === 'text' ? utf8(x.s) : x.t === 'ph' ? (told?.get(x.src) ?? copyOf(x.src)) : ''
+    const said = printed.map(textAs).join('').trim()
+    const same = spellOf(said) === spellOf(seen)
+    return start ? (same ? said : seen) : same && spellOf(seen) ? said : ''
+  }
+  return ''
 }
 /** the kinds whose texts are judged as language or not (R1, PDF-READER §18.72): a table's cell, a TikZ picture's text (a figure's
  *  texts read off its ink are judged where they are made, locate/ink.ts) */
@@ -2492,7 +2519,6 @@ export async function instrumentOf({
   documentOptions = {},
   made = {},
 }: InstrumentInput): Promise<{ instrument: Instrument; today: { own: Ownership; inkBase: number } }> {
-  const units = paper.units
   const bundle = bundleUnitsOf(paper)
   const inkBase = bundle.length
   // (B read once, its raw glyphs let go page by page as the Doc's are made: the ownership reads the Doc's glyphs, which carry every
@@ -2548,10 +2574,14 @@ export async function instrumentOf({
     inklessSet: ReadonlySet<string | undefined> = new Set(inkless ?? [])
   // (the probe's own log, where the box hands it over: TeX's quotation marks read in the samples' texts, a text the stored
   // reading gave none taken (F16); and the samples TeX ends with ink a fill pushed (F14))
-  const probe = probeLog ? probeFactsOf(probeLog, units) : null
+  const probe = probeLog ? probeFactsOf(probeLog, paper.units) : null
   const shown = withTexts(textsOf(texts), probe?.texts)
   // (the asks' texts: an element whose ink nothing on the page bounds is stated by them, locate/geometry.ts)
   const told = textsOf(options.told)
+  // (a heading of no words of its source's has TeX's: the text every reader from here on knows it by)
+  const units = paper.units.map((u, i) =>
+    u.printed ? { ...u, pieces: [{ t: 'text' as const, s: latin1View(printedOf(pages, i, u.printed, told)) }] } : u,
+  )
   const endSamples = new Set(probe?.ends ?? [])
   const names = new Set(pages.flatMap((pg) => pg.points.map((x) => x.name)))
   // (the placeholders TeX joined to the macro before them, marks/marks.ts joinedPieces: read through as that macro's ink)
@@ -2593,7 +2623,7 @@ export async function instrumentOf({
   const out: InstrumentUnit[] = []
   const kindOf = elementKindOf
   const classesBy: Map<string, PieceClass>[] = []
-  const facts = unitFactsOf(paper)
+  const facts = unitFactsOf({ ...paper, units })
   // (the probe's decorated texts: the cells a decorated word holds whole, and the pieces of no point found by their text below)
   const decorated = withTexts(textsOf(options.decorated), probe?.decorated)
   const held = decoratedCellsOf(units, decorated, facts.kept)

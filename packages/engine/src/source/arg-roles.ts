@@ -269,6 +269,8 @@ const CURATED: Readonly<Record<string, string>> = {
   gdef: '_rbx{x',
   edef: '_rbx{x',
   xdef: '_rbx{x',
+  // (TeX's \lowercase, whose group stands as text in a title: `H\lowercase{ydrogen}`)
+  lowercase: '{t',
   // text the reader sees, set apart: a caption outside a float (caption's \captionof), a deluxetable's; the running
   // heads' (set on every page; the front end keeps them as they are)
   captionof: '*s{n[t{t',

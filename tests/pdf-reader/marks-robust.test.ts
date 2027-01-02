@@ -7,6 +7,7 @@ import { instrumentOf } from '../../packages/engine/src/instrument/instrument.ts
 import { LAYOUT_CLASSES } from '../../packages/engine/src/marks/marks.ts'
 import { DOCUMENT_OPTIONS } from './helpers/ocg-pdfs'
 import { docker, hostOf, runPdflatex, type TexRun } from './helpers/tex'
+import { paragraphPlaced, prepareWhole } from './helpers/whole-prepare'
 
 // The marks survive what a class or a package does with a text before it sets it, and never reach a file TeX writes. A gated
 // mark of ours (LAYOUT_TEX's \axthmark, \axtpma, \axtpmm, \axtpm, \axthpk, \axttg, \axtcolour, CARRY_TEX's \axtpmd) is
@@ -316,6 +317,46 @@ describe.skipIf(!docker)("what the marks do where LaTeX stores a heading and set
     expect(warnings(r.log)).toBe(warnings(r.ownLog))
     expect(strays(r.written)).toEqual([])
   }, 900_000)
+})
+
+describe.skipIf(!docker)("a class that keeps a heading's number by its title (\\csname sec:#1\\endcsname)", () => {
+  // (TeX takes characters alone in a control sequence's name: a mark's command there ended it with an error, and the paragraphs after
+  // it had no place on the page. A title stored by a plain \edef first has lost its mark's gate by then, and brings the command behind it)
+  const kept = (key: string) => `\\expandafter\\xdef\\csname sec:${key}\\endcsname{\\thesection}`
+  const BARE = ['\\ours', '$x+y$', '\\theirs']
+  const KEPT: [string, string, string[]][] = [
+    ['the argument itself, titles with a formula and a command in them', `\\oldsection{#1}${kept('#1')}`, ['Growth of \\ours{} here', 'Results for $n=2$', 'A plain title']],
+    ['the argument stored by a plain \\edef, titles of a command or a formula alone', `\\oldsection{#1}\\edef\\cached{#1}${kept('\\cached')}`, BARE],
+    // (and a name read in the heading's own style, before the title: where the heading's skips wait for its mark, GAPS_TEX)
+    ['the same, and read in the style its title is set in', `\\edef\\cached{#1}\\csname @startsection\\endcsname{section}{1}{0pt}{-3.5ex}{2.3ex}{\\normalfont\\Large\\bfseries\\badged}{#1}${kept('\\cached')}`, BARE],
+  ]
+  for (const [what, section, titles] of KEPT) {
+    it(`by ${what}: no error of TeX's, every paragraph placed, each heading's number stated and the class's own right`, async () => {
+      const words = (n: number) => [`Our own paragraph number ${n} stands`, `and it ends after words enough, as the one of number ${n}.`] as const
+      const para = (n: number, more = '') => `${words(n)[0]} among the headings of ours${more}, ${words(n)[1]}`
+      const made = await prepareWhole({
+        'main.tex': [
+          '\\documentclass{article}',
+          '\\newcommand{\\ours}{Experiment Tern}\\newcommand{\\theirs}{Experiment Auk}',
+          '\\newcommand{\\numof}[1]{\\csname sec:#1\\endcsname}\\newcommand{\\badged}[1]{\\leavevmode\\csname badge:\\cached\\endcsname#1}',
+          '\\let\\oldsection\\section',
+          `\\renewcommand{\\section}[1]{${section}}`,
+          '\\begin{document}',
+          para(0),
+          ...titles.flatMap((t, n) => ['', `\\section{${t}}`, para(n + 1, n === 2 ? ` after section \\numof{${t}}` : '')]),
+          '\\end{document}',
+          '',
+        ].join('\n'),
+      })
+      const last = made.runs.at(-1)!
+      expect({
+        errors: last.log.match(/^!.*$/gm) ?? [],
+        unplaced: [0, 1, 2, 3].filter((n) => !paragraphPlaced(made, ...words(n))),
+        numbers: made.head?.numbers?.map(([, n]) => n),
+      }).toEqual({ errors: [], unplaced: [], numbers: ['1', '2', '3'] })
+      expect(await itemsOf(last.pdf!)).toEqual(await itemsOf(made.A))
+    }, 900_000)
+  }
 })
 
 describe.skipIf(!docker)('a gated mark expands where TeX scans past it as it did', () => {

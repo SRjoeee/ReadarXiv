@@ -118,6 +118,18 @@ describe('a unit TeX never sets is not asked of a translator', () => {
     expect(got.members[2]).toEqual([false, 'marks'])
     expect(got.asked).toEqual(['para', 'heading', 'abstract'])
   })
+  it('a heading of no text TeX never set is left out: no row of the contents, no words to ask', () => {
+    // (a title of the paper's macros alone in a branch TeX never took: its words are what TeX printed of it, none,
+    // instrument/instrument.ts printedOf)
+    const units = [
+      unitOf('para', 'A paragraph of ours.'),
+      unitOf('heading', '', { why: 'marks' }),
+      unitOf('heading', ' ', { why: 'marks' }),
+    ]
+    const got = askedOf(units, [[0]], ['A paragraph of ours.'])
+    expect(got.members[1]).toEqual([false, 'marks'])
+    expect(got.asked).toEqual(['para'])
+  })
   it('a name of the paper’s TeX never set on a page is asked as before: every theorem head of that name reads its row', () => {
     // (a unit of kind `name` with no babel name: the paper's own name of a theorem's kind, \newtheorem{lemma}{Lemma}, which no
     // page waits on and each head of its kind reads, packages/typeset lay/entry.ts, PDF-READER §19.14)
