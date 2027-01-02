@@ -676,7 +676,8 @@ export function adapt(i: AdaptInput): Adapted {
     rulesOf: i.rulesOf,
     cjkSize: i.reading.cjkSize,
     lineskip: i.lineskip,
-    heading: decor.heading,
+    // (one that runs on a row another member opens is no heading on its own: its lines stay under that row)
+    heading: decor.heading && !(i.before && m.join),
     numbered: decor.numbered,
   })
   // (a merged cell the lay fills (docs/PDF-READER.md §18.75): a cell of several lines TeX

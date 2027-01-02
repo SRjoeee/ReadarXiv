@@ -5122,7 +5122,8 @@ The edge cases, decided:
 | `BUNDLE5` (`layer-proto/format.mjs`, `'16'`: a figure row carries the depth of the stroke under its text, which the layer holds a translation above, §19.12; 15 a left part's draw ships no font's map, each text item its own unmapped characters as runs of code points, and its items' places and extents and its links' numbers at a thousandth of a point, §19.6; 14 the units chunks of their format 3, an open whose command sets its argument alone saying so in its fourth value (`layer-proto/units.mjs`, from `latex-front.mjs` `identityPair`), which the wire reads (§18.2's `TRANSLATE_VERSION` 10); 13 a part's layout carries the regions TeX set on its pages, the layout file's schema 6 (`regions`: each line of a code environment's body), §19.7; 12 a left part carries its page's line map, §17.1; 11 a figure row carries its set and its room, §19.12; 10 the ink units, the parts' figure units and the head's ledger; 9 a part's cell rules in place of the add-on, our page wrapped by optional content) | reader contract | the layer route's objects: a head's, a part's, a left part's and a catalog's shape, the figure rows (the units chunks have a format of their own, `UNITS_FORMAT`, raised only by their shape: 3 since `BUNDLE5` 14, 1's chunks read too); a reader reads 7's, 9's, 10's, 11's, 12's, 13's and 14's objects too (`BUNDLES_READ`) | the request (`CTAG5`, `b<BUNDLE5>-j<PDFJS>`: §18.4) and the R2 key (`VTAG5`) | a bundle of the old format is not found under the new `CTAG5` and is prepared again; readers older than it get `unknown-versions` until they update |
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
-| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'153'`: a caption states where its text begins and where it ends, and a heading or a
+| `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'154'`: the word a class prints before its list of keywords is a unit of its own,
+no label, §18.141; 153 a caption states where its text begins and where it ends, and a heading or a
 caption the source reader makes no unit of is one in the rebuilt engine, §18.34, §18.73; 152 one brace group that is all an
 `abstract` nothing defines anew holds is the abstract, not its argument, §18.140; 151 what TeX set after an author's name is one
 sequence, its glyphs and the
@@ -5616,6 +5617,12 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   Parts (§18.121): a display at a column's foot read past the notes a class ships inside the column's body to the text after it,
   and a reading past its column's end that the text after it ends keeping its draft frame and claiming its image; no unit id
   moves. Over the lab's 245 papers nothing moves; over the 599, 11 paragraphs of 4 papers are laid.
+- 154: the word a class prints before its list of keywords ("Keywords:", "Index Terms-") is a unit of its own, no label of the
+  list (2027-01-02, `fix/keywords-head`, on rebuild/v2 at 8bcede609), no field added; TRANSLATE_VERSION stays 11 (no unit is
+  serialised or a reply read otherwise), LAYOUT 53 and REMOVAL 26 stay. Units (§18.141): over 463 compiled papers
+  86 gain one unit each, this word, and no other unit, number or text moves; the other 377 papers' objects byte for byte the same.
+  No marked TeX moves and no paper is compiled again (`marks/label-form.ts` is read after TeX alone). Two rules of the lay
+  move with it, and two more, for labels, that move no unit.
 - 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, on rebuild/v2 at
   18c759e20), no field added; TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 stays.
   Units (§18.73): no source unit's cut, number or text moves; in the rebuilt engine a heading a macro of the paper's sets
@@ -6097,9 +6104,10 @@ was is more natural". The page fill tracks no table cell, as TeX stretches no en
 **A float's label is named by its type, in one form a paper.** The owner's words: translating "Table" and "Fig." is not
 required, either is right and the cleaner rule decides, but a paper's labels must be uniform; his ruling: a figure's and a
 table's label in the target's word everywhere, the number as printed. Where the part states a caption's float type
-(`Label.float`, LaTeX's `\@captype`), a figure's or a table's label takes the rules' word and keeps every glyph after its
-name as TeX printed it, any number ("A1", "S3", "I"); any other type's (an algorithm's, a sub-figure's) stays the
-original's, as does one whose parts do not hold its every glyph or that states no number
+(`Label.float`, LaTeX's `\@captype`), a figure's or a table's label takes the rules' word for the word it prints ("Fig.",
+"TABLE") and keeps every glyph after its name as TeX printed it, any number ("A1", "S3", "I"); any other type's (an
+algorithm's, a sub-figure's) stays the original's, as does one whose parts do not hold its every glyph or that states no
+number, and one whose name is the paper's own ("SuppFigure 1", §18.141)
 (`packages/typeset/src/unit/label.ts` `labelInTarget`). The type is the one TeX numbers and names the caption by where its
 `\caption` runs: its float environment's, `\captionof`'s first argument, and caption.sty's `\captionsetup{type=…}` for the
 rest of its environment or group (its `type` option sets `\@captype`; one with an optional argument, `\captionsetup[figure]{…}`,
@@ -15160,6 +15168,91 @@ for byte. No other paper was compiled again.
 The new unit numbers the source units after it one on: `PIPELINE_VERSION` 152 (§18.2). The cases:
 `tests/pdf-reader/latex-front.test.ts`.
 
+### 18.141 The word before a list of keywords is translated, and a label is named wherever something can name it (the coordinator's ruling of 2027-01-02)
+
+A class prints "Keywords:" or "Index Terms-" before the list its paper writes. The list is a unit and was translated; the word
+stood before the unit's start, and the table of a label's forms (`LABEL_NAME`, `packages/engine/src/marks/label-form.ts`) held
+it beside "Figure" and "Theorem". A label of such a form is kept as its unit's, for the typesetter to name in the target. No
+package names this one, so the word stayed English before a translated list: 86 of 463 compiled papers.
+
+**The word is out of the table** (`keywords?` and `index ?terms`). It is then ink no unit owns, and an ink unit of its own
+(§19.10), translated as any other. Nothing of it is written in our code, in any language.
+
+**Its list stays on its row.** The list is now a member that runs on a row another member opens, and two rules of the lay had
+been written with no such row in mind:
+
+- A heading set in fewer lines than the original's goes down to the last of them (§18.11). One that runs on a row another
+  member opens is no heading on its own, and keeps to that row (`lay/adapt.ts`). In Chinese nine amsart papers' lists and one
+  heading after its number ("SI.") stood a line under what opens their row before this change too, and are back beside it.
+- A line several members share is laid as one run, each member broken at its own spaces alone, so that no CJK name is cut
+  between its characters (`lay/flow.ts` `layLine`). That held for every member of the line, and a list in Chinese, which holds
+  no space, went to the next line whole, shrunk to fit it, and left its label alone. It holds for names alone now (`author`,
+  and `textnames`, the names set away from the author block). The rule could have been put in `rowLinesOf` instead (a line of a
+  flush-left paragraph is one run only where its every member but the ink is a name). Both were laid over the 463 papers'
+  10,576 pages: the same on every page without the label, and with it fewer members moved by the rule in `flow.ts` (24 against
+  38 in Chinese, 1 against 10 in German), which covers a centred and a flush-right line as well.
+
+**A label is named wherever something can name it.** A label was named in the target only where its unit was a theorem's or a
+heading's (§19.11), by translator's dictionary or the paper's own name units. Two kinds of head were kept as labels and named
+by nobody:
+
+- A theorem's head that is the label of a paragraph (thm-restate's `restatable`; a proof's head a paper's own macro sets). The
+  condition on the unit's kind is gone: a caption's label stays its float's, and any other is named where its
+  name has a word. Why it was there: the rule of 2026-10-25 read a head by a pattern over its text and was written for the two
+  kinds known to hold one; since 2026-11-11 the part states the name by itself.
+- An appendix's ("Appendix A", "APPENDIX A:") in every target, and a proof's in the targets with no theorem dictionary.
+  babel names both in every target and did so already in a reference; its words stand under the dictionary's now
+  (`rules-for.ts`).
+
+A page waits for the paper's own names (§19.14) where a label's name is one of them. It waited for every label of a theorem's
+or a heading's, whatever its name: 3,197 pages of the 463 papers then, 2,751 now, no page newly (first pages 47, now 29).
+
+**A figure's label is named by the word it prints.** The label of a caption in a figure's float was given the target's word for
+a figure whatever the paper called it, so a supplement's "SuppFigure 1" became a second figure 1. It is named where its
+printed name, its stops off and in lower case, begins "figure" or "table", and by that word: a "Table 2" in a figure's float is
+a table. Any other stays as printed. In the 463 papers 13 labels of 3 papers print another name than their float's: "SuppFigure"
+(6), "Algorithm" (6, `\renewcommand{\figurename}{Algorithm}`) and that "Table" (1). Every other prints "Figure", "Fig.",
+"Table" or "Tab." in some case, and is named as before.
+
+**Measured** over the same 463 papers, read again out of their stored compiles (no TeX, no translator; the rows are stand-ins
+of the translation's length):
+
+- The 377 papers that print no such word: every object of the bundle byte for byte the same. The 86 that do gain one unit each,
+  the word itself, in eight spellings; no unit goes, none changes, and nothing else was taken for one.
+- The ink unit comes after the compile, so its translation is asked late, where a paper's source units are asked before it. Of
+  these papers none that had no late row has one now, and 13 whose first page had none have one there: page 1 of those waits
+  for this one short word. That is a count over these papers, opened for the first time. It does not say that a paper asks no
+  more requests, nor that a whole paper is never later: a paper whose every old translation is still held had nothing to ask
+  again, and now asks one window for this word.
+- The 86 papers' pages with the label: word and list stand on one row in 85, in Chinese and in German; the other's list is not
+  translated. Against the lay before, no list is smaller in Chinese, and 11 are in German, by 3 to 8 %: the word is longer
+  there. In Chinese other members move on three of these pages, by the rules of one size and one leading a page.
+- The two rules for labels move the lay alone: no unit, no row. Over the 10,576 pages in Chinese, German and Japanese, the
+  first names 68 labels in 11 papers in Chinese and in German, and 131 in Japanese, where 36 proofs' more go from the
+  translator's word (the paper's own name unit) to babel's, 16 papers in all. No member takes a line more or a smaller size,
+  and in Chinese 4 other members are spaced anew, in Japanese 12. The second moves the 13 captions above and nothing else;
+  one of them takes a line more, and in German one a smaller size.
+
+**Known limits.**
+
+- A word and a number written together in the source, `\item[Keyword 2:]`, go to the translator whole, as any ink does, and it
+  may lose the number. None of the 463 papers holds one. A rule that kept these two words as labels where a number follows
+  would be a second table and an exception to the first, so none is added.
+- Labels nobody names stay English: "Step 1.", "Case 1:", "Assumption 1." and a few heads of a class's own, 37 in 7 papers in
+  Chinese; and, in the targets with no theorem dictionary (Japanese, Korean, Traditional Chinese, Indonesian, Malay,
+  Ukrainian), the theorem names a class defines itself or a macro prints (§19.14), 143 in 10 papers.
+  To name them, the word would have to be read off the page and translated as a name unit: a late row.
+- An algorithm's label stays as printed ("Algorithm 1", §18.11), and so does a listing's.
+- "TABLE SI." with a Roman number after the letter (2608.03024v1) is read as no number, so the label is not named.
+- A figure's label in a paper written in another language ("Abbildung 1") stays as printed: it begins neither word. None of
+  the 463 papers prints one.
+- The list of 2312.00304v1 is not translated, and its word is.
+- In German the word is set smaller than its list in 2 of the 86 papers (0.65 of its size beside 0.72 and 0.80): it is fitted
+  in its own room, the list in its.
+
+The new unit is `PIPELINE_VERSION` 154 (§18.2). The cases: `tests/pdf-reader/layout-own.test.ts`, and the typesetter's
+`entry.test.ts` and `label-float.test.ts`.
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server
@@ -17597,9 +17690,9 @@ layout rules' labels) for a float's or an appendix's in a target that has neithe
   theorem's label: kept as the original's ink at the line's start and drawn again inside the translation (2610.18513v1 p19
   u156). The code is production's (699b4aea's `labelOf` reads the translated pieces alike), not #460's or #462's.
 - **A theorem-like head** (`layer2.mjs headLabelInTarget`, `run.mjs headOf`): the layout file's label of a theorem's body
-  or its note, read from the page's characters in its box (the unit's own part of the page may leave a head's first letters
-  to the unit before: "finition5.1("), its name in translator's word for the target, its number and punctuation the
-  original's, the name and number in the style of its first character and its punctuation in its last's; after an opening
+  or its note, or of whatever unit its words begin (§18.141), read from the page's characters in its box (the unit's own part
+  of the page may leave a head's first letters to the unit before: "finition5.1("), its name in translator's word for the
+  target, its number and punctuation the original's, the name and number in the style of its first character and its punctuation in its last's; after an opening
   bracket the note follows with no space ("Definition 5.1 (s-conductance)." in Chinese: ctex's word for
   "Definition", " 5.1 (", the note's translation, ")."). The wrap gives it a group to hide (REMOVAL 11, §19.9): a note's head ends in the bracket its head opens the
   note with, and the joint after a babel name that leads its unit (amsthm's "." after "Proof") is that unit's label, so that
@@ -17623,7 +17716,8 @@ layout rules' labels) for a float's or an appendix's in a target that has neithe
   "Section A.7" and "Sections 5.2.1, 5.2.3 and 5.2.4" as the paper prints them.
 - **Limits.** Japanese, Korean and Traditional Chinese have no theorem dictionary in TeX Live (translator has none, ctex's are
   Simplified Chinese), and no target outside cleveref's languages has a section's or an equation's name or an "and": those
-  heads and references stay the original's. A name translator's dictionary lacks ("Assumption", "Conjecture", "Claim") stays
+  heads and references stay the original's, but for an appendix's and a proof's head, which babel names in every target
+  (§18.141). A name translator's dictionary lacks ("Assumption", "Conjecture", "Claim") stays
   English in every target, until the paper's own name units give it a word (§19.14), and a head of such a name is its unit's
   label where the paper defines the name (§19.14, REMOVAL 19).
 
@@ -18595,9 +18689,9 @@ layer wherever such a name is drawn (the owner's other ground truth of 2026-10-2
   read every name's row on every page of a paper with names (`ownNamesOf`, 29,522 reads on 1,890 pages of the 90 pairs) and
   waited for none, so a page committed before a name's row came drew the original's head or reference and was laid again once
   it came. Now a name's row is read only when a member's head or reference asks it (`unit/rename.ts` ownNamesOf: a lookup that
-  reads a row when asked), and one predicate (`lay/wait.ts` drawsName) says which members can: a theorem's or a heading's head
-  name (Label.name), or an element whose source a cross-referencing package generates or a citation's note (U.rename's
-  sources). Such a member waits, beside its own row, for every name of its paper; no other member is given them. What it costs a
+  reads a row when asked), and one predicate (`lay/wait.ts` drawsName) says which members can: a label whose name (Label.name)
+  is one of the paper's own (a theorem's or a heading's of any name until §18.141), or an element whose source a
+  cross-referencing package generates or a citation's note (U.rename's sources). Such a member waits, beside its own row, for every name of its paper; no other member is given them. What it costs a
   reader: the server asks for the names first (the website's windows: the name units lead the first window whether or not the
   layer's catalog is known), and over the 90 pairs' 83 papers every name stands in that first window (47 papers name their own,
   610 names, at most 330 characters against the first window's 2,500); the reader orders them first too

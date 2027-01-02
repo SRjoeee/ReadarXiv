@@ -67,7 +67,6 @@ describe('U.label', () => {
     const de = { Corollary: 'Korollar', Proposition: 'Satz', Definition: 'Definition*', 'Key Lemma': 'Hauptlemma' }
     const base = {
       label: undefined,
-      kind: 'heading',
       labels: true,
       relabels: true,
       to: 'de',
@@ -92,9 +91,7 @@ describe('U.label', () => {
     expect(drawn(head('Corollary', null, '.', false))).toBeUndefined()
     // (a proof's head, its stop right after its name, SIAM's "Proof.": relabelled as any head)
     const proof = { name: part('Proof', 49, 100), punct: part('.', 100, 103), whole: true }
-    expect(label({ ...base, kind: 'theorem', head: proof, heads: { Proof: 'Beweis' }, names: null }).label?.drawn).toBe(
-      'Beweis.',
-    )
+    expect(label({ ...base, head: proof, heads: { Proof: 'Beweis' }, names: null }).label?.drawn).toBe('Beweis.')
     // (the paper's own name unit names it where no table does)
     expect(
       label({ ...base, head: head('Setting', '1', '('), heads: de, names: new Map([['Setting', 'Rahmen']]) }).label
@@ -108,7 +105,6 @@ describe('U.label', () => {
   it('draws the label anew only where the reader may and its group allows', () => {
     const base = {
       head: null,
-      kind: 'caption',
       labels: true,
       to: 'de',
       words,

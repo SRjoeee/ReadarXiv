@@ -65,8 +65,8 @@ describe.skipIf(!hasTap || !hasToday)('U.label: replayed on the tap', () => {
         count.rounds++
         const got = label({
           label: prep.label,
-          head: partsOf(a.headChars),
-          kind: a.kind,
+          // (today named a theorem's and a heading's alone)
+          head: a.kind === 'theorem' || a.kind === 'heading' ? partsOf(a.headChars) : null,
           labels: !!a.labels,
           relabels: !!a.relabels,
           to: a.to,

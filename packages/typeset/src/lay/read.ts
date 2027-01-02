@@ -655,8 +655,8 @@ export function readMember(i: ReadInput): ReadOut {
   // the label in the target where the reader draws it anew
   const lab = labelRule({
     label: labelOf(m, paper.designs),
-    head: m.kind === 'theorem' || m.kind === 'heading' ? headOf(m, paper.designs) : null,
-    kind: m.kind,
+    // (a head's name, whatever unit carries it; a caption's is its float's: labelInTarget alone)
+    head: m.kind === 'caption' ? null : headOf(m, paper.designs),
     labels: !!i.labels,
     relabels: i.relabels,
     to: i.to,

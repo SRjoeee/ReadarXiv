@@ -612,7 +612,7 @@ function layFlows(part: Part, given: Rows, rules: Rules, metrics: Metrics, o: En
               words: rules.labels,
               captions: rules.captions,
               heads: rules.heads,
-              names: drawsName(m) ? ownNames : null,
+              names: drawsName(m, part.paper.names) ? ownNames : null,
             },
             refs: rules.refs,
             relabels: relabel,

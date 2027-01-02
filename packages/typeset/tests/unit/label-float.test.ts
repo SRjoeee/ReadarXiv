@@ -55,8 +55,8 @@ const part = (m: Placed): Part => ({
 const row: Row = { id, ok: true, by: 'test', content: [{ t: 'text', s: 'Die Ergebnisse der Modelle.' }] }
 const rows: Rows = { get: (k) => (k === id ? row : undefined), done: true }
 /** what the caption's laid lines draw as text, in order */
-const drawn = (m: Placed) => {
-  const [laid] = layPage(part(m), rows, rules, metrics()).members
+const drawn = (m: Placed, to = rules) => {
+  const [laid] = layPage(part(m), rows, to, metrics()).members
   expect(laid!.state).toBe('laid')
   return laid!.lines
     .flatMap((l) => l[3])
@@ -79,9 +79,35 @@ describe('a caption’s label drawn by its float’s type (Label.float)', () => 
     // (2609.26457v1's "Figure 1": its number set in glyphs no part of its label states, the label's ink past its name)
     expect(drawn(caption(['Figure'], 'figure', [1, 72, 698, 112, 707, 700]))).not.toMatch(/Abbildung/)
   })
+  it('names it by the word it prints: a paper’s own name for its figures stays, and a table in a figure’s float is a table', () => {
+    // ("SuppFigure 1" drawn "Abbildung 1" was a second figure 1 of the paper)
+    for (const name of ['SuppFigure', 'Algorithm', 'Extended Data Fig.', 'Schema'])
+      expect(drawn(caption([name, '1', ':'], 'figure')), name).not.toMatch(/Abbildung|Tabelle/)
+    expect(drawn(caption(['Tab.', '1', ':'], 'table'))).toMatch(/^Tabelle 1:/)
+    expect(drawn(caption(['FIG.', '1', '.'], 'figure'))).toMatch(/^ABBILDUNG 1\./)
+    expect(drawn(caption(['Table', '2', ':'], 'figure'))).toMatch(/^Tabelle 2:/)
+  })
   it('reads a label of a part that states no type by its spelling, as before', () => {
     expect(drawn(caption(['Table', '2', ':']))).toMatch(/^Tabelle 2:/)
     expect(drawn(caption(['Table', 'A1', ':']))).not.toMatch(/Tabelle/)
+  })
+})
+
+describe('a label’s name in the target, whatever unit carries it', () => {
+  const on = (kind: Placed['kind'], ...parts: [string, string?, string?]): Placed => {
+    const m = caption(parts)
+    return { ...m, kind, label: { ...m.label!, kind: 'head' } }
+  }
+  it('names a theorem’s head that is the label of a paragraph as it does a theorem’s', () => {
+    for (const kind of ['theorem', 'heading', 'para', 'footnote'] as const)
+      expect(drawn(on(kind, 'Theorem', '2', '.')), kind).toMatch(/^Satz 2\./)
+  })
+  it('names an appendix’s and a proof’s head, which no theorem dictionary holds, in babel’s word, in capitals where printed so', () => {
+    expect(drawn(on('heading', 'Appendix', 'A', ':'))).toMatch(/^Anhang A:/)
+    expect(drawn(on('heading', 'APPENDIX', 'B'))).toMatch(/^ANHANG B/)
+    const ja = rulesFor('ja')
+    expect(drawn(on('heading', 'Appendix', 'A'), ja)).toMatch(/^\u4ed8\u9332 ?A/)
+    expect(drawn(on('theorem', 'Proof', undefined, '.'), ja)).toMatch(/^\u8a3c\u660e/)
   })
 })
 
