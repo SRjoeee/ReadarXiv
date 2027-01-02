@@ -345,8 +345,9 @@ describe('the heading a macro of the paper’s sets before its paragraph', () =>
     }
     expect(whole(element(heading('\\ac{PD}', 'PD')))).toEqual([['0', 2]])
     expect(whole(element(heading('\\ours', 'OurName.')))).toEqual([['0', 8]])
-    const c = element(heading('\\runin{Our own heading}', 'Our own heading.'))
-    expect(whole({ ...c, lines: [...c.lines, [{ text: '.', x: 300, y: 660 }, 1, E, 0]] })).toEqual([['0', 17]])
+    // (its full stop is the element's too, and stands after the words: the letters and the mark are a heading's, their place is not)
+    const c = element(heading('\\runin{Our own heading}', 'Our own heading'))
+    expect(whole({ ...c, lines: [...c.lines, [{ text: '.', x: 300, y: 660 }, 1, E, 0]] })).toEqual([['0', 16]])
   })
   it('stays its paragraph’s element where a rule or a ground is drawn in it: the two go together', () => {
     const c = element(heading('\\runin{Our own heading}', 'Our own heading.'))
