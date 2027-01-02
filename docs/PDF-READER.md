@@ -15375,8 +15375,11 @@ supplement, 133 pages in all. 12 of the 14 packages list their documents.
 - **What the host is given.** `PrepareHost.spare` is handed the first document's own add-on and head before a later one is
   compiled: the host's to keep, and to give as the bundle's where the run does not live to its end (a process killed for its
   memory, a run past its time). The first object of a later document handed out is the sign that they are all made, and what was
-  kept is no end of that run any more. **A host without `spare` is given the first document alone, as before**, and no later one
-  is compiled. The lab's runner is such a host (`lab/pdf/prepare-back/run.mjs`), so the lab's gates read the first alone.
+  kept is no end of that run any more. So before that one the host is shown all that is left, every object of it, once
+  (`PrepareHost.rest`): a host with limits of its own (how many objects it takes, how many bytes) that the whole would pass ends the
+  run there, with what it kept, and the paper opens without its supplement. **A host without `spare` is given the first document
+  alone, as before**, and no later one is compiled. The lab's runner is such a host (`lab/pdf/prepare-back/run.mjs`), so the lab's
+  gates read the first alone.
 - **A link keeps to its own document.** Where two documents name a destination alike, arXiv's join ends the later one's name with
   U+0001. `Link.to.dest` states a name as JSON, and the reader reads it back as JSON (`destOf`,
   `packages/reader/src/compose/links.ts`, the previews' reading too). It had cut the quotes off and kept the escape, so such a link
@@ -15413,6 +15416,10 @@ and the rest of the prepare knows of one document.
   its own.
 - The tally and the record of a run are the first document's; of the later ones it has one note, how many pages they came to or
   why they were not told.
+- `destOf` reads a `Link.to.dest` written with no quotes as the JSON it is, so a name so written that is JSON besides, ` [42]`, is
+  read as an array. The prepare writes every name quoted, and no paper here has one.
+- The head's `reduced` is the first document's. No prepare writes it now (a field of an older format); one that did again would
+  have to say how two are joined.
 
 No version moves for it alone: §18.10's line of `PIPELINE_VERSION` 154 says why. The cases:
 `packages/engine/tests/later-documents.test.ts`, and the link's in `packages/reader/tests/compose-parts.test.ts`.

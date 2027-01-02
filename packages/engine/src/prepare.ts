@@ -297,6 +297,9 @@ export interface PrepareHost extends Pick<PrepareDeps, 'PL' | 'deflate' | 'infla
   /** the add-on and the head the package's first document ends with by itself, before a later one is compiled: the host's to keep, and
    *  to give as the bundle's where the run does not live to its end */
   spare?(x: BundleObject): Promise<void>
+  /** all that is left of a bundle of several documents, made, before any of it is handed out: where it is more than the host takes, the
+   *  host ends the run here, with what it kept */
+  rest?(left: readonly BundleObject[]): void
   /** a record of what was decided or measured (the tree, the bibliography, the stored instrument, the timings): read for the
    *  log alone */
   note(name: string, data: unknown): void
@@ -534,8 +537,10 @@ async function withLater(
       }
     }
     if (!told.length) return alone
+    told.push(addOn!, head!)
+    host.rest?.(told)
     host.note('later-documents', { pages })
-    return [...told, addOn!, head!]
+    return told
   } catch (e) {
     if (!(e instanceof PrepareRefusal || (e instanceof HostFailure && e.fault.why === 'limit'))) throw e
     host.note('later-documents', { refused: e instanceof PrepareRefusal ? e.why : 'limit' })
