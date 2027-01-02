@@ -1084,7 +1084,7 @@ describe('an opening point that waits in vertical mode is set with its unit, not
   it("the heading's and the names' marks hold it; every other mark sets it beside its own", () => {
     expect(LAYOUT_TEX).toContain('\\newif\\ifaxt@hold')
     expect(LAYOUT_TEX).toContain('\\def\\axt@mark#1{\\axt@colseen\\ifaxt@off\\else\\axt@dest{#1}\\ifaxt@hold\\else\\ifx\\axt@pend\\@empty\\else\\axt@dest{\\axt@pend}\\global\\let\\axt@pend\\@empty\\fi\\fi\\fi}')
-    expect(LAYOUT_TEX).toContain('\\protected\\def\\axt@hm#1{\\ifincsname\\else\\ifaxt@off\\else\\axt@align{#1}\\ifhmode\\relax\\axt@holdtrue\\axt@put{#1}\\axt@holdfalse\\fi\\fi}')
+    expect(LAYOUT_TEX).toContain('\\protected\\def\\axt@hm#1{\\ifincsname\\else\\ifaxt@off\\else\\axt@align{#1}\\ifhmode\\relax\\axt@holdtrue\\axt@put{#1}\\axt@holdfalse\\fi\\fi\\fi}')
     // (the unit's start mark and a placeholder's own still set it; every mark in horizontal mode keeps a letter's italic
     // correction, a unit's as a cell's)
     expect(LAYOUT_TEX).toContain('\\protected\\def\\axtmark#1{\\ifaxt@off\\axt@colseen\\else\\axt@align{#1}\\ifhmode\\axt@put{#1}\\else\\axt@mark{#1}\\fi\\fi}')
