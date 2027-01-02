@@ -37,6 +37,7 @@ import { leadNames } from './leads.ts'
 import { linksOnA } from './links.ts'
 import { paragraphMeasures } from './measures.ts'
 import { placeUnits } from './members.ts'
+import { empty } from './place.ts'
 import { groupsOf, type Owned, ownershipOf } from './ownership.ts'
 import { sentenceStarts } from './sentences.ts'
 import { targetsOf } from './targets.ts'
@@ -184,6 +185,8 @@ function facts(w: Work, owned: Owned): void {
  *  that claim, `Owned` to those that read who owns a glyph, nothing to the others */
 export function locate(ins: Instrument, inkA: Doc, m: Mapping, o: LocateOptions = {}): Located {
   const w = open(ins, inkA, m, paintedOf(inkA, o), paintsOf(inkA, o))
+  // (the members of the paper's documents before this one: nobody here, each holding its number)
+  while (w.members.length < (o.membersBefore ?? 0)) w.members.push(empty(w, -1, '', ''))
   const claims = ownershipOf({ size: w.ix.pageA.length, aToB: m.aToB, unitB: w.ix.unitB })
   placeUnits(w, claims) // 1
   const held = holdTurned(w) // 1b: the units TeX set turned held out of the page's readings, for their frames
