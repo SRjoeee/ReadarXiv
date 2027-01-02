@@ -1694,6 +1694,52 @@ describe('layPage (design-a §1.2) over a part and its rows', () => {
       before.map((m) => [m.fit?.size, m.lines.map((l) => [l[0], l[1], l[2]])]),
     )
   })
+  // a label TeX set at the head of the row its list runs on (a class's "Keywords:", an ink unit), and the list over two lines:
+  // `kind` and `align` the list's, `to` its translation, `word` the label's
+  const labelled = (kind: string, align: 'j' | 'l' | 'c' | 'r', to: string, word = '\u5173\u952e\u8bcd\uff1a') => {
+    const idB = 'b'.repeat(64)
+    const ln = (x0: number, x1: number, y: number) =>
+      [1, 0, x0, x1, y, y + 7, y - 2, 72, 300, 0, 10] as Placed['lines'][number]
+    const label = member({
+      ord: 0,
+      kind: 'inkorphan',
+      align,
+      lines: [ln(72, 120, 700)],
+      room: { below: 20, side: [72, 126] },
+    })
+    const list = member({
+      ord: 1,
+      kind: kind as Placed['kind'],
+      align,
+      text: idB,
+      join: [6],
+      lines: [ln(126, 300, 700), ln(72, 160, 688)],
+      room: { below: 20, next: 24, side: [120, 300] },
+    })
+    const rows2 = rowsOf([row([{ t: 'text', s: word }]), { ...row([{ t: 'text', s: to }]), id: idB }], true)
+    const inked: Metrics = { ...metrics(), ink: (_f, size, t) => [0.7, 0.2, (size * [...t].length) / 2] }
+    const [a, b] = layPage({ ...part(label), flows: [[label, list]] }, rows2, rulesFor('zh'), inked).members
+    expect([a!.state, b!.state]).toEqual(['laid', 'laid'])
+    return { label: a!.lines.map((l) => l[0]), list: b!.lines.map((l) => l[0]), size: b!.fit?.size }
+  }
+  it('keeps a heading that runs on a row another member opens on that row where it is set in fewer lines', () => {
+    // (a heading of fewer lines than TeX's goes down to the last of them, the room above it: the one after a label on its row
+    // went down alone, the label left on the row above)
+    expect(labelled('heading', 'j', '\u8fdc\u7a0b\u529e\u516c')).toMatchObject({ label: [700], list: [700] })
+  })
+  it('breaks a list after a label as its text, wherever TeX set the paragraph: names alone are never cut', () => {
+    // (in a row laid as one run a member is broken at its spaces alone, for the names: a Chinese list, which holds none, went on
+    // to the next line whole, shrunk to it, and left the label alone on its row)
+    const long = '\u8fdc\u7a0b\u529e\u516c\uff0c\u7a7a\u95f4\u4e0d\u5e73\u7b49\uff0c'.repeat(4)
+    for (const align of ['l', 'c', 'r'] as const)
+      for (const kind of ['para', 'heading', 'footnote'])
+        expect(labelled(kind, align, long), `${kind} ${align}`).toEqual({ label: [700], list: [700, 688], size: 10 })
+    // (a number and its title as two members)
+    expect(labelled('heading', 'l', long, '3.2')).toEqual({ label: [700], list: [700, 688], size: 10 })
+    // (a name as long, for which the rule is: whole on the next line)
+    for (const kind of ['author', 'textnames'])
+      expect(labelled(kind, 'l', '\u7532'.repeat(44)).list, kind).toEqual([688])
+  })
   it('lays the names of a centred paragraph over several lines as one run, each line centred as TeX centred it (2611.00342v1)', () => {
     // (IJCAI's \author: its names one centred paragraph TeX broke over three lines, each \and's comma the next name's stated
     // label, a name over two lines. Laid each by itself, each name stood centred on its own original's middle with its comma

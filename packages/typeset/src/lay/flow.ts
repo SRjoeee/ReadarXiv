@@ -237,7 +237,8 @@ function layLine(
   // (each member broken only at its own spaces where a line holds it, as TeX broke the paragraph between words: its tokens glued
   // one to the next but at a space, and after the label it carries, the separator TeX set before it (IJCAI's \and's comma),
   // which closes the line before where the member goes on to the next. A CJK name holds no space: it goes on whole, where cut
-  // between its characters by the fit, a name of three characters stood over two lines, two and one (2611.00342v1's "Woohyeon Kwon" on staging); one longer than a line is cut by the breaker as before)
+  // between its characters by the fit, a name of three characters stood over two lines, two and one (2611.00342v1's "Woohyeon Kwon" on staging); one longer than a line is cut by the breaker as before.
+  // A name alone, in the author block or away from it: any other member is text, broken where its script breaks it)
   // (a follower's own label on the row that U.decor does not carry, a flush-left line's mark before a name (§18.60): its crop
   // before its first token, on the row TeX set it on, as S.rowStart's row label goes with a member laid from the one before
   // (layOne): laid with `rowStart` unset here, it went with nothing, and the member was no line's)
@@ -245,6 +246,7 @@ function layLine(
     const rs = m.rowStart
     return k > 0 && rs && !rs.carried && rs.ownLabel && rs.label ? rs.label : null
   }
+  const whole = (m: FlowMember) => m.kind === 'author' || m.kind === 'textnames'
   const tokensOf = (m: FlowMember, k: number) => {
     const lab = rowLabelOf(m, k)
     const own = marks[k] ? m.tokens.slice(1) : lab ? [lab.crop(m.rowStart!.row.baseline), ...m.tokens] : m.tokens,
@@ -252,7 +254,7 @@ function layLine(
     const t = next ? [...own, next] : own
     const lead = k > 0 && !marks[k] && m.rowStart?.carried && t[0]?.crop ? 1 : 0
     return Object.assign(
-      t.map((x, q) => (q <= lead || x.space || x.glue ? x : { ...x, glue: true })),
+      t.map((x, q) => (q <= lead || x.space || x.glue || (!whole(m) && !(lab && q === 1)) ? x : { ...x, glue: true })),
       { base: (m.tokens as { base?: unknown }).base },
     ) as typeof m.tokens
   }
@@ -295,7 +297,7 @@ function layLine(
       // word, stood cut over two lines. One whose first line is on the next line already (the room left on this one a sliver,
       // B.slots) is laid from there alike)
       const L0 = got.lay.state === 'laid' ? got.lay.lay.layout : null
-      if (k > 0 && L0 && L0.lines.length > 1 && r + 1 < R.length) {
+      if (k > 0 && whole(m) && L0 && L0.lines.length > 1 && r + 1 < R.length) {
         const textOf = (t: { s?: string; crop?: { text?: unknown } }) =>
           t.s ?? (typeof t.crop?.text === 'string' ? t.crop.text : '')
         let word = ''

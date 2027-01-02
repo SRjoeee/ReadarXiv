@@ -174,6 +174,13 @@ describe('placeholders, labels and names (MR 4–6)', () => {
     expect(k.units.get(0)?.labelKept).toBe(true)
     expect(k.stats.labelKept).toBe(1)
   })
+  it('leaves the word a class sets before its list of keywords to the ink units, no label: nothing else names it in the target', () => {
+    for (const t of ['Keywords:', 'Keyword', 'Key words:', 'Index Terms—', 'INDEX TERMS', 'Index Term']) expect(isLabelForm(t), t).toBe(false)
+    const pages = [page([{ pt: '3e' }, 'IndexTerms—', { pt: '0s' }, 'cell', { pt: '0e' }])]
+    const r = ownOf(pages, { units: units('cell') })
+    expect(groupsOf(r, pages)).toEqual({ u0: 'cell' })
+    expect([r.units.get(0)?.unhidden, r.units.get(0)?.labelKept]).toEqual([null, true])
+  })
   it('gives a babel name its own group over the text it lies in', () => {
     const pages = [page([{ pt: '0s' }, { pt: 'n2.proof.s' }, 'Proof', { pt: 'n2.proof.e' }, 'Easy', { pt: '0e' }])]
     expect(groupsOf(ownOf(pages, { units: units('Easy') }), pages)).toEqual({ n2: 'Proof', u0: 'Easy' })
