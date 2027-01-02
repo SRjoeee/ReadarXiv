@@ -4,6 +4,7 @@ Reader-facing changes, newest first. The design is `docs/DESIGN.md`.
 
 ## Unreleased
 
+- Fixed: in the PDF reader, the headings at the start of a paragraph are translated in a few more papers, where a command of the paper's own sets them inside the paragraph. In such a paper every one of them had stayed in the original language.
 - Fixed: in the PDF reader, the word a paper prints before its list of keywords, such as “Keywords:” or “Index Terms”, is translated as the list is. It had stayed in the original language in front of it.
 - Fixed: in the PDF reader, “Appendix A” at the head of an appendix is set in your language, and so is the name of a theorem or a proof in the papers where it had stayed in the original.
 - Fixed: in the PDF reader, a figure that a paper numbers under a name of its own, such as “SuppFigure 1”, keeps that name. It had been set as “Figure 1” in your language, like the paper's first figure.
