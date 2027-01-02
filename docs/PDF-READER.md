@@ -5152,7 +5152,7 @@ The edge cases, decided:
 | `BUNDLE` (`layer-proto/bundle.mjs`, `'3'`: the layout file's schema 3, the paper's `\lineskip` and `\lineskiplimit`; 2 its babel names, D1a. The file's schemas 4 (`PH_FLAG.JOINED` and `PH_FLAG.OUTSIDE`) 5 (a found placeholder's fill, its row's last number where its glyphs are not black: 0xRRGGBB, or -1 where no one colour holds more than half of them) and 6 (`regions`, each region TeX set on our page: a code line) are not a contract of their own: `b3` names schemas 3 to 6, each reader's `parseLayout` refusing the others', so only this engine's reader reads a `b3` bundle holding schema 6) | reader contract | the one-file bundle `readBundle` reads (`CTAG`, `VTAG`): its shape, the units' tuple, kinds and flags, the layout file's schema, the left geometry | its request and key (§18.4) | readers older than it refuse it until they update |
 | `PDFJS` (`pipeline/versions.mjs`, `'6.3.289'`) | reader contract | the PDF.js whose reading the layout and the wrap are made against | as `BUNDLE` | as `BUNDLE` |
 | `PIPELINE_VERSION` (`pipeline/versions.mjs`, `'154'`: the word a class prints before its list of keywords is a unit of its own,
-no label, §18.141; 153 a caption states where its text begins and where it ends, and a heading or a
+no label, §18.141, and in the rebuilt engine the later documents of a package have units, §18.142; 153 a caption states where its text begins and where it ends, and a heading or a
 caption the source reader makes no unit of is one in the rebuilt engine, §18.34, §18.73; 152 one brace group that is all an
 `abstract` nothing defines anew holds is the abstract, not its argument, §18.140; 151 what TeX set after an author's name is one
 sequence, its glyphs and the
@@ -5653,6 +5653,13 @@ the history of `pipeline/versions.mjs`, where they were kept until 2026-11-04 (t
   TRANSLATE_VERSION stays 11 (no unit is serialised or a reply read otherwise), LAYOUT 53 and REMOVAL 26 stay. Units
   (§18.141): over 463 compiled papers 86 gain one unit each, this word, and no other unit, number or text moves; the other 377
   papers' objects byte for byte the same.
+  And the later documents of a package have units and parts (`feat/later-documents`, §18.142). By §18.1 that is extraction, and
+  it would raise the number by itself; it came while 154 had reached no reader, and shares it. What each of the two flows is
+  found by: today's engine prepares the first document alone still, reads none of the files changed, and every object it makes
+  is the same, so nothing of it is made or asked again. The rebuilt engine's bundle of a paper of one document is the same to the
+  byte; one of several gains units after its own, no id and no number of the first document's moves, and a host makes it again as
+  it makes any paper again for a new engine. The marks are as they were, and so is every stored compile. LAYOUT 53,
+  TRANSLATE_VERSION 11, REMOVAL 26 and FORMAT 1 stay.
   No marked TeX moves and no paper is compiled again (`marks/label-form.ts` is read after TeX alone). Two rules of the lay
   move with it, and two more, for labels, that move no unit.
 - 153: a caption states where its text begins and where it ends (2027-01-02, `feat/words-without-an-owner`, on rebuild/v2 at
@@ -15285,6 +15292,73 @@ of the translation's length):
 The new unit is `PIPELINE_VERSION` 154 (§18.2). The cases: `tests/pdf-reader/layout-own.test.ts`, and the typesetter's
 `entry.test.ts` and `label-float.test.ts`.
 
+### 18.142 A package's later documents are prepared and told after the first (the owner's ruling of 2027-01-02)
+
+A paper may come as several documents, its body and its supplement: arXiv compiles each and joins their PDFs in turn, as the
+package's `00README.json` lists them (its `toplevel` sources). The prepare compiled the first alone. Every page after it was a
+page our compile never makes, so no unit was made of it (§19.12) and a reader found the supplement in the original, whole. Of
+the 1,016 papers the lab held that day 18 list more than one document, and 14 of them have a supplement, 140 pages.
+
+**The rule** (`packages/engine/src/documents.ts`, and `withLater` in `packages/engine/src/prepare.ts`).
+
+- **The first is prepared as a paper of one document is**, every object of it the same to the byte, and its units and its pages'
+  parts are handed out as they are made. Its add-on and its head wait: they are the whole paper's.
+- **Each later one is prepared as a paper of its own**, through the same front half and the same back half, on the pages arXiv's
+  PDF holds after those before it. What stands before it is blank to it: a page with nothing on it for each page, a member with no
+  ink for each member. So its pages, its members and its groups are numbered past theirs from the start, and nothing is
+  renumbered afterwards.
+- **What is told is one bundle**: the later documents' units (one the paper has told already is not told again) and parts, one
+  add-on, of their sections one after another over the same original, and one head (`joinedHead`), every entry of the first's as
+  it is and theirs after it. `joinedHead` names every field a head may have, so that one the format gains is a type error there
+  until it is joined. A unit has the depth it was first told with, and a later place of it at another level is one of the head's
+  `depths` (§6.3), as in one document.
+- **The list is read once the first is made**, and only where that one is fewer pages than arXiv's PDF. A later document is
+  asked for only where the list's first is the document compiled, and every name on it is of a file the package holds, each
+  once. A package with no such list has one document to the prepare, as before, the ones whose main file is guessed (§19.6) too.
+- **All of them, or the first alone.** The later ones are told where every one of them is made and together they are arXiv's
+  pages. One refused, one that sets more pages than are left or that stands on none of them, a page two documents have ink on, a
+  unit two documents define in two ways (one id, and no statement both can be drawn by), a compile stopped by its limit: the
+  bundle is then the first document's, to the byte what it was before. A failure of the host's own ends the run, as it does
+  anywhere.
+- **What the host is given.** `PrepareHost.spare` is handed the first document's own add-on and head before a later one is
+  compiled: the host's to keep, and to give as the bundle's where the run does not live to its end (a process killed for its
+  memory, a run past its time). The first object of a later document handed out is the sign that they are all made, and what was
+  kept is no end of that run any more. **A host without `spare` is given the first document alone, as before**, and no later one
+  is compiled. The lab's runner is such a host (`lab/pdf/prepare-back/run.mjs`), so the lab's gates read the first alone.
+
+**Why a prepare of its own, and no join of finished bundles.** A join afterwards has to move every page and member number in a
+part's flows, ties, links, groups and figures and in the add-on's groups, and misses one that is added later. With blank pages
+and blank members before it there is nothing to move: two readings take a number (`standAfter`, `LocateOptions.membersBefore`),
+and the rest of the prepare knows of one document.
+
+**Measured** over the 18 papers, from kept compiles, each against the same engine without this change:
+
+- 16 open, and their first documents' 304 pages, units' objects and add-on are byte for byte the same. The other two have the
+  wrong document compiled first and are refused, as before.
+- 12 of the 14 with a supplement are joined, 237 pages and 128 after them; 126 of the 128 have a part, and no unit is placed on
+  the other two. Two of the supplements have a heading at another level than its unit's, one each, and the head's `depths` has
+  them.
+- The two others are the first document alone: 2312.08613's second sets two pages more than arXiv's, and 2312.14058 lists
+  nothing.
+- No other paper moves: 793 papers of one document, 18,448 pages, read again from kept compiles, are the same to the byte in
+  every object and ask for the same 3,380 compiles.
+- The head of a joined paper comes later by the later documents' compiles and their back half: 4.0 s in the median of the 12 and
+  12.5 s at most, on the lab's machine, in a trial of this rule. The source's units and the first document's own objects come when they did. The owner
+  ruled that wait acceptable; a paper of one document has none.
+
+**Known limits.**
+
+- A paper whose first document is not the one compiled is refused as before (2211.17192v2, 2312.14285v1).
+- Where a later document fails once by chance, the supplement stays the original's until the paper is prepared again.
+- The stored instrument is the first document's. A prepare that starts from it compiles the later ones anew.
+- The names a body's author block gives (§19.13) are not read into a supplement that prints them again: each document's names are
+  its own.
+- The tally and the record of a run are the first document's; of the later ones it has one note, how many pages they came to or
+  why they were not told.
+
+No version moves for it alone: §18.10's line of `PIPELINE_VERSION` 154 says why. The cases:
+`packages/engine/tests/later-documents.test.ts`.
+
 ## 19. The engine's contract
 
 **Today's engine and the rebuild's.** This chapter describes today's engine, `src/pdf-reader/engine/`, which our server
@@ -15636,7 +15710,7 @@ own), each part carrying its pages' cell rules (`rules`).
   of a paper with no layout: a part with no layout (its record, below), and the layer draws only from the layout file, so
   every unit is left the original's; no unit is placed by the short original's lines. A paper of
   several toplevel sources (`meta.toplevels`) is not refused so: arXiv compiles each and joins their PDFs, the
-  pipeline the first alone, so its marked original's pages are compared with arXiv's first (2610.20030: 8 of 12, the carry
+  pipeline the first alone (the rebuilt engine prepares the later ones after it, §18.142), so its marked original's pages are compared with arXiv's first (2610.20030: 8 of 12, the carry
   judging them; 18's rule refused it outright, 39 rows), `stats.toplevels` { files, pages }. The count is 00README's
   where the package has one (00README.json's toplevel sources, a legacy 00README's `toplevelfile` lines, standing even
   where its main file is missing from the package); with none it is guessed (`packages/engine/src/source/paper-meta.ts`
@@ -17798,7 +17872,8 @@ the toggle with no prepare again; bitmap figures (OCR) are another lane.
   missing acceptable). So no unit is born on A of the glyphs B never printed either (`born.ts`, PIPELINE 135 gone: every glyph it
   read stood on a page our compile never makes). The price: the labels of a figure a page holds alone, with no line of TeX's in
   its body (a caption elsewhere), stay untranslated, as does every word of a page our compile never makes (a supplement's, its
-  prose read before by the ink makers and born, its figures' labels by the figure reading, §18.27). A
+  prose read before by the ink makers and born, its figures' labels by the figure reading, §18.27; one that is a later document
+  of the package has a compile of its own since 2027-01-02, §18.142). A
   page no body is marked on states nothing and is read as before; so is a form in a body that no graphic's marks bracket (a
   picture's, a box saved as a form: TeX's text). The whole paper (`front.ts`): where the source reader states no unit and no
   page of B is TeX's (`setsTextOfItsOwn`), the prepare ends `no-source`, the reader's lasting `unavailable` state and its words
