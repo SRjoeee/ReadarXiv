@@ -539,17 +539,18 @@ come. On a fine pointer the greyed segment stays, its tooltip saying why.
   head of the lab's 322 papers is 26,920 bytes, 2,063 of them numbers (`packages/engine/tests/head-bound.test.ts`). A heading TeX set no number for (a starred section, the references) has an empty column, its
   titles on its level's edge. Each level's column is as wide as its widest number as drawn (`Outline.tsx` measures it once
   the entries or the faces change), so that a level's titles share one edge; a level with no number has no column.
-- **Three forms of a printed number** were lost on the way to the contents until `fix/heading-numbers-printed` (2027-01-02), the
-  third of them told as another number. Counters joined by stops with no digit among them ("IV.A", "A.ii"): a name to the
+- **Three forms of a printed number** were lost on the way to the contents until `fix/heading-numbers-printed` (2027-01-02),
+  the third of them told as another number. Counters joined by stops with no digit among them ("IV.A", "A.ii"): a name to the
   label's reading, as "IV." alone is, and a number to the contents now, as that is. A number with a letter before it ("S7.",
   "A3.1.", a supplement's or an appendix's sections): no label's form, so it stayed the original's ink before the translated
-  title, apart from it where the title is centred, and the entry had none; a heading's label takes the letter now (§19.9). The number of a title whose first letter has an
-  accent ("Étale"): "2.1" was told as "21" (§18.109). Over 793 papers of one document, read again from kept compiles beside the
-  same engine without the change, 15 gain 114 numbers and one has its two right; two more have a mark beside an accented letter
-  right, a list item's stop and an author's superscript (§18.109). The other 775 are the same to the byte, no entry is lost,
-  none has other words, another level or page, and no unit moves. Of the papers whose supplement is a later document
-  (§18.142) two gain 22 more. In two papers that print "Appendix S1." the number was the word's own ("Appendix", a name of
-  babel's) and is the heading's now, as it is in the papers that print "Appendix A.".
+  title, apart from it where the title is centred, and the entry had none; a heading's label takes the letter now (§19.9). The
+  number of a title whose first letter has an accent ("Étale"): "2.1" was told as "21" (§18.109). Over 793 papers of one
+  document, read again from kept compiles beside the same engine without the change, 15 gain 114 numbers and one has its two
+  right; two more have a mark beside an accented letter right, a list item's stop and an author's superscript (§18.109). The
+  other 775 are the same to the byte, no entry is lost, none has other words, another level or page, and no unit moves. Of the
+  papers whose supplement is a later document (§18.142) two gain 22 more. In two papers that print "Appendix S1." the number
+  was the word's own ("Appendix", a name of babel's) and is the heading's now, as it is in the papers that print "Appendix
+  A.".
 - Known limits of the number. A number after two letters or more ("EC.1", an e-companion's) is no label's form, and its entry
   has none. Nor has a heading that opens with a command of the paper's own, or a formula, right after a lettered number: the two
   are parted there by the form every unit's label has (`own/own.ts`), which takes no letter; none of the 567 papers shows one.
