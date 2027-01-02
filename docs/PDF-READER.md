@@ -15367,14 +15367,14 @@ and the rest of the prepare knows of one document.
 - 16 open, and their first documents' 304 pages, units' objects and add-on are byte for byte the same. The other two have the
   wrong document compiled first and are refused, as before.
 - 12 of the 14 with a supplement are joined, every one whose package lists its documents: 237 pages and 128 after them; 126 of
-  the 128 have a part, and no unit is placed on the other two. Two of the supplements have a heading at another level than its unit's, one each, and the head's `depths` has
-  them.
+  the 128 have a part, and no unit is placed on the other two. Two of the supplements have a heading at another level than its
+  unit's, one each, and the head's `depths` has them.
 - The two others, 2312.08613v2 and 2312.14058v4, have no list: each is its first document alone, and no second is compiled.
 - No other paper moves: 793 papers of one document, 18,448 pages, read again from kept compiles, are the same to the byte in
   every object and ask for the same 3,380 compiles.
 - The head of a joined paper comes later by the later documents' compiles and their back half: 4.0 s in the median of the 12 and
-  12.5 s at most, on the lab's machine, in a trial of this rule. The source's units and the first document's own objects come when they did. The owner
-  ruled that wait acceptable; a paper of one document has none.
+  12.5 s at most, on the lab's machine, in a trial of this rule. The source's units and the first document's own objects come
+  when they did. The owner ruled that wait acceptable; a paper of one document has none.
 
 **Known limits.**
 
