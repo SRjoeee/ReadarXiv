@@ -98,6 +98,19 @@ const DOCS: Record<string, Printed[][]> = {
       ['para', 'Volcanoes eject immense quantities of ash'],
     ],
   ],
+  // (a title of each with a reference in it)
+  proof: [
+    [
+      ['heading', ['Proof of ', { name: 'Theorem', printed: 'Theorem 1' }]],
+      ['para', 'We gathered the samples by hand and', 'weighed each of them twice'],
+    ],
+  ],
+  remarks: [
+    [
+      ['heading', ['Remarks on ', { name: 'Lemma', printed: 'Lemma 4' }]],
+      ['para', 'Cobalt minerals crystallize under enormous pressure'],
+    ],
+  ],
   // (the paper's file shows two paragraphs on two pages, and arXiv's PDF has one of another's between them)
   apart: [
     [['para', 'We gathered the samples by hand and', 'weighed each of them twice']],
@@ -396,6 +409,16 @@ describe('a paper and its later documents', () => {
     expect(whole.head.depths).toEqual([
       [places[1]![0], 2],
       [places[2]![0], 2],
+    ])
+  }, 60_000)
+  test('what the reference in a title prints is told for the titles of both', async () => {
+    const both = ['proof', 'remarks']
+    const whole = await prepared(both, both)
+    holdsTheFirst(whole, await alone(both, both))
+    const [first, later] = whole.head.outline!.map(([ord]) => ord)
+    expect(whole.head.texts).toEqual([
+      [first, [['0', 'Theorem 1']]],
+      [later, [['0', 'Lemma 4']]],
     ])
   }, 60_000)
 })
