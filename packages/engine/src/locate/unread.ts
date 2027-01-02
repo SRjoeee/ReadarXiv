@@ -1,6 +1,6 @@
 // The words TeX says are one whole though no source unit is them, each made an ink unit of its own (ink.ts): a heading a macro of
-// the paper's sets before its paragraph from its one argument, which the instrument gives the paragraph as an element of no piece
-// and place.ts holds as the original's ink; and a caption of a maker the front end reads none in, which the ledger counts as its
+// the paper's sets before its paragraph from its one argument, the paragraph's first element or an element of no piece of it, held
+// by place.ts as the original's ink; and a caption of a maker the front end reads none in, which the ledger counts as its
 // float's text (docs/PDF-READER.md §18.73). What each is and where it ends, the source or TeX says: no wording or place on the page
 // is read. Nothing of one is made where that is not said, or where any of its ink has no place in the unit: it stays the
 // original's whole, and every other unit as it was.
